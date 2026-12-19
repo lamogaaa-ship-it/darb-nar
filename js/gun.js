@@ -7,7 +7,7 @@ import { WEAPONS } from './weapons.js';
 const cache = {};
 const loader = new GLTFLoader();
 export function loadGun(w) {
-  return cache[w.id] ||= loader.loadAsync(`assets/weapons/${w.id}.glb`).then(g => {
+  return cache[w.id] ||= fetchGun(`assets/weapons/${w.id}.glb`).then(g => {
     const m = g.scene; let i = 0;
     m.traverse(o => {
       if (!o.isMesh) return;
@@ -24,8 +24,10 @@ export function loadGun(w) {
     const root = new THREE.Group(); m.scale.setScalar(s); m.rotation.y = Math.PI / 2; root.add(m);
     root.userData = { muzzle: new THREE.Vector3(0, w.scope ? .42 * s : .62 * s, -bb.max.x * s), center: new THREE.Vector3(0, (bb.min.y + bb.max.y) / 2 * s, -(bb.min.x + bb.max.x) / 2 * s), port: new THREE.Vector3(.02, .5 * s, -.5 * s) };
     return root;
-  });
+  }).catch(e => { delete cache[w.id]; throw e; });
 }
+// نت الموبايل بيقطع: 3 محاولات قبل ما نقول فشل
+async function fetchGun(url) { for (let i = 0; ; i++) try { return await loader.loadAsync(url); } catch (e) { if (i > 1) throw e; await new Promise(r => setTimeout(r, 400 * (i + 1))); } }
 function flashTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.translate(64, 64);
   const g = x.createRadialGradient(0, 0, 2, 0, 0, 60); g.addColorStop(0, '#fff'); g.addColorStop(.25, '#ffe08a'); g.addColorStop(.6, 'rgba(255,110,20,.55)'); g.addColorStop(1, 'rgba(255,60,0,0)');

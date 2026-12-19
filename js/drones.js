@@ -19,7 +19,7 @@ export class Drones {
     this.bits = Array.from({ length: 70 }, () => { const m = new THREE.Mesh(new THREE.TetrahedronGeometry(.07), new THREE.MeshBasicMaterial({ color: '#ff8a2a', transparent: true })); m.visible = false; m.userData = { v: new THREE.Vector3(), life: 0 }; this.scene.add(m); return m; }); this.bi = 0;
     this.list = []; this.shots = [];
   }
-  resize(w, h) { this.cam.aspect = w / h; this.cam.fov = w < h ? 62 : 46; this.cam.updateProjectionMatrix(); }
+  resize(w, h, fov = 62) { this.cam.aspect = w / h; this.cam.fov = fov; this.cam.updateProjectionMatrix(); }
   start(on) { for (const d of this.list) this.scene.remove(d.g); for (const s of this.shots) this.scene.remove(s.g); this.list = []; this.shots = []; this.on = on; this.wave = 0; this.score = 0; this.kills = 0; this.rest = 2.5; this.run = true; }
   yaw() { const f = new THREE.Vector3(0, 0, -1).applyQuaternion(this.cam.quaternion); return Math.atan2(f.x, -f.z); }
   spawn(kind, spread) {

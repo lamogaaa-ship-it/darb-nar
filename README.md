@@ -14,13 +14,21 @@
 | `js/weapons.js` | كل أرقام الأسلحة والتوازن |
 | `js/gun.js` | السلاح في الإيد: ارتداد، نار، فوارغ |
 | `js/audio.js` | الأصوات، متولّدة بالكود |
-| `js/detect.js` | كشف الأشخاص، الراس والجسم، وبصمة اللبس |
+| `js/detect.js` | مين تحت العلامة، ومعانا ولا غريب، وتعويض حركة الإيد |
+| `js/eye-core.js` و`js/eye-worker.js` | كشف الأشخاص وبصمة اللبس، في worker منفصل عن الرسم |
+| `js/camera.js` | اختيار العدسة، والرجوع بعد مكالمة أو خروج |
+| `js/motion.js` | إذن الحركة ولفّة الموبايل |
 | `js/net.js` | الغرف، وموبايل صاحب الغرفة هو الحَكَم |
 | `js/drones.js` | طور التدريب |
 | `js/main.js` | الشاشات وربط كل حاجة |
 
 ## التشغيل
 محلي: `python3 tools/serve.py 8080`. على الإنترنت: GitHub Pages من فرع `main`. الكاميرا محتاجة HTTPS.
+
+للتجربة من الرابط: `?debug` و`?eye=main|cpu|gpu`.
+
+## الاختبارات
+`cd tests && PLAYWRIGHT_BROWSERS_PATH=0 npm i && PLAYWRIGHT_BROWSERS_PATH=0 npx playwright install chromium webkit`، وبعدها `node live.mjs` و`node eye.mjs` و`node duel.mjs` و`node perf.mjs <رابط> <رابط>`. كلها محاكاة على الكمبيوتر بصوت مكتوم.
 
 ## الخصوصية
 صور الكاميرا مابتطلعش من الموبايل. اللي بيوصل للغرفة: الاسم، وأرقام توزيع ألوان اللبس، وأحداث الماتش.
