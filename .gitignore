@@ -1,5 +1,5 @@
 darb-nar.zip
-PROMPT.md
+PROMPT*.md
 .DS_Store
 node_modules/
 .claude/
