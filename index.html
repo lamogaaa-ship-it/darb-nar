@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>ضرب نار</title>
+<meta name="description" content="لعبة حرب واقع معزز: موبايلك هو السلاح. العب مع صحابك من رابط.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#ff5a1f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23ff5a1f'/><circle cx='16' cy='16' r='8' fill='none' stroke='%2317120e' stroke-width='3'/><path d='M16 3v8M16 21v8M3 16h8M21 16h8' stroke='%2317120e' stroke-width='3'/></svg>">
+<link rel="preload" href="assets/fonts/lalezar-arabic-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body data-screen="home">
+<div id="stage"><video id="cam" playsinline muted autoplay></video><canvas id="gl"></canvas><canvas id="over"></canvas></div>
+
+<section id="home" class="screen">
+  <header><h1>ضرب نار</h1><p>موبايلك هو السلاح</p></header>
+  <div id="pick">
+    <button id="prev" aria-label="السلاح اللي قبله"><i></i></button>
+    <button id="next" aria-label="السلاح اللي بعده"><i></i></button>
+    <div id="card"><div><h2 id="wname"></h2><span id="wkind"></span></div><dl id="bars"></dl></div>
+  </div>
+  <nav>
+    <button id="go-duel" class="big">العب مع صحابك</button>
+    <div><button id="go-solo">تدريب لوحدك</button><button id="go-lab">اختبار الكشف</button></div>
+  </nav>
+</section>
+
+<section id="lobby" class="screen">
+  <button class="back" data-home>رجوع</button>
+  <div id="enter">
+    <h2>اسمك إيه؟</h2><input id="nick" maxlength="14" placeholder="اسمك" autocomplete="off">
+    <button id="mk" class="big">اعمل غرفة</button>
+    <div class="or">أو ادخل برقم غرفة صاحبك</div>
+    <form id="jf"><input id="rc" inputmode="numeric" maxlength="5" placeholder="12345" autocomplete="off" dir="ltr"><button>ادخل</button></form>
+  </div>
+  <div id="room" hidden>
+    <div id="inv"><div id="qr"></div><div><span>رقم الغرفة</span><b id="code" dir="ltr"></b><button id="share">ابعت الرابط</button></div></div>
+    <p id="tip"></p><ul id="plist"></ul>
+    <button id="start" class="big" hidden>ابدأ الحرب</button>
+  </div>
+</section>
+
+<section id="hud" class="screen">
+  <div id="top"><button id="quit" aria-label="خروج">خروج</button><div id="mid"><b id="clock"></b><span id="sub"></span></div><div id="score"></div></div>
+  <ol id="feed"></ol>
+  <div id="cross"><i></i><i></i><i></i><i></i><u></u></div><div id="tag"></div><div id="scope"></div><div id="radar"></div>
+  <div id="banner"></div><div id="hurt"></div>
+  <div id="life"><div><i id="hpbar"></i></div><b id="hp">100</b></div>
+  <button id="med">إسعاف<b>1</b></button>
+  <button id="aim">تصويب</button><button id="rel">تعمير</button><button id="swp">بدّل</button>
+  <button id="fire" aria-label="اضرب"><b id="ammo"></b><small id="magz"></small></button>
+  <div id="labui"><div id="labtxt"></div><div><button id="labscan">صوّر لبسه</button><button id="labclr">امسح</button></div></div>
+</section>
+
+<section id="scan" class="screen"><p>وقّف <b id="scname"></b> قدامك، وخلّي جسمه كله جوه الإطار</p><div id="frame"><i id="scbar"></i></div><button class="back" id="sccancel">إلغاء</button></section>
+<section id="done" class="screen"><h2 id="dtitle"></h2><div id="dbig"></div><ol id="dlist"></ol><button id="again" class="big">تاني</button><button id="dhome">الرئيسية</button></section>
+<section id="warn" class="screen"><h2>قبل ما تضرب</h2><ul><li>العب في مكان مفتوح وبعيد عن العربيات والسلالم.</li><li>بص حواليك وإنت بتتحرك، مش في الشاشة بس.</li><li>ماتوجّهش الموبايل على حد مش بيلعب معاك.</li></ul><p>الكاميرا بتشتغل على موبايلك بس، مفيش صور بتتبعت. ألوان اللبس بس بتوصل لصحابك في الغرفة كأرقام.</p><button id="okwarn" class="big">تمام، شغّل الكاميرا</button></section>
+<div id="toast" role="status"></div>
+<div id="load"><b>بنجهّز السلاح</b><i></i></div>
+<script src="vendor/peerjs.min.js"></script><script src="vendor/qrcode.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
