@@ -1,10 +1,8 @@
 // قلب الكشف: صورة تدخل، أشخاص بأجزاء جسمهم وبصمة لبسهم تطلع. بيشتغل جوه worker، أو في الصفحة لو الـworker مش متاح.
+import { signature } from './look.js';
+import { CW, focalOf } from './lens.js';
 import { FilesetResolver, PoseLandmarker } from '../vendor/mediapipe/vision_bundle.mjs';
 
-export const LENS = 65 * Math.PI / 180;  // زاوية عدسة الموبايل الأساسية على الضلع الطويل، تقريبية
-export const focalOf = (vw, vh) => Math.max(vw, vh) / 2 / Math.tan(LENS / 2);
-export const CW = 256;                   // عرض صورة الكشف
-const HUES = 12, GREYS = 5, N = HUES + GREYS;
 const TORSO_M = .52;                     // متوسط المسافة من الكتف للوسط بالمتر
 
 const inWorker = typeof document === 'undefined';
@@ -40,10 +38,16 @@ export class Core {
   // src: صورة القصّة، m: مكانها في كادر الكاميرا
   run(src, m) {
     this.fit(m.H); if (src) this.x.drawImage(src, 0, 0, CW, m.H); else this.x.fillRect(0, 0, CW, m.H);
-    const t = performance.now(), res = this.lm.detect(this.c); this.px = null;
+    const t = performance.now(); this.px = this.x.getImageData(0, 0, CW, m.H).data; this.lift(m.H); const res = this.lm.detect(this.c);
     const people = res.landmarks.map(l => this.shape(l.map(p => ({ x: p.x * CW, y: p.y * m.H, s: p.visibility ?? 1 })), m)).filter(Boolean);
-    for (const o of people) o.sig = this.signature(o);
+    this.light = this.ambient(people); for (const o of people) { const raw = this.samples(o); o.sig = signature(raw); if (this.keep) o.raw = raw; }
     return { people, ms: performance.now() - t };
+  }
+  // ضلمة: الصورة اللي رايحة للكشف بس بتتفتّح. البصمة بتتاخد من الأصلية (px).
+  lift(H) {
+    if (this.noLift) return; const d = this.px; let s = 0, n = 0; for (let i = 0; i < d.length; i += 4 * 97) { s += d[i] * .3 + d[i + 1] * .6 + d[i + 2] * .1; n++; } this.luma = s / n;
+    let k = Math.min(5, 105 / Math.max(4, this.luma)); if (k < 1.5) return; const x = this.x; x.globalCompositeOperation = 'lighter';
+    while (k > 1.05) { x.globalAlpha = Math.min(1, k - 1); x.drawImage(this.c, 0, 0); k /= 1 + x.globalAlpha; } x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
   }
   shape(p, m) {
     const ok = i => p[i].s > .4, mid = (a, b) => ({ x: (p[a].x + p[b].x) / 2, y: (p[a].y + p[b].y) / 2 }), D = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -57,24 +61,27 @@ export class Core {
     const dist = focalOf(m.vw, m.vh) * TORSO_M / (torso * m.k);
     return { p, head, caps, sh, hip, half, torso, dist, hCanvas: Math.max(...ys) - head.y + head.r, box: [Math.min(head.x - r, ...xs), head.y - r * 1.2, Math.max(head.x + r, ...xs), Math.max(...ys)], m };
   }
-  // بصمة اللبس: توزيع ألوان الجزء اللي فوق والجزء اللي تحت
-  signature(o) {
-    const W = this.c.width, H = this.c.height; this.px ||= this.x.getImageData(0, 0, W, H).data;
-    const d = this.px, part = (a, b, half, from, to) => {
-      const h = new Float32Array(N); let n = 0; const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
-      for (let i = 0; i < 18; i++) for (let j = -6; j <= 6; j++) {
-        const t = from + (to - from) * i / 17, u = j / 6 * half, x = Math.round(a.x + dx * t + nx * u), y = Math.round(a.y + dy * t + ny * u); if (x < 0 || y < 0 || x >= W || y >= H) continue;
-        const k = (y * W + x) * 4, R = d[k] / 255, G = d[k + 1] / 255, B = d[k + 2] / 255, mx = Math.max(R, G, B), mn = Math.min(R, G, B), c = mx - mn, s = mx ? c / mx : 0; n++;
-        const col = Math.max(0, Math.min(1, (s - .16) / .16)) * Math.max(0, Math.min(1, (mx - .1) / .12));
-        if (col > 0) { let hu = mx === R ? ((G - B) / c + 6) % 6 : mx === G ? (B - R) / c + 2 : (R - G) / c + 4; hu = hu / 6 * HUES; const f = Math.floor(hu), q = hu - f; h[f % HUES] += (1 - q) * col; h[(f + 1) % HUES] += q * col; }
-        const g = mx * (GREYS - 1), gf = Math.min(GREYS - 2, Math.floor(g)); h[HUES + gf] += (1 - (g - gf)) * (1 - col); h[HUES + gf + 1] += (g - gf) * (1 - col);
-      }
-      return n > 60 ? Array.from(h, v => +(v / n).toFixed(4)) : null;
+  // ألوان اللبس من شبكة نقط على الجسم، من غير الدراع اللي قدام الصدر (ماسك الموبايل)
+  samples(o) {
+    const W = this.c.width, H = this.c.height; const d = this.px, arm = [];
+    for (const [a, b] of [[13, 15], [14, 16]]) if (o.p[a].s > .4 && o.p[b].s > .4) { const A = o.p[a], B = o.p[b]; arm.push([A, { x: B.x + (B.x - A.x) * .35, y: B.y + (B.y - A.y) * .35 }]); }
+    const near = (x, y) => arm.some(([a, b]) => { const dx = b.x - a.x, dy = b.y - a.y, t = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(x - a.x - dx * t, y - a.y - dy * t) < o.torso * .11; });
+    const part = (a, b, half, from, to, rows) => {
+      const out = [], all = [], dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
+      for (let i = 0; i < rows; i++) for (let j = -6; j <= 6; j++) { const t = from + (to - from) * i / (rows - 1), u = j / 6 * half, x = Math.round(a.x + dx * t + nx * u), y = Math.round(a.y + dy * t + ny * u); if (x < 0 || y < 0 || x >= W || y >= H) continue; const k = (y * W + x) * 4; all.push(d[k], d[k + 1], d[k + 2]); if (!near(x, y)) out.push(d[k], d[k + 1], d[k + 2]); }
+      return out.length >= 120 ? out : all;
     };
     const knee = { x: (o.p[25].x + o.p[26].x) / 2, y: (o.p[25].y + o.p[26].y) / 2 }, legs = o.p[25].s > .5 && o.p[26].s > .5 && knee.y < H;
-    return { up: part(o.sh, o.hip, o.half * .62, .12, .85), low: legs ? part(o.hip, knee, o.half * .6, .25, .9) : null };
+    return { up: part(o.sh, o.hip, o.half * .6, .1, .46, 10), mid: part(o.sh, o.hip, o.half * .6, .5, .88, 10), low: legs ? part(o.hip, knee, o.half * .6, .25, .9, 14) : null, light: this.light };
+  }
+  // متوسط لون الخلفية (خطي) من غير الناس، ده اللي بيقول الإضاءة عاملة إزاي
+  ambient(people) {
+    const W = this.c.width, H = this.c.height; const d = this.px, s = [0, 0, 0], z = [0, 0, 0]; let n = 0, m = 0;
+    for (let y = 4; y < H; y += 8) for (let x = 4; x < W; x += 8) { const k = (y * W + x) * 4, v = [LIN[d[k]], LIN[d[k + 1]], LIN[d[k + 2]]]; m++; for (let c = 0; c < 3; c++) z[c] += v[c]; if (people.some(o => x > o.box[0] - 6 && x < o.box[2] + 6 && y > o.box[1] && y < o.box[3])) continue; n++; for (let c = 0; c < 3; c++) s[c] += v[c]; }
+    return n > m * .12 ? s.map(v => v / n) : z.map(v => v / m);
   }
 }
+const LIN = Float32Array.from({ length: 256 }, (_, i) => Math.pow(i / 255, 2.2));
 export function mannequin(x, W, H, { shirt = '#2f5f9e', jean = '#2b2f3a', skin = '#c99270' } = {}) {
   const u = H / 384, cx = W / 2, line = (c, w, ...p) => { x.strokeStyle = c; x.lineWidth = w * u; x.lineCap = x.lineJoin = 'round'; x.beginPath(); p.forEach(([a, b], i) => x[i ? 'lineTo' : 'moveTo'](cx + a * u, b * u)); x.stroke(); };
   const dot = (c, a, b, r, q = r) => { x.fillStyle = c; x.beginPath(); x.ellipse(cx + a * u, b * u, r * u, q * u, 0, 0, 7); x.fill(); };

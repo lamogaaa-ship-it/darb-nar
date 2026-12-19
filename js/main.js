@@ -7,7 +7,7 @@ import { Detector, average, similar } from './detect.js';
 import { Room } from './net.js';
 import { Camera } from './camera.js';
 import { Motion } from './motion.js';
-import { LENS } from './eye-core.js';
+import { LENS } from './lens.js';
 
 const $ = id => document.getElementById(id), body = document.body, video = $('cam'), Q = new URLSearchParams(location.search);
 const store = { get: (k, d) => { try { return localStorage.getItem('dn-' + k) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem('dn-' + k, v); } catch { } } };
@@ -150,14 +150,14 @@ async function connect(make) {
 }
 $('mk').onclick = () => connect((r, n) => r.host(n)); $('jf').onsubmit = e => { e.preventDefault(); const c = $('rc').value.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, ''); if (c.length !== 5) return toast('رقم الغرفة 5 أرقام'); document.activeElement.blur(); connect((r, n) => r.join(c, n)); };
 function invite(code) { const u = new URL(location.href); u.search = ''; u.searchParams.set('r', code); if (Q.get('ps')) u.searchParams.set('ps', Q.get('ps')); $('code').textContent = code; const q = qrcode(0, 'M'); q.addData(u.href); q.make(); $('qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); $('share').onclick = async () => { try { if (navigator.share) await navigator.share({ title: 'ضرب نار', text: 'تعالى نلعب ضرب نار', url: u.href }); else { await navigator.clipboard.writeText(u.href); toast('الرابط اتنسخ'); } } catch { } }; }
-const paint = s => { if (!s) return '<span></span>'; const c = a => { if (!a) return '#999'; let i = a.indexOf(Math.max(...a)); return i < 12 ? `hsl(${i * 30} 70% 48%)` : `hsl(0 0% ${[6, 28, 52, 76, 96][i - 12]}%)`; }; return `<i style="background:${c(s.up)}"></i><i style="background:${c(s.low)}"></i>`; };
+const paint = s => { if (!s?.up) return '<span></span>'; const c = a => a ? `oklab(${+a[0]} ${+a[1]} ${+a[2]})` : '#999'; return `<i style="background:${c(s.up)}"></i><i style="background:${c(s.low)}"></i>`; };
 function lobbyUI() {
   if (!room?.list) return; const L = room.list, me = room.id, ul = $('plist'); ul.innerHTML = ''; let todo = 0, close = null;
   for (const p of L) {
     const li = document.createElement('li'), sg = room.sigOf(p), mine = !!p.sigs[me]; li.innerHTML = `<span class="sw">${paint(sg)}</span><div><span></span><small></small></div>`; li.querySelector('div span').textContent = p.name + (p.id === me ? ' (إنت)' : ''); li.querySelector('small').textContent = p.id === me ? (sg ? 'لبسك متسجّل' : 'خلي صاحبك يصوّرك') : mine ? 'صوّرته' : 'لسه ماصوّرتوش';
     if (p.id !== me) { const b = document.createElement('button'); b.textContent = mine ? 'صوّره تاني' : 'صوّره'; b.className = mine ? 'ok' : ''; b.onclick = async () => { const s = await scan(p.name); show('lobby'); if (s) room?.send({ t: 'sig', target: p.id, sig: s }); }; li.append(b); if (!mine) todo++; } ul.append(li);
   }
-  for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = room.sigOf(L[i]), b = room.sigOf(L[j]); if (a && b && similar(a, b) > .88) close = [L[i].name, L[j].name]; }
+  for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = room.sigOf(L[i]), b = room.sigOf(L[j]); if (a && b && similar(a, b) > .7) close = [L[i].name, L[j].name]; }
   const all = L.length > 1 && L.every(p => L.every(q => p === q || p.sigs[q.id]));
   $('tip').textContent = L.length < 2 ? 'ابعت الرابط لصاحبك، أو خليه يصوّر المربع.' : close ? `لبس ${close[0]} و${close[1]} قريب من بعض. لو حد يغيّر التيشيرت هتبقى أدق.` : todo ? 'كل واحد يصوّر لبس التانيين، عشان اللعبة تعرفكم من الغُرب.' : all ? 'كله جاهز.' : 'مستنيين الباقي يصوّر.'; $('start').hidden = !room.isHost; $('start').disabled = !all; roster();
 }

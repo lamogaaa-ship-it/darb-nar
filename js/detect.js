@@ -1,15 +1,15 @@
 // عين اللعبة: بتاخد لقطات من الكاميرا، وتعرف العلامة واقفة على راس ولا جسم، وده لاعب معانا ولا حد غريب.
-import { CW, focalOf } from './eye-core.js';
+import { CW, focalOf } from './lens.js';
+import { score, decide } from './look.js';
+export { average, similar } from './look.js';
 
-const HUES = 12, GREYS = 5, N = HUES + GREYS;
 const CROPS = [1, .55, .3];          // الكادر كله، ثم تقريب على النص عشان البعيد
-export const MATCH = { min: .66, gap: .035 };
 const FRESH = 400;                   // أقصى عمر للقطة ينفع نضرب عليها (مللي)
 const wait = (p, ms, m) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(m)), ms))]);
 
 export class Detector {
   constructor(video) {
-    this.v = video; this.c = { width: CW, height: 384 }; this.people = []; this.at = 0; this.ms = 0; this.fps = 0; this.ci = 0; this.miss = 0; this.zoom = 1; this.roster = []; this.me = null; this.votes = [];
+    this.v = video; this.c = { width: CW, height: 384 }; this.people = []; this.at = 0; this.ms = 0; this.fps = 0; this.ci = 0; this.miss = 0; this.zoom = 1; this.roster = []; this.me = null; this.tracks = [];
     this.busy = false; this.last = 0; this.onresult = null; this.drift = null; this.info = null;
   }
   // q: لازم تتنده قبل اللعب. force: 'main' أو 'cpu' أو 'gpu' للتجربة من الرابط (?eye=)
@@ -59,9 +59,19 @@ export class Detector {
     const t = people[0]; // اختيار القصّة الجاية
     if (!t) { this.miss++; if (this.miss >= 2) { this.ci = (this.ci + 1) % CROPS.length; this.miss = 0; } }
     else { this.miss = 0; const b = Math.max(...people.map(p => p.hCanvas)) / m.H; if (b > .92 && this.ci > 0) this.ci--; else if (b < .28 && this.ci < CROPS.length - 1) this.ci++; }
-    this.aim = this.look();
-    if (this.aim) { this.votes.push(this.aim.who?.id ?? this.aim.status); if (this.votes.length > 5) this.votes.shift(); } else this.votes.length = 0;
+    this.follow(); this.aim = this.look();
   }
+  // كل شخص بيتتبع لوحده عبر اللقطات، ودرجات الشبه بتتجمع عليه هو. لقطة واحدة وحشة ماتقلبش الحكم.
+  follow() {
+    const m = this.map, all = this.known(), old = this.tracks, used = new Set(), f = focalOf(m.vw, m.vh), at = this.at;
+    this.tracks = this.people.map(o => {
+      const x = m.sx + (o.sh.x + o.hip.x) / 2 * m.k, y = m.sy + (o.sh.y + o.hip.y) / 2 * m.k, size = o.torso * m.k; let t = null, best = 1.1;
+      for (const q of old) { if (used.has(q) || at - q.at > 700) continue; const d = this.drift?.(q.at), ox = d && d.z < -.5 ? f * d.x / -d.z : 0, oy = d && d.z < -.5 ? -f * d.y / -d.z : 0, r = size / q.size, e = Math.hypot(x - (q.x - ox), y - (q.y - oy)) / Math.max(size, q.size) + Math.abs(Math.log(r)); if (e < best) { best = e; t = q; } }
+      if (t) used.add(t); t = { x, y, size, at, o, sum: t ? t.sum : {}, w: t ? t.w : 0 };
+      const sum = {}; t.w = t.w * .8 + 1; for (const r of all) sum[r.id] = (t.sum[r.id]?.sig === r.sig ? t.sum[r.id].s * (1 - 1 / t.w) + score(o.sig, r.sig) / t.w : score(o.sig, r.sig)), sum[r.id] = { s: sum[r.id], sig: r.sig }; t.sum = sum; return t;
+    });
+  }
+  known() { return [...this.roster, ...(this.me?.sig ? [{ id: 'me', sig: this.me.sig, self: true }] : [])].filter(r => r.sig); }
   // العلامة واقفة فين في اللقطة دي، بعد حساب لفّة الموبايل من ساعة ما اتاخدت
   cross() {
     const m = this.map, f = focalOf(m.vw, m.vh) / m.k, d = this.drift?.(this.at); if (!d || d.z > -.5) return { x: CW / 2, y: m.H / 2, f };
@@ -77,7 +87,7 @@ export class Detector {
     const { x, y } = this.cross(); let best = null;
     for (const o of this.people) { const z = this.zoneAt(o, x, y, o.torso * .03); if (z && (!best || o.dist < best.o.dist)) best = { o, zone: z }; }
     if (!best) return null;
-    best.dist = best.o.dist; best.sig = best.o.sig; Object.assign(best, this.identify(best.sig)); return best;
+    best.dist = best.o.dist; best.sig = best.o.sig; Object.assign(best, this.identify(best.o)); return best;
   }
   // كام رشّة لمست الهدف (للشوتجن)، والباقي طلقة واحدة
   shoot(w, spread) {
@@ -86,23 +96,10 @@ export class Detector {
     for (let i = 0; i < n; i++) { const an = Math.random() * 6.283, d = Math.sqrt(Math.random()) * spread * f, z = this.zoneAt(a.o, x + Math.cos(an) * d, y + Math.sin(an) * d); if (z) { hits++; if (!zone || rank[z] > rank[zone]) zone = z; } }
     if (!hits) return null;
     if (n > 1 && zone === 'head' && hits > 2) zone = 'body';
-    const tally = {}; for (const v of this.votes) tally[v] = (tally[v] || 0) + 1;
-    const top = Object.entries(tally).sort((p, q) => q[1] - p[1])[0]?.[0], who = this.roster.find(r => r.id === top);
-    return { who, status: who ? 'enemy' : a.status, zone, hits, dist: a.dist };
+    return { who: a.who, status: a.status, zone, hits, dist: a.dist };
   }
-  identify(sig) {
-    const all = [...this.roster, ...(this.me?.sig ? [{ id: 'me', sig: this.me.sig, self: true }] : [])].filter(r => r.sig);
-    if (!all.length) return { status: 'none', score: 0 };
-    const rank = all.map(r => ({ r, s: similar(sig, r.sig) })).sort((a, b) => b.s - a.s), [a, b] = rank;
-    if (a.s < MATCH.min) return { status: 'stranger', score: a.s };
-    if (a.r.self) return { status: 'mirror', score: a.s };
-    if (b && a.s - b.s < MATCH.gap) return { status: 'unsure', score: a.s };
-    return { status: 'enemy', who: a.r, score: a.s };
+  identify(o) {
+    const t = this.tracks.find(t => t.o === o), all = this.known(), v = decide(all.map(r => ({ id: r.id, self: r.self, s: t?.sum[r.id]?.sig === r.sig ? t.sum[r.id].s : score(o.sig, r.sig) })));
+    return { ...v, who: v.status === 'enemy' ? this.roster.find(r => r.id === v.id) : undefined };
   }
-}
-const bc = (a, b) => { let s = 0; for (let i = 0; i < N; i++) s += Math.sqrt(a[i] * b[i]); return s; };
-export function similar(a, b) { if (!a?.up || !b?.up) return 0; const u = bc(a.up, b.up); return a.low && b.low ? u * .62 + bc(a.low, b.low) * .38 : u; }
-export function average(list) {
-  const f = k => { const v = list.map(s => s[k]).filter(Boolean); return v.length >= Math.min(2, list.length) ? v[0].map((_, i) => +(v.reduce((t, a) => t + a[i], 0) / v.length).toFixed(4)) : null; };
-  return { up: f('up'), low: f('low') };
 }

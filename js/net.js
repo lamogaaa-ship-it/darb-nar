@@ -1,6 +1,7 @@
 // الغرف: موبايل صاحب الغرفة هو الحَكَم. كله بيبعتله، وهو اللي يقرر الدم والقتلات.
 import { byId, damage } from './weapons.js';
-const PREFIX = 'darb-nar-v1-', MAX = 4, LEN = 180, GOAL = 10, RESPAWN = 4000, SHIELD = 2000;
+import { validSig } from './look.js';
+const PREFIX = 'darb-nar-v2-', MAX = 4, LEN = 180, GOAL = 10, RESPAWN = 4000, SHIELD = 2000;
 const opts = () => { const q = new URLSearchParams(location.search).get('ps'); if (!q) return { debug: 1 }; const [host, port] = q.split(':'); return { host, port: +port, path: '/', debug: 1, config: { iceServers: [] } }; };
 
 export class Room {
@@ -51,7 +52,7 @@ export class Room {
   view() { return Object.values(this.players).map(({ id, name, hp, kills, deaths, alive, sigs }) => ({ id, name, hp, kills, deaths, alive, sigs })); }
   handle(id, m) {
     const p = this.players[id], now = Date.now(); if (!p) return;
-    if (m.t === 'sig' && this.players[m.target] && m.target !== id && Array.isArray(m.sig?.up)) { this.players[m.target].sigs[id] = m.sig; this.lobby(); }
+    if (m.t === 'sig' && this.players[m.target] && m.target !== id && validSig(m.sig)) { this.players[m.target].sigs[id] = m.sig; this.lobby(); }
     if (m.t === 'start' && id === 'host' && this.phase !== 'play') this.begin();
     if (this.phase !== 'play' || now < this.t0) return;
     if (m.t === 'heal' && p.alive && p.med > 0 && p.hp < 100) { p.med--; p.hp = Math.min(100, p.hp + 50); this.cast({ t: 'hp', id, hp: p.hp, heal: true }); }
