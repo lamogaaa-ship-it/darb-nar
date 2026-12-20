@@ -97,7 +97,7 @@ const turn = p => p.evaluate(() => { const e = document.getElementById('turn'), 
   await send('touchEnd', [pt(1, F)]); await p.waitForTimeout(80); ok(await p.evaluate(() => !__dn.S.hold && __dn.S.ads), 'فكّينا الضرب والتصويب فضل');
   await send('touchEnd', []); await send('touchStart', [pt(1, F)]); await send('touchStart', [pt(1, F), pt(2, R)]); await p.waitForTimeout(100);
   ok(await p.evaluate(() => __dn.S.hold && __dn.S.reloading > 0), 'ضرب وتعمير في نفس الوقت من غير تعطيل');
-  const n0 = await p.evaluate(() => __dn.S.frag); await send('touchStart', [pt(1, F), pt(2, R), pt(3, G)]); await p.waitForTimeout(80);
+  const n0 = await p.evaluate(() => __dn.S.frag); await send('touchStart', [pt(1, F), pt(2, R), pt(3, G)]); await p.waitForTimeout(80); await send('touchEnd', [pt(3, G)]); await p.waitForTimeout(80); // القنبلة بتترمي لما الصباع يترفع
   ok(await p.evaluate(n => __dn.S.frag === n - 1 && __dn.S.hold, n0), '3 صباع: قنبلة وإنت ماسك الضرب');
   await send('touchEnd', []); await p.waitForTimeout(100);
   ok(await p.evaluate(() => !__dn.S.hold && ![...document.querySelectorAll('#hud button.down')].length), 'كل الصباع اترفعت: مفيش زرار فاضل مضغوط');
