@@ -223,7 +223,7 @@ ids «نضيف» الجديدة: `dres ed-ok ed-reset editbar gear go-set hint l
 | ready | `{ on }` في اللوبي بس. للعرض: صاحب الغرفة يقدر يبدأ من غيره |
 | mode / team | `{ mode:'ffa'\|'teams'\|'duel' }` صاحب الغرفة بس. `duel` = `ffa` ومعاها `duel:true` للعرض · `{ target? }` صاحب الغرفة بينقل أي حد، والضيف بينقل نفسه لو `rules.swap`. 5 في الفريق بالكتير |
 | kick | `{ target }` صاحب الغرفة بس، وفي اللوبي، وعلى لاعب `away` بس: الخانة بتفضى على طول، ولو رجع بيدخل من الأول |
-| rules | `{ swap, heal, near, revenge, streaks, medals, revive, sway, compass, glint: bool }` أي جزء منهم. صاحب الغرفة وفي اللوبي بس. `loot` مقفول لسه |
+| rules | `{ swap, heal, near, revenge, streaks, medals, revive, sway, compass, glint, loot: bool, area? }` أي جزء منهم. صاحب الغرفة وفي اللوبي بس. `loot` مقفول افتراضيًا (زرار «من غير لوت» = `loot:false`). `area: 'room'\|'flat'\|'open'` مقاس المكان للإنزال (أوضة 4، شقة 8، مفتوح 15 خطوة بالكتير)، والافتراضي `room` |
 | gun | `{ w }` من التجهيز، أو السلاح النادر اللي الحَكَم ادّاهوله |
 | shot | `{ w, hd, n }` |
 | hit | `{ target, w, zone, part, n, dist, hd, last, ads }`. ومع النور: `lock:'beam', slot, age`. ومع المكان: `lock:'place'` لما اللاعب اتعرف من المكان الخاص بس (مرفوضة في `public`)، و`lock:'track'` محجوزة لض6، وأي قيمة تانية مرفوضة. المباشرة والمعلّقة (`age`) بيتحسبوا من نفس معدّل ضرب السلاح |
@@ -235,7 +235,7 @@ ids «نضيف» الجديدة: `dres ed-ok ed-reset editbar gear go-set hint l
 | revive | `{ target }` كل 500 مللي طول ما العلامة على زميل واقع. 3 ثواني = يقوم |
 | sway | `{ hd, pt, rl, a, s }` بوصلة أو null، ميل لفوق ولفّة بالدرجات، طاقة الحركة 0..99، `s`: 1 مصوّب + 2 بيعمّر. تتنده كل فريم، وnet.js بيبعت آخر قيمة 10 في الثانية |
 | rec / mark | `{ on }` بيسجّل · `{ hd, kind }` علامة للزمايل |
-| open | خانة اللوت: `{ id, steps, on }`. متفحوصة ومقفولة |
+| open | `{ id, steps, on }` ورا `rules.loot`. `on:true`: وصلت وعلامتي على الصندوق، و`steps` اللي مشيته (0..60). `on:false`: سبته. الحَكَم بيرفض لو الخطوات أقل من المطلوب (`far`)، أو أسرع من 3 خطوات في الثانية من ساعة ما نزل أو عدد مايتمشيش في الوقت ده (`fast`)، أو الصندوق مش موجود (`gone`). 3 في الثانية |
 | call / ask / saw | خانات النور، مقفولة ورا `EYE2.beam`: `{}` · `{ hd }` · `{ slot, ok, dx, dy, k, dt }` |
 
 | من الحَكَم | الحقول |
@@ -261,7 +261,15 @@ ids «نضيف» الجديدة: `dres ed-ok ed-reset editbar gear go-set hint l
 | radar | `{ l:[[id, deg]] }` لصاحب الكشّاف بس، وللي بوصلته شغّالة بس |
 | sway | `{ l:[[slot, hd, pt, rl, a, s]] }`. الواجهة تقرا `room.aim(id)` → `{ hd, pt, rl, a, ads, reload }` أو null |
 | mark | `{ id, hd, kind }` للزمايل بس |
-| beam / drop / taken | خانات مقفولة: ولا واحدة بتطلع دلوقتي |
+| drop | `{ id, hd, steps, tier }` ورا `rules.loot`: صندوق نزل في اتجاه بوصلة `hd` وعلى بعد `steps` خطوة، ندرته `common\|rare\|epic`. أول واحد بعد 40 لـ55 ثانية وبعدها كل 60 لـ90، واحد في الوقت (الجديد بيشيل القديم). الخطوات بين نص مقاس المكان وآخره، والفريق المتأخر أقل بخطوتين (2 بالكتير). اللي جواه عند الحَكَم بس لحد `taken`. بيتبعت تاني للي رجع بعد قطع |
+| open | `{ id, by, on, ms?, why? }` للكل: `by` بدأ يفتح (`ms` 2000) أو وقف. `why`: `stop` ساب، `hit` اتضرب، `shot` ضرب، `away` النت قطع أو خرج، `taken` حد سبقه. والرفض (`far`, `fast`, `gone`) لصاحبه بس. الفتح بيكشف من الدخان |
+| taken | `{ id, by, what }` أول واحد كمّل ثانيتين. `what` من `LOOT` في slots.js. الحَكَم بيدّي: `plate` درع +25 لحد 75 (ومعاها `hp`)، `med` إسعاف، `nades` قنبلة ومعدّة، `double` ضرر السلاح ×2 لـ15 ثانية، `scout` رادار 8 ثواني (`radar`)، `mask` 6 ثواني (للرسم عند الكل)، `sahm`/`zelzal` السلاح النادر لحد ما يقع (بيطلع بس لما يبقى في weapons.js)، و`ammo` الخزنة عند اللاعب. الأرقام كلها في gear.js (`DROPS`, `BOXES`, `GIFTS`, `POWERS`) |
+| beam | خانة مقفولة ورا `EYE2.beam` |
+
+**`area`** في `lobby` و`start` و`sync` لما `rules.loot` بس. من غيره مفيش ولا حقل ولا رسالة لوت، والحَكَم مابيسحبش أي رقم عشوائي زيادة. نسخة 0.9 القديمة (نفس PROTO 6) بتتجاهل `drop/open/taken/area` ومابتشوفش الصناديق، والغرفة شغّالة عادي.
+
+**اللوت عند اللاعب (js/loot/).** `steps.js`: `new Steps()`, `push(t, ax, ay, az, rot?)` → خطوات اتعدّت دلوقتي، و`state` (`still\|walk\|run\|shake\|spin`). `drop.js`: `new Loot({ send, me, heading, clock? })`، و`hear(m)` لكل رسالة من الغرفة، `listen()` بعد إذن الحركة (`askMotion()` جوه اللمسة على iPhone)، `hold(on)` لما العلامة تثبت على الصندوق أو تسيبه، `facing()` العلامة في حدود 20° من اتجاهه، `view()` كل فريم → `{ id, hd, tier, steps, left, walked, state:'walk'\|'here'\|'open'\|'taken', open:0..1, run, dir }` أو null. الخطوة بتتعد لو الموبايل في حدود 35° من الاتجاه (ومن غير بوصلة في أي اتجاه، `dir: null`)، والعدّاد واقف وهو بيجري.
+الأحداث للمؤثرات والواجهة: `loot.on('drop' { id, hd, steps, tier, first })` (`first`: أول إنزال في الماتش، «بص حواليك»)، `'step' { id, left, walked, ok, off }`، `'here' { id }`، `'run' { on }` («امشي، ماتجريش»)، `'open' { id, by, on, mine, ms, why }`، `'taken' { id, by, what, mine, ms }` (ms مدة القوة أو 0). الاتجاه والخطوات تقريبيين، والحساب على إشارات متولّدة (tests/loot.mjs) لحد ما يتقاس على موبايل.
 
 **اللاعب في القوايم:** `{ id, slot, name, hp, sh, kills, deaths, alive, team, gun, kit, helm, ready, away, rec }`. عند العميل `room.list` بتزوّد `sigs` من اللي وصله.
 
