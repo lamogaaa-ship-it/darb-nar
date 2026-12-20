@@ -1,4 +1,5 @@
-// الرئيسية: كارت اللاعب، ورقة «العب»، الدعوة، وآخر ماتش.
+// الرئيسية: كارت اللاعب، أوضاع اللعب، ورقة «العب»، الدعوة، وآخر ماتش.
+//   menu.mode                       'duel' | 'teams' | 'ffa' | 'solo': آخر وضع اختاره (dn-mode). لمسة عليه بتختاره وتفتحه، و«العب» بيفتح المختار
 //   menu.ready()                    main.js خلص تحميل: الزراير بتشتغل
 //   menu.play(on) / invite(code)    ورقة «العب». الدعوة بتبان على الزرار نفسه وبتحط الرقم
 //   menu.ended({ title, big, won })   آخر ماتش (محفوظ على الجهاز بس)
@@ -15,17 +16,21 @@ const store = { get: (k, d) => { try { return localStorage.getItem('dn-' + k) ??
 const last = () => { try { const o = JSON.parse(store.get('last', 'null')); return o && typeof o.title === 'string' ? o : null; } catch { return null; } };
 const ago = t => { const m = Math.max(0, Date.now() - t) / 60000; return !(m >= 1) ? 'دلوقتي' : m < 60 ? `من ${Math.floor(m)} دقيقة` : m < 1440 ? `من ${Math.floor(m / 60)} ساعة` : `من ${Math.floor(m / 1440)} يوم`; };
 let mark = MARKS[store.get('mark')] ? store.get('mark') : 'flame';
+const MODES = { duel: 'دويل', teams: 'فرق 4 ضد 4', ffa: 'الكل ضد الكل', solo: 'تدريب' };
+let mode = Object.hasOwn(MODES, store.get('mode', '')) ? store.get('mode') : 'duel';
+function pick(m) { mode = m; store.set('mode', m); for (const k in MODES) { const b = $('go-' + k), on = k === m; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } }
 
 export const menu = {
-  onopen: null, tilt: { x: 0, y: 0 },
+  onopen: null, tilt: { x: 0, y: 0 }, get mode() { return mode; },
   // الكود والصفحة من نفس النسخة؟ لو لأ (كاش قديم أو النشر لسه بيوصل) الصفحة بتجدّد ملفاتها. شوف boot في index.html
   ready() { if (html.dataset.build && html.dataset.build !== VERSION && window.dnHeal?.(true)) return; html.classList.add('ready'); html.classList.remove('noboot'); try { localStorage.setItem('dn-build', VERSION); } catch { } this.paint(); },
   paint() {
     const n = store.get('nick', '').trim(), best = +store.get('best', 0) || 0, won = +store.get('won', 0) || 0, l = last(); $('me-name').textContent = n || 'اكتب اسمك'; $('me-badge').innerHTML = markSVG(mark);
     $('me-best').textContent = [best && `تدريب ${best}`, won && `كسبت ${won}`].filter(Boolean).join(' · ') || 'لسه مالعبتش'; $('last').hidden = !l; if (l) { $('last-t').textContent = l.title; $('last-n').textContent = l.big ?? ''; $('last-at').textContent = ago(l.at); }
   },
-  play(on = true) { if (on) { eyeFiles.warm(); const i = $('nick'); i.value = store.get('nick', ''); this.onopen?.(); } $('play').hidden = !on; },
-  invite(code) { if (code) eyeFiles.warm(); $('rc').value = code || ''; $('go-inv').textContent = code ? 'صاحبك مستنيك' : ''; for (const i of ['play', 'go-duel']) $(i).classList.toggle('inv', !!code); },
+  play(on = true) { if (on) { eyeFiles.warm(); const i = $('nick'); i.value = store.get('nick', ''); $('play-t').textContent = $('play').classList.contains('inv') || mode === 'solo' ? 'العب مع صحابك' : MODES[mode]; this.onopen?.(); } $('play').hidden = !on; },
+  // جاي من رابط: «العب» بيفتح ورقة الدخول على طول، مهما كان آخر وضع
+  invite(code) { if (code) eyeFiles.warm(); $('rc').value = code || ''; $('go-inv').textContent = code ? 'صاحبك مستنيك' : ''; for (const i of ['play', 'go']) $(i).classList.toggle('inv', !!code); },
   ended({ title, big, won }) { store.set('last', JSON.stringify({ title: String(title).slice(0, 60), big: String(big ?? '').slice(0, 12), at: Date.now() })); if (won) store.set('won', (+store.get('won', 0) || 0) + 1); this.paint(); },
   best(n) { if (n > (+store.get('best', 0) || 0)) store.set('best', n); this.paint(); },
 };
@@ -42,9 +47,10 @@ if ($('home')) {
   marks.addEventListener('click', e => { const b = e.target.closest('[data-mark]'); if (b) { mark = b.dataset.mark; store.set('mark', mark); sel(mark); menu.paint(); } });
   const save = () => { const n = $('me-in').value.trim(); if (n) store.set('nick', n); $('me-sheet').hidden = true; menu.paint(); };
   $('me-card').addEventListener('click', () => { $('me-in').value = store.get('nick', ''); sel(mark); $('me-sheet').hidden = false; menu.onopen?.(); }); $('me-form').addEventListener('submit', e => { e.preventDefault(); document.activeElement?.blur(); save(); }); $('me-x').addEventListener('click', save);
-  $('go-duel').addEventListener('click', () => menu.play()); $('go-lab').addEventListener('click', () => eyeFiles.warm()); $('play-x').addEventListener('click', () => menu.play(false));
+  for (const k in MODES) { $('go-' + k).querySelector('i').innerHTML = icon('m-' + k); $('go-' + k).addEventListener('click', () => { pick(k); if (k !== 'solo') menu.play(); }); } pick(mode);   // «تدريب» main.js بيبدأه من نفس اللمسة (الأذونات)
+  $('go').addEventListener('click', () => { if (mode === 'solo' && !$('go').classList.contains('inv')) $('go-solo').click(); else menu.play(); }); $('go-lab').addEventListener('click', () => eyeFiles.warm()); $('play-x').addEventListener('click', () => menu.play(false));
   for (const i of ['play', 'me-sheet']) $(i).addEventListener('click', e => { if (e.target === $(i)) i === 'play' ? menu.play(false) : save(); });
   addEventListener('keydown', e => { if (e.key === 'Escape') { menu.play(false); if (!$('me-sheet').hidden) save(); } });
-  const sc = () => { const on = body.dataset.screen === 'home'; if (!on) { $('play').hidden = $('me-sheet').hidden = true; } else menu.paint(); removeEventListener('deviceorientation', lean); if (on && !calm()) addEventListener('deviceorientation', lean); base = null; T.x = T.y = 0; };
+  const sc = () => { const on = body.dataset.screen === 'home'; if (!on) { $('play').hidden = $('me-sheet').hidden = true; } else menu.paint(); removeEventListener('deviceorientation', lean); if ((on || body.dataset.screen === 'loadout') && !calm()) addEventListener('deviceorientation', lean); base = null; T.x = T.y = 0; };
   new MutationObserver(sc).observe(body, { attributes: true, attributeFilter: ['data-screen'] }); sc();
 }

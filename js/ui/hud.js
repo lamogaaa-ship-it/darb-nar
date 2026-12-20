@@ -28,7 +28,7 @@ export const hud = {
 };
 
 if ($('hud')) {
-  for (const [id, i] of [['pause', 'pause'], ['resume', 'play'], ['set', 'sliders'], ['quit', 'exit'], ['st-close', 'close'], ['go-set', 'sliders']]) $(id)?.insertAdjacentHTML('afterbegin', icon(i, 'ic'));
+  for (const [id, i] of [['pause', 'pause'], ['resume', 'play'], ['set', 'sliders'], ['quit', 'exit'], ['st-close', 'close'], ['go-set', 'gear']]) $(id)?.insertAdjacentHTML('afterbegin', icon(i, 'ic'));
   for (const [id, i] of [['fire', 'fire'], ['aim', 'aim']]) $(id).innerHTML = icon(i, 'ic'); for (const id of ['med', 'frag']) $(id).lastElementChild.insertAdjacentHTML('beforebegin', icon(id, 'ic'));
   $('smk').lastElementChild.insertAdjacentHTML('beforebegin', icon('smoke', 'ic')); settings.on('kit', k => { $('smk').querySelector('svg').outerHTML = icon(k, 'ic'); $('smk').firstChild.data = k === 'flash' ? 'فلاش' : 'دخان'; });
   // الأحداث: كل سطر 4 ثواني، و3 سطور بالكتير

@@ -5,7 +5,7 @@
 <title>ضرب نار</title>
 <meta name="description" content="لعبة حرب واقع معزز: موبايلك هو السلاح. العب مع صحابك من رابط.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#ff5a1f">
+<meta name="theme-color" content="#0a0e11">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -69,11 +69,14 @@
 "./js/rules/pulse.js":"./js/rules/pulse.js?v=0.9",
 "./js/rules/referee.js":"./js/rules/referee.js?v=0.9",
 "./js/rules/slots.js":"./js/rules/slots.js?v=0.9",
+"./js/ui/armory.js":"./js/ui/armory.js?v=0.9",
 "./js/ui/cards.js":"./js/ui/cards.js?v=0.9",
 "./js/ui/combat.js":"./js/ui/combat.js?v=0.9",
 "./js/ui/controls.js":"./js/ui/controls.js?v=0.9",
 "./js/ui/credits.js":"./js/ui/credits.js?v=0.9",
 "./js/ui/eyefiles.js":"./js/ui/eyefiles.js?v=0.9",
+"./js/ui/gunstats.js":"./js/ui/gunstats.js?v=0.9",
+"./js/ui/hall.js":"./js/ui/hall.js?v=0.9",
 "./js/ui/hints.js":"./js/ui/hints.js?v=0.9",
 "./js/ui/home.js":"./js/ui/home.js?v=0.9",
 "./js/ui/hud.js":"./js/ui/hud.js?v=0.9",
@@ -147,10 +150,12 @@
 'js/net.js',
 'js/platform.js',
 'js/rules/invite.js',
+'js/ui/armory.js',
 'js/ui/cards.js',
 'js/ui/combat.js',
 'js/ui/controls.js',
 'js/ui/eyefiles.js',
+'js/ui/hall.js',
 'js/ui/hints.js',
 'js/ui/home.js',
 'js/ui/hud.js',
@@ -187,6 +192,7 @@
 'js/rules/pulse.js',
 'js/rules/referee.js',
 'js/rules/slots.js',
+'js/ui/gunstats.js',
 'js/viewmodel/barrel.js',
 'js/viewmodel/kit.js',
 'js/viewmodel/manifest.js',
@@ -215,29 +221,31 @@
 ], ['js/ui/settings.js','js/ui/screen.js','js/ui/credits.js','js/main.js']);
 </script>
 <!-- /boot -->
-<link rel="preload" href="assets/weapons/v2/hands.glb" as="fetch" crossorigin>
 </head>
 <body data-screen="home">
 <div id="stage"><video id="cam" playsinline muted autoplay></video><canvas id="gl"></canvas><canvas id="over"></canvas></div>
 
-<section id="home" class="screen">
+<!-- القاعة: خلفيات القوايم (js/ui/hall.js). المموّهة جوه الـCSS، والكبيرة بتنزل بعد ما اللعبة تبقى جاهزة -->
+<div id="hall" aria-hidden="true"><div data-room="home"></div><div data-room="loadout"></div></div>
+<section id="home" class="screen menu">
+  <div class="ghost" aria-hidden="true"></div>
+  <button id="show" aria-label="غيّر السلاح"></button>
   <header><h1>ضرب نار</h1><p>موبايلك هو السلاح</p></header>
-  <div class="h-me"><button id="me-card" class="glass light" aria-label="كارت اللاعب"><i id="me-badge"></i><span><b id="me-name">اكتب اسمك</b><small id="me-best"></small></span></button><button id="go-set" class="glass light round" aria-label="الإعدادات"></button></div>
-  <button id="show" aria-label="غيّر السلاح"><svg class="gi" viewBox="0 0 64 24" aria-hidden="true"><use href="#gi-kaser"/></svg></button>
-  <nav>
-    <button id="go-duel" class="big"><span>العب</span><small id="go-inv"></small></button><button id="go-solo" class="glass light">تدريب</button>
-    <!-- بيفضلوا مخفيين لحد ما يبقى فيهم حاجة -->
-    <div id="last" class="glass light" hidden><b id="last-n"></b><span><small>آخر ماتش · <i id="last-at"></i></small><b id="last-t"></b></span></div><button id="reels" class="glass light" hidden>لقطاتك</button>
-  </nav>
-  <div id="strip" class="slots glass strong" role="group" aria-label="التجهيز"><button data-slot="main"><i></i><span><small>أساسي</small><b></b></span></button><button data-slot="side"><i></i><span><small>جانبي</small><b></b></span></button><button data-slot="kit"><i></i><span><small>معدّة</small><b></b></span></button><button data-slot="vest"><i></i><span><small>حماية</small><b></b></span></button></div>
+  <button id="me-card" aria-label="كارت اللاعب"><i id="me-badge"></i><span><b id="me-name">اكتب اسمك</b><small id="me-best"></small></span></button>
+  <!-- #last و#reels بيفضلوا مخفيين لحد ما يبقى فيهم حاجة -->
+  <div class="h-top"><button id="go-set" aria-label="الإعدادات"></button><button id="reels" hidden>لقطاتك</button><div id="last" hidden><b id="last-n"></b><span><small>آخر ماتش · <i id="last-at"></i></small><b id="last-t"></b></span></div></div>
+  <nav aria-label="نوع اللعب"><button id="go-duel" aria-pressed="false"><i></i><span>دويل</span></button><button id="go-teams" aria-pressed="false"><i></i><span>فرق 4 ضد 4</span></button><button id="go-ffa" aria-pressed="false"><i></i><span>الكل ضد الكل</span></button><button id="go-solo" aria-pressed="false"><i></i><span>تدريب</span></button></nav>
+  <footer><div id="strip" role="group" aria-label="سلاحك"><button data-slot="main"><i></i><span><small data-kind></small><b></b></span></button></div><button id="go" class="cta"><small id="go-inv"></small><span>العب</span><s aria-hidden="true"></s></button></footer>
 </section>
 
-<section id="loadout" class="screen" data-slot="main">
-  <h2>التجهيز</h2><button id="ld-ok" class="big">تمام</button>
-  <div id="ld-tabs" class="slots glass strong" role="tablist" aria-label="الخانات"><button data-slot="main" role="tab"><i></i><span><small>أساسي</small><b></b></span></button><button data-slot="side" role="tab"><i></i><span><small>جانبي</small><b></b></span></button><button data-slot="kit" role="tab"><i></i><span><small>معدّة</small><b></b></span></button><button data-slot="vest" role="tab"><i></i><span><small>حماية</small><b></b></span></button></div>
-  <div id="ld-stage" aria-hidden="true"><svg class="gi" viewBox="0 0 64 24"><use href="#gi-kaser"/></svg><div id="ld-big"></div></div>
+<section id="loadout" class="screen menu" data-slot="main">
+  <div class="ghost" aria-hidden="true"></div><div id="ld-big" aria-hidden="true"></div>
+  <header><button id="ld-back" aria-label="رجوع"></button><h2>السلاح</h2></header><b class="logo" aria-hidden="true">ضرب نار</b>
+  <div id="ld-tabs" role="tablist" aria-label="الخانات"><button data-slot="main" role="tab"><i></i><span><small>السلاح</small><b></b></span></button><button data-slot="vest" role="tab"><i></i><span><small>الحماية</small><b></b></span></button><button data-slot="kit" role="tab"><i></i><span><small>القنبلة</small><b></b></span></button></div>
+  <div id="ld-stage" class="ld-s"><button id="ld-prev" data-nospin aria-label="السلاح اللي قبله"></button><button id="ld-next" data-nospin aria-label="السلاح اللي بعده"></button></div>
+  <div id="ld-card" aria-live="polite"></div>
   <div id="ld-pick" role="group" aria-label="اختار"></div>
-  <div id="ld-card" class="glass light" aria-live="polite"></div>
+  <button id="ld-ok" class="cta"><span>تأكيد</span><s aria-hidden="true"></s></button>
 </section>
 
 <section id="lobby" class="screen">

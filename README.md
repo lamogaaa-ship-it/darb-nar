@@ -65,6 +65,8 @@
 | meshoptimizer 1.3.0 (فك ضغط الموديلات) | Arseny Kapoulkine | MIT |
 | صور المؤثرات: نار ودخان وشرر (اتعدّلت) | [Brackeys VFX Bundle](https://brackeysgames.itch.io/brackeys-vfx-bundle): Picster, Kenney, Thomas Iche, CodeManu | CC0 1.0 |
 | صور الأماكن في اختبار الصورة ولقطاته بس (مش في اللعبة ولا في المستودع) | Poly Haven: [Urban Street 04](https://polyhaven.com/a/urban_street_04) (Andreas Mischok)، [Lebombo](https://polyhaven.com/a/lebombo) و[Lythwood Lounge](https://polyhaven.com/a/lythwood_lounge) و[Rooitou Park](https://polyhaven.com/a/rooitou_park) (Greg Zaal) | CC0 1.0 |
+| خلفيات القوايم `assets/ui/home.webp` و`loadout.webp` (اتعدّلت: مقاس وضغط، والرئيسية اتكبّرت محليًا بـReal-ESRGAN وهو BSD-3 ومش في اللعبة) | من إسلام، صاحب اللعبة | بتاعنا |
+| صور الأسلحة والمعدّة والسترات المصغّرة (`assets/ui/gun-*`, `kit-*`, `vest-*`) | متصوّرة من موديلات اللعبة نفسها بـ`tools/ui/thumbs.mjs` | رخصة كل موديل فوق |
 | أشكال الألوان الخمسة وحبيبات الفيلم (`js/cine/`) | متولّدين بالكود من أرقام اللعبة، من غير أي LUT خارجي | بتاعنا |
 | three.js 0.170 | three.js authors | MIT |
 | Capacitor 9 وإضافاته: app وhaptics وshare وscreen-orientation (في التطبيق بس) | Ionic | MIT |
