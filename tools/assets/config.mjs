@@ -42,19 +42,20 @@ export const GUNS = {
 // النادرين (ت6): بيتبنوا بـ`node tools/assets/build.mjs rare` لـmanifest لوحده (js/viewmodel/manifest-rare.js)، ومفيش حاجة في اللعبة بتحمّلهم لسه
 export const RARE = {
   sahm: { // M4. خط زمني واحد، وكل حركة ليها وقتها فيه
-    src: 'new/rifle_m4_barcodegames.glb', level: true, even: true, auto: true, root: 'Main_j_049', parts: { Body: 'Main', Bolt: 'Bolt', Catch: 'BoltCatch', Trigger: 'Trigger', Safety: 'Safety', Mag: 'Mag1' }, mag: 'Mag', bolt: 'Bolt', brass: [],
+    src: 'new/rifle_m4_barcodegames.glb', q: 79, level: true, even: true, auto: true, root: 'Main_j_049', parts: { Body: 'Main', Bolt: 'Bolt', Catch: 'BoltCatch', Trigger: 'Trigger', Safety: 'Safety', Mag: 'Mag1' }, mag: 'Mag', bolt: 'Bolt', brass: [],
     atlas: { size: [1280, 1024], at: { M4_D: [0, 0, 1024], Bullet5_56x45mm_D: [1024, 0, 256] } },
     anim: { idle: 'Draw', fire: 'Fire', reload: 'Reload', reloadFull: 'Reload_Empty', draw: 'Draw', hide: 'Holster' },
     clips: { idle: [[300, 300]], fire: [[226, 250]], reload: [[1, 110]], reloadFull: [[111, 225]], draw: [[269, 300]], hide: [[251, 268]] },
     metal: { to: '#272b30', k: 1 }, wood: { to: '#8f774e', k: .7 },
   },
   zelzal: { // AK-74M
-    src: 'new/rifle_ak74m_lokitoblu.glb', sightMid: true, without: ['Round'], skinned: true, even: true, level: true, auto: true, arms: /^Object_[0-2]$/, root: 'Gun_56', parts: { Body: 'Gun_56', Mag: 'Magazine_51', Trigger: 'Shot_52', Bolt: 'Slide_53', Rear: 'Movement_54', Round: 'Bullet_single_55' }, mag: 'Mag', bolt: 'Bolt', brass: ['Round'], tris: 11500,
+    src: 'new/rifle_ak74m_lokitoblu.glb', q: 79, sightMid: true, without: ['Round'], skinned: true, even: true, level: true, auto: true, arms: /^Object_[0-2]$/, root: 'Gun_56', parts: { Body: 'Gun_56', Mag: 'Magazine_51', Trigger: 'Shot_52', Bolt: 'Slide_53', Rear: 'Movement_54', Round: 'Bullet_single_55' }, mag: 'Mag', bolt: 'Bolt', brass: ['Round'], tris: 11500,
     anim: { idle: 'Idle', fire: 'Shot', reload: 'Reload_Fast', reloadFull: 'Reload_Complete', draw: 'Draw', hide: 'Not_Draw' },
     clips: { idle: [[0, 80]], fire: [[0, 15]], reload: [[0, 53]], reloadFull: [[0, 85]], draw: [[0, 15]], hide: [[0, 10]] }, rate: { fire: 60 },
     metal: { to: '#33373c', k: 1 }, wood: { to: '#6e3a22', k: .7 },
   },
 };
+export const NADE_SRC = 'new/grenade_frag_firewarden.glb';
 export const THROW = { src: 'arms_throw_source.glb', clips: { throw: [[0, 30]] } };
 export const ARMS = { src: 'new/rifle_kaser_cransh.glb', tris: 7000 };  // الإيدين الموحّدة لكل الأسلحة: جوانتي وكُم Cransh الخاكي
 export const SIZE = .1425;     // مقاس الكف بالمتر (عقلتين الوسطى + عرض الكف). كل سلاح بيتكبّر لحد ما كفّه يبقى كده، فالمقياس واحد

@@ -1,12 +1,12 @@
-// القنبلة بأمر واحد:  node tools/assets/grenade.mjs      (الخام من DN_ASSETS أو ~/Projects/darb-nar-assets، قراءة بس)
+// القنبلة بأمر واحد:  node tools/assets/grenade.mjs      (من الخام النضيف: clean.mjs الأول)
 // بيطلّع assets/weapons/v2/grenade.glb (للإيد، أجزاء بتتحرك: body وfuse وlever وring، وجسمين من عندنا: smoke وflash)
 // وgrenade-low.glb (للطيران وإيد الخصم: body وlever وsmoke وflash بمستويين، التاني آخر اسمه 0، وgrip = كف ماسكها)، وjs/viewmodel/manifest-nade.js (مسكة الصوابع)
-import { writeFileSync, statSync } from 'node:fs'; import { fileURLToPath } from 'node:url'; import { homedir } from 'node:os'; import path from 'node:path';
+import { writeFileSync, statSync } from 'node:fs'; import { fileURLToPath } from 'node:url'; import path from 'node:path';
 import { Document, NodeIO } from '@gltf-transform/core'; import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions'; import { quantize, reorder } from '@gltf-transform/functions'; import { MeshoptEncoder, MeshoptDecoder } from 'meshoptimizer';
-import '../three-node.mjs'; import { empty, merge, compact, simplify } from './geo.mjs'; import { N, load, webp, raster, blur, tint, put, rgb, clamp, flat, stencil } from './paint.mjs';
+import '../three-node.mjs'; import { empty, merge, compact, simplify } from './geo.mjs'; import { N, load, webp, raster, tint, put, rgb, clamp } from './paint.mjs'; import { rawOf } from './clean.mjs';
 const THREE = await import('three'), { Matrix4: M4, Vector3: V3, Quaternion: Q4, Matrix3 } = THREE, here = path.dirname(fileURLToPath(import.meta.url)), root = path.resolve(here, '../..'), out = path.join(root, 'assets/weapons/v2');
 await Promise.all([MeshoptEncoder.ready, MeshoptDecoder.ready]); const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
-const raw = await io.read(path.join(process.env.DN_ASSETS || path.join(homedir(), 'Projects/darb-nar-assets'), 'new/grenade_frag_firewarden.glb')), nodes = raw.getRoot().listNodes(), MID = .029574;                // ارتفاع نص الكورة في الخام
+const raw = await io.read(rawOf('grenade')), nodes = raw.getRoot().listNodes(), MID = .029574;                // ارتفاع نص الكورة في الخام
 const V = a => new V3(...a), r5 = a => a.map(x => +x.toFixed(5));
 
 // ---------- الهندسة ----------
@@ -34,20 +34,16 @@ const cans = seg => ({ smoke: lathe(SMOKE, seg, [0, .5]), flash: lathe(FLASH, se
 // ---------- الخامات ----------
 const M = raw.getRoot().listMaterials()[0], [col, nrm, orm] = await Promise.all([M.getBaseColorTexture(), M.getNormalTexture(), M.getMetallicRoughnessTexture()].map(t => load(t.getImage()))), tris = (g, part) => { const o = []; for (let i = 0; i < g.idx.length; i += 3) { const t = [0, 1, 2].map(k => g.idx[i + k]); o.push({ p: t.map(k => g.pos.slice(k * 3, k * 3 + 3)), uv: t.map(k => g.uv.slice(k * 2, k * 2 + 2)), part }); } return o; };
 const map = raster([...tris(ball, 'ball'), ...tris(fuse, 'fuse'), ...tris(spoon.g, 'lever'), ...tris(ring, 'ring')], ['ball', 'fuse', 'lever', 'ring']), on = (n, i) => map.part[i] === map.parts.indexOf(n);
-// الكتابة القديمة: أصفر على الكورة، وأسود ومحفور على الذراع. بتتمسح من اللون والتفاصيل واللمعة
-const text = new Float32Array(N * N); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x, [r, g, b] = [0, 1, 2].map(c => col[i * 3 + c]); if (on('ball', i) && r - b > 34 && r > 92) text[i] = 1; if (x > 298 && x < 412 && y > 490 && y < 572) text[i] = 1; }
-const wide = blur(text, 5).map(v => v > .012 ? 1 : 0), heal = d => { for (let c = 0; c < 3; c++) { const m = new Float32Array(N * N), k = new Float32Array(N * N); for (let i = 0; i < N * N; i++) if (!wide[i] && map.part[i] >= 0) { m[i] = d[i * 3 + c]; k[i] = 1; } const R = 46, a = blur(m, R), w = blur(k, R); for (let i = 0; i < N * N; i++) if (wide[i] && w[i] > 0) d[i * 3 + c] = a[i] / w[i]; } };
-heal(col); heal(orm); for (let i = 0; i < N * N; i++) if (wide[i]) { flat(nrm, i, 1); const n = ((i * 7919) % 13 - 6) * .35; for (let c = 0; c < 3; c++) col[i * 3 + c] = clamp(col[i * 3 + c] + n, 0, 255); }
-// ألواننا: جسم غامق، ذراع معدن غامق، وحلقة رفيعة مطفية. الاسم ملفوف على خط النص بخط اللعبة
+// ألواننا: جسم غامق، ذراع معدن غامق، وحلقة رفيعة مطفية. خطين رفيعين بس، من غير أي كتابة
 const only = n => Float32Array.from({ length: N * N }, (_, i) => on(n, i) ? 1 : 0); tint(col, only('ball'), '#30342b', 1.15); tint(col, only('lever'), '#3f3d36', 1.1); tint(col, only('fuse'), '#55534c', 1.1); tint(col, only('ring'), '#6d6a64', 1);
-const word = await stencil(path.join(here, 'decals/grenade.png')), INK = rgb('#b9ad8e'), LINE = rgb('#7d4522'), W = .062, H = W * 160 / 512;
-for (let i = 0; i < N * N; i++) if (on('ball', i)) { const [x, y, z] = map.pos.slice(i * 3, i * 3 + 3), a = Math.atan2(x, z); for (const c of [0, Math.PI]) { let d = a - c; d -= Math.round(d / 6.28319) * 6.28319; const k = word(.5 + d * .0295 / W, .5 - (y - .001) / H); if (k) put(col, i, INK, k * .8); } if (Math.abs(y + .0145) < .0011 || Math.abs(y - .0165) < .0011) put(col, i, LINE, .75); }
+const LINE = rgb('#7d4522');
+for (let i = 0; i < N * N; i++) if (on('ball', i)) { const y = map.pos[i * 3 + 1]; if (Math.abs(y + .0145) < .0011 || Math.abs(y - .0165) < .0011) put(col, i, LINE, .75); }
 for (let i = 0; i < N * N; i++) if (map.part[i] < 0) for (let c = 0; c < 3; c++) { col[i * 3 + c] = 48; orm[i * 3 + c] = [255, 150, 120][c]; }
 // العلبتين: صورة واحدة من عندنا 512×256، الدخان شمال والفلاش يمين
-const CW = 512, CH = 256, can = Buffer.alloc(CW * CH * 3), smoke = await stencil(path.join(here, 'decals/smoke.png')), flash = await stencil(path.join(here, 'decals/flash.png'));
+const CW = 512, CH = 256, can = Buffer.alloc(CW * CH * 3);
 for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) { const o = (y * CW + x) * 3, s = x < 256, u = (x % 256) / 256, v = y / CH, body = rgb(s ? '#39403f' : '#2b2c2e'), n = 1 + (((x * 31 + y * 57) % 17) / 17 - .5) * .05 - .22 * clamp((v - .7) / .3); let c = body.map(k => k * n);
   const mix = (t, k) => { c = c.map((q, i) => q * (1 - k) + t[i] * k); }; if (s) { if (v > .2 && v < .27) mix(rgb('#5f8480'), .9); } else { if (v > .2 && v < .27) mix(rgb('#8d7430'), .9); for (const row of [.36, .52, .82]) { const q = (u * 10 + (row === .52 ? .5 : 0)) % 1; if (Math.hypot((q - .5) * 25.6, (v - row) * CH * .62) < 5.2) mix([.03, .03, .03], .9); } }
-  const word = s ? smoke : flash, hh = s ? .3 : .24, mid = s ? .52 : .66; for (const at of [.08, .58]) { let d = u - at; d -= Math.round(d); const k = word(.5 + d / .42, .5 + (v - mid) / hh); if (k) mix(INK, k * .85); } for (let i = 0; i < 3; i++) can[o + i] = Math.round(clamp(c[i]) * 255); }
+  for (let i = 0; i < 3; i++) can[o + i] = Math.round(clamp(c[i]) * 255); }
 const full = (d, size, q) => webp(d, N, N, { size, q }), small = async (size, q) => (await import('sharp')).default(can, { raw: { width: CW, height: CH, channels: 3 } }).resize(size, size / 2).webp({ quality: q, effort: 6 }).toBuffer();
 
 // ---------- مسكة الصوابع ----------

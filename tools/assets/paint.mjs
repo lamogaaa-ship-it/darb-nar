@@ -40,4 +40,3 @@ export function tint(base, mask, to, k = 1, use = null) {
 export function put(d, i, col, a) { for (let c = 0; c < 3; c++) d[i * 3 + c] = d[i * 3 + c] * (1 - a) + col[c] * 255 * a; }
 export const rgb = hex, clamp = cl, lumOf = lum;
 export const flat = (nrm, i, k) => { nrm[i * 3] += (128 - nrm[i * 3]) * k; nrm[i * 3 + 1] += (128 - nrm[i * 3 + 1]) * k; nrm[i * 3 + 2] += (255 - nrm[i * 3 + 2]) * k; };
-export async function stencil(file) { const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true }); return (u, v) => { if (u < 0 || v < 0 || u >= 1 || v >= 1) return 0; return data[(Math.floor(v * info.height) * info.width + Math.floor(u * info.width)) * 4 + 3] / 255; }; }

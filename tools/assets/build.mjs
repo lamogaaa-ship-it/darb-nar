@@ -1,4 +1,4 @@
-// pipeline الأسلحة كله بأمر واحد:  node tools/assets/build.mjs [id ...]      (الخام من DN_ASSETS أو ~/Projects/darb-nar-assets، قراءة بس)
+// pipeline الأسلحة كله بأمر واحد:  node tools/assets/build.mjs [id ...]      (الخام من DN_ASSETS أو ~/Projects/darb-nar-assets، قراءة بس. واللي عليه كتابة بيتقرا من نسخته النضيفة: clean.mjs الأول)
 // بيطلّع assets/weapons/v2/<id>.glb و<id>-low.glb وhands.glb، وjs/viewmodel/manifest.js
 import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -12,6 +12,7 @@ import { MeshoptSimplifier } from 'meshoptimizer';
 import { bodyMesh } from './body.mjs';
 import { Raw, boneMap, THREE, FPS, M } from './rig.mjs';
 import { GUNS, RARE, THROW, ARMS, SRC, SIZE } from './config.mjs';
+import { rawOf } from './clean.mjs';
 import { merge, compact, simplify, islands, silencer, empty } from './geo.mjs';
 import { gunSkin, handSkin, lowSkin, atlas } from './skins.mjs';
 
@@ -147,7 +148,7 @@ function level(raw, W0, N, gunNode, id) {
 }
 
 async function buildGun(id) {
-  const C = GUNS[id] || RARE[id], raw = await Raw.open(path.join(SRC, C.src)), map = handNodes(raw), A = retarget(bindPose(raw, map), master.bind), strip = raw.anims[0], anim = k => C.anim ? raw.anims.find(a => a.name === C.anim[k]) : strip;
+  const C = GUNS[id] || RARE[id], raw = await Raw.open(rawOf(id)), map = handNodes(raw), A = retarget(bindPose(raw, map), master.bind), strip = raw.anims[0], anim = k => C.anim ? raw.anims.find(a => a.name === C.anim[k]) : strip;
   const W0 = raw.at(anim('idle'), C.clips.idle[0][0] / FPS), s = SIZE / size(n => P(W0.get(map[n]))), gunNode = raw.by[C.root];
   // الأصل: نص مسكة إيد الزناد، وعلى خط نص السلاح في العرض
   const N = new M4().compose(new V3(), PIV, new V3(s, s, s)); if (C.level) N.premultiply(new M4().makeRotationFromQuaternion(level(raw, W0, N, gunNode, id))); const g0 = palmAt(handsAt(W0, map, A, N).w, 'R');
@@ -221,7 +222,7 @@ async function buildGun(id) {
   // الخامات
   const tris = Object.fromEntries(Object.entries(geo).map(([m, L]) => [m, L.flatMap(g => triangles(g, i => partOf(g)(i) + (g.f?.[i] ? '#' : '')))]));
   const skin = await gunSkin.paint(tex, tris, names.flatMap(k => [k, k + '#']), C, id, { bb, muzzle });
-  if (C.atlas) { const [AW, AH] = C.atlas.size; for (const [m, [ax, ay, as]] of Object.entries(C.atlas.at)) for (const g of geo[m]) tile(g, u => (ax + u * as) / AW, v => (ay + v * as) / AH); skin.all = await atlas(skin, C.atlas); geo = { all: Object.values(geo).flat() }; }
+  if (C.atlas) { const [AW, AH] = C.atlas.size; for (const [m, [ax, ay, as]] of Object.entries(C.atlas.at)) for (const g of geo[m]) tile(g, u => (ax + u * as) / AW, v => (ay + v * as) / AH); skin.all = await atlas(skin, C.atlas, C.q); geo = { all: Object.values(geo).flat() }; }
   // الملف العالي
   const doc = new Document(), buf = doc.createBuffer(), scene = doc.createScene(id), nodes = { rig: doc.createNode('rig'), gun: doc.createNode('gun') }; scene.addChild(nodes.rig); nodes.rig.addChild(nodes.gun);
   for (const k of names) nodes.gun.addChild(nodes[k] = doc.createNode(k)); for (const n of HJ) nodes[n] = doc.createNode(n); for (const n of HJ) (up(n) ? nodes[up(n)] : nodes.rig).addChild(nodes[n]);
@@ -232,7 +233,7 @@ async function buildGun(id) {
   const keys = animate(doc, buf, 'strip', F, nodes, keep), file = path.join(out, id + '.glb'), bytes = await save(doc, file, true);
 
   // الخفيف: السلاح قطعة واحدة ثابتة بخامة واحدة، ومعاه كفوف ماسكاه (بيتخفوا في الجودة الخفيفة)
-  const lowTex = await lowSkin(skin, Object.keys(geo)), mats = Object.keys(geo); let LG = merge(mats.map((m, q) => { const G = merge(geo[m].filter(g => !C.brass.some(b => g.part?.startsWith(b) && !g.part.startsWith('bulletholder'))).map(g => C.small && g.part?.startsWith(C.small[0]) ? simplify(g, 60, .2) : g)); G.uv = G.uv.map((x, i) => i % 2 ? x - Math.floor(x) : (x - Math.floor(x) + q) / mats.length); return G; }));
+  const lowTex = await lowSkin(skin, Object.keys(geo), C.q), mats = Object.keys(geo); let LG = merge(mats.map((m, q) => { const G = merge(geo[m].filter(g => !C.brass.some(b => g.part?.startsWith(b) && !g.part.startsWith('bulletholder'))).map(g => C.small && g.part?.startsWith(C.small[0]) ? simplify(g, 60, .2) : g)); G.uv = G.uv.map((x, i) => i % 2 ? x - Math.floor(x) : (x - Math.floor(x) + q) / mats.length); return G; }));
   for (const [t, e] of [[3600, .01], [3600, .03], [3600, .08]]) { LG = simplify(LG, t, e, ['Prune']); if (LG.idx.length / 3 <= 3950) break; } LG = compact(LG);
   const ld = new Document(), lb = ld.createBuffer(); ld.createScene(id).addChild(ld.createNode('gun').setMesh(ld.createMesh(id).addPrimitive(primitive(ld, lb, LG, material(ld, id + '_low', lowTex), false)))); const gl = await gloves(handsAt(W0, map, A, N).w, 'LR'); ld.getRoot().listScenes()[0].addChild(ld.createNode('gloves').setMesh(ld.createMesh('gloves').addPrimitive(primitive(ld, lb, gl.G, material(ld, 'gloves', { base: gl.base }), false)))); const lowBytes = await save(ld, path.join(out, id + '-low.glb'), false);
   // أعلى نقطة كل 5سم على طول السلاح، عشان وقت التصويب مايغطيش العلامة

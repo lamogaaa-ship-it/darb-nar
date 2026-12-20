@@ -75,4 +75,4 @@
 | موديلات صفحة قياس الزمن `models.html` (في `assets/models/`، الرئيسية واللعب مابيحمّلوهاش): `efficientdet_lite0.tflite` (float16)، `selfie_segmenter.tflite`، `selfie_multiclass_256x256.tflite` | Google MediaPipe، من [EfficientDet-Lite0](https://huggingface.co/litert-community/MediaPipe-ObjectDetector-EfficientDet-Lite0) و[Selfie Segmenter](https://huggingface.co/litert-community/MediaPipe-ImageSegmenter-Selfie-Square) و[Selfie Multiclass](https://huggingface.co/litert-community/MediaPipe-ImageSegmenter-Selfie-Multiclass) | Apache 2.0 (مكتوبة في صفحة كل موديل، وبايتات الملفات زي ملفات Google الرسمية بالـSHA-256) |
 | خط Lalezar وخط Readex Pro | Google Fonts | OFL 1.1 |
 
-النصوص في `licenses/`. كل الموديلات اتعدلت: الألوان والأسامي والكاتم والإيدين الموحّدة معمولين للعبة. أمر التجهيز: `node tools/assets/build.mjs`.
+النصوص في `licenses/`. كل الموديلات اتعدلت: الألوان والكاتم والإيدين الموحّدة معمولين للعبة، وأي كتابة أو رقم أو لوجو على الأصل اتشال. أمر التجهيز: `node tools/assets/clean.mjs` وبعده `node tools/assets/build.mjs`.
