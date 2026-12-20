@@ -26,7 +26,10 @@ function load(a) {
 export const count = a => load(a).reduce((n, c) => n + c.shots.length, 0);
 export async function record(a) {
   const url = a.find(x => x.startsWith('http')) || 'http://127.0.0.1:8183', dir = a.find(x => !x.startsWith('http') && !x.startsWith('--')), o = opts(a), pages = +o('pages', 2), file = `${dir}/${stem(a)}-${String(+o('from', 0)).padStart(3, '0')}.json`;
-  if (existsSync(file)) { console.log('موجود', file); return; } mkdirSync(dir, { recursive: true }); const part = file + '.part', had = existsSync(part) ? readFileSync(part, 'utf8').split('\n').slice(0, -1).map(l => JSON.parse(l)) : [], did = new Set(had.map(h => h.id)), cases = load(a).filter(c => !did.has(c.id)); if (had.length) console.log('مكمّل بعد', had.length, 'صورة'); const { open } = await import('./lib.mjs'), t0 = Date.now();
+  if (existsSync(file)) { console.log('موجود', file); return; } mkdirSync(dir, { recursive: true });
+  // تسجيل واحد بعملية واحدة: حارتين في الطابور مايكتبوش في نفس الملف. قفل عملية ماتت بيتشال
+  const lock = file + '.lock', alive = () => { try { process.kill(+readFileSync(lock, 'utf8'), 0); return true; } catch { return false; } }; if (existsSync(lock) && !alive()) rmSync(lock, { force: true }); try { writeFileSync(lock, String(process.pid), { flag: 'wx' }); } catch { console.log('متاخد في حارة تانية', file); return; } process.on('exit', () => { try { if (+readFileSync(lock, 'utf8') === process.pid) rmSync(lock); } catch { } });
+  const part = file + '.part', had = existsSync(part) ? readFileSync(part, 'utf8').split('\n').slice(0, -1).map(l => JSON.parse(l)) : [], did = new Set(had.map(h => h.id)), cases = load(a).filter(c => !did.has(c.id)); if (had.length) console.log('مكمّل بعد', had.length, 'صورة'); const { open } = await import('./lib.mjs'), t0 = Date.now();
   const shard = async i => {
     const { b, c } = await open('chromium', { w: 800, h: 800 }), p = await c.newPage(); await p.exposeFunction('__save', l => appendFileSync(part, l + '\n')); p.on('pageerror', e => console.log('ERR', e.message)); p.on('console', m => (m.type() === 'warning' && /sharp|worker|failed|stuck|lost/.test(m.text()) || /^#/.test(m.text())) && console.log(i, m.text().slice(0, 200), ((Date.now() - t0) / 1000).toFixed(0) + 's')); await p.goto(url + '/css/style.css');
     await p.evaluate(async ({ cases, light, blur, near, RAD }) => {
