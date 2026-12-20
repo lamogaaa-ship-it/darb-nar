@@ -8,6 +8,9 @@ import { extname } from 'node:path';
 const { chromium } = await import('playwright');
 const ref = process.argv[2] || 'HEAD', git = (...a) => execFileSync('git', a, { maxBuffer: 1 << 28 }), BASE = '/darb-nar/';
 const root = git('rev-parse', '--show-toplevel').toString().trim(), files = new Set(git('-C', root, 'ls-tree', '-r', '--name-only', '-z', ref).toString().split('\0'));
+// GitHub Pages بيضغط المستودع كله وبيمشي ورا اللينكات: لينك بيشاور على حاجة مش في git بيوقّع النشر كله (حصل في 0.7)
+const links = git('-C', root, 'ls-tree', '-r', ref).toString().split('\n').filter(l => /^(120000|160000)/.test(l)).map(l => l.split('\t')[1]);
+if (links.length) { console.log('FAIL لينكات في git بتوقّع نشر GitHub Pages:', links.join('، ')); process.exit(1); }
 const T = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.glb': 'model/gltf-binary', '.webmanifest': 'application/manifest+json' };
 const bad = [], sent = new Map(); let stage = 'الرئيسية'; const size = {};
 const srv = createServer((q, r) => {
