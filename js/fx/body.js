@@ -40,7 +40,7 @@ export const cracks = sh => sh <= 0 || sh > SHMAX * 2 / 3 ? 0 : sh > SHMAX / 3 ?
 
 class Shatter {
   constructor(res) {
-    this.h = holder(); this.t = -1; this.u = { ...bodyU(this.h, res), uGrid: U(new THREE.Vector2(10, 10)), uDir: V2(), uHit: V2(), uShift: V2(), uReal: U(0), uCol: V3(), uHot: V3() };
+    this.h = holder(); this.t = -1; this.u = { ...bodyU(this.h, res), uGrid: U(new THREE.Vector2(10, 10)), uDir: V2(), uHit: V2(), uShift: V2(), uReal: U(0), uBig: U(0), uCol: V3(), uHot: V3() };
     for (const k of ['Along', 'Speed', 'Spread', 'Drag', 'Grav', 'Swirl', 'Implode', 'Stretch', 'Size', 'Wave', 'Life', 'Top']) this.u['u' + k] = U(0);
     const g = this.geo = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, 0, 0, 1, 0, 0, 0, 1, 0]), 3)); g.instanceCount = 0;
     this.mesh = new THREE.Mesh(g, pass(SHATTER_V, SHATTER_F, this.u)); this.mesh.frustumCulled = false; this.mesh.matrixAutoUpdate = false; this.mesh.visible = false;
@@ -63,11 +63,11 @@ export class Bodies {
   }
   // at على الشاشة، بيتحفظ بالنسبة للصدر عشان يمشي مع الجسم
   touch(s, v, at) { s.ax = (at?.x ?? v.chest.x) - v.chest.x; s.ay = (at?.y ?? v.chest.y) - v.chest.y; }
-  shatter(v, at, dir, st, q, calm) {
+  shatter(v, at, dir, st, q, calm, big = false) {
     const c = this.cuts.find(c => c.t < 0) || this.cuts.reduce((a, b) => a.t > b.t ? a : b), u = c.u, h = c.h; if (!pose(v, h)) return null;
     const max = (q > 1 ? 1300 : q ? 620 : 150) * (calm ? .4 : 1), cell = Math.max(5, Math.sqrt(h.w * h.h * 2 / max)), nx = Math.max(4, Math.round(h.w / cell)), ny = Math.max(6, Math.round(h.h / cell)); c.geo.instanceCount = nx * ny * 2; u.uGrid.value.set(nx, ny);
-    u.uRect.value.set(h.x, h.y, h.w, h.h); u.uN.value = h.n; u.uSoft.value = h.u * .32; u.uS.value = h.s; u.uHit.value.set(at.x, at.y); u.uDir.value.set(dir.x, dir.y); u.uShift.value.set(0, 0); u.uCol.value.fromArray(st.col); u.uHot.value.fromArray(st.hot);
-    const lite = calm || !q;     for (const k of ['Along', 'Speed', 'Spread', 'Drag', 'Grav', 'Swirl', 'Implode', 'Stretch', 'Size', 'Wave', 'Life', 'Top']) u['u' + k].value = st[k.toLowerCase()] || 0; if (lite) { u.uSpeed.value *= .6; u.uSize.value *= .42; u.uLife.value *= .6; } c.t = c.real = 0; c.end = st.wave * 1.6 + st.life * 1.2 + .35; return h;
+    u.uRect.value.set(h.x, h.y, h.w, h.h); u.uN.value = h.n; u.uSoft.value = h.u * .32; u.uS.value = h.s; u.uHit.value.set(at.x, at.y); u.uDir.value.set(dir.x, dir.y); u.uShift.value.set(0, 0); u.uBig.value = big ? 1 : 0; u.uCol.value.fromArray(st.col); u.uHot.value.fromArray(st.hot);
+    const lite = calm || !q;     for (const k of ['Along', 'Speed', 'Spread', 'Drag', 'Grav', 'Swirl', 'Implode', 'Stretch', 'Size', 'Wave', 'Life', 'Top']) u['u' + k].value = st[k.toLowerCase()] || 0; if (lite) { u.uSpeed.value *= .6; u.uSize.value *= .42; u.uLife.value *= .6; } if (big) { u.uSpeed.value = Math.min(450, u.uSpeed.value); u.uSize.value = Math.min(1, u.uSize.value); u.uStretch.value = Math.min(2.5, u.uStretch.value); } c.t = c.real = 0; c.end = st.wave * 1.6 + st.life * 1.2 + .35; return h;
   }
   step(now, dt, kdt, sx, sy, find, calm, q) {
     for (const [id, g] of this.ghosts) { if (g.off && now - g.off > 400) { this.ghosts.delete(id); continue; } if (!g.off && find(id)) { this.slot(id); } }
@@ -83,7 +83,7 @@ export class Bodies {
       const pad = (rich ? s.brk < BREAKLEN ? 64 : 34 : s.edge && s.sh ? 17 : 11) * h.s + 2; u.uRect.value.set(h.x - pad, h.y - pad, h.w + pad * 2, h.h + pad * 2); u.uN.value = h.n; u.uSoft.value = h.u * .32; u.uS.value = h.s; u.uT.value = now / 1000 % 1000; u.uA.value = s.a; u.uCalm.value = calm ? 1 : 0; u.uAt.value.set(h.cx + s.ax, h.cy + s.ay); u.uCtr.value.set(h.cx, h.cy);
       u.uEdge.value = s.edge * s.fade; u.uMate.value = s.ally ? 1 : 0; u.uSh.value = s.sh; u.uOver.value = s.over; u.uFocus.value = s.focus; u.uCrack.value = s.crack; u.uTeam.value.fromArray(s.ally ? COLORS.mate : COLORS.foe); u.uShC.value.fromArray(COLORS.shield); u.uFine.value = q ? Math.max(0, Math.min(1, (h.u - (q > 1 ? 11 : 15)) / 9)) : 0; // بعيد: حافة بس
       u.uGhost.value = s.ghost; const k = Math.min(1, s.hit / HITLEN); u.uHitP.value = (1 - k) * (1 - k) * (calm ? .6 : 1); u.uHitR.value = (10 + 210 * (1 - (1 - k) * (1 - k))) * h.s; u.uBreak.value = s.brk < BREAKLEN ? 1 - s.brk / BREAKLEN : 0; u.uSweep.value = s.sweep < SWEEPLEN ? Math.max(.001, s.sweep / SWEEPLEN) : 0;
-      u.uShell.value = s.shell > 0 ? Math.min(1, s.shell * 4) * (s.shell < .6 && !calm ? .55 + .45 * Math.sin(s.shell * 38) : 1) * .8 : 0;
+      u.uShell.value = s.shell > 0 ? Math.min(1, s.shell * 4) * (s.shell < .6 && !calm ? .55 + .45 * Math.sin(s.shell * 14) : 1) * .8 : 0;
     }
     for (const c of this.cuts) { if (c.t < 0) continue; c.t += kdt; c.real += dt; if (c.t > c.end) { c.t = -1; c.mesh.visible = false; continue; } c.mesh.visible = true; c.u.uT.value = c.t; c.u.uReal.value = c.real; c.u.uCalm.value = calm ? 1 : 0; c.u.uShift.value.x += sx; c.u.uShift.value.y += sy; }
   }
