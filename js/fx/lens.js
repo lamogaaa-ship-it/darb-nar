@@ -8,7 +8,7 @@ const U = v => ({ value: v }), V2 = () => U(new THREE.Vector2());
 const SPLIT = .34;                       // أطول مدة بنرسم فيها الفيديو بنفسنا
 const quad = (f, u, opaque) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', corners()); const m = new THREE.Mesh(g, pass(BODY_V, f, u, opaque)); m.frustumCulled = false; m.matrixAutoUpdate = false; m.visible = false; return m; };
 
-const GAP = 500; // مللي بين كل نورين كبار على الشاشة: 2 في الثانية، وتحتهم مساحة للشرر والموجات الصغيرة عشان المجموع مايعدّيش 3 (tests/fx.mjs ‏ONLY=flash)
+const GAP = 540; // مللي بين كل نورين كبار على الشاشة. أكتر من نص ثانية عشان أي 3 أنوار ياخدوا أكتر من ثانية (500 بالظبط كانت بتسمح بـ3)، وتحتهم مساحة للشرر والموجات الصغيرة عشان المجموع مايعدّيش 3 (tests/fx.mjs ‏ONLY=flash)
 
 export class Lens {
   constructor(video, res) {
