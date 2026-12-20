@@ -79,6 +79,10 @@ for (const [w, h] of SIZES) {
   await page(({ w, h }) => { reset({ p0: { name: 'سعيد', hp: 100, sh: 50, gun: 'kaser' }, p1: { name: 'منى', hp: 70, sh: 0, gun: 'hoga', ally: true }, p2: { name: 'كريم', hp: 25, sh: 0, gun: 'saqr' }, p3: { name: 'نور', hp: 0, down: window.T + 3600, gun: 'ladgha' } }, 'p0'); const L = [mk('p0', w * .42, h * .33, 3.4), mk('p1', w * .57, h * .4, 8, { ally: true }), mk('p2', w * .68, h * .44, 18), mk('p3', w * .2, h * .42, 8)]; step(L, 60); backdrop(L); }, { w, h }); await p.waitForTimeout(260); await shot('cards_' + tag);
 }
 
+// ---------- خصم لازق في الكاميرا: راسه برّه الكادر. الشارة جوه الشاشة وجنب جسمه، ومن غير خط طاير ----------
+{
+  await p.setViewportSize({ width: 844, height: 390 }); await p.waitForFunction(() => innerWidth === 844); const r = await page(() => { reset({ a: { name: 'سعيد', hp: 100, gun: 'kaser' } }, 'a'); const far = [mk('a', 470, 120, 5)]; step(far, 20); const on = __cards.m.get('a').lv, L = [mk('a', 470, -60, 1.3)]; step(L, 60); return { on, off: __cards.m.get('a').lv, is: issues(L), n: rects().length }; }); ok(r.on && !r.off && !r.is.length && r.n === 1, `خصم قريب جدًا وراسه برّه الكادر: الشارة جنب جسمه ومن غير خط ${r.is.join('، ')}`);
+}
 // ---------- الدم بينقص: الجزء المفقود ينوّر لحظة، والشارة الصغيرة تتفتح لما يتضرب ----------
 {
   await p.setViewportSize({ width: 844, height: 390 }); await p.waitForFunction(() => innerWidth === 844);

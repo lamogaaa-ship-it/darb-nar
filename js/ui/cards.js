@@ -112,8 +112,9 @@ export class Cards {
     this.try(hd.x - w / 2, up - h, w, h, 14, s);
     c.ok = this.bc < 1e6; if (!c.ok) return false; c.gx = this.bx; c.gy = this.by; c.side = this.bs; return true;
   }
-  // خط رفيع من الراس للشارة
+  // خط رفيع من الراس للشارة. لو الراس برّه الكادر أو الشارة بعيدة عنه: من غير خط
   leader(c, on, hd, r) {
+    if (on && (hd.y - r * .5 < 0 || hd.x < 0 || hd.x > this.W || Math.abs(c.x + c.w / 2 - hd.x) + Math.abs(c.y + c.h / 2 - hd.y) > r * 4 + c.w)) on = false;
     if (on !== c.lv) { c.lv = on; c.line.style.display = on ? '' : 'none'; } if (!on) return; const right = c.x + c.w / 2 > hd.x, ax = hd.x + (right ? r : -r) * .55, ay = hd.y - r * .95, below = c.y + c.h / 2 < ay, bx = below ? clamp(hd.x + (right ? r : -r) * 1.1, c.x + 8, c.x + c.w - 8) : right ? c.x : c.x + c.w, by = below ? c.y + c.h : c.y + c.h / 2, l = Math.hypot(bx - ax, by - ay);
     c.line.style.transform = `translate3d(${ax.toFixed(1)}px,${ay.toFixed(1)}px,0) rotate(${Math.atan2(by - ay, bx - ax).toFixed(3)}rad) scaleX(${l.toFixed(1)})`;
   }
