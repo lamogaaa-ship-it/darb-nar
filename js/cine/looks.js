@@ -26,6 +26,10 @@ export function grade(c, L, out = [0, 0, 0]) {
   for (let i = 0; i < 3; i++) out[i] = clamp(y + (k[i] - y) * S + L.lo[i] * lo + L.hi[i] * hi);
   return out;
 }
+// قد إيه الشكل بيكبّر فرق النور بين حاجة غامقة وحاجة أفتح (رمادي، نور خطي). المؤثرات بتترسم مضروبة في الرقم ده، فوميضها بعد التلوين قد قبله
+export function soft(L) {
+  const Y = v => { const o = grade([v, v, v], L); return .2126 * o[0] ** 2.2 + .7152 * o[1] ** 2.2 + .0722 * o[2] ** 2.2; }; let top = 1; for (let a = 0; a < .9; a += .05) for (let b = a + .05; b <= 1; b += .05) { const d = b ** 2.2 - a ** 2.2; if (d > .08) top = Math.max(top, (Y(b) - Y(a)) / d); } return top ** (-1 / 2.2);
+}
 // الجدول كله RGBA8، الأحمر أسرع محور (زي ما texImage3D مستني)
 export function bake(L, out = new Uint8Array(N * N * N * 4)) {
   const c = [0, 0, 0], o = [0, 0, 0]; let i = 0;
