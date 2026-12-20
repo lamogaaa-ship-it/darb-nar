@@ -30,7 +30,7 @@ index 331ec90..dd5cbac 100644
  if (Q.has('debug')) window.__dn = { S, eye, gun, get drones() { return drones; }, get room() { return room; }, frame, scan, THREE, cam, mo, pc, size, fx, sfx, hidden, seen, anchors, get seenNow() { return seenNow; } };
  requestAnimationFrame(frame);
 diff --git a/js/platform.js b/js/platform.js
-index 31b95f2..4cfe4e4 100644
+index 31b95f2..dd16d30 100644
 --- a/js/platform.js
 +++ b/js/platform.js
 @@ -5,6 +5,10 @@ const app = !!cap?.isNativePlatform?.();
@@ -49,8 +49,8 @@ index 31b95f2..4cfe4e4 100644
    lockLandscape: () => quiet(() => {
      const p = plug('ScreenOrientation');
 -    if (p) return p.lock({ orientation: 'landscape' });
-+    // الناحية اللي اللاعب ماسك بيها فعلًا: «landscape» لوحدها في الإضافة بتقلب الشاشة على ناحية واحدة
-+    const now = screen.orientation?.type;
++    // iPhone: «landscape» بتقلب الشاشة على ناحية واحدة، فبنبعت الناحية اللي اللاعب ماسك بيها. أندرويد بيعملها في MainActivity.
++    const now = cap?.getPlatform?.() === 'ios' && screen.orientation?.type;
 +    if (p) return p.lock({ orientation: /^landscape/.test(now) ? now : 'landscape' });
      if (!screen.orientation?.lock) return false;
      return screen.orientation.lock('landscape');
