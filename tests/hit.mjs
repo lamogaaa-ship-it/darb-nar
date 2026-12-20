@@ -10,6 +10,7 @@
 //   node tests/hit.mjs [فولدر التسجيل] [--js=فولدر js لنسخة تانية] [--set=tune|test|all] [--gun=kaser] [--ads] [--auto] [--move=م/ث] [--mode=duel] [--name=0.4] [--out=ملف نتايج] [--gate]
 //   --cue=base|truth|aim [--cuedir=tests/data/coco/cue-06] [--only]: نفس الحكم، والناس اللي القصّات المتقادة لقتهم بيتضافوا على الكشف العادي (only: لوحدهم. --merge=new: اللي الكشف العادي ماشافهوش بس، swap: القصّة بتاخد مكانه. --lazy=1,2,0: القصّات لما العادي مايلاقيش حد تحت العلامة بس، واحدة ورا واحدة بالترتيب ده). base: الكشف العادي على نفس الطلقات المتسجّلة بالظبط، وده «قبل»
 //   --cue=game: كود اللعبة نفسه (js/eye/cue.js) على القصّات المتسجّلة. --ck='{"min":3}': تجربة أرقام CUE على tune. --alone: الخصم مش في الكادر خالص، فعمود «غريب» بس هو اللي ليه معنى
+//   --place=private|public: EYE2.place مفتوح والغرفة من النوع ده (HIT_PLAN 4.1). فاضي = المفتاح مقفول، يعني 0.8
 // صح: مركز الطلقة جوه الجسم أو الموبايل اللي في الإيد واتحسبت. غلط: المركز برّه بأكتر من نصف قطر السلاح واتحسبت. اللي بينهم سماح.
 // حدود: صور ثابتة على الماك مش موبايل، والبصمة والضرب من نفس الصورة (بكاميرا ونور مختلفين بالكود)، فالهوية هنا أسهل من الحقيقة.
 import { readFileSync, writeFileSync, existsSync, readdirSync, renameSync, mkdirSync } from 'fs';
@@ -28,6 +29,7 @@ const gun = WEAPONS.find(w => w.id === arg('gun', 'kaser')), ads = flag('ads'), 
 if (arg('k')) { const K = JSON.parse(arg('k')), L = [(await import(pathToFileURL(dir + '/eye/body.js'))).SHAPE, (await import(pathToFileURL(dir + '/eye/judge.js'))).RULES, (await import(pathToFileURL(dir + '/eye/who.js')).catch(() => ({}))).WHO || {}]; for (const k in K) { const o = L.find(o => k in o); if (!o) throw new Error('مفيش رقم اسمه ' + k); o[k] = K[k]; } }
 const CUE = arg('cue'), ONLY = flag('only'), SIDE = +arg('side', 0), MERGE = arg('merge', 'all'), LAZY = arg('lazy')?.split(',').map(Number), USE = arg('crops', '0,1,2').split(',').map(Number), cues = {}; if (CUE) for (const f of parts(arg('cuedir', new URL('./data/coco/cue-06', import.meta.url).pathname))) for (const r of JSON.parse(readFileSync(f))) cues[r.id + '/' + r.n] = r.conds;
 const GAME = CUE === 'game' ? await import(pathToFileURL(dir + '/eye/cue.js')) : null, ALONE = flag('alone'); if (GAME) Object.assign(GAME.CUE, JSON.parse(arg('ck', '{}')));
+const PLACE = arg('place'); if (PLACE) (await import(pathToFileURL(dir + '/eye/flags.js'))).EYE2.place = true;
 const all = parts(file).flatMap(f => JSON.parse(readFileSync(f))), R = all.filter(r => (set === 'all' || r.set === set) && (!CUE || cues[r.id + '/' + r.n]));
 let T = 1e5; Object.defineProperty(globalThis, 'performance', { value: { now: () => T }, configurable: true });
 // العشوائية مربوطة بالشخص والحالة ورقم الطلقة، مش سلسلة واحدة ماشية: فنفس الطلقة بتاخد نفس التشتيت ونفس «أنا» ونفس الناس في كل إعداد وكل نداء، ومفيش طلقة بتغيّر اللي بعدها
@@ -50,6 +52,7 @@ function run(r, c, ci) {
   const cue = cues[r.id + '/' + r.n]?.[ci]; if (CUE && (cue?.dist !== c.dist || cue.light !== c.light || cue.phone !== c.phone)) throw new Error('تسجيل القصّات مش لنفس الحالة ' + r.id);
   fix(r.id, r.n, ci, -1); const det = new Detector({ videoWidth: VW, videoHeight: VH }), me = one([r]), ally = MODE === 'teams' && rnd() < .5, more = MODE === 'duel' ? [] : [one([r, me]), one([r, me])]; det.mode = MODE; det.me = { sig: me.sig };
   det.roster = [{ id: 'foe', name: 'foe', sig: r.sig, ally }, ...more.map((q, i) => ({ id: 'm' + i, name: 'm' + i, sig: q.sig, ally: MODE === 'teams' && !ally && i === 0 }))];
+  if (PLACE) det.room = () => ({ place: PLACE, down: [] });
   if (GAME) det.cue = new GAME.Cue(det); const seeing = (f, dx) => people(f, mapOf(f), dx).filter(o => !ALONE || !same(o, f, r.truth, dx));
   const at = [], res = [], V = MOVE * F / c.dist / 1000 * (rnd() < .5 ? -1 : 1); let aim = null, cur = 0; const t0 = T += 5000; // V: سرعة الهدف بالعرض، بكسل في المللي
   det.drift = t => { let i = 0; while (i < cur && at[i] < t - .01) i++; const f = c.rec[i], [x, y] = aim ? px(f, aim[0], aim[1]) : px(f, c.at[0], c.at[1]); return { x: (x + (aim ? V * (T - t0) : 0) - VW / 2) / F, y: -(y - VH / 2) / F, z: -1 }; };

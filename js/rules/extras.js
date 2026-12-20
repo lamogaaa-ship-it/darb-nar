@@ -1,5 +1,5 @@
 // الابتكارات: كل واحد بمفتاح من صاحب الغرفة. السلاسل، الإنعاش، الرادار، والإحصائيات. دوال صافية، وnet.js هو اللي بيبعت.
-import { flag, heading } from './limits.js';
+import { flag, heading, oneOf } from './limits.js';
 
 // near صفير الطلقة، revenge التار، heal الاستخبا بيداوي، streaks السلاسل، medals الميداليات، revive الإنعاش، sway اتجاه الموبايل.
 // compass وglint (مؤشر الاتجاه ولمعة السكوب) رسم عند اللاعب بس: الحَكَم بيوصّل المفتاح
@@ -7,6 +7,10 @@ export const RULES = Object.freeze({ near: true, revenge: true, heal: true, stre
 export const LOCKED = ['loot'];                      // لسه مالوش منطق (المرحلة 7): المفتاح مابيتفتحش
 // مفاتيح جاية في رسالة: المعروف منها وبس، وtrue أو false وبس. can: المفاتيح المقفولة من اللعبة نفسها
 export function cleanRules(m, old, can = () => true) { const out = { ...old }; for (const k of Object.keys(old)) { const v = Object.hasOwn(m, k) ? flag(m[k]) : null; if (v !== null) out[k] = v && can(k); } return out; }
+
+// نوع المكان (HIT_PLAN 4.1). private: كل اللي هنا لاعبين. public: فيه ناس غيرنا. صاحب الغرفة بيختار في اللوبي، ولحد ما يختار: اتنين بس = private، وأكتر = public
+export const PLACES = ['private', 'public'];
+export const placeOf = (pick, n) => oneOf(pick, PLACES) ?? (n <= 2 ? 'private' : 'public');
 
 export const STREAKS = { 3: 'scout', 5: 'armor', 7: 'raid' };
 export const SCOUT_MS = 5000, SCOUT_STEP = 1000;   // الرادار بيتحدّث كل ثانية لمدة 5

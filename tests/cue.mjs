@@ -16,7 +16,7 @@ const man = (sig, d, X = VW / 2, Y = VH / 2, m = BIG) => { const u = F * .52 / d
 const P = (id, sig, ally) => ({ id, name: id, sig, ally }), gun = WEAPONS[0];
 
 // ---------- 1: مقفول = 0.6 ----------
-ok('المفتاح مقفول في المستودع', EYE2.cue === false);
+ok('المفتاح في المستودع: الدويل الخاص بس', EYE2.cue === 'duel');
 {
   const dir = mkdtempSync(join(tmpdir(), 'dn06-')); mkdirSync(dir + '/js'); writeFileSync(dir + '/package.json', '{"type":"module"}'); for (const f of ['detect', 'lens', 'look']) writeFileSync(`${dir}/js/${f}.js`, execFileSync('git', ['-C', root, 'show', `${OLD}:js/${f}.js`]));
   const { Detector: Old } = await import(pathToFileURL(dir + '/js/detect.js')), play = D => {

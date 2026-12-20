@@ -1,12 +1,14 @@
 // عين اللعبة: بتاخد لقطات من الكاميرا، وتعرف العلامة واقفة على راس ولا جسم، وده لاعب معانا ولا حد غريب.
 import { CW, focalOf } from './lens.js';
-import { score, similar, decide } from './look.js';
+import { among, score, similar, decide } from './look.js';
 import { EYE2 } from './eye/flags.js';
 export { average, similar } from './look.js';
 
 const CROPS = [1, .55, .3];          // الكادر كله، ثم تقريب على النص عشان البعيد
 const FRESH = 400, OLDEST = 1200;    // أقصى عمر للقطة ينفع نضرب عليها (مللي)، وآخر حد لموبايل كشفه بطيء
 const STILL = { x: 0, y: 0 };
+// حراسة المكان الخاص (HIT_PLAN 3.4): مسافة معقولة بالمتر (tall: طول واقف)، وجسمي أنا: لازق في آخر الكادر من تحت، طوله أكتر من body منه، والموبايل مايل لتحت أكتر من tilt درجة
+const GUARD = { near: .4, far: 40, tall: 1.7, edge: .98, body: .6, tilt: 35 };
 const wait = (p, ms, m) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(m)), ms))]);
 
 export class Detector {
@@ -65,7 +67,7 @@ export class Detector {
     const t = people[0]; // اختيار القصّة الجاية
     if (!t) { this.miss++; if (this.miss >= 2) { this.ci = (this.ci + 1) % CROPS.length; this.miss = 0; } }
     else { this.miss = 0; const b = Math.max(...people.map(p => p.hCanvas)) / m.H; if (b > .92 && this.ci > 0) this.ci--; else if (b < .28 && this.ci < CROPS.length - 1) this.ci++; }
-    this.follow(); this.aim = this.look(); this.cue?.seen();
+    this.follow(); if (this.close()) this.rank(); this.aim = this.look(); this.cue?.seen();
   }
   // كل شخص بيتتبع لوحده عبر اللقطات، ودرجات الشبه بتتجمع عليه هو. لقطة واحدة وحشة ماتقلبش الحكم.
   follow() {
@@ -94,7 +96,20 @@ export class Detector {
     const t = this.tracks.find(t => t.o === o); if (!t) return STILL; const v = Math.hypot(t.vx, t.vy) / t.size * 500, k = Math.max(0, Math.min(1, (v - .2) / .2)) * Math.min(this.fresh, performance.now() - this.at) / this.map.k;
     return k ? { x: t.vx * k, y: t.vy * k } : STILL;
   }
-  known() { return [...this.roster, ...(this.me?.sig ? [{ id: 'me', sig: this.me.sig, self: true }] : [])].filter(r => r.sig); }
+  // مكان خاص: { place, down } من room() (main.js بيديهالنا: نوع المكان والواقعين)، أو null = قواعد 0.8
+  close() { const r = EYE2.place && this.room?.(); return r?.place === 'private' ? r : null; }
+  // الأشبه بلاعب الأول: لو اتنين اتحسبوا نفس اللاعب، الشارة تروح للأشبه
+  rank() { const s = new Map(this.people.map(o => { const t = this.tracks.find(t => t.o === o); return [o, Math.max(-99, ...this.roster.map(r => t?.sum[r.id]?.s ?? -99))]; })); this.people = [...this.people].sort((a, b) => s.get(b) - s.get(a)); }
+  // شخص مايتحسبش: 'size' مقاس مش معقول، 'me' رجلي أنا. tilt(وقت): ميل الموبايل بالدرجات، سالب لتحت، أو null من غير إذن حركة
+  odd(o) {
+    const m = o.m, f = focalOf(m.vw, m.vh), h = (o.box[3] - o.box[1]) * m.k; if (o.dist < GUARD.near || Math.min(o.dist, GUARD.tall * f / h) > GUARD.far) return 'size';
+    return m.sy + o.box[3] * m.k > m.vh * GUARD.edge && h > m.vh * GUARD.body && (this.tilt?.(this.at) ?? 0) < -GUARD.tilt ? 'me' : null;
+  }
+  // أنهي لاعب ده؟ S: درجات الشبه زي decide
+  which(o, S, room) {
+    const v = this.odd(o) ? { status: 'none', score: 0, why: 'none' } : among(S, [...this.roster, ...room.down.map(p => ({ ...p, down: true }))], !!o.sig?.up), r = v.status === 'enemy' ? this.roster.find(r => r.id === v.id) : undefined; return r?.ally ? { ...v, status: 'ally', ally: r } : { ...v, who: r };
+  }
+  known() { return [...this.roster, ...(this.close()?.down || []), ...(this.me?.sig ? [{ id: 'me', sig: this.me.sig, self: true }] : [])].filter(r => r.sig); }
   // العلامة واقفة فين في اللقطة دي، بعد حساب لفّة الموبايل من ساعة ما اتاخدت
   cross() {
     const m = this.map, f = focalOf(m.vw, m.vh) / m.k, d = this.drift?.(this.at); if (!d || d.z > -.5) return { x: CW / 2, y: m.H / 2, f };
@@ -109,8 +124,8 @@ export class Detector {
   spot(o) { const m = this.map, f = focalOf(m.vw, m.vh) / m.k, d = o.dist; return { x: ((o.sh.x + o.hip.x) / 2 - CW / 2) / f * d, y: -((o.sh.y + o.hip.y) / 2 - m.H / 2) / f * d, z: -d }; }
   // مين تحت العلامة دلوقتي
   look() {
-    const { x, y } = this.cross(); let best = null;
-    for (const o of this.people) { const d = this.moved(o), z = this.zoneAt(o, x - d.x, y - d.y, o.torso * .03); if (z && (!best || o.dist < best.o.dist)) best = { o, zone: z }; }
+    const { x, y } = this.cross(), guard = this.close(); let best = null;
+    for (const o of this.people) { if (guard && this.odd(o)) continue; const d = this.moved(o), z = this.zoneAt(o, x - d.x, y - d.y, o.torso * .03); if (z && (!best || o.dist < best.o.dist)) best = { o, zone: z }; }
     if (!best) return null;
     best.dist = best.o.dist; best.sig = best.o.sig; Object.assign(best, this.identify(best.o)); return best;
   }
@@ -118,7 +133,7 @@ export class Detector {
   shoot(w, spread) {
     if (!this.map || performance.now() - this.at > this.fresh) return null; const a = this.look(); if (!a) return null;
     const { x, y, f } = this.cross(), d = this.moved(a.o), h = this.pellets(a.o, x - d.x, y - d.y, f, w, spread); if (!h) return null;
-    return { who: a.who, status: a.status, zone: h.zone, hits: h.hits, dist: a.dist };
+    return { who: a.who, status: a.status, zone: h.zone, hits: h.hits, dist: a.dist, ...a.lock && { lock: a.lock }, ...a.why && { why: a.why } };
   }
   pellets(o, x, y, f, w, spread) {
     const n = w.pellets || 1; let hits = 0, zone = null; const rank = { head: 3, body: 2, limb: 1 };
@@ -127,7 +142,7 @@ export class Detector {
     if (n > 1 && zone === 'head' && hits > 2) zone = 'body'; return { zone, hits };
   }
   identify(o) {
-    const t = this.tracks.find(t => t.o === o), all = this.known(), v = decide(all.map(r => ({ id: r.id, self: r.self, s: t?.sum[r.id]?.sig === r.sig ? t.sum[r.id].s : score(o.sig, r.sig) })));
-    const r = v.status === 'enemy' ? this.roster.find(r => r.id === v.id) : undefined; return r?.ally ? { ...v, status: 'ally', ally: r } : { ...v, who: r };
+    const t = this.tracks.find(t => t.o === o), all = this.known(), S = all.map(r => ({ id: r.id, self: r.self, s: t?.sum[r.id]?.sig === r.sig ? t.sum[r.id].s : score(o.sig, r.sig) })), room = this.close(); if (room) return this.which(o, S, room);
+    const v = decide(S), r = v.status === 'enemy' ? this.roster.find(r => r.id === v.id) : undefined; return r?.ally ? { ...v, status: 'ally', ally: r } : { ...v, who: r };
   }
 }

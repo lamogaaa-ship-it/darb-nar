@@ -80,6 +80,7 @@
 "./js/ui/icons.js":"./js/ui/icons.js?v=0.9",
 "./js/ui/loading.js":"./js/ui/loading.js?v=0.9",
 "./js/ui/loadout.js":"./js/ui/loadout.js?v=0.9",
+"./js/ui/place.js":"./js/ui/place.js?v=0.9",
 "./js/ui/reticle.js":"./js/ui/reticle.js?v=0.9",
 "./js/ui/screen.js":"./js/ui/screen.js?v=0.9",
 "./js/ui/settings.js":"./js/ui/settings.js?v=0.9",
@@ -155,6 +156,7 @@
 'js/ui/icons.js',
 'js/ui/loading.js',
 'js/ui/loadout.js',
+'js/ui/place.js',
 'js/ui/reticle.js',
 'js/ui/shotreport.js',
 'js/ui/version.js',
@@ -250,7 +252,7 @@
       <p id="tip"></p>
     </div>
     <!-- «جاهز»: الشكل بس. بيظهر مع المرحلة 6 لما التجهيز يتبعت للغرفة -->
-    <div class="rr"><ul id="plist"></ul><button id="ready" class="glass light" aria-pressed="false" hidden>جاهز</button><button id="start" class="big" hidden>ابدأ الحرب</button></div>
+    <div class="rr"><ul id="plist"></ul><div id="place" class="glass light" role="group" aria-label="نوع المكان" hidden><button data-p="private"></button><button data-p="public"></button><p id="place-t"></p><p id="place-n"></p></div><button id="ready" class="glass light" aria-pressed="false" hidden>جاهز</button><button id="start" class="big" hidden>ابدأ الحرب</button></div>
   </div>
 </section>
 

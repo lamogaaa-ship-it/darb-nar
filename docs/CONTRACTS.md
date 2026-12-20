@@ -33,6 +33,10 @@
 
 ```js
 eye.mode = 'duel' | 'ffa' | 'teams' | 'lab'   // main.js بيحطها. duel = لاعبين بس في الغرفة. قواعد الهوية حسبها
+eye.room = () => ({ place, down:[{id,sig}] }) | null   // main.js: نوع المكان والواقعين، في الماتش بس. من غيرها أو 'public' = قواعد 0.8
+eye.tilt = t => درجات | null                    // ميل الموبايل وقت اللقطة، سالب لتحت. null من غير إذن حركة (حراسة «رجلي أنا» بتقف)
+eye.close()                                     // الغرفة لو المفتاح مفتوح والمكان 'private'، وإلا null
+EYE2 = { cue, beam, sense, place }              // js/eye/flags.js. cue: false | 'duel' (مكان خاص وخصم واحد بس) | true (كل الأوضاع)
 eye.aim   // { state:'none'|'person'|'locked', who, ally, status, zone, part, dist, conf, why, o }، بيتحدّث مع كل كشف. state للعلامة
 eye.shoot(w, spread, { first, ads, at })      // بترجع دايمًا object، وعمرها ما بترمي error
 // → { result:'hit'|'near'|'miss', who, ally, status, zone:'head'|'body'|'limb', part, hits, dist, miss, side, why }
@@ -210,7 +214,7 @@ ids «نضيف» الجديدة: `dres ed-ok ed-reset editbar gear go-set hint l
 | rules | `{ heal, near, revenge, streaks, medals, revive, sway, compass, glint: bool }` أي جزء منهم. صاحب الغرفة وفي اللوبي بس. `loot` مقفول لسه |
 | gun | `{ w }` من التجهيز، أو السلاح النادر اللي الحَكَم ادّاهوله |
 | shot | `{ w, hd, n }` |
-| hit | `{ target, w, zone, part, n, dist, hd, last, ads }`. ومع النور: `lock:'beam', slot, age`. المباشرة والمعلّقة (`age`) بيتحسبوا من نفس معدّل ضرب السلاح |
+| hit | `{ target, w, zone, part, n, dist, hd, last, ads }`. ومع النور: `lock:'beam', slot, age`. ومع المكان: `lock:'place'` لما اللاعب اتعرف من المكان الخاص بس (مرفوضة في `public`)، و`lock:'track'` محجوزة لض6، وأي قيمة تانية مرفوضة. المباشرة والمعلّقة (`age`) بيتحسبوا من نفس معدّل ضرب السلاح |
 | near | `{ target, miss, hd, side }` |
 | see | `{ ids }` لحد 7، لما القايمة تتغير |
 | arm | `{ kind:'frag'|'flash'|'smoke', on }` القنبلة في الإيد قبل الرمي. الدخان أو الفلاش: اللي في `kit.kit` بتاع الحياة دي بس، وكذلك `smoke` و`toss` |
@@ -229,6 +233,7 @@ ids «نضيف» الجديدة: `dres ed-ok ed-reset editbar gear go-set hint l
 | lobby | `{ phase, mode, rules, players, cams }` |
 | start | `{ wait, len, mode, rules, goal, players }`. goal: لوحده 10/12/15، وفرق 15/20/25 (لحد 4/6/8 لاعبين) |
 | sync | `{ phase, mode, rules, goal, wait, len, players, cams }`، وفي كل لاعب `wait/shield/smoke` الباقي |
+| place | `{ place:'private'\|'public' }` من صاحب الغرفة في اللوبي بس. بيرجع في `place` جوه `lobby` و`start` و`sync` و`end`، وبيثبت من «ابدأ». من غير اختيار: لاعبين اتنين أو أقل = `private`، أكتر = `public` |
 | end | زي `lobby` + `st:{ shots, hits, heads, dmg, far, best, revenge, revives }` لكل لاعب |
 | left / away | `{ id }` · `{ id, on, shield }` |
 | kit / ready / gun / rec | `{ id, kit }` · `{ id, on }` · `{ id, w }` · `{ id, on }` |
