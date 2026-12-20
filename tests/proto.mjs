@@ -3,6 +3,7 @@
 import { byId, damage } from '../js/weapons.js';
 import { VESTS, dazzle } from '../js/gear.js';
 import { Room, PROTO } from '../js/net.js';
+import { unpack } from '../js/rules/pulse.js';
 let off = 0; const real = Date.now.bind(Date); Date.now = () => real() + off;
 let bad = 0; const check = (n, ok, v) => { if (!ok) bad++; console.log(ok ? 'OK  ' : 'FAIL', n, v === undefined ? '' : JSON.stringify(v)); };
 const wait = ms => new Promise(r => setTimeout(r, ms)), until = async (f, ms = 3000) => { const t = real(); while (!f()) { if (real() - t > ms) return false; await wait(10); } return true; };
@@ -12,7 +13,7 @@ const reg = new Map();
 class Ev { on(e, f) { (this.h ||= {})[e] = f; return this; } emit(e, ...a) { this.h?.[e]?.(...a); } }
 class Conn extends Ev {
   constructor() { super(); this.open = false; this.log = []; }
-  send(m) { const o = this.other; if (!this.open || !o) return; this.log.push(m); const c = structuredClone(m); setTimeout(() => o.emit('data', c), 1); }
+  send(m) { const o = this.other; if (!this.open || !o) return; this.log.push(...unpack(m, 'up')); const c = structuredClone(m); setTimeout(() => o.emit('data', c), 1); }
   close() { if (!this.open) return; this.open = false; const o = this.other; setTimeout(() => { this.emit('close'); if (o?.open) { o.open = false; o.emit('close'); } }, 1); }
 }
 class Peer extends Ev {
@@ -22,7 +23,7 @@ class Peer extends Ev {
 }
 globalThis.Peer = Peer;
 // عميل خام: بيبعت اللي عايزه ويسجّل اللي جاله
-function raw(code, hello) { const p = new Peer(), got = []; const c = p.connect('darb-nar-v2-' + code); c.on('open', () => c.send(hello)); c.on('data', m => got.push(m)); c.on('close', () => { c.closed = true; }); return { c, got, p }; }
+function raw(code, hello) { const p = new Peer(), got = []; const c = p.connect('darb-nar-v2-' + code); c.on('open', () => c.send(hello)); c.on('data', m => got.push(...unpack(m))); c.on('close', () => { c.closed = true; }); return { c, got, p }; }
 
 const room = new Room(() => { }); const code = await room.host('سلمى'); const P = () => Object.values(room.players);
 check('صاحب الغرفة: لاعب واحد والرقم ثابت', P().length === 1 && Number.isInteger(PROTO) && PROTO > 4, PROTO);

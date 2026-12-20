@@ -25,7 +25,7 @@ export function allow(state, key, now, max, per = 1000) {
   a.push(now); return true;
 }
 // شكل الرسالة الأول: كائن عادي، t نص قصير، وحجم معقول. البصمة (sig) أكبر حاجة مسموحة.
-export const MAX_MSG = 1200, MAX_SIG = 12000;
+export const MAX_MSG = 1200, MAX_SIG = 12000, MAX_UP = 4000;   // up: نبضة اللاعب (كام رسالة مع بعض)
 // أرقام ونصوص وقوايم وكائنات عادية بس. أي بيانات خام (صورة، كادر، Blob، ArrayBuffer) مرفوضة حتى لو صغيرة.
 const plain = (v, d = 0) => {
   if (v === null || v === undefined) return true;
@@ -38,5 +38,5 @@ const plain = (v, d = 0) => {
 export function sane(m) {
   if (!m || typeof m !== 'object' || Array.isArray(m) || typeof m.t !== 'string' || m.t.length > 12) return false;
   if (Object.keys(m).length > 16 || !plain(m)) return false;
-  try { return JSON.stringify(m).length <= (m.t === 'sig' ? MAX_SIG : MAX_MSG); } catch { return false; }
+  try { return JSON.stringify(m).length <= (m.t === 'sig' ? MAX_SIG : m.t === 'up' ? MAX_UP : MAX_MSG); } catch { return false; }
 }

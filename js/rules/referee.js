@@ -6,6 +6,9 @@ import { outfit } from './kit.js';
 
 export const SAFE_MS = 2000;         // حماية بعد الرجوع
 export const RESPAWN_MS = 4000;
+export const MAX = 8, MAX_CAMS = 2;  // لاعبين، ومصوّرين فوقهم
+// هدف القتلات بيكبر مع العدد. لحد 4: زي الأول بالظبط
+export const goalOf = (mode, n) => (mode === 'teams' ? [15, 20, 25] : [10, 12, 15])[n <= 4 ? 0 : n <= 6 ? 1 : 2];
 export const UNSEEN_MS = 4000;       // من غير خصم شايفك 4 ثواني: الدم يرجع
 export const REGEN_PER_S = 4;
 export const MAX_DIST = 200;         // أقصى مسافة بنقبلها كرقم
@@ -17,8 +20,9 @@ const ZONES = ['head', 'body', 'limb'];
 export const MEDAL_NAMES = { head: 'في الراس', far: 'من بعيد', revenge: 'تار', last: 'آخر طلقة', noscope: 'من غير سكوب', streak: 'سلسلة' };
 
 // أقصى عدد رسايل في ثانية من كل نوع. العميل بيلتزم بيها، والحَكَم بيسمح بنص زيادة عشان رعشة الشبكة.
-export const LIMITS = { shot: [4, 1000], near: [4, 1000], see: [2, 1000], gun: [4, 1000], kit: [3, 1000], ready: [3, 1000] };
-export const LATEST = ['see', 'gun', 'kit', 'ready'];        // دول حالة مش حدث: اللي زاد عن الحد بيتأجّل وآخر قيمة بتوصل
+export const LIMITS = { shot: [4, 1000], near: [4, 1000], see: [2, 1000], gun: [4, 1000], kit: [3, 1000], ready: [3, 1000], sway: [12, 1000], sig: [8, 1000], team: [4, 1000], mode: [4, 1000] };
+export const UPS = [40, 1000];       // أقصى نبضات من لاعب واحد (سلاح سريع + اتجاه حوالي 15)
+export const LATEST = ['see', 'gun', 'kit', 'ready', 'team', 'mode'];        // دول حالة مش حدث: اللي زاد عن الحد بيتأجّل وآخر قيمة بتوصل
 export const BLIND = [2, 3000];      // أقصى فلاش على نفس اللاعب: اتنين في 3 ثواني، مهما كان عدد اللي بيرموا. حد الوميض نفسه (3 في الثانية) في js/fx/lens.js
 export const AIR = [600, 5000];      // القنبلة بتنفجر بعد الرمية بكام مللي: أقل وأكتر وقت مقبول
 export const FLOOD = [60, 1000];
@@ -26,6 +30,11 @@ export const hostLimit = ([max, per]) => [Math.ceil(max * 1.5), per];
 
 export const weaponOf = id => typeof id === 'string' && Object.hasOwn(byId, id) ? byId[id] : null;
 export const zoneOf = (part, zone) => part ? ZONE_OF[part] : oneOf(zone, ZONES, 'body');
+// اتجاه موبايل اللاعب، 10 في الثانية: بوصلة (أو null) وميل ولفّة بالدرجات، a طاقة الحركة 0..99، s: 1 مصوّب + 2 بيعمّر. أرقام صحيحة
+export function cleanSway(m) {
+  const pt = int(m.pt, -90, 90), rl = int(m.rl, -180, 180); if (pt === null || rl === null) return null;
+  const hd = heading(m.hd); return { hd: hd === null ? null : Math.round(hd) % 360, pt, rl, a: int(m.a, 0, 99, 0), s: int(m.s, 0, 3, 0) };
+}
 export const inRange = (w, dist) => dist <= w.range * 3;     // بعد 3 أضعاف المدى مفيش ضربة بتتقبل
 
 // ضربة جاية من لاعب: بترجع حقول نضيفة، أو null لو أي حاجة فيها غلط. w السلاح الحقيقي.
@@ -87,7 +96,7 @@ export function seenCounts(list, now, mates) {
   }
   return n;
 }
-export const cleanSees = (v, p, has) => idList(v, 4, id => id !== p.id && has(id));
+export const cleanSees = (v, p, has) => idList(v, MAX - 1, id => id !== p.id && has(id));
 
 // الاستخبا بيداوي: بيرجع كام دم يتضاف دلوقتي (صحيح، 0 لو لسه)
 export function regen(p, now, dt) {
