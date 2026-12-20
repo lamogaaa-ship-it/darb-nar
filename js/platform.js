@@ -35,18 +35,18 @@ export const platform = {
     return p ? p.unlock() : screen.orientation?.unlock?.();
   }),
 
-  // false يعني مفيش مشاركة على الجهاز ده وانسخ الرابط. إلغاء اللاعب مش فشل.
+  // false يعني المشاركة مش موجودة أو فشلت، فانسخ الرابط. إلغاء اللاعب مش فشل.
   async share(data) {
     const p = plug('Share'), go = p ? () => p.share({ ...data, dialogTitle: data.title }) : navigator.share && (() => navigator.share(data));
     if (!go) return false;
-    try { await go(); } catch { }
-    return true;
+    try { await go(); return true; } catch (e) { return e?.name === 'AbortError' || /cancel/i.test(e?.message || ''); }
   },
 
   // جوه التطبيق بس: fn(رقم الغرفة) لما التطبيق يتفتح من رابط دعوة
   onInvite(fn) {
     const p = plug('App'); if (!p) return;
-    const take = r => { const c = codeIn(r?.url); if (c) fn(c); };
+    let last, at = 0; // أندرويد ساعات بيبعت نفس الرابط من الاتنين عند الفتح
+    const take = r => { const c = codeIn(r?.url), now = Date.now(); if (!c || (c === last && now - at < 3000)) return; last = c; at = now; fn(c); };
     quiet(() => p.addListener('appUrlOpen', take)); quiet(async () => take(await p.getLaunchUrl()));
   },
 

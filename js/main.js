@@ -124,7 +124,7 @@ function unhide() { S.smoke = 0; fx.smoke({ self: true, ms: 0 }); $('fog').class
 const anchors = new Anchors(); let seenNow = []; // اللاعبين الظاهرين بنقط منعّمة، للرسم بس
 // سلاح اللاعب اللي قدامنا. null = من غير سلاح (واقع أو جوه الدخان)
 const gunOf = id => { const p = playerOf(id); return !p || p.down ? null : id === 'lab' ? S.main : p.gun || 'kaser'; };
-function clearGear() { anchors.clear(); held.clear(); seenNow = []; cards.clear(); combat.reset(); unhide(); fx.clear(); sfx.heart(false); sfx.muffle(0); for (const o of [hidden, seen]) for (const k in o) delete o[k]; }
+function clearGear() { $('tag').textContent = ''; anchors.clear(); held.clear(); seenNow = []; cards.clear(); combat.reset(); unhide(); fx.clear(); sfx.heart(false); sfx.muffle(0); for (const o of [hidden, seen]) for (const k in o) delete o[k]; }
 // هزة الصورة جوه fx.explosion حسب البعد، وهنا الصوت والاهتزاز
 function shake(near = 1) { sfx.blast(Math.max(.35, near)); if (near > .25) buzz(near > .6 ? [120, 40, 80] : 60); }
 const ready = () => S.live && S.alive;
@@ -243,6 +243,7 @@ function playerOf(id) {
   const p = P(id); if (!p || id === room?.id || hidden[id] > now || S.smoke > now) return null;
   return { name: p.name, hp: p.alive === false ? 0 : p.hp, sh: p.sh, gun: theirGun[id] || p.gun, ally: room.mode === 'teams' && p.team === P(room.id)?.team, down: p.alive === false ? p.backAt || true : false, back: p.safeUntil };
 }
+const cardOf = id => S.alive ? playerOf(id) : null; // وإنت واقع: كارت الوقعة لوحده، وسلاح الخصم يفضل باين
 // الواقعين في قايمة لوحدهم للرسم بس (الشبح). حكم الضرب بيشوف الأحياء بس، زي 0.4 بالظبط
 let ghosts = [];
 function ghostOf(o) { let s = .8, g = null; if (o) for (const p of ghosts) { const v = score(o.sig, p.sig); if (v > s) { s = v; g = p; } } return g && { id: g.id, name: g.name, ally: g.ally, conf: 1 / (1 + Math.exp(-s)) }; }
@@ -300,7 +301,7 @@ function frame(now) {
   const watch = S.mode === 'duel' || S.mode === 'lab' || S.screen === 'scan';
   if (watch) eye.step(now); else if (!watch && over.canvas.dataset.c !== '0') { over.clearRect(0, 0, 9999, 9999); over.canvas.dataset.c = 0; } if (watch) over.canvas.dataset.c = 1;
   renderer.clear();
-  if (S.screen === 'hud') { const w = innerWidth, h = innerHeight; aimCam(fx.cam); if (S.mode === 'duel' || S.mode === 'lab') { seenNow = anchors.visible(now, fx.cam, w, h, dt); cards.update(seenNow, playerOf, now); held.update(seenNow, gunOf, dt, fx.cam); held.render(); } fx.frame({ now, dt, visible: gallery.people(seenNow, now, w, h), w, h, cam: fx.cam }); }
+  if (S.screen === 'hud') { const w = innerWidth, h = innerHeight; aimCam(fx.cam); if (S.mode === 'duel' || S.mode === 'lab') { seenNow = anchors.visible(now, fx.cam, w, h, dt); cards.update(seenNow, cardOf, now); held.update(seenNow, gunOf, dt, fx.cam); held.render(); } fx.frame({ now, dt, visible: gallery.people(seenNow, now, w, h), w, h, cam: fx.cam }); }
   if (S.mode === 'solo' && drones && S.screen === 'hud') {
     aimCam(drones.cam); drones.update(dt); drones.render(); radar(); $('cross').className = $('cross').classList.contains('hit') ? 'hit' : '';
   }

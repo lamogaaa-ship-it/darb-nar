@@ -38,7 +38,7 @@
 للتجربة من الرابط: `?debug` و`?eye=main|cpu|gpu`.
 
 ## الاختبارات
-`cd tests && PLAYWRIGHT_BROWSERS_PATH=0 npm i && PLAYWRIGHT_BROWSERS_PATH=0 npx playwright install chromium webkit`، وبعدها `node live.mjs` و`node eye.mjs` و`node duel.mjs` و`node perf.mjs <رابط> <رابط>`. كلها محاكاة على الكمبيوتر بصوت مكتوم.
+`cd tests && PLAYWRIGHT_BROWSERS_PATH=0 npm i && PLAYWRIGHT_BROWSERS_PATH=0 npx playwright install chromium webkit`، وبعدها `node live.mjs` و`node eye.mjs` و`node duel.mjs` و`node perf.mjs <رابط> <رابط>`. وقبل أي نشر `node pages.mjs`: بيشغّل المتسجّل في git زي GitHub Pages. كلها محاكاة على الكمبيوتر بصوت مكتوم.
 
 ## الخصوصية
 صور الكاميرا مابتطلعش من الموبايل. اللي بيوصل للغرفة: الاسم، وأرقام توزيع ألوان اللبس، وأحداث الماتش.
@@ -56,9 +56,12 @@
 | لدغة (اتعدّل) | ["pistol animated" by DJMaesen](https://sketchfab.com/3d-models/pistol-animated-cbe1e14b09094a09b8b59deca84e2922) | CC BY 4.0 |
 | حركة رمي القنابل (اتعدّلت) | ["Fps Arms throwing" by DJMaesen](https://sketchfab.com/3d-models/fps-arms-throwing-99ff0b0e5b144cbfbf67cb34f8ce83bb) | CC BY 4.0 |
 | موديلات الأسلحة الاحتياطي (لو التحميل فشل) | Quaternius، Ultimate Guns Pack | CC0 1.0 |
+| جسم منظور الكتف (`assets/weapons/v2/body.glb`) | معمول للعبة: متولّد بالكود من `tools/assets/body.mjs`، من غير أصل خارجي | بتاعنا |
 | meshoptimizer 1.3.0 (فك ضغط الموديلات) | Arseny Kapoulkine | MIT |
 | صور المؤثرات: نار ودخان وشرر (اتعدّلت) | [Brackeys VFX Bundle](https://brackeysgames.itch.io/brackeys-vfx-bundle): Picster, Kenney, Thomas Iche, CodeManu | CC0 1.0 |
 | three.js 0.170 | three.js authors | MIT |
+| Capacitor 9 وإضافاته: app وhaptics وshare وscreen-orientation (في التطبيق بس) | Ionic | MIT |
+| keep-awake 9.0.0 (في التطبيق بس) | Capacitor Community | MIT |
 | PeerJS 1.5.4 | PeerJS | MIT |
 | qrcode-generator 1.4.4 | Kazuhiko Arase | MIT |
 | MediaPipe Tasks Vision 0.10.21 وموديل Pose Landmarker Lite | Google | Apache 2.0 |
