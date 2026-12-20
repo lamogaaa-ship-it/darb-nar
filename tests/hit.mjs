@@ -9,6 +9,7 @@
 // judge (الافتراضي): بيعيد التسجيل على الـDetector بتاع أي نسخة كود من غير متصفح.
 //   node tests/hit.mjs [فولدر التسجيل] [--js=فولدر js لنسخة تانية] [--set=tune|test|all] [--gun=kaser] [--ads] [--auto] [--move=م/ث] [--mode=duel] [--name=0.4] [--out=ملف نتايج] [--gate]
 //   --cue=base|truth|aim [--cuedir=tests/data/coco/cue-06] [--only]: نفس الحكم، والناس اللي القصّات المتقادة لقتهم بيتضافوا على الكشف العادي (only: لوحدهم. --merge=new: اللي الكشف العادي ماشافهوش بس، swap: القصّة بتاخد مكانه. --lazy=1,2,0: القصّات لما العادي مايلاقيش حد تحت العلامة بس، واحدة ورا واحدة بالترتيب ده). base: الكشف العادي على نفس الطلقات المتسجّلة بالظبط، وده «قبل»
+//   --cue=game: كود اللعبة نفسه (js/eye/cue.js) على القصّات المتسجّلة. --ck='{"min":3}': تجربة أرقام CUE على tune. --alone: الخصم مش في الكادر خالص، فعمود «غريب» بس هو اللي ليه معنى
 // صح: مركز الطلقة جوه الجسم أو الموبايل اللي في الإيد واتحسبت. غلط: المركز برّه بأكتر من نصف قطر السلاح واتحسبت. اللي بينهم سماح.
 // حدود: صور ثابتة على الماك مش موبايل، والبصمة والضرب من نفس الصورة (بكاميرا ونور مختلفين بالكود)، فالهوية هنا أسهل من الحقيقة.
 import { readFileSync, writeFileSync, existsSync, readdirSync, renameSync, mkdirSync } from 'fs';
@@ -26,6 +27,7 @@ const gun = WEAPONS.find(w => w.id === arg('gun', 'kaser')), ads = flag('ads'), 
 // --k='{"rx":.3}': تجربة أرقام من غير تعديل الكود (على tune بس)
 if (arg('k')) { const K = JSON.parse(arg('k')), L = [(await import(pathToFileURL(dir + '/eye/body.js'))).SHAPE, (await import(pathToFileURL(dir + '/eye/judge.js'))).RULES, (await import(pathToFileURL(dir + '/eye/who.js')).catch(() => ({}))).WHO || {}]; for (const k in K) { const o = L.find(o => k in o); if (!o) throw new Error('مفيش رقم اسمه ' + k); o[k] = K[k]; } }
 const CUE = arg('cue'), ONLY = flag('only'), SIDE = +arg('side', 0), MERGE = arg('merge', 'all'), LAZY = arg('lazy')?.split(',').map(Number), USE = arg('crops', '0,1,2').split(',').map(Number), cues = {}; if (CUE) for (const f of parts(arg('cuedir', new URL('./data/coco/cue-06', import.meta.url).pathname))) for (const r of JSON.parse(readFileSync(f))) cues[r.id + '/' + r.n] = r.conds;
+const GAME = CUE === 'game' ? await import(pathToFileURL(dir + '/eye/cue.js')) : null, ALONE = flag('alone'); if (GAME) Object.assign(GAME.CUE, JSON.parse(arg('ck', '{}')));
 const all = parts(file).flatMap(f => JSON.parse(readFileSync(f))), R = all.filter(r => (set === 'all' || r.set === set) && (!CUE || cues[r.id + '/' + r.n]));
 let T = 1e5; Object.defineProperty(globalThis, 'performance', { value: { now: () => T }, configurable: true });
 // العشوائية مربوطة بالشخص والحالة ورقم الطلقة، مش سلسلة واحدة ماشية: فنفس الطلقة بتاخد نفس التشتيت ونفس «أنا» ونفس الناس في كل إعداد وكل نداء، ومفيش طلقة بتغيّر اللي بعدها
@@ -48,13 +50,14 @@ function run(r, c, ci) {
   const cue = cues[r.id + '/' + r.n]?.[ci]; if (CUE && (cue?.dist !== c.dist || cue.light !== c.light || cue.phone !== c.phone)) throw new Error('تسجيل القصّات مش لنفس الحالة ' + r.id);
   fix(r.id, r.n, ci, -1); const det = new Detector({ videoWidth: VW, videoHeight: VH }), me = one([r]), ally = MODE === 'teams' && rnd() < .5, more = MODE === 'duel' ? [] : [one([r, me]), one([r, me])]; det.mode = MODE; det.me = { sig: me.sig };
   det.roster = [{ id: 'foe', name: 'foe', sig: r.sig, ally }, ...more.map((q, i) => ({ id: 'm' + i, name: 'm' + i, sig: q.sig, ally: MODE === 'teams' && !ally && i === 0 }))];
+  if (GAME) det.cue = new GAME.Cue(det); const seeing = (f, dx) => people(f, mapOf(f), dx).filter(o => !ALONE || !same(o, f, r.truth, dx));
   const at = [], res = [], V = MOVE * F / c.dist / 1000 * (rnd() < .5 ? -1 : 1); let aim = null, cur = 0; const t0 = T += 5000; // V: سرعة الهدف بالعرض، بكسل في المللي
   det.drift = t => { let i = 0; while (i < cur && at[i] < t - .01) i++; const f = c.rec[i], [x, y] = aim ? px(f, aim[0], aim[1]) : px(f, c.at[0], c.at[1]); return { x: (x + (aim ? V * (T - t0) : 0) - VW / 2) / F, y: -(y - VH / 2) / F, z: -1 }; };
   c.rec.forEach((f, i) => {
-    at[i] = t0 + i * FR; cur = i; T = at[i] + 45; aim = null; det.take(people(f, mapOf(f), V * i * FR), mapOf(f), at[i], 45); if (i < c.rec.length - 3) return; T = at[i] + 70;
+    at[i] = t0 + i * FR; cur = i; T = at[i] + 45; aim = null; det.take(seeing(f, V * i * FR), mapOf(f), at[i], 45); if (i < c.rec.length - 3) return; T = at[i] + 70;
     const found = [i - 1, i].some(q => people(c.rec[q], mapOf(c.rec[q])).some(o => same(o, c.rec[q], r.truth)));
     c.shots.forEach((s, n) => {
-      if (n % 3 !== i % 3 || CUE && !cue.aim[n]) return; aim = [s[1], s[2]];
+      if (n % 3 !== i % 3 || CUE && !cue.aim[n] || ALONE && s[0] !== 'other') return; aim = [s[1], s[2]];
       // 0.4: إزاحة عشوائية حتى في أول طلقة. الجديد بيصفّرها لوحده لما first تبقى true
       const base = [det.people, det.tracks], sides = CUE === 'truth' ? cue.truth[i - c.rec.length + 3] : CUE === 'aim' ? cue.aim[n][SIDE] : null; let o, h, led1 = false, used = 0;
       const shot = extra => {
@@ -62,9 +65,17 @@ function run(r, c, ci) {
         fix(r.id, r.n, ci, n); const h = det.shoot(gun, gun.spread * (ads ? .45 : 1), { first: !AUTO, ads }); [det.people, det.tracks] = base; return h;
       }, mine = L => L.some(o => same(o, f, r.truth, V * i * FR)), geo = h => h && (h.result ? h.result === 'hit' : true);
       // lazy: الكشف العادي الأول. مالقاش حد تحت العلامة؟ قصّة ورا قصّة بالترتيب المكتوب لحد ما واحدة تلاقي. used = كام كشف زيادة
-      if (LAZY && sides) { h = shot([]); const got = []; for (const k of LAZY) { if (geo(h)) break; used++; got.push(...led(sides.map((q, j) => j === k ? q : []), det.map, V * i * FR)); h = shot(got); } led1 = mine(got); }
+      // game: نفس اللي بيحصل في js/eye/cue.js: قصّة ورا قصّة حوالين العلامة، والحكم من judge نفسها
+      if (GAME) {
+        h = shot([]); const b = det.cue.off(det.at), snap = det.cue.snap(), got = [], src = { 3: 0, 6: 1, 12: 2 };
+        if (!det.look()) for (const d of GAME.CUE.at) {
+          const m = GAME.cut(d, VW, VH); used++; for (const q of cue.aim[n][SIDE][src[d]]) { const p = Array.from({ length: 33 }, () => ({ x: 0, y: 0, s: 0 })); NEED.forEach((j, z) => p[j] = { x: (q.p[z * 3] + V * i * FR - b.x - m.sx) / m.k, y: (q.p[z * 3 + 1] - b.y - m.sy) / m.k, s: q.p[z * 3 + 2] }); const o = Core.prototype.shape.call({}, p, m); if (o) { o.sig = q.sig; got.push(o); } }
+          fix(r.id, r.n, ci, n); h = det.cue.judge(got, snap, gun, gun.spread * (ads ? .45 : 1)); if (h) { if (h.miss) h = null; break; }
+        }
+        const [X, Y] = px(f, (r.truth.S[0] + r.truth.H[0]) / 2, (r.truth.S[1] + r.truth.H[1]) / 2), size = r.truth.T * f.t[0]; led1 = got.some(o => { const p = GAME.place(o), z = p.size / size; return z > .5 && z < 2 && Math.hypot(p.x + b.x - X - V * i * FR, p.y + b.y - Y) < size * .5; });
+      } else if (LAZY && sides) { h = shot([]); const got = []; for (const k of LAZY) { if (geo(h)) break; used++; got.push(...led(sides.map((q, j) => j === k ? q : []), det.map, V * i * FR)); h = shot(got); } led1 = mine(got); }
       else { const extra = sides ? led(sides, det.map, V * i * FR) : []; led1 = mine(extra); h = shot(extra); used = sides ? USE.length : 0; }
-      if (h && h.result) o = { hit: h.result === 'hit' && !!h.who, id: h.who?.id, geo: h.result === 'hit', near: h.result === 'near', zone: h.zone, part: h.part, why: h.why || h.status }; else o = { hit: !!h?.who, id: h?.who?.id, geo: !!h, near: false, zone: h?.zone, why: h ? h.status : 'none' };
+      if (h && h.result) o = { hit: h.result === 'hit' && !!h.who, id: h.who?.id, geo: h.result === 'hit', near: h.result === 'near', zone: h.zone, part: h.part, why: h.why || h.status }; else o = { hit: !!h?.who, id: h?.who?.id, geo: !!h, near: false, zone: h?.zone, cue: !!h?.cue, why: h ? h.status : 'none' };
       if (flag('diag') && found) { const q = det.people.find(o => same(o, f, r.truth, V * i * FR)); if (q?.ev) { const [x, y] = px(f, s[1], s[2]), X = (x - f.m.sx) / f.m.k, Y = (y - f.m.sy) / f.m.k, d = q.ev.map(e => [away(e, X, Y), e]).sort((a, b) => a[0] - b[0])[0]; o.gapU = d[0] / q.u; o.gapDeg = Math.atan(d[0] * f.m.k / F) * 57.3; o.by = d[1].zone + ':' + d[1].part; } }
       res.push({ k: s[0], dist: c.dist, light: c.light, phone: c.phone, front: r.front, held: r.held, want: s[4], deg: s[3], found: (!ONLY && found) || led1, used, ally, id0: r.id + '/' + r.n, ...o });
     });
