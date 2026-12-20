@@ -1,0 +1,34 @@
+// زي GitHub Pages بالظبط: بيقدّم الملفات من git نفسه (مش من الفولدر)، تحت /darb-nar/، وحالة الحروف بتفرق.
+// node tests/pages.mjs [ref]   بيفتح الرئيسية والتدريب واختبار الكشف، وبيحسب حجم التحميل. محاكاة، مش موبايل حقيقي.
+process.env.PLAYWRIGHT_BROWSERS_PATH = '0';
+import { createServer } from 'node:http';
+import { execFileSync } from 'node:child_process';
+import { gzipSync } from 'node:zlib';
+import { extname } from 'node:path';
+const { chromium } = await import('playwright');
+const ref = process.argv[2] || 'HEAD', git = (...a) => execFileSync('git', a, { maxBuffer: 1 << 28 }), BASE = '/darb-nar/';
+const root = git('rev-parse', '--show-toplevel').toString().trim(), files = new Set(git('-C', root, 'ls-tree', '-r', '--name-only', '-z', ref).toString().split('\0'));
+const T = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.glb': 'model/gltf-binary', '.webmanifest': 'application/manifest+json' };
+const bad = [], sent = new Map(); let stage = 'الرئيسية'; const size = {};
+const srv = createServer((q, r) => {
+  let p = decodeURIComponent(new URL(q.url, 'http://x').pathname); if (p === '/favicon.ico') { r.writeHead(204).end(); return; }
+  const f = p === BASE ? 'index.html' : p.startsWith(BASE) ? p.slice(BASE.length) : null;
+  if (!f || !files.has(f)) { bad.push(`مش موجود في git: ${p}`); r.writeHead(404).end(); return; }
+  let body = git('-C', root, 'cat-file', 'blob', `${ref}:${f}`); const h = { 'content-type': T[extname(f)] || 'application/octet-stream', 'cache-control': 'max-age=600' };
+  if (/text|json|svg|wasm/.test(h['content-type'])) { body = gzipSync(body); h['content-encoding'] = 'gzip'; }
+  if (!sent.has(f)) { sent.set(f, body.length); (size[stage] ||= { files: 0, bytes: 0 }).files++; size[stage].bytes += body.length; }
+  r.writeHead(200, h).end(body);
+});
+await new Promise(ok => srv.listen(0, '127.0.0.1', ok)); const url = `http://127.0.0.1:${srv.address().port}${BASE}`;
+const b = await chromium.launch({ channel: 'chromium', args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--mute-audio', '--use-angle=metal', '--enable-gpu'] });
+try {
+  const c = await b.newContext({ viewport: { width: 915, height: 412 }, hasTouch: true, isMobile: true, permissions: ['camera'] }), p = await c.newPage(); p.setDefaultTimeout(90000);
+  p.on('pageerror', e => bad.push('page: ' + e.message)); p.on('console', m => m.type() === 'error' && !/^INFO:/.test(m.text()) && bad.push('console: ' + m.text().slice(0, 160)));
+  await p.goto(url + '?debug'); await p.waitForFunction(() => window.__dn?.gun.gun); await p.waitForLoadState('networkidle');
+  stage = 'أول لعب'; await p.tap('#go-solo'); await p.tap('#okwarn'); await p.waitForFunction(() => __dn.S.live && __dn.drones.list.length > 0); await p.waitForLoadState('networkidle');
+  await p.tap('#quit'); stage = 'اختبار الكشف'; await p.tap('#go-lab'); await p.waitForFunction(() => __dn.S.mode === 'lab' && __dn.eye.map && __dn.eye.ms > 0); await p.waitForLoadState('networkidle');
+  console.log('النسخة:', await p.evaluate(async () => (await import('./js/ui/version.js')).VERSION));
+} catch (e) { bad.push('test: ' + e.message.split('\n')[0]); } finally { await b.close(); srv.close(); }
+let all = 0; for (const k in size) { all += size[k].bytes; console.log(`${k}: ${size[k].files} ملف، ${(size[k].bytes / 1e6).toFixed(2)}MB`); } console.log(`الإجمالي: ${(all / 1e6).toFixed(2)}MB`);
+console.log([...sent].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([f, n]) => `  ${(n / 1e6).toFixed(2)}MB ${f}`).join('\n'));
+console.log(bad.length ? 'FAIL\n' + [...new Set(bad)].join('\n') : 'OK   كل الملفات موجودة في git بنفس حالة الحروف، ومن غير errors'); process.exit(bad.length ? 1 : 0);
