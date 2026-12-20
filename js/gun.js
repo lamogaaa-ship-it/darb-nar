@@ -73,7 +73,7 @@ function flashTexture() {
   for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, r = i % 2 ? 20 : 44 + (i * 7) % 20; x.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
   x.fill(); return new THREE.CanvasTexture(c);
 }
-const DRAW = .75, HIDE = .18, EYE = .2; // EYE: بُعد العين عن منظار الهولو
+const DRAW = .75, HIDE = .18, EYE = .28; // EYE: بُعد العين عن منظار الهولو. أقرب من كده جسمه بيغطي الخصم
 const tier = () => +(document.body.dataset.q ?? 2), SHELLS = [4, 8, 14];
 
 export class GunView {
