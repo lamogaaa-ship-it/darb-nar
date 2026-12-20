@@ -14,8 +14,8 @@
 ## 1. الملكية
 | ملفات | صاحبها |
 |---|---|
-| js/detect.js, eye-core.js, eye-worker.js, lens.js, look.js, camera.js | مقفولة على 0.4 |
-| js/motion.js، وjs/heading.js (بوصلة، موجة 4) | المدير يوزّعها |
+| js/detect.js, eye-core.js, eye-worker.js, lens.js, look.js, camera.js, motion.js, heading.js, js/eye/ | eye-engineer لوحده. طلبات أي حد تاني من الكاميرا أو الكشف تتكتب في تقريره |
+| js/cine/, assets/cine/ | cine-engineer |
 | js/gun.js, js/hands.js, js/viewmodel/, assets/weapons/, tools/assets/ | weapons-engineer |
 | js/fx.js (يتنقل لـjs/fx/), js/fx/, assets/fx/, js/drones.js | fx-artist |
 | index.html, css/, js/ui/ | ui-engineer |
@@ -25,9 +25,25 @@
 | js/main.js, js/anchors.js, js/platform.js, js/weapons.js, js/gear.js, docs/, STATE.md, README.md, vendor/ | المدير |
 
 ## 2. العين (`eye`) ونقط التثبيت
-**قرار إسلام (2026-12-20):** حساب الضرب يفضل على كشف 0.4 زي ما هو. ملفات العين (detect, eye-core, eye-worker, look, lens, camera) **مقفولة**: محدش يعدّلها، ومفيش mask ولا موديل segmentation.
+**قرار إسلام (2026-12-20، بعد تجربة الموبايل):** تأجيل دقة الضرب اتلغى. حساب الإصابة والهوية هما أعلى أولوية، وملفات العين مفتوحة لـeye-engineer بس.
 
-الموجود: `load(force)`, `step(now)`, `check()`, `onresult`, `people`, `aim`, `roster=[{id,name,sig,ally}]`, `me={sig}`, `zoom`, `drift`, `ms`, `fps`, `info`, `spot(o)`, `identify(o)`, و`shoot(w, spread)` → `{ who, status, zone, hits, dist }` أو null.
+حدود ثابتة: مفيش تعرّف على الوش، ولا embedding أو re-ID، ولا تعرّف من المشية. كل الحساب على الموبايل، واللي بيتبعت أرقام. بصمة اللبس بتتمسح مع نهاية الماتش.
+
+الموجود: `load(force)`, `step(now)`, `check()`, `onresult`, `people`, `roster=[{id,name,sig,ally}]` (الأحياء بس)، `me={sig}`, `zoom`, `drift`, `ms`, `fps`, `info`, `spot(o)`, `identify(o)`.
+
+```js
+eye.mode = 'duel' | 'ffa' | 'teams' | 'lab'   // main.js بيحطها. duel = لاعبين بس في الغرفة. قواعد الهوية حسبها
+eye.aim   // { state:'none'|'person'|'locked', who, ally, status, zone, part, dist, conf, why, o }، بيتحدّث مع كل كشف. state للعلامة
+eye.shoot(w, spread, { first, ads, at })      // بترجع دايمًا object، وعمرها ما بترمي error
+// → { result:'hit'|'near'|'miss', who, ally, status, zone:'head'|'body'|'limb', part, hits, dist, miss, side, why }
+//   part: 'head'|'chest'|'belly'|'arm'|'leg'|'phone'|null       miss: درجات، side: -1|1 (لـ«قريبة» بس)
+//   why (لما مفيش ضرر): 'none'|'lost'|'far'|'dark'|'ally'|'stranger'|'mirror'|'unsure'|'blind'
+```
+- **الضرر بيتبعت بس لما `result === 'hit'` و`who` موجود.** `near` بتتبعت رسالة صفير من غير ضرر.
+- أرقام المغناطيس في `js/weapons.js`: `magnet` و`magnetAds` بالدرجات (نصف قطر الطلقة).
+- `js/eye/report.js` (eye-engineer): `report.add(shotResult)`, `report.clear()`, `report.summary()` → `{ shots, hits, head, body, limb, phone, near, why:{ none:n, far:n, ... }, text:[سطور بكلام عادي] }`. الشاشة بيرسمها ui-engineer.
+- «الدرع» اسم محجوز للـ`sh`. الموبايل والكفوف اسمهم «منطقة الموبايل» (`part:'phone'`).
+- الـmask (المرحلة ج) للحكم لحظة الضغط بس. `visible.mask` يفضل `null` والرسم مايعتمدش عليه.
 
 ### `js/anchors.js` (المدير): للرسم بس
 بياخد نقط الجسم اللي الكشف بيطلّعها أصلًا، ينعّمها (One Euro) ويتوقّعها بين الكشفين. `main.js` بينده `anchors.visible(...)` مرة كل فريم وبيدّي الناتج `visible` للكل:
@@ -45,6 +61,7 @@
 مرتّبة من الأقرب، والكائنات بيتعاد استخدامها فماتخزّنش reference.
 - **كارت الخصم** فوق `pts.head`. **سلاح الخصم** على `wrL/wrR` (ولو `v` قليل: على `chest`). **مؤثرات الإصابة والقتل والشبح** على `shL/shR/chest`.
 - النقط تقريبية: الرسم عليها مسموح، وأي قرار ضرب أو ضرر منها ممنوع.
+- جاي (AVATAR 1، مرحلة هـ4): إطارات ثلاثية الأبعاد `frames: { head, chest, armL, armR }` كل واحد `{ p:[x,y,z], q:[x,y,z,w], v }` في العالم الثابت، و`facing` (1 وشه ليك، -1 ضهره).
 
 ## 3. السلاح
 ### `js/viewmodel/manifest.js` (بيتولّد من الـpipeline)
@@ -67,6 +84,7 @@ export const GUNS = { kaser: {
 `held.update(visible, gunOf, dt)` حيث `gunOf(id)` → معرّف السلاح، `held.fire(id)`, `held.point(id,'muzzle')` → شاشة أو null، `held.render()`.
 
 ## 4. المؤثرات (`fx`)
+ترتيب الرسم: كاميرا ← `fx.back()` ← سلاح الخصم والقطع ← السلاح ← `fx.front()` ← التلوين (cine). لحد CINE س2 الكاميرا لسه `<video>` تحت `#gl`. بعدها ممنوع أي CSS على `#cam`.
 الموجود يفضل لحد بديله: `resize, busy, clear, toss, explode, cloud, uncloud, place, update(dt), render()`.
 ```js
 fx.frame({ now, dt, visible, w, h, cam })       // مرة كل فريم قبل الرسم
@@ -112,7 +130,10 @@ bindControls({ fire:{down,up}, aim:{down,up}, reload, swap, frag, smoke, med, vi
 // credits.js : CREDITS = [{ what, by, url, license, changed }]
 ```
 الـids الموجودة في `index.html` بيستخدمها `main.js` والاختبارات: ماتتغيّرش من غير ما تتكتب في التقرير.
-بطاقة الخصم (موجة 2): `cards.update(visible, playerOf, now)` حيث `playerOf(id)` → `{ name, hp, sh, gun, ally, down, back }`.
+**«زجاج»**: لغة شكل واحدة لكل الواجهة، صاحبها ui-engineer. متغيّراتها في `css/glass.css` (`--glass-bg, --glass-edge, --glass-blur, --r, --accent`)، وعلى `q = 0` من غير تمويه.
+أي id يتغيّر: يتحدّث معاه `main.js` و`cards.js` و`tests/layout.mjs` والقسم ده في نفس المهمة.
+
+بطاقة الخصم: `cards.update(visible, playerOf, now, { aim })` (aim: الـid اللي العلامة قريبة منه، عشان الشارة تفتح) حيث `playerOf(id)` → `{ name, hp, sh, gun, ally, down, back }`.
 
 ## 7. الشبكة
 كل الرسائل أرقام ونصوص قصيرة. ممنوع أي صورة أو جزء من كادر الكاميرا. `PROTO` رقم البروتوكول (دلوقتي 5، في js/rules/proto.js، ويزيد مع أي تغيير بيكسر التوافق): `hello {name, v}`، والمختلف يترفض بـ`full {why:'version'}`. الاتجاهات `hd` درجات البوصلة (0..360) أو `null`.
