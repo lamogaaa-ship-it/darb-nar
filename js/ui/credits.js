@@ -17,7 +17,7 @@ export const CREDITS = [
   // مؤثرات
   // أصوات
   { what: 'أصوات الضرب: Gunshot Sounds', by: 'Vincent Sevedge', url: 'https://opengameart.org/content/gunshot-sounds', license: 'CC BY 3.0', changed: true },
-  { what: 'أصوات التعمير وسحب أجزاء السلاح', by: 'SpringySpringo وzer0_sol', url: 'https://opengameart.org', license: 'CC0 1.0', changed: true },
+  { what: 'أصوات التعمير وسحب أجزاء السلاح، وطقّة أصوات الإصابة', by: 'SpringySpringo وzer0_sol', url: 'https://opengameart.org', license: 'CC0 1.0', changed: true },
   // مكتبات
   { what: 'three.js 0.170', by: 'three.js authors', url: 'https://threejs.org', license: 'MIT', changed: false },
   { what: 'meshoptimizer 1.3 (فك ضغط الموديلات)', by: 'Arseny Kapoulkine', url: 'https://github.com/zeux/meshoptimizer', license: 'MIT', changed: false },

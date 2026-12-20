@@ -18,6 +18,7 @@ import { Compass, arrow, behind } from './heading.js';
 import { LENS } from './lens.js';
 import { score } from './look.js';
 import { FX } from './fx.js';
+import { Feel } from './fx/feel.js';
 import { platform } from './platform.js';
 import { inviteURL } from './rules/invite.js';
 import { Gallery } from './fx/gallery.js';
@@ -118,10 +119,9 @@ gun.oncue = (name, id) => sfx.cue(id, name); // أصوات الخزنة والأ
 function setAds(on) { S.ads = on && !S.reloading && S.alive; gun.adsTo = S.ads ? 1 : 0; $('aim').classList.toggle('on', S.ads); hud.ads(S.ads); }
 // on: true/false = الصباع نازل أو اترفع (باستمرار)، ومن غير قيمة = بدّل. طول ما الصباع نازل التصويب بيرجع لوحده بعد التعمير والتبديل
 function aimTo(on) { S.held = on === true; setAds(on ?? !S.ads); }
-// تأكيد الإصابة: الصورة من fx والصوت من هنا. at على الشاشة، key رقم اللاعب
-function landed(o) { fx.hit(o); o.shield ? sfx.shield() : o.zone === 'head' ? sfx.head() : sfx.hit(); }
-const mid = () => ({ x: innerWidth / 2, y: innerHeight / 2 }), mv = new THREE.Vector3();
-const onScreen = (p, c) => { mv.copy(p).project(c); return mv.z < 1 ? { x: (mv.x * .5 + .5) * innerWidth, y: (.5 - mv.y * .5) * innerHeight } : null; };
+// رقم الضرر وعلامته وصوته: js/fx/feel.js. المكان من fx.hitAt (نقطة الحكم بالبكسل تتبعت ليها هي بس)
+const feel = new Feel({ fx, sfx, buzz, phone: () => reticle.mark('phone'), nudge: id => cards.nudge(id) }); fx.card = id => cards.box(id);
+const mid = () => ({ x: innerWidth / 2, y: innerHeight / 2 });
 const muzzleAt = () => gun.point('muzzle') || { x: innerWidth * .6, y: innerHeight * .7 };
 // الوقفة على شكل السلاح بس. معدل الضرب والحساب والكشف ماشيين عادي
 const felled = o => { const a = muzzleAt(), c = o.at || mid(); S.stop = performance.now() + fx.kill({ dir: { x: c.x - a.x, y: c.y - a.y }, ...o }); cine.pulse(); buzz([35, 30, 70]); };
@@ -139,13 +139,13 @@ function shoot(now) {
   if (S.smoke > now) { unhide(); if (S.mode === 'duel') room.send({ t: 'unsmoke' }); }
   const spread = w.spread * (S.ads ? .45 : 1) * (1 + S.bloom); S.bloom = Math.min(w.bloom.max, S.bloom + w.bloom.add);
   if (w.heat) { S.heat += w.heat; if (S.heat >= 1) { S.overheated = true; toast(w.name + ' سخن، استنى يبرد'); setTimeout(() => { S.overheated = false; S.heat = 0; }, 2200); } }
-  if (S.mode === 'solo') { const h = drones.shoot(w, spread); if (h) { const at = onScreen(h.at, drones.cam); landed({ zone: h.zone, at, w, dmg: h.dmg, size: h.size }); if (h.down) felled({ weapon: w.id, at }); } }
+  if (S.mode === 'solo') { const h = drones.shoot(w, spread); if (h) { const at = fx.hitAt(null, h.who); feel.land({ zone: h.zone, at, w, dmg: h.dmg, size: h.size, foe: h.who }); if (h.down) felled({ weapon: w.id, at, foe: h.who }); } }
   else if (S.mode === 'duel') {
     const first = eye.shoot(w, spread), hd = heading(), last = S.ammo[w.id] === 0, ads = S.ads; room.send({ t: 'shot', w: w.id, hd });
     const pass = first ? null : passedBy(), verdict = h => {
       const by = h ? null : pass; if (by) { room.send({ t: 'near', target: by.id, miss: by.miss, hd, side: by.side }); reticle.mark('near', by.side); }
       if (h?.who && hidden[h.who.id] > now) reticle.why(P(h.who.id)?.away ? 'away' : 'smoke');
-      else if (h?.who) { room.send({ t: 'hit', target: h.who.id, w: w.id, zone: h.zone, part: h.part, n: h.hits, dist: +h.dist.toFixed(1), hd, last, ads, ...h.lock === 'place' && { lock: 'place' } }); }
+      else if (h?.who) { const m = { t: 'hit', target: h.who.id, w: w.id, zone: h.zone, part: h.part, n: h.hits, dist: +h.dist.toFixed(1), hd, last, ads, ...h.lock === 'place' && { lock: 'place' } }; feel.fire(P(h.who.id), m, fx.hitAt(mid(), h.who.id)); room.send(m); }
       else if (!by && !ghostOf(eye.aim?.o)) reticle.why(h ? h.why || (h.status === 'none' ? 'unscanned' : h.status) : 'none');
     };
     // مالقاش حد والقصّات مفتوحة: الحكم بييجي بعد كشف أو اتنين على لقطة لحظة الضغط نفسها
@@ -184,7 +184,7 @@ const closeTo = p => { const now = performance.now(); return Object.entries(seen
 // sfx.pin() هنا وفي kit: بيتشال لما sfx.nade تتركّب، لأن gun.onnade بيبعت pin وthrow وlever في لحظتهم من الحركة نفسها
 function frag({ to, from, quick = true } = {}) {
   if (!ready() || S.frag < 1) return; S.frag--; gearUI(); sfx.pin(); buzz(30); gun.throwing?.(.5, 'frag'); const mode = S.mode, land = quick || !to ? ahead(FRAG.far) : to, at = spotOf(land); if (mode === 'duel') room.send({ t: 'toss', kind: 'frag', ...at });
-  fx.toss(land, 'frag', p => { if (S.mode !== mode) return; shake(fx.explosion({ pos: p })); if (mode === 'solo') { if (drones.run && drones.blast(p, 5.5, 190)) landed({ zone: 'body' }); return; }
+  fx.toss(land, 'frag', p => { if (S.mode !== mode) return; shake(fx.explosion({ pos: p })); if (mode === 'solo') { if (drones.run) drones.blast(p, 5.5, 190, (who, dmg) => feel.land({ dmg, foe: who, at: fx.hitAt(null, who), w: 'frag' })); return; }
     // ضرر الماتش: كل خصم شفناه في آخر ثانية ونص، على بعد كام متر من الانفجار
     room?.send({ t: 'boom', kind: 'frag', at, hits: closeTo(p).filter(h => blast(h.d) > 0) }); }, from);
 }
@@ -229,9 +229,9 @@ addEventListener('pointerup', e => { if (dg?.id === e.pointerId) dg = null; }); 
 // تعمير بالحركة: نزّل الموبايل لتحت وارفعه
 let dipped = 0; function dip(now) { if (!mo.on || !S.live || !settings.v.dip) return; const f = new THREE.Vector3(0, 0, -1).applyQuaternion(quat); if (f.y < -.86) dipped = now; else if (dipped && f.y > -.5) { if (now - dipped < 900) reload(); dipped = 0; } }
 
-function setHp(v) { S.hp = Math.max(0, Math.min(100, Math.round(v))); $('hp').textContent = S.hp; wheel.hurt(S.hp); $('hpbar').style.width = S.hp + '%'; $('hpbar').style.background = S.hp < 35 ? '#ff3d1c' : '#fff'; const lowHp = S.hp < 30 && S.hp > 0; fx.low = lowHp ? .45 + (30 - S.hp) / 30 * .55 : 0; sfx.heart(lowHp, 1 + (30 - S.hp) / 30); sfx.muffle(lowHp ? (30 - S.hp) / 30 * .45 : 0); }
+function setHp(v) { S.hp = Math.max(0, Math.min(100, Math.round(v))); combat.count(S.hp); wheel.hurt(S.hp); $('hpbar').style.width = S.hp + '%'; $('hpbar').style.background = S.hp < 35 ? '#ff3d1c' : '#fff'; const lowHp = S.hp < 30 && S.hp > 0; fx.low = lowHp ? .45 + (30 - S.hp) / 30 * .55 : 0; sfx.heart(lowHp, 1 + (30 - S.hp) / 30); sfx.muffle(lowHp ? (30 - S.hp) / 30 * .45 : 0); }
 // dir: زاوية على الشاشة، أو null لحد ما البوصلة تيجي
-function hurt(o = {}) { fx.hurt(o); o.shield ? sfx.shield() : sfx.hurt(); buzz([70, 30, 50]); }
+function hurt(o = {}) { fx.hurt(o); o.shield ? sfx.shield(true) : sfx.hurt(); buzz([70, 30, 50]); }
 // تجهيزي زي ما الحَكَم لبّسهولي: السلاح وأقصى درع وسرعة التصويب
 function suit() { const p = P(room.id), v = VESTS[p?.kit?.vest] || VESTS.mid; S.main = p?.kit?.main || S.main; S.kit = KIT[p?.kit?.kit] ? p.kit.kit : S.kit; gun.kit({ ads: v.ads, sway: v.sway }); S.shMax = v.sh; S.sh = p?.sh ?? v.sh; }
 function enterHud(mode) { if (mode === 'duel') suit(); else { S.main = loadout.v.main; S.kit = myKit(); gun.kit({ ads: 1, sway: 1 }); } S.mode = body.dataset.mode = mode; $('feed').innerHTML = ''; $('sub').textContent = ''; $('clock').textContent = ''; $('score').textContent = ''; $('radar').innerHTML = ''; S.alive = true; S.med = mode === 'solo' ? 2 : 1; medUI(); stock(); clearGear(); setHp(100); $('hurt').classList.remove('low'); banner(''); letGo(); S.paused = false; reticle.clear(); show('hud'); if (mode !== 'lab') arm(); }
@@ -354,7 +354,7 @@ function net(m) {
   if (m.t === 'lost') { toast('صاحب الغرفة خرج، الماتش اتقفل', 3500); home(); }
   if (m.t === 'left' && S.mode === 'duel') { feed(nameOf(m.id) + ' خرج'); room.list = room.list.filter(p => p.id !== m.id); roster(); board(); }
   if (m.t === 'start') { scanning?.done(null); enterHud('duel'); S.live = false; vitals(); seeKey = ''; for (const k in theirGun) delete theirGun[k]; roster(); board(); endAt = performance.now() + m.wait + m.len * 1000; $('sub').textContent = `${m.mode === 'teams' ? 'أول فريق' : 'أول واحد'} يوصل ${m.goal}`; [3, 2, 1].forEach((n, i) => m.wait - 3000 + i * 1000 >= 0 && setTimeout(() => { if (linked()) { banner(n); sfx.beep(); } }, m.wait - 3000 + i * 1000)); setTimeout(() => { if (linked()) { banner('اضرب!'); sfx.beep(1); S.live = true; hints.start(); } }, m.wait); }
-  if (m.t === 'hp') { const p = P(m.id); if (p) { p.hp = m.hp; if (m.sh != null) p.sh = m.sh; } if (worn('armor') && m.id !== me && !m.heal) armor.hit(m.id, m.part || m.zone); if (m.pop) { if (worn('armor') && m.id !== me) armor.drop(m.id, 'helmet'); if (m.id === me || m.from === me) feed(m.id === me ? 'خوذتك طارت' : 'خوذة ' + nameOf(m.id) + ' طارت'); } if (m.id === me) { setHp(m.hp); S.sh = m.sh ?? S.sh; vitals(); if (m.heal) { if (!m.regen) sfx.heal(); } else { hurt({ dir: foeDir(m.hd), zone: m.zone, part: m.part, shield: m.sdmg > 0 && !m.dmg, power: .7 + (m.dmg || 0) / 45 }); combat.hit({ zone: m.zone, part: m.part, shield: m.sdmg > 0 && !(m.dmg > 0) }); if (m.w === 'frag') { aimCam(fx.cam); shake(fx.explosion({ pos: v3().set(0, -.9, -2.6).applyQuaternion(fx.cam.quaternion), near: Math.max(.5, ((m.dmg || 0) + (m.sdmg || 0)) / 90) })); } } } else if (m.from === me) { const at = eye.aim?.who?.id === m.id && m.w !== 'frag' ? mid() : null, o = { key: m.id, at, w: m.w }; if (m.part === 'phone' && !(m.sdmg > 0)) reticle.mark('phone'); landed({ ...o, zone: m.zone, dmg: (m.dmg || 0) + (m.sdmg || 0), shield: m.sdmg > 0 }); if (m.sdmg > 0 && !m.sh) fx.shieldBreak(o); $('tag').dataset.t = performance.now(); } }
+  if (m.t === 'hp') { const p = P(m.id); if (p) { p.hp = m.hp; if (m.sh != null) p.sh = m.sh; } if (worn('armor') && m.id !== me && !m.heal) armor.hit(m.id, m.part || m.zone); if (m.pop) { if (worn('armor') && m.id !== me) armor.drop(m.id, 'helmet'); if (m.id === me || m.from === me) feed(m.id === me ? 'خوذتك طارت' : 'خوذة ' + nameOf(m.id) + ' طارت'); } if (m.id === me) { setHp(m.hp); S.sh = m.sh ?? S.sh; vitals(); if (m.heal) { if (!m.regen) sfx.heal(); } else { hurt({ dir: foeDir(m.hd), zone: m.zone, part: m.part, shield: m.sdmg > 0 && !m.dmg, power: .7 + (m.dmg || 0) / 45 }); combat.hit({ zone: m.zone, part: m.part, shield: m.sdmg > 0 && !(m.dmg > 0) }); if (m.w === 'frag') { aimCam(fx.cam); shake(fx.explosion({ pos: v3().set(0, -.9, -2.6).applyQuaternion(fx.cam.quaternion), near: Math.max(.5, ((m.dmg || 0) + (m.sdmg || 0)) / 90) })); } } } else if (m.from === me) { feel.judge(m, eye.aim?.who?.id === m.id && m.w !== 'frag' ? mid() : null); $('tag').dataset.t = performance.now(); } }
   if (m.t === 'gun') theirGun[m.id] = m.w;
   if (m.t === 'shot' && m.id !== me) { if (worn('held')) held.fire(m.id); cards.fire(m.id); sfx.gun(m.w, { own: false, dist: 12, pan: 0 }); }
   if (m.t === 'near' && m.target === me) { sfx.whizz(m.side); fx.nearMiss?.(foeDir(m.hd)); buzz(20); }

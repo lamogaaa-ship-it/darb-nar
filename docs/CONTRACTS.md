@@ -128,7 +128,9 @@ fx.frame({ now, dt, visible, w, h, cam, playerOf })  // مرة كل فريم ق�
 fx.back() / fx.front()                          // قبل السلاح / بعد السلاح
 fx.muzzle({ x, y, w, own })                     // شاشة
 fx.tracer({ from, to, w })                      // شاشة
-fx.hit({ zone, at:{x,y}, key, w, shield })
+fx.hitAt(point, who)                            // مكان الإصابة، الباب الوحيد: الرقم والشرر بياخدوا منه. point على الشاشة أو null (= صدره)، who = id لاعب أو حاجة ليها position (طيارة). ض3 بيبعت نقطته هنا وبس
+fx.hit({ zone, at, key, w, dmg, sdmg, slot, foe })  // at من hitAt. dmg من الدم وsdmg من الدرع. slot: خانة من fx.hits.fire. الكود بينادي feel مش دي
+fx.cover(at, key)                               // «ساتر» رمادي مكان الطلقة، مرة كل 3 ثواني. جاهز ومستني ض4 (HIT_PLAN 3.2)
 fx.shieldBreak({ key, at })
 fx.kill({ weapon, key, dir:{x,y} })             // بياخد الكتاف والصدر من visible بالـkey
 fx.ghost(id, on) ; fx.respawn(id)
@@ -139,6 +141,10 @@ fx.arming(id, kind, on = true)                  // قنبلة في إيد الخ
 fx.toss(to, kind, onland, from)                 // from: نقطة في العالم، أو id لاعب = من كفّه
 fx.colors = 'normal' | 'redgreen' | 'blueyellow'   // store: palette. بيكتب --foe --mate --shield. اللون علاقة (خصم/زميل) مش اسم الفريق
 ```
+
+**الإصابة عند اللي ضرب** (`js/fx/feel.js` بيجمع الرقم والعلامة والصوت والاهتزاز، و`js/fx/hits.js` الحسبة pure):
+`feel.fire(foe, shot, at)` قبل `room.send(shot)`: الرقم من نفس `damage/helmet/absorb` بتوع الحَكَم فورًا. `feel.judge(m, at)` رسالة `hp` من ضربي: بيعدّل الرقم بهدوء، وكسر الدرع من هنا. `feel.land(o)` من غير حَكَم (تدريب). القتل من رسالة `kill` بس.
+الرد من غير رقم للطلقة، فالمطابقة بـ`w + dist + part + hd` وبالترتيب: رد على طلقة بعدها = اللي قبلها اترفضت. `fire(.., soft = true)` للضربة المعلّقة (`beam`): رقم باهت لحد التأكيد.
 ### الرمي بالسحب: `js/fx/throw.js` (fx-artist)
 ```js
 const t = new Throw(fx, { cam, hand })                  // بيترسم مساره مع fx.front()
@@ -156,7 +162,8 @@ t.cancel()                                              // موت، خروج، �
 sfx.load()                                      // تحميل متأخر بعد أول لمسة. لو الملف ماوصلش: الصوت المتولّد بالكود
 sfx.gun(id, { own=true, dist=0, pan=0 })        // طلقة: قريب + ذيل + ميكانيكا. غيرك: مسافة واتجاه وكتم
 sfx.cue(id, 'magOut'|'magIn'|'bolt'|'pump')     // تعمير متزامن
-sfx.shield(), sfx.killShot(w), sfx.respawn(), sfx.whizz(pan), sfx.flashbang(), sfx.heart(on), sfx.muffle(0..1)
+sfx.hit(limb), sfx.head(), sfx.shield(mine), sfx.crack()  // تأكيد إصابتي (assets/audio/hits)، بعد الطلقة بـ30 مللي. mine: درعي أنا اتضرب
+sfx.killShot(w), sfx.respawn(), sfx.whizz(pan), sfx.flashbang(), sfx.heart(on), sfx.muffle(0..1)
 ```
 الحجم الكلي لـ`assets/audio` ≤ 1.5MB.
 
