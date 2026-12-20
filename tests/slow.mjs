@@ -1,29 +1,58 @@
-// اللعبة على نت بطيء: كل شاشة بتاخد قد إيه، واللاعب بيشوف إيه وهو مستني. محاكاة، مش شبكة موبايل حقيقية.
+// اللعبة على نت بطيء ونت بيقطع: كل شاشة بتاخد قد إيه، واللاعب بيشوف إيه وهو مستني. محاكاة، مش شبكة موبايل حقيقية.
 // الإبطاء من proxy قدام السيرفر مش من المتصفح: إبطاء CDP مابيمشيش على ملفات الـworker، فبيطلّع أرقام أحسن من الحقيقة.
-// node tests/slow.mjs [url]   KBS=400 (كيلوبايت في الثانية)   OUT=فولدر اللقطات
+// node tests/slow.mjs [url]   KBS=400 (كيلوبايت في الثانية)   OUT=فولدر اللقطات   ONLY=first,wait,cut,stall,save,solo
+//   first: لمسة على طول من غير استنى   wait: 20 ثانية في الرئيسية الأول   cut: النت قطع ورجع   stall: النت اتعلّق من غير error   save: «توفير البيانات»   solo: التدريب والعين بتنزل في الخلفية
 process.env.PLAYWRIGHT_BROWSERS_PATH = '0';
 import { createServer } from 'node:http';
 import { gzipSync } from 'node:zlib';
 const { chromium } = await import('playwright'), wait = ms => new Promise(ok => setTimeout(ok, ms));
-const up = (process.argv[2] || 'http://127.0.0.1:8080').replace(/\/$/, ''), kbs = +(process.env.KBS || 400), out = process.env.OUT, errs = [], t = {}; let free = 0, sent = 0;
-// خط واحد مشترك لكل الملفات بسرعة kbs، وتأخير 150ms لكل طلب، والنصوص مضغوطة زي GitHub Pages
-const srv = createServer(async (q, o) => {
+const up = (process.argv[2] || 'http://127.0.0.1:8080').replace(/\/$/, ''), kbs = +(process.env.KBS || 400), out = process.env.OUT, only = process.env.ONLY?.split(','), errs = [], all = {}; let bad = 0;
+const ok = (c, m) => { if (!c) bad++; console.log(c ? 'OK  ' : 'FAIL', m); return c; };
+// خط واحد مشترك لكل الملفات بسرعة kbs، وتأخير 150ms لكل طلب، والنصوص مضغوطة زي GitHub Pages. net.mode: 'ok' | 'cut' (بيقفل) | 'stall' (معلّق)
+async function proxy() {
+  const net = { mode: 'ok', sent: 0, files: new Map(), free: 0 }, live = new Set(), pass = async o => { while (net.mode === 'stall' && !o.destroyed) await wait(100); if (net.mode === 'cut') o.destroy(); };
+  const srv = createServer(async (q, o) => {
+    live.add(o); o.on('close', () => live.delete(o));
+    try {
+      await pass(o); if (o.destroyed) return; const r = await fetch(up + q.url), type = r.headers.get('content-type') || 'application/octet-stream', f = q.url.split('?')[0]; let body = Buffer.from(await r.arrayBuffer()); const h = { 'content-type': type, 'cache-control': 'max-age=600' };
+      if (/text|json|javascript|svg|wasm/.test(type)) { body = gzipSync(body); h['content-encoding'] = 'gzip'; } h['content-length'] = body.length; await wait(150); o.writeHead(r.status, h);
+      for (let i = 0; i < body.length; i += 16384) { await pass(o); const part = body.subarray(i, i + 16384), now = Date.now(); net.free = Math.max(net.free, now) + part.length / 1024 / kbs * 1000; await wait(net.free - now); if (o.destroyed) return; if (!o.write(part)) await Promise.race([new Promise(k => o.once('drain', k)), new Promise(k => o.once('close', k))]); net.sent += part.length; net.files.set(f, (net.files.get(f) || 0) + part.length); } o.end();
+    } catch { o.destroy(); }
+  }); await new Promise(k => srv.listen(0, '127.0.0.1', k));
+  net.url = `http://127.0.0.1:${srv.address().port}/?debug`; net.cut = () => { net.mode = 'cut'; for (const o of live) o.destroy(); }; net.close = () => { net.mode = 'ok'; srv.closeAllConnections(); srv.close(); }; return net;
+}
+const EYE = ['/assets/models/pose_landmarker_lite.task', '/vendor/mediapipe/vision_wasm_internal.wasm'], eyeMB = net => +(EYE.reduce((s, f) => s + (net.files.get(f) || 0), 0) / 1e6).toFixed(2), sec = a => +((Date.now() - a) / 1000).toFixed(1);
+// متصفح جديد بكاش فاضي لكل حالة
+async function run(name, fn, init) {
+  if (only && !only.includes(name)) return; console.log('--', name); const net = await proxy(), t = all[name] = {}, b = await chromium.launch({ channel: 'chromium', args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--mute-audio', '--use-angle=metal', '--enable-gpu'] });
   try {
-    const r = await fetch(up + q.url), type = r.headers.get('content-type') || 'application/octet-stream'; let body = Buffer.from(await r.arrayBuffer()); const h = { 'content-type': type, 'cache-control': 'max-age=600' };
-    if (/text|json|javascript|svg|wasm/.test(type)) { body = gzipSync(body); h['content-encoding'] = 'gzip'; } h['content-length'] = body.length; await wait(150); o.writeHead(r.status, h);
-    for (let i = 0; i < body.length; i += 16384) { const part = body.subarray(i, i + 16384), now = Date.now(); free = Math.max(free, now) + part.length / 1024 / kbs * 1000; await wait(free - now); if (o.destroyed) return; o.write(part); sent += part.length; } o.end();
-  } catch (e) { o.destroy(); }
-}); await new Promise(ok => srv.listen(0, '127.0.0.1', ok)); const url = `http://127.0.0.1:${srv.address().port}/?debug`;
-const b = await chromium.launch({ channel: 'chromium', args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--mute-audio', '--use-angle=metal', '--enable-gpu'] });
-try {
-  const c = await b.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, permissions: ['camera'] }), p = await c.newPage(); p.setDefaultTimeout(240000); p.on('pageerror', e => errs.push(e.message));
-  const shot = n => out && p.screenshot({ path: `${out}/${n}.jpg`, quality: 70, type: 'jpeg' }), sec = a => +((Date.now() - a) / 1000).toFixed(1);
-  // شاشة التحميل ظاهرة؟ ومكتوب فيها نسبة (رقم ٪ أو progressbar بقيمة) ولا حركة بس؟
-  const told = () => p.evaluate(() => { const e = document.getElementById('load'), on = !!e && getComputedStyle(e).display !== 'none', bar = document.querySelector('progress[value],[role=progressbar][aria-valuenow]'); return { 'شاشة تحميل': on ? e.textContent.trim().slice(0, 40) : 'مفيش', 'نسبة حقيقية': !!bar || on && /\d+\s*[%٪]/.test(e.textContent) }; });
-  let a = Date.now(); await p.goto(url, { waitUntil: 'commit' }); await p.waitForSelector('#go-solo', { state: 'visible' }); t['الرئيسية ظهرت'] = sec(a); await p.waitForFunction(() => window.__dn?.gun.gun); t['الرئيسية والسلاح'] = sec(a); await shot('home'); t['نزل لحد الرئيسية (MB)'] = +(sent / 1e6).toFixed(2); const s0 = sent;
-  a = Date.now(); await p.tap('#go-lab'); if (await p.locator('#okwarn').isVisible().catch(() => false)) await p.tap('#okwarn');
-  const ready = p.waitForFunction(() => __dn.S.mode === 'lab' && __dn.eye.map && __dn.eye.ms > 0).then(() => { t['أول كشف جاهز'] = sec(a); });
-  await p.waitForTimeout(4000); t['بيشوف إيه بعد 4 ثواني'] = await told(); await shot('wait'); await ready; t['نزل لأول كشف (MB)'] = +((sent - s0) / 1e6).toFixed(2); await shot('lab');
-  a = Date.now(); if (await p.locator('#pause').isVisible().catch(() => false)) await p.tap('#pause'); await p.tap('#quit'); await p.tap('#go-lab'); await p.waitForFunction(() => __dn.S.mode === 'lab' && __dn.eye.map); t['تاني مرة'] = sec(a);
-} catch (e) { errs.push('test: ' + e.message.split('\n')[0]); } finally { await b.close(); srv.closeAllConnections(); srv.close(); }
-console.log(JSON.stringify({ kbs, t, errs }, null, 1)); process.exit(errs.length ? 1 : 0);
+    const c = await b.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, permissions: ['camera'] }); if (init) await c.addInitScript(init); const p = await c.newPage(); p.setDefaultTimeout(240000); p.on('pageerror', e => errs.push(`${name}: ${e.message}`));
+    const shot = n => out && p.screenshot({ path: `${out}/${name}_${n}.jpg`, quality: 75, type: 'jpeg' }), a = Date.now(); await p.goto(net.url, { waitUntil: 'commit' }); await p.waitForSelector('#go-solo', { state: 'visible' }); t['الرئيسية ظهرت (ث)'] = sec(a); const s0 = Date.now();
+    await p.waitForFunction(() => document.documentElement.classList.contains('ready')); t['الزراير شغّالة (ث)'] = sec(a); await fn({ p, c, net, t, shot, a, s0 });
+  } catch (e) { errs.push(`${name}: ${e.message.split('\n')[0]}`); } finally { await b.close(); net.close(); }
+}
+const lab = async p => { await p.tap('#go-set'); await p.tap('#go-lab'); if (await p.locator('#okwarn').isVisible().catch(() => false)) await p.tap('#okwarn'); }, detecting = p => p.waitForFunction(() => __dn.S.mode === 'lab' && __dn.eye.map && __dn.eye.ms > 0);
+const load = p => p.evaluate(() => { const l = document.getElementById('load'), on = getComputedStyle(l).display !== 'none'; return { on, pct: on ? document.getElementById('lo-bar').getAttribute('aria-valuenow') : null, text: on ? l.innerText.replace(/\s+/g, ' ').trim() : '', again: on && !document.getElementById('lo-again').hidden }; });
+
+await run('first', async ({ p, net, t, shot, a }) => {
+  await p.waitForFunction(() => window.__dn?.gun.gun); t['الرئيسية والسلاح (ث)'] = sec(a); t['نزل لحد الرئيسية (MB)'] = +((net.sent - eyeMB(net) * 1e6) / 1e6).toFixed(2); await shot('home'); const s = net.sent;
+  const z = Date.now(); await lab(p); const tap = Date.now(); await p.waitForFunction(() => { const v = document.getElementById('lo-bar').getAttribute('aria-valuenow'); return v != null && getComputedStyle(document.getElementById('load')).display !== 'none'; }, null, { polling: 30 }); t['النسبة ظهرت بعد اللمسة (ث)'] = +((Date.now() - tap) / 1000).toFixed(2); ok(Date.now() - tap < 1000, `نسبة حقيقية خلال ثانية من اللمسة (${Date.now() - tap}ms)`);
+  // النسبة ماشية مع البايتات: قراءات كل ثانية ونص قصاد اللي السيرفر بعته فعلًا
+  const reads = []; for (let i = 0; i < 8; i++) { const l = await load(p); if (!l.on || l.pct == null) break; const real = eyeMB(net) / 8.69 * 100; reads.push([+l.pct, Math.round(real)]); if (i === 2) { t['بيشوف إيه'] = l.text; await shot('wait'); } await p.waitForTimeout(1500); }
+  ok(reads.length > 4 && reads.every(([x], i) => !i || x >= reads[i - 1][0]) && reads.every(([x, y]) => Math.abs(x - y) < 9), 'النسبة بتزيد بس، وقريبة من اللي السيرفر بعته: ' + reads.map(r => r.join('/')).join(' '));
+  await detecting(p); t['أول كشف جاهز من اللمسة (ث)'] = sec(z); t['نزل لأول كشف (MB)'] = +((net.sent - s) / 1e6).toFixed(2); await shot('lab'); ok(eyeMB(net) < 8.9, `ملفات الكشف نزلت مرة واحدة بس (${eyeMB(net)}MB)`);
+  const q = Date.now(); await p.tap('#pause'); await p.tap('#quit'); await lab(p); await p.waitForFunction(() => __dn.S.mode === 'lab' && __dn.eye.map); t['تاني مرة (ث)'] = sec(q);
+});
+await run('wait', async ({ p, net, t, shot, s0 }) => {
+  await p.waitForTimeout(Math.max(0, 20000 - (Date.now() - s0))); t['نزل من ملفات العين بعد 20 ثانية (MB)'] = eyeMB(net); const z = Date.now(); await lab(p); await shot('tap'); t['بيشوف إيه'] = (await load(p)).text; await detecting(p); const s = t['أول كشف جاهز من اللمسة (ث)'] = sec(z); ok(s < 8, `20 ثانية في الرئيسية وبعدها لمسة: الكشف جاهز في ${s} ثانية (المطلوب أقل من 8)`); ok(eyeMB(net) < 8.9, `ملفات الكشف نزلت مرة واحدة بس (${eyeMB(net)}MB)`);
+});
+for (const [name, go, label] of [['cut', n => n.cut(), 'النت قطع'], ['stall', n => { n.mode = 'stall'; }, 'النت اتعلّق من غير error']]) await run(name, async ({ p, net, t, shot }) => {
+  await p.waitForFunction(() => window.__dn?.gun.gun); await lab(p); await p.waitForFunction(() => +document.getElementById('lo-bar').getAttribute('aria-valuenow') >= 75); go(net); const z = Date.now();
+  await p.waitForFunction(() => !document.getElementById('lo-again').hidden && getComputedStyle(document.getElementById('load')).display !== 'none'); t['الرسالة ظهرت بعد (ث)'] = sec(z); const l = await load(p); t['الرسالة'] = l.text; await shot('message'); ok(/النت قطع/.test(l.text) && /جرّب تاني/.test(l.text) && sec(z) < 14, `${label}: رسالة واضحة ومعاها «جرّب تاني» بعد ${sec(z)} ثانية`);
+  if (name === 'cut') { await p.tap('#lo-again'); await p.waitForTimeout(300); await p.waitForFunction(() => !document.getElementById('lo-again').hidden); ok(true, 'جرّب تاني والنت لسه قاطع: الرسالة بترجع'); await p.tap('#lo-back'); await p.waitForFunction(() => document.body.dataset.screen === 'home' && !document.getElementById('load').classList.contains('on')); ok(await p.evaluate(() => !document.getElementById('cam').srcObject), '«رجوع»: للرئيسية والكاميرا اتقفلت'); net.mode = 'ok'; await lab(p); }
+  else { net.mode = 'ok'; await p.tap('#lo-again'); }
+  await detecting(p); ok(true, 'النت رجع: كمّل والكشف اشتغل'); t['نزل من ملفات العين في الآخر (MB)'] = eyeMB(net); ok((net.files.get(EYE[1]) || 0) < 2.95e6, 'الملف اللي كان خلص قبل القطع مانزلش تاني');
+});
+await run('save', async ({ p, net, t }) => { await p.waitForFunction(() => window.__dn?.gun.gun); await p.waitForTimeout(8000); ok(eyeMB(net) === 0, `«توفير البيانات»: مفيش تنزيل في الخلفية (${eyeMB(net)}MB)`); await lab(p); await p.waitForFunction(() => +document.getElementById('lo-bar').getAttribute('aria-valuenow') >= 5); ok(true, 'وبتنزل بنسبة لما يطلبها'); t['ok'] = 1; }, () => { Object.defineProperty(Navigator.prototype, 'connection', { get: () => ({ saveData: true, addEventListener() { } }) }); });
+await run('solo', async ({ p, net, t }) => { await p.waitForFunction(() => window.__dn?.gun.gun); await p.waitForTimeout(3000); const e0 = eyeMB(net), z = Date.now(); await p.tap('#go-solo'); if (await p.locator('#okwarn').isVisible().catch(() => false)) await p.tap('#okwarn'); await p.waitForFunction(() => __dn.S.live); t['التدريب بدأ بعد (ث)'] = sec(z); t['ملفات العين وقتها (MB)'] = [e0, eyeMB(net)]; await p.waitForTimeout(6000); ok(eyeMB(net) > e0 + .5, `وبعد ما بدأ: ملفات العين كمّلت في الخلفية (${e0} ← ${eyeMB(net)}MB)`); });
+console.log(JSON.stringify({ kbs, all, errs }, null, 1)); process.exit(errs.length || bad ? 1 : 0);
