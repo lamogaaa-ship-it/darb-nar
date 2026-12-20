@@ -48,7 +48,10 @@ export class FX extends Nades {
     } catch (e) { console.warn('fx atlas', e); return false; }      // من غير الصور: كله بيتحوّل لنور ناعم
   }
   // تجهيز كل الـshaders مرة واحدة بدل ما أول ضربة تقطّع
-  warm() { const all = [this.lens.over, this.B.mesh, this.F.mesh, ...this.bodies.slots.map(s => s.mesh), ...this.bodies.cuts.map(c => c.mesh)], was = all.map(m => m.visible); for (const m of all) m.visible = true; for (const s of this.scenes) this.r.compile(s, this.ortho); all.forEach((m, i) => { m.visible = was[i]; }); }
+  warm() { const all = [this.lens.over, this.B.mesh, this.F.mesh, ...this.bodies.slots.map(s => s.mesh), ...this.bodies.cuts.map(c => c.mesh)], was = all.map(m => m.visible); for (const m of all) m.visible = true; for (const s of this.scenes) this.r.compile(s, this.ortho); all.forEach((m, i) => { m.visible = was[i]; });
+    // compile لوحدها مابتكفيش: أول رسم فعلي هو اللي بياخد 15 مللي. مربع شفاف برّه الشاشة قبل اللعب بدل أول طلقة
+    const b = [this.B, this.F]; if (this.active) return; all.forEach(m => { m.visible = false; }); for (const x of b) { x.begin(); x.put(-99, -99, 1, 1, 0, 0, RING, 0, 0, 0, 0, 0, 0, 0, 0, .01); x.end(); } for (const s of this.scenes) this.r.render(s, this.ortho); for (const x of b) { x.begin(); x.end(); } all.forEach((m, i) => { if (m !== this.B.mesh && m !== this.F.mesh) m.visible = was[i]; });
+  }
   digits() {
     const { w, h, cw, ch, font } = SHEET, c = document.createElement('canvas'); c.width = w; c.height = h; const t = new THREE.CanvasTexture(c); t.flipY = false; t.premultiplyAlpha = true; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter;
     const draw = () => {
