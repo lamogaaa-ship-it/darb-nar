@@ -181,7 +181,7 @@ async function buildGun(id) {
   const front = []; for (const g of all) for (let i = 0; i < g.pos.length; i += 3) if (g.pos[i + 2] < bb.min.z + .006) front.push(g.pos.slice(i, i + 3)); const mid = c => (Math.min(...front.map(f => f[c])) + Math.max(...front.map(f => f[c]))) / 2;
   const muzzle = muzzleZ || [mid(0), mid(1), bb.min.z]; const boltV = []; for (const g of all) { const f = partOf(g); for (let i = 0; i < g.pos.length / 3; i++) if (f(i) === (C.port || C.bolt)) boltV.push(g.pos.slice(i * 3, i * 3 + 3)); }
   const avg = c => boltV.reduce((t, p) => t + p[c], 0) / (boltV.length || 1); let sight = [0, -9, 0]; for (const g of all) for (let i = 0; i < g.pos.length; i += 3) if (g.pos[i + 2] > -.22 && g.pos[i + 2] < .14 && g.pos[i + 1] > sight[1]) sight = g.pos.slice(i, i + 3);
-  const raw3 = a => new V3(...a).applyMatrix4(N).toArray(); if (C.sightRaw) sight = raw3(C.sightRaw);
+  const raw3 = a => new V3(...a).applyMatrix4(N).toArray(); if (C.sightRaw) sight = raw3(C.sightRaw); if (C.sightMid) sight[0] = 0; // أعلى نقطة طلعت على ركن الشعيرة مش في نصها
   const PO = C.portRaw ? raw3(C.portRaw) : C.portAt || [Math.max(.012, avg(0)), avg(1), avg(2)];
 
   // الحركة

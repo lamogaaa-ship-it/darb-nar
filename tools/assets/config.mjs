@@ -49,7 +49,7 @@ export const RARE = {
     metal: { to: '#272b30', k: 1 }, wood: { to: '#8f774e', k: .7 },
   },
   zelzal: { // «زلزال»
-    src: 'new/rifle_ak74m_lokitoblu.glb', without: ['Round'], skinned: true, even: true, level: true, auto: true, arms: /^Object_[0-2]$/, root: 'Gun_56', parts: { Body: 'Gun_56', Mag: 'Magazine_51', Trigger: 'Shot_52', Bolt: 'Slide_53', Rear: 'Movement_54', Round: 'Bullet_single_55' }, mag: 'Mag', bolt: 'Bolt', brass: ['Round'], tris: 11500,
+    src: 'new/rifle_ak74m_lokitoblu.glb', sightMid: true, without: ['Round'], skinned: true, even: true, level: true, auto: true, arms: /^Object_[0-2]$/, root: 'Gun_56', parts: { Body: 'Gun_56', Mag: 'Magazine_51', Trigger: 'Shot_52', Bolt: 'Slide_53', Rear: 'Movement_54', Round: 'Bullet_single_55' }, mag: 'Mag', bolt: 'Bolt', brass: ['Round'], tris: 11500,
     anim: { idle: 'Idle', fire: 'Shot', reload: 'Reload_Fast', reloadFull: 'Reload_Complete', draw: 'Draw', hide: 'Not_Draw' },
     clips: { idle: [[0, 80]], fire: [[0, 15]], reload: [[0, 53]], reloadFull: [[0, 85]], draw: [[0, 15]], hide: [[0, 10]] }, rate: { fire: 60 },
     metal: { to: '#33373c', k: 1 }, wood: { to: '#6e3a22', k: .7 },
