@@ -12,6 +12,7 @@ export const SHARP = {
   box: 300, back: 300, pad: .15,       // عمر صندوق ينفع من غير كاشف، وعمر الماسك الكبير (مرة كل حكمين)، وسماح صندوق الهيكل بالجذع
   dwell: 200, warm: 200, near: 1.5,    // التسخين: العلامة على صندوق أو جنبه (near درجة) المدة دي، ثم حكم هادي كل warm
   share: .6, burst: 3, stuck: 900,     // الميزانية، زي CUE
+  spray: 600, far: 700, scan: 500,    // الرشّة: حكم بعد حكم بأقل من spray = رخيص (الصغير بس، والكبير من حكم عمره لحد far، ومن غير هيكل لو الصندوق من العين السريعة، والكاشف سؤال واحد بالدور كل scan)
   quiet: 1500, hold: 15000, falls: 3,            // الموديل بيتركّب في الـworker لما اللاعب يهدى quiet، أو بعد hold على أي حال: التركيب بيوقّف الكشف لحظة
 };
 // [الملف، حجمه]: الحجم بيمسك أي تنزيل ناقص. الترتيب: الخفيف الأول، والكبير في الآخر
@@ -25,7 +26,7 @@ async function file(name) {
 }
 
 export class Sharp extends Cue {
-  constructor(det) { super(det, { ...CUE, close: -Infinity, share: SHARP.share, burst: SHARP.burst }); this.have = {}; this.ban = new Set(); this.got = {}; this.times = { full: [], light: [] }; this.plate = null; this.src = null; this.lastShot = -1e9; this.stat = { ...this.stat, by: { full: 0, light: 0, old: 0 }, cover: 0, none: 0, joined: 0, warm: 0, refused: 0 }; }
+  constructor(det) { super(det, { ...CUE, close: -Infinity, share: SHARP.share, burst: SHARP.burst }); this.have = {}; this.ban = new Set(); this.got = {}; this.times = { full: [], light: [] }; this.plate = null; this.src = null; this.lastShot = -1e9; this.stat = { ...this.stat, by: { full: 0, light: 0, old: 0 }, cover: 0, none: 0, joined: 0, warm: 0, refused: 0, cheap: 0, skip: 0, part: {} }; this.lastJob = this.scanAt = -1e9; this.scanN = 0; }
   // المستوى دلوقتي. الموبايل اللي الكامل تقيل عليه بيفضل خفيف لآخر الجلسة
   get tier() { const { have: h, times: t } = this, sum = (...k) => k.reduce((s, n) => s + (h[n]?.ms || 0), this.det.info?.ms || 0), T = (L, first) => L.length > 4 ? mid(L) : first; return !this.det.w || this.det.w !== this.src || this.bad > 1 ? 'old' : level({ det: h.det, sel: h.sel, mul: h.mul, full: T(t.full, sum('sel', 'mul')), light: T(t.light, sum('sel')) }); }
   get on() { return this.tier !== 'old'; }
@@ -63,10 +64,10 @@ export class Sharp extends Cue {
   // سرعة الشخص اللي تحت العلامة (بكسل كادر في المللي)، بنفس سماح الرعشة بتاع detect.moved
   glide(t) { if (!t) return { x: 0, y: 0 }; const v = Math.hypot(t.vx, t.vy) / t.size * 500, k = Math.max(0, Math.min(1, (v - .2) / .2)); return { x: t.vx * k, y: t.vy * k }; }
   // صندوق شخص تحت العلامة عمره قليل، في كادر دلوقتي: من هيكل العين السريعة أو من كاشف حكم قريب. born: وقت ما اتشاف فعلًا
-  gate(t, pts, r) {
+  gate(t, pts, r, age = SHARP.box) {
     const d = this.det, m = d.map, L = [], c = { x: m.vw / 2, y: m.vh / 2 }, add = (b, at, v) => { const o = this.off(at), x = v.x * (t - at) - o.x, y = v.y * (t - at) - o.y; L.push({ ...b, x0: b.x0 + x, x1: b.x1 + x, y0: b.y0 + y, y1: b.y1 + y }); };
-    if (t - d.at < SHARP.box) for (const q of d.tracks) { if (d.odd(q.o)) continue; const [x0, y0, x1, y1] = q.o.box, M = q.o.m, e = q.o.torso * SHARP.pad; add({ x0: M.sx + (x0 - e) * M.k, x1: M.sx + (x1 + e) * M.k, y0: M.sy + (y0 - e) * M.k, y1: M.sy + (y1 + e) * M.k, score: 1, born: d.at }, d.at, this.glide(q)); }
-    const P = this.plate; if (P && t - P.at < SHARP.box) for (const b of P.boxes) if (t - (b.born ?? P.at) < SHARP.box) add({ ...b, born: b.born ?? P.at }, P.at, { x: 0, y: 0 }); return pick(L, c, pts, r);
+    if (t - d.at < SHARP.box) for (const q of d.tracks) { if (d.odd(q.o)) continue; const [x0, y0, x1, y1] = q.o.box, M = q.o.m, e = q.o.torso * SHARP.pad; add({ x0: M.sx + (x0 - e) * M.k, x1: M.sx + (x1 + e) * M.k, y0: M.sy + (y0 - e) * M.k, y1: M.sy + (y1 + e) * M.k, score: 1, born: d.at, fast: true }, d.at, this.glide(q)); }
+    const P = this.plate; if (P && t - P.at < age) for (const b of P.boxes) if (t - (b.born ?? P.at) < age) add({ ...b, born: b.born ?? P.at }, P.at, { x: 0, y: 0 }); return pick(L, c, pts, r);
   }
   // لقطة كاملة للحظة الضغط: مين فين، وحكم العين السريعة عليه، وهيكله لو القصّة مالهاش هيكل
   snap() {
@@ -84,12 +85,19 @@ export class Sharp extends Cue {
     if (use(SHARP.every)) { this.stat.reuse++; this.settle(on(P.at), P); return true; }
     const L = this.jobs.filter(j => !j.end && !j.warm), live = L.find(j => t - j.at <= SHARP.join) || (L.length > 1 && t - L.at(-1).at <= SHARP.stale ? L.at(-1) : null); if (live) { this.stat.joined++; const s = on(live.at); live.shots.push(s); live.pts.push(...pts.map(p => ({ x: p.x + s.o.x, y: p.y + s.o.y }))); return true; }
     if (!this.pay(t)) { this.stat.refused++; if (use(SHARP.stale)) this.settle(on(P.at), P); else this.give(shot, shot.old, 'old'); return true; }
-    this.jobs = this.jobs.filter(j => !j.warm || j.run); this.push(t, pts, r, false, { ...shot, o: { x: 0, y: 0 } }); this.pump(); return true;
+    const cheap = t - this.lastJob < SHARP.spray; if (!this.push(t, pts, r, false, { ...shot, o: { x: 0, y: 0 } }, cheap)) { this.stat.skip++; if (use(SHARP.stale)) this.settle(on(P.at), P); else this.give(shot, shot.old, 'old'); return true; }
+    this.jobs = this.jobs.filter(j => !j.warm || j.run || j.at === t); this.lastJob = t; if (cheap) this.stat.cheap++; this.pump(); return true;
   }
-  push(t, pts, r, warm, shot) {
+  // false = مفيش حكم: رشّة مفيهاش صندوق تحت العلامة، والكاشف لسه سائل من أقل من scan
+  push(t, pts, r, warm, shot, cheap = false) {
+    // في الرشّة صندوق الكاشف بيعيش لحد far بتزحيق لفّة الموبايل
+    const box = this.gate(t, pts, r, cheap ? SHARP.far : SHARP.box); let ask; if (!box && !warm) { if (cheap && t - this.scanAt < SHARP.scan) return false; this.scanAt = t; if (cheap) ask = this.scanN++; }
     const v = this.det.v, pic = createImageBitmap(v), last = [...this.jobs].reverse().find(j => j.big) || this.lastBig; pic.catch(() => { }); let back = null;
-    if (last && t - last.at < SHARP.back) { const o = this.off(last.at), g = shot?.snap.v || { x: 0, y: 0 }; back = { job: last, x: o.x - g.x * (t - last.at), y: o.y - g.y * (t - last.at) }; }
-    this.jobs.push({ at: t, pic, pts: [...pts], r, warm, vw: v.videoWidth, vh: v.videoHeight, zoom: this.det.zoom, box: this.gate(t, pts, r), smear: this.smear(t), back, big: !back, shots: shot ? [shot] : [], end: false });
+    const g = shot?.snap.v || { x: 0, y: 0 }, shift = at => { const o = this.off(at); return { x: o.x - g.x * (t - at), y: o.y - g.y * (t - at) }; }, Q = this.plate;
+    if (last && t - last.at < (cheap ? SHARP.far : SHARP.back)) back = { job: last, ...shift(last.at) };
+    // رشّة على صندوق من الكاشف: هيكل الحكم اللي فات بنفس التزحيق بدل هيكل جديد
+    const src = Q?.people?.length ? { people: Q.people, at: Q.at, x: 0, y: 0 } : Q?.mates, q = Q && shift(Q.at), mates = cheap && box && !box.fast && src && t - src.at < SHARP.far ? { people: src.people, at: src.at, x: q.x + src.x, y: q.y + src.y } : null;   // وهيكل متورّث من حكم رخيص قبله: التزحيقين على بعض
+    this.jobs.push({ at: t, pic, pts: [...pts], r, warm, vw: v.videoWidth, vh: v.videoHeight, zoom: this.det.zoom, box, ask, cheap, mates, smear: this.smear(t), back, big: !back, shots: shot ? [shot] : [], end: false }); return true;
   }
   // المسحة على الكادر (بكسل) لحظة t: لفّة الموبايل في زمن التعريض، من الجيرو. من غير جيرو: صفر
   smear(t) { const d = this.det.drift?.(t - PIX.expo, t), m = this.det.map; return d && d.z < -.5 && m ? focalOf(m.vw, m.vh) * Math.hypot(d.x, d.y) / -d.z : 0; }
@@ -98,9 +106,10 @@ export class Sharp extends Cue {
     const j = this.jobs.find(j => !j.end && j.pic), d = this.det; if (now() - this.since >= SHARP.hold && this.due()) return this.feed(); if (!j) { if (this.jobs.some(j => !j.end)) return super.pump(); return this.feed(); } if (d.busy || d.checking) return; d.busy = j.run = true; let P = null;
     try {
       const bmp = await j.pic.catch(() => null), t = now(); if (bmp && this.on && t - j.at < SHARP.stuck) {
-        const B = j.back?.job.plate, ok = B?.mul && B.box, mul = this.tier === 'full' && !ok, res = await wait(d.ask({ t: 'sharp', bmp, vw: j.vw, vh: j.vh, zoom: j.zoom, pts: j.pts, r: j.r, box: j.box, mul, pose: !j.warm, max: PIX.max, smear: j.smear, v: V }, [bmp]), 4000), ms = now() - t;
-        const { t: _, lost, ...r } = res; if (lost?.length) this.fell(lost); else { P = { ...r, at: j.at, warm: j.warm, vw: j.vw, vh: j.vh, tier: r.mul || ok && this.tier === 'full' ? 'full' : 'light', back: !r.mul && ok && this.tier === 'full' ? { plate: B, x: j.back.x, y: j.back.y } : null }; if (P.box) P.boxes = P.boxes?.length ? P.boxes : [P.box];
-        this.ms = this.ms ? this.ms * .8 + ms * .2 : ms; this.tank -= ms; this.stat.jobs++; if (P.box && !j.warm) { const L = this.times[r.mul ? 'full' : 'light']; L.push(ms); if (L.length > 9) L.shift(); } j.plate = P; j.back = null; if (r.mul) this.lastBig = j; if (!this.plate || this.plate.at < P.at) this.plate = P; }
+        const B = j.back?.job.plate, ok = B?.mul && B.box, mul = this.tier === 'full' && !ok, res = await wait(d.ask({ t: 'sharp', bmp, vw: j.vw, vh: j.vh, zoom: j.zoom, pts: j.pts, r: j.r, box: j.box, mul, pose: !j.warm && !(j.cheap && (j.box?.fast || j.mates)), ask: j.ask, max: PIX.max, smear: j.smear, v: V }, [bmp]), 4000), ms = now() - t;
+        const { t: _, lost, ...r } = res; if (lost?.length) this.fell(lost); else { P = { ...r, at: j.at, warm: j.warm, vw: j.vw, vh: j.vh, tier: r.mul || ok && this.tier === 'full' ? 'full' : 'light', back: !r.mul && ok && this.tier === 'full' ? { plate: B, x: j.back.x, y: j.back.y } : null, mates: r.people ? null : j.mates }; if (P.box) P.boxes = P.boxes?.length ? P.boxes : [P.box];
+        // stat.part: الوقت بيروح فين، مجموع وعدد لكل مرحلة من الـworker
+        this.ms = this.ms ? this.ms * .8 + ms * .2 : ms; this.tank -= ms; this.stat.jobs++; for (const [k, v] of Object.entries({ ...r.ms, all: ms, ...j.warm && { warm: ms } })) { const q = this.stat.part[k] ||= [0, 0]; q[0] += v; q[1]++; } if (P.box && !j.warm) { const L = this.times[r.mul ? 'full' : 'light']; L.push(ms); if (L.length > 9) L.shift(); } j.plate = P; j.back = null; if (r.mul) this.lastBig = j; if (!this.plate || this.plate.at < P.at) this.plate = P; }
       } else bmp?.close();
     } catch (e) { console.warn(e); this.bad++; setTimeout(() => d.check()); }
     d.busy = false; j.end = true; this.jobs = this.jobs.filter(q => q !== j); for (const s of j.shots.splice(0)) P ? this.settle(s, P) : this.give(s, s.old, 'old'); clearTimeout(this.sweep); this.sweep = setTimeout(() => this.wipe(), 1000);
@@ -114,7 +123,7 @@ export class Sharp extends Cue {
   holds(P, s) { const m = P.map, x = P.vw / 2 + s.o.x, y = P.vh / 2 + s.o.y; return P.box ? x >= m.sx && x <= m.sx + m.w && y >= m.sy && y <= m.sy + m.h : Math.hypot(s.o.x, s.o.y) <= s.r * 2; }
   settle(s, P) {
     if (!this.holds(P, s)) return this.give(s, s.old, 'old'); if (!P.box) return this.none(s, P); const d = this.det, aim = { x: P.vw / 2 + s.o.x, y: P.vh / 2 + s.o.y };
-    const L = (P.people ? P.people.map(o => ({ o, x: 0, y: 0 })) : s.snap.fast.map(q => ({ o: q.o, x: q.X - aim.x, y: q.Y - aim.y }))).filter(q => !d.odd(q.o)), h = judge(P, aim, s.pts, s.r, L, d.zoneAt); if (!h) return this.none(s, P);
+    const L = (P.people ? P.people.map(o => ({ o, x: 0, y: 0 })) : P.mates ? P.mates.people.map(o => ({ o, x: P.mates.x, y: P.mates.y })) : s.snap.fast.map(q => ({ o: q.o, x: q.X - aim.x, y: q.Y - aim.y }))).filter(q => !d.odd(q.o)), h = judge(P, aim, s.pts, s.r, L, d.zoneAt); if (!h) return this.none(s, P);
     const body = h.o || this.body(h, P, s), spot = place(body), shift = h.o && !P.people ? L.find(q => q.o === h.o) : { x: 0, y: 0 }, here = { ...spot, x: spot.x - shift.x - s.o.x, y: spot.y - shift.y - s.o.y };
     if (d.odd(body)) { this.stat.none++; return s.done(null); }   // رجلي أنا، أو مقاس مش معقول
     const at = this.at(h.p, s.t), base = { zone: h.zone, hits: h.hits, dist: body.dist, at, cue: true, by: P.tier }; if (h.cover) { this.stat.cover++; return s.done({ who: undefined, status: 'none', ...base, why: 'cover' }); }

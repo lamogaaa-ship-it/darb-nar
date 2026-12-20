@@ -37,10 +37,10 @@ export class Models {
     return out;
   }
   boxes(src, m) { padded(this.x, src, m, ASK, ASK); const k = m.w / ASK; return this.det.detect(this.c).detections.map(({ boundingBox: b, categories }) => ({ x0: m.sx + b.originX * k, y0: m.sy + b.originY * k, x1: m.sx + (b.originX + b.width) * k, y1: m.sy + (b.originY + b.height) * k, score: categories[0].score })); }
-  // حكم واحد. q: { bmp الكادر كله, vw, vh, zoom, pts, r, box صندوق موثوق أو null, mul نشغّل الكبير؟, pose نشغّل الهيكل؟ }
+  // حكم واحد. q: { bmp الكادر كله, vw, vh, zoom, pts, r, box صندوق موثوق أو null, mul نشغّل الكبير؟, pose نشغّل الهيكل؟, ask سؤال واحد بس للكاشف (رقمه) أو كلهم }
   run(q) {
     const { bmp, vw, vh } = q, aim = { x: vw / 2, y: vh / 2 }, ms = {}; let t = now(), box = q.box, boxes = [], asked = 0; const lap = k => { const n = now(); ms[k] = n - t; t = n; };
-    if (!box) { for (const m of asks(vw, vh, q.zoom)) { boxes = this.boxes(bmp, m); asked++; if (box = pick(boxes, aim, q.pts, q.r)) break; } lap('det'); } if (!box) return { box: null, boxes, ms, asked };
+    if (!box) { const A = asks(vw, vh, q.zoom); for (const m of q.ask == null ? A : [A[q.ask % A.length]]) { boxes = this.boxes(bmp, m); asked++; if (box = pick(boxes, aim, q.pts, q.r)) break; } lap('det'); } if (!box) return { box: null, boxes, ms, asked };
     const u = smearOf(box, q.smear), map = bodyCut(box, aim, vw, vh, q.max, u), core = this.core; core.paint(bmp, map); core.read(map.H); lap('cut');   // read بتفتّح الضلمة، فالماسكين والهيكل بياخدوا نفس الصورة المتفتّحة
     const out = { box, boxes, map, u, asked, ...this.seg('sel', this.sel, core.c) }; lap('sel'); if (q.mul && this.mul) { Object.assign(out, this.seg('mul', this.mul, core.c)); lap('mul'); }
     if (q.pose) { out.people = core.find(map); lap('pose'); } return { ...out, ms };
