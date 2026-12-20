@@ -1,5 +1,5 @@
 diff --git a/js/main.js b/js/main.js
-index f8f4ceb..636fa52 100644
+index 331ec90..594e978 100644
 --- a/js/main.js
 +++ b/js/main.js
 @@ -9,6 +9,7 @@ import { Camera } from './camera.js';
@@ -16,7 +16,7 @@ index f8f4ceb..636fa52 100644
  renderer.autoClear = false; renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.outputColorSpace = THREE.SRGBColorSpace;
 -const gun = new GunView(renderer), eye = new Detector(video), cam = new Camera(video, store), mo = new Motion(), quat = mo.quat, fx = new FX(renderer); let drones = null, room = null;
 +const gun = new GunView(renderer), eye = new Detector(video), cam = new Camera(video, store), mo = new Motion(), quat = mo.quat, fx = new FX(renderer), gallery = new Gallery(fx); let drones = null, room = null;
-+if (gun.flash) gun.flash.material.opacity = 0; body.dataset.q = 2; // نار الماسورة بقت في fx.muzzle، والنور على السلاح زي ما هو
++for (const o of [gun.flash, ...gun.shells]) o.material.visible = false; body.dataset.q = 2; // النار والفوارغ بقوا في fx.muzzle، والنور على السلاح زي ما هو
  eye.drift = t => mo.drift(t);
  const over = $('over').getContext('2d');
  
@@ -38,16 +38,16 @@ index f8f4ceb..636fa52 100644
    cam.stop(); eye.people = []; eye.aim = null; eye.roster = []; eye.me = null; $('enter').hidden = false; $('room').hidden = true;
    if (Q.get('r')) { Q.delete('r'); history.replaceState(null, '', location.pathname + (Q.toString() ? '?' + Q : '')); } show('home'); pick();
  }
-@@ -68,19 +70,26 @@ function equip(id) { S.cur = id; sfx.use(id); S.reloading = 0; setAds(false); gu
- function ammoUI() { const w = W(); if (!w) return; $('ammo').textContent = S.reloading ? '..' : S.ammo[w.id]; $('magz').textContent = S.reloading ? 'بيعمّر' : w.mag; $('fire').classList.toggle('low', S.ammo[w.id] <= w.mag * .25); }
- function reload() { const w = W(); if (!w || S.reloading || S.ammo[w.id] === w.mag || !S.alive) return; setAds(false); S.reloading = w.reload; gun.reload(w.reload); sfx.cue(w.id, 'magOut'); setTimeout(() => S.cur === w.id && S.reloading && sfx.cue(w.id, 'magIn'), w.reload * 620); setTimeout(() => S.cur === w.id && S.reloading && sfx.cue(w.id, w.id === 'hoga' ? 'pump' : 'bolt'), w.reload * 860); ammoUI(); }
+@@ -69,19 +71,26 @@ function ammoUI() { const w = W(); if (!w) return; $('ammo').textContent = S.rel
+ function reload() { const w = W(); if (!w || S.reloading || S.ammo[w.id] === w.mag || !S.alive) return; setAds(false); const full = !S.ammo[w.id], sec = full ? w.reloadFull : w.reload; S.reloading = sec; gun.reload(sec, full); if (!gun.cued) { sfx.cue(w.id, 'magOut'); setTimeout(() => S.cur === w.id && S.reloading && sfx.cue(w.id, 'magIn'), sec * 620); setTimeout(() => S.cur === w.id && S.reloading && sfx.cue(w.id, w.id === 'hoga' ? 'pump' : 'bolt'), sec * 860); } ammoUI(); }
+ gun.oncue = (name, id) => sfx.cue(id, name); // أصوات الخزنة والأجزاء ماشية مع الحركة نفسها
  function setAds(on) { S.ads = on && !S.reloading && S.alive; gun.adsTo = S.ads ? 1 : 0; $('aim').classList.toggle('on', S.ads); }
 -function marker(zone) { const c = $('cross'); c.style.setProperty('--c', zone === 'head' ? '#ff3d1c' : '#fff'); c.classList.remove('hit'); void c.offsetWidth; c.classList.add('hit'); clearTimeout(marker.t); marker.t = setTimeout(() => c.classList.remove('hit'), 150); zone === 'head' ? sfx.head() : sfx.hit(); }
 +// تأكيد الإصابة: الصورة من fx والصوت من هنا. at على الشاشة، key رقم اللاعب
 +function landed(o) { fx.hit(o); o.shield ? sfx.shield() : o.zone === 'head' ? sfx.head() : sfx.hit(); }
 +const mid = () => ({ x: innerWidth / 2, y: innerHeight / 2 }), mv = new THREE.Vector3();
 +const onScreen = (p, c) => { mv.copy(p).project(c); return mv.z < 1 ? { x: (mv.x * .5 + .5) * innerWidth, y: (.5 - mv.y * .5) * innerHeight } : null; };
-+const muzzleAt = () => gun.point?.('muzzle') || (gun.flash?.parent ? onScreen(gun.flash.getWorldPosition(new THREE.Vector3()), gun.cam) : null) || { x: innerWidth * .6, y: innerHeight * .7 };
++const muzzleAt = () => gun.point('muzzle') || { x: innerWidth * .6, y: innerHeight * .7 };
 +// الوقفة على شكل السلاح بس. معدل الضرب والحساب والكشف ماشيين عادي
 +const felled = o => { const a = muzzleAt(), c = o.at || mid(); S.stop = performance.now() + fx.kill({ dir: { x: c.x - a.x, y: c.y - a.y }, ...o }); buzz([35, 30, 70]); };
  let lastWhy = 0;
@@ -55,7 +55,7 @@ index f8f4ceb..636fa52 100644
    const w = W(); if (!S.live || !S.alive || S.reloading || now < S.next || S.overheated) return;
    if (S.ammo[w.id] <= 0) { sfx.dry(); S.next = now + 250; S.hold = false; reload(); return; }
 -  S.next = now + 60000 / w.rpm; S.ammo[w.id]--; ammoUI(); gun.fire(); sfx.gun(w.id); buzz(w.kick > 1.5 ? 60 : 18);
-+  S.next = now + 60000 / w.rpm; S.ammo[w.id]--; ammoUI(); gun.fire(); if (!body.classList.contains('scoped')) { const a = muzzleAt(); fx.muzzle({ ...a, w, size: innerHeight * (S.ads ? .17 : .32), port: gun.point?.('port') }); fx.tracer({ from: a, to: mid(), w }); } sfx.gun(w.id); buzz(w.kick > 1.5 ? 60 : 18);
++  S.next = now + 60000 / w.rpm; S.ammo[w.id]--; ammoUI(); gun.fire(); if (!body.classList.contains('scoped')) { const a = muzzleAt(); fx.muzzle({ ...a, w, size: innerHeight * (S.ads ? .17 : .32), port: gun.point('port') }); fx.tracer({ from: a, to: mid(), w }); } sfx.gun(w.id); buzz(w.kick > 1.5 ? 60 : 18);
    if (S.smoke > now) { unhide(); if (S.mode === 'duel') room.send({ t: 'unsmoke' }); }
    const spread = w.spread * (S.ads ? .45 : 1) * (1 + S.bloom); S.bloom = Math.min(2.2, S.bloom + w.kick * .28);
    if (w.heat) { S.heat += w.heat; if (S.heat >= 1) { S.overheated = true; toast(w.name + ' سخن، استنى يبرد'); setTimeout(() => { S.overheated = false; S.heat = 0; }, 2200); } }
@@ -69,7 +69,7 @@ index f8f4ceb..636fa52 100644
      else if (h?.who) { room.send({ t: 'hit', target: h.who.id, w: w.id, zone: h.zone, n: h.hits, dist: +h.dist.toFixed(1) }); }
      else if (h && now - lastWhy > 1500) { lastWhy = now; toast(WHY[h.status] || WHY.stranger, 1300); }
    }
-@@ -101,7 +110,7 @@ const ready = () => S.live && S.alive;
+@@ -102,7 +111,7 @@ const ready = () => S.live && S.alive;
  function frag() {
    if (!ready() || S.frag < 1) return; S.frag--; gearUI(); sfx.pin(); buzz(30); gun.throwing?.(.5);
    aimCam(fx.cam); const dir = v3().set(0, 0, -1).applyQuaternion(fx.cam.quaternion), solo = S.mode === 'solo', near = solo ? drones.nearest(dir) : eye.look(), to = near && solo ? near.g.position.clone() : dir.multiplyScalar(near ? near.dist : FRAG.far); if (!solo) { to.y -= near ? .4 : .9; room.send({ t: 'nade' }); }
@@ -78,7 +78,7 @@ index f8f4ceb..636fa52 100644
      // ضرر الماتش: كل خصم شفناه في آخر ثانية ونص، على بعد كام متر من الانفجار
      const now = performance.now(); room?.send({ t: 'boom', hits: Object.entries(seen).filter(([, s]) => now - s.t < 1500).map(([target, s]) => ({ target, d: +s.p.distanceTo(p).toFixed(2) })).filter(h => blast(h.d) > 0) }); });
  }
-@@ -113,7 +122,7 @@ function hide(ms) { S.smoke = performance.now() + ms; $('fog').classList.add('on
+@@ -114,7 +123,7 @@ function hide(ms) { S.smoke = performance.now() + ms; $('fog').classList.add('on
  // الناس اللي شايفينهم دلوقتي: مكانهم للانفجار، والسحابة على اللي جوه الدخان
  function spot(now) {
    if (S.mode === 'lab') { const c = eye.people.length && eye.people.reduce((a, b) => Math.abs(a.sh.x - 128) < Math.abs(b.sh.x - 128) ? a : b); anchors.see(eye.people, eye.at, worldAt(eye.at), o => o === c ? { id: 'lab', conf: 1 } : null); return; }
@@ -87,7 +87,7 @@ index f8f4ceb..636fa52 100644
  }
  
  // أزرار اللعب: كل زرار بإصبعه (js/ui/controls.js)
-@@ -133,8 +142,9 @@ addEventListener('pointerup', e => { if (dg?.id === e.pointerId) dg = null; });
+@@ -134,8 +143,9 @@ addEventListener('pointerup', e => { if (dg?.id === e.pointerId) dg = null; });
  // تعمير بالحركة: نزّل الموبايل لتحت وارفعه
  let dipped = 0; function dip(now) { if (!mo.on || !S.live) return; const f = new THREE.Vector3(0, 0, -1).applyQuaternion(quat); if (f.y < -.86) dipped = now; else if (dipped && f.y > -.5) { if (now - dipped < 900) reload(); dipped = 0; } }
  
@@ -99,7 +99,7 @@ index f8f4ceb..636fa52 100644
  function enterHud(mode) { S.mode = body.dataset.mode = mode; $('feed').innerHTML = ''; $('sub').textContent = ''; $('clock').textContent = ''; $('score').textContent = ''; $('radar').innerHTML = ''; S.alive = true; S.med = mode === 'solo' ? 2 : 1; medUI(); stock(); clearGear(); setHp(100); $('hurt').classList.remove('low'); banner(''); show('hud'); if (mode !== 'lab') arm(); }
  
  // ---------- التدريب ----------
-@@ -146,7 +156,7 @@ async function solo() {
+@@ -147,7 +157,7 @@ async function solo() {
      if (m.t === 'wave') { banner(m.boss ? 'الزعيم وصل' : 'موجة ' + m.n); }
      if (m.t === 'clear') { if (m.n) setHp(S.hp + 20); if (m.n % 2 === 0) { S.med = Math.min(3, S.med + 1); medUI(); } S.frag = Math.min(3, S.frag + 1); if (m.n % 3 === 0) S.smk = Math.min(2, S.smk + 1); gearUI(); }
      if (m.t === 'down' && m.zone === 'head') banner('في العين!');
@@ -108,7 +108,7 @@ index f8f4ceb..636fa52 100644
      $('clock').textContent = drones.score; $('sub').textContent = `موجة ${drones.wave} · وقّعت ${drones.kills}`;
    }); $('clock').textContent = 0; $('sub').textContent = mo.on ? 'لف حواليك' : 'لف بالموبايل أو بصباعك';
  }
-@@ -198,7 +208,7 @@ function lobbyUI() {
+@@ -199,7 +209,7 @@ function lobbyUI() {
    const all = L.length > 1 && L.every(p => L.every(q => p === q || p.sigs[q.id]));
    $('tip').textContent = L.length < 2 ? 'ابعت الرابط لصاحبك، أو خليه يصوّر المربع.' : close ? `لبس ${close[0]} و${close[1]} قريب من بعض. لو حد يغيّر التيشيرت هتبقى أدق.` : todo ? 'كل واحد يصوّر لبس التانيين، عشان اللعبة تعرفكم من الغُرب.' : !full ? 'لازم كل فريق يبقى فيه واحد على الأقل. دوس على لون الفريق عشان تنقل.' : all ? 'كله جاهز.' : 'مستنيين الباقي يصوّر.'; $('start').hidden = !room.isHost; $('start').disabled = !all || !full; roster();
  }
@@ -117,7 +117,7 @@ index f8f4ceb..636fa52 100644
  $('start').onclick = () => room.send({ t: 'start' });
  for (const b of $('mode').children) b.onclick = () => room?.send({ t: 'mode', mode: b.dataset.m });
  const chip = t => { const i = document.createElement('i'); i.style.background = TEAMS[t].color; return i; }, sumOf = (L, t) => L.filter(p => p.team === t).reduce((s, p) => s + p.kills, 0);
-@@ -212,11 +222,11 @@ function net(m) {
+@@ -213,11 +223,11 @@ function net(m) {
    if (m.t === 'lost') { toast('صاحب الغرفة خرج، الماتش اتقفل', 3500); home(); }
    if (m.t === 'left' && S.mode === 'duel') { feed(nameOf(m.id) + ' خرج'); room.list = room.list.filter(p => p.id !== m.id); roster(); board(); }
    if (m.t === 'start') { scanning?.done(null); enterHud('duel'); S.live = false; roster(); board(); endAt = performance.now() + m.wait + m.len * 1000; $('sub').textContent = `${m.mode === 'teams' ? 'أول فريق' : 'أول واحد'} يوصل ${m.goal}`; [3, 2, 1].forEach((n, i) => setTimeout(() => { if (S.mode === 'duel') { banner(n); sfx.beep(); } }, m.wait - 3000 + i * 1000)); setTimeout(() => { if (S.mode === 'duel') { banner('اضرب!'); sfx.beep(1); S.live = true; } }, m.wait); }
@@ -132,7 +132,7 @@ index f8f4ceb..636fa52 100644
    if (m.t === 'end') { S.live = false; S.hold = false; const L = [...m.players].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths), win = L[0]; const T = m.mode === 'teams', mine = L.find(p => p.id === me), ts = [0, 1].map(t => sumOf(L, t)); clearGear(); $('dtitle').textContent = T ? ts[0] === ts[1] ? 'تعادل' : ts[mine?.team] > ts[1 - mine?.team] ? 'فريقك كسب' : `الفريق ال${TEAMS[ts[0] > ts[1] ? 0 : 1].name} كسب` : L[1] && L[1].kills === win?.kills ? 'تعادل' : win?.id === me ? 'كسبت' : `${win?.name} كسب`; $('dbig').textContent = T ? `${ts[mine?.team ?? 0]} - ${ts[1 - (mine?.team ?? 0)]}` : mine?.kills ?? 0; $('dlist').innerHTML = ''; for (const p of L) { const li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('b'); a.textContent = p.name; if (T) a.prepend(chip(p.team)); b.textContent = `${p.kills} قتلة، ${p.deaths} وقعة`; li.append(a, b); $('dlist').append(li); } S.mode = body.dataset.mode = ''; banner(''); body.classList.remove('scoped'); $('again').textContent = 'ارجع للغرفة'; $('again').onclick = () => { if (!room) return home(); show('lobby'); lobbyUI(); }; show('done'); }
  }
  
-@@ -234,7 +244,7 @@ function pace(now) {
+@@ -235,7 +245,7 @@ function pace(now) {
    if (S.screen !== 'hud' || pc.off) { pc.n = 0; return; } if (!pc.n++) { pc.t = now; return; } if (pc.n < 90) return;
    const ms = (now - pc.t) / (pc.n - 1); pc.n = 0;
    if (pc.was && ms > pc.was * .93) { pc.off = true; pc.px = Math.min(PX, pc.px + .4); } else if (ms > 24 && pc.px > 1.2) { pc.was = ms; pc.px = Math.max(1, pc.px - .4); } else { pc.was = 0; return; }
@@ -141,7 +141,7 @@ index f8f4ceb..636fa52 100644
  }
  const yq = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), de = new THREE.Euler(0, 0, 0, 'YXZ'); let last = performance.now();
  function frame(now) {
-@@ -248,21 +258,23 @@ function frame(now) {
+@@ -249,21 +259,23 @@ function frame(now) {
    const watch = S.mode === 'duel' || S.mode === 'lab' || S.screen === 'scan';
    if (watch) eye.step(now); else if (!watch && over.canvas.dataset.c !== '0') { over.clearRect(0, 0, 9999, 9999); over.canvas.dataset.c = 0; } if (watch) over.canvas.dataset.c = 1;
    renderer.clear();
