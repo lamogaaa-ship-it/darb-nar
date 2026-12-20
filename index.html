@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" data-build="0.8.1">
 <head>
 <meta charset="utf-8">
 <title>ضرب نار</title>
@@ -11,83 +11,181 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23ff5a1f'/><circle cx='16' cy='16' r='8' fill='none' stroke='%2317120e' stroke-width='3'/><path d='M16 3v8M16 21v8M3 16h8M21 16h8' stroke='%2317120e' stroke-width='3'/></svg>">
 <link rel="preload" href="assets/fonts/lalezar-arabic-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/glass.css">
-<link rel="stylesheet" href="css/style.css">
-<link rel="stylesheet" href="css/home.css">
-<link rel="stylesheet" href="css/hud.css">
-<link rel="stylesheet" href="css/combat.css">
-<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<!-- preload: tools/preload.mjs -->
-<link rel="modulepreload" href="js/anchors.js">
-<link rel="modulepreload" href="js/audio.js">
-<link rel="modulepreload" href="js/camera.js">
-<link rel="modulepreload" href="js/detect.js">
-<link rel="modulepreload" href="js/drones.js">
-<link rel="modulepreload" href="js/eye/flags.js">
-<link rel="modulepreload" href="js/fx.js">
-<link rel="modulepreload" href="js/fx/colors.js">
-<link rel="modulepreload" href="js/fx/gallery.js">
-<link rel="modulepreload" href="js/fx/throw.js">
-<link rel="modulepreload" href="js/gear.js">
-<link rel="modulepreload" href="js/gun.js">
-<link rel="modulepreload" href="js/lens.js">
-<link rel="modulepreload" href="js/look.js">
-<link rel="modulepreload" href="js/motion.js">
-<link rel="modulepreload" href="js/net.js">
-<link rel="modulepreload" href="js/platform.js">
-<link rel="modulepreload" href="js/rules/invite.js">
-<link rel="modulepreload" href="js/ui/cards.js">
-<link rel="modulepreload" href="js/ui/combat.js">
-<link rel="modulepreload" href="js/ui/controls.js">
-<link rel="modulepreload" href="js/ui/eyefiles.js">
-<link rel="modulepreload" href="js/ui/hints.js">
-<link rel="modulepreload" href="js/ui/home.js">
-<link rel="modulepreload" href="js/ui/hud.js">
-<link rel="modulepreload" href="js/ui/icons.js">
-<link rel="modulepreload" href="js/ui/loading.js">
-<link rel="modulepreload" href="js/ui/loadout.js">
-<link rel="modulepreload" href="js/ui/reticle.js">
-<link rel="modulepreload" href="js/ui/shotreport.js">
-<link rel="modulepreload" href="js/ui/version.js">
-<link rel="modulepreload" href="js/ui/wheel.js">
-<link rel="modulepreload" href="js/viewmodel/armor.js">
-<link rel="modulepreload" href="js/viewmodel/closet.js">
-<link rel="modulepreload" href="js/viewmodel/held.js">
-<link rel="modulepreload" href="js/viewmodel/light.js">
-<link rel="modulepreload" href="js/viewmodel/recoil.js">
-<link rel="modulepreload" href="js/viewmodel/sway.js">
-<link rel="modulepreload" href="js/weapons.js">
-<link rel="modulepreload" href="vendor/three.module.min.js">
-<link rel="modulepreload" href="js/fx/body.js">
-<link rel="modulepreload" href="js/fx/index.js">
-<link rel="modulepreload" href="js/fx/nades.js">
-<link rel="modulepreload" href="js/fx/quads.js">
-<link rel="modulepreload" href="js/fx/recipes.js">
-<link rel="modulepreload" href="js/hands.js">
-<link rel="modulepreload" href="js/rules/limits.js">
-<link rel="modulepreload" href="js/rules/proto.js">
-<link rel="modulepreload" href="js/rules/referee.js">
-<link rel="modulepreload" href="js/viewmodel/barrel.js">
-<link rel="modulepreload" href="js/viewmodel/frames.js">
-<link rel="modulepreload" href="js/viewmodel/manifest.js">
-<link rel="modulepreload" href="js/viewmodel/pose.js">
-<link rel="modulepreload" href="js/viewmodel/rig.js">
-<link rel="modulepreload" href="js/viewmodel/scope.js">
-<link rel="modulepreload" href="js/viewmodel/shoulder.js">
-<link rel="modulepreload" href="js/viewmodel/toss.js">
-<link rel="modulepreload" href="js/viewmodel/view.js">
-<link rel="modulepreload" href="vendor/RoomEnvironment.js">
-<link rel="modulepreload" href="js/fx/atlas.js">
-<link rel="modulepreload" href="js/fx/blast.js">
-<link rel="modulepreload" href="js/fx/cracks.js">
-<link rel="modulepreload" href="js/fx/lens.js">
-<link rel="modulepreload" href="js/fx/shaders.js">
-<link rel="modulepreload" href="js/fx/smoke.js">
-<link rel="modulepreload" href="js/viewmodel/manifest-nade.js">
-<link rel="modulepreload" href="vendor/GLTFLoader.js">
-<link rel="modulepreload" href="vendor/meshopt_decoder.module.js">
-<link rel="modulepreload" href="vendor/BufferGeometryUtils.js">
-<!-- /preload -->
+<link rel="stylesheet" href="css/glass.css?v=0.8.1">
+<link rel="stylesheet" href="css/style.css?v=0.8.1">
+<link rel="stylesheet" href="css/home.css?v=0.8.1">
+<link rel="stylesheet" href="css/hud.css?v=0.8.1">
+<link rel="stylesheet" href="css/combat.css?v=0.8.1">
+<!-- boot: tools/preload.mjs -->
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js",
+"./js/anchors.js":"./js/anchors.js?v=0.8.1",
+"./js/audio.js":"./js/audio.js?v=0.8.1",
+"./js/camera.js":"./js/camera.js?v=0.8.1",
+"./js/detect.js":"./js/detect.js?v=0.8.1",
+"./js/drones.js":"./js/drones.js?v=0.8.1",
+"./js/eye-core.js":"./js/eye-core.js?v=0.8.1",
+"./js/eye-worker.js":"./js/eye-worker.js?v=0.8.1",
+"./js/eye/beam.js":"./js/eye/beam.js?v=0.8.1",
+"./js/eye/cue.js":"./js/eye/cue.js?v=0.8.1",
+"./js/eye/flags.js":"./js/eye/flags.js?v=0.8.1",
+"./js/fx.js":"./js/fx.js?v=0.8.1",
+"./js/fx/atlas.js":"./js/fx/atlas.js?v=0.8.1",
+"./js/fx/blast.js":"./js/fx/blast.js?v=0.8.1",
+"./js/fx/body.js":"./js/fx/body.js?v=0.8.1",
+"./js/fx/colors.js":"./js/fx/colors.js?v=0.8.1",
+"./js/fx/cracks.js":"./js/fx/cracks.js?v=0.8.1",
+"./js/fx/gallery.js":"./js/fx/gallery.js?v=0.8.1",
+"./js/fx/index.js":"./js/fx/index.js?v=0.8.1",
+"./js/fx/lens.js":"./js/fx/lens.js?v=0.8.1",
+"./js/fx/nades.js":"./js/fx/nades.js?v=0.8.1",
+"./js/fx/quads.js":"./js/fx/quads.js?v=0.8.1",
+"./js/fx/recipes.js":"./js/fx/recipes.js?v=0.8.1",
+"./js/fx/shaders.js":"./js/fx/shaders.js?v=0.8.1",
+"./js/fx/smoke.js":"./js/fx/smoke.js?v=0.8.1",
+"./js/fx/throw.js":"./js/fx/throw.js?v=0.8.1",
+"./js/gear.js":"./js/gear.js?v=0.8.1",
+"./js/gun.js":"./js/gun.js?v=0.8.1",
+"./js/hands.js":"./js/hands.js?v=0.8.1",
+"./js/lens.js":"./js/lens.js?v=0.8.1",
+"./js/look.js":"./js/look.js?v=0.8.1",
+"./js/main.js":"./js/main.js?v=0.8.1",
+"./js/motion.js":"./js/motion.js?v=0.8.1",
+"./js/net.js":"./js/net.js?v=0.8.1",
+"./js/platform.js":"./js/platform.js?v=0.8.1",
+"./js/rules/invite.js":"./js/rules/invite.js?v=0.8.1",
+"./js/rules/limits.js":"./js/rules/limits.js?v=0.8.1",
+"./js/rules/proto.js":"./js/rules/proto.js?v=0.8.1",
+"./js/rules/referee.js":"./js/rules/referee.js?v=0.8.1",
+"./js/ui/cards.js":"./js/ui/cards.js?v=0.8.1",
+"./js/ui/combat.js":"./js/ui/combat.js?v=0.8.1",
+"./js/ui/controls.js":"./js/ui/controls.js?v=0.8.1",
+"./js/ui/credits.js":"./js/ui/credits.js?v=0.8.1",
+"./js/ui/eyefiles.js":"./js/ui/eyefiles.js?v=0.8.1",
+"./js/ui/hints.js":"./js/ui/hints.js?v=0.8.1",
+"./js/ui/home.js":"./js/ui/home.js?v=0.8.1",
+"./js/ui/hud.js":"./js/ui/hud.js?v=0.8.1",
+"./js/ui/icons.js":"./js/ui/icons.js?v=0.8.1",
+"./js/ui/loading.js":"./js/ui/loading.js?v=0.8.1",
+"./js/ui/loadout.js":"./js/ui/loadout.js?v=0.8.1",
+"./js/ui/reticle.js":"./js/ui/reticle.js?v=0.8.1",
+"./js/ui/screen.js":"./js/ui/screen.js?v=0.8.1",
+"./js/ui/settings.js":"./js/ui/settings.js?v=0.8.1",
+"./js/ui/shotreport.js":"./js/ui/shotreport.js?v=0.8.1",
+"./js/ui/version.js":"./js/ui/version.js?v=0.8.1",
+"./js/ui/wheel.js":"./js/ui/wheel.js?v=0.8.1",
+"./js/viewmodel/armor.js":"./js/viewmodel/armor.js?v=0.8.1",
+"./js/viewmodel/barrel.js":"./js/viewmodel/barrel.js?v=0.8.1",
+"./js/viewmodel/closet.js":"./js/viewmodel/closet.js?v=0.8.1",
+"./js/viewmodel/frames.js":"./js/viewmodel/frames.js?v=0.8.1",
+"./js/viewmodel/held.js":"./js/viewmodel/held.js?v=0.8.1",
+"./js/viewmodel/light.js":"./js/viewmodel/light.js?v=0.8.1",
+"./js/viewmodel/manifest-nade.js":"./js/viewmodel/manifest-nade.js?v=0.8.1",
+"./js/viewmodel/manifest-rare.js":"./js/viewmodel/manifest-rare.js?v=0.8.1",
+"./js/viewmodel/manifest.js":"./js/viewmodel/manifest.js?v=0.8.1",
+"./js/viewmodel/pose.js":"./js/viewmodel/pose.js?v=0.8.1",
+"./js/viewmodel/recoil.js":"./js/viewmodel/recoil.js?v=0.8.1",
+"./js/viewmodel/rig.js":"./js/viewmodel/rig.js?v=0.8.1",
+"./js/viewmodel/scope.js":"./js/viewmodel/scope.js?v=0.8.1",
+"./js/viewmodel/shoulder.js":"./js/viewmodel/shoulder.js?v=0.8.1",
+"./js/viewmodel/sway.js":"./js/viewmodel/sway.js?v=0.8.1",
+"./js/viewmodel/toss.js":"./js/viewmodel/toss.js?v=0.8.1",
+"./js/viewmodel/view.js":"./js/viewmodel/view.js?v=0.8.1",
+"./js/weapons.js":"./js/weapons.js?v=0.8.1"
+}}</script>
+<script>
+(function boot(FIRST, WORKER, MAIN) {
+  const h = document.documentElement, build = h.dataset.build, ready = () => h.classList.contains('ready'), v = f => f.startsWith('js/') ? f + '?v=' + build : f;
+  const mem = (s, k, v) => { try { return v ? window[s].setItem(k, v) : window[s].getItem(k); } catch { } }, add = (t, o) => document.head.appendChild(Object.assign(document.createElement(t), o));
+  const pull = (list, cache) => Promise.all(list.map(f => fetch(f, { cache }).then(r => { if (!r.ok) throw new Error(f + ' ' + r.status); return r.arrayBuffer(); })));
+  const show = () => h.classList.add('noboot'); let healing = false;
+  // auto: لوحدها مرة واحدة لكل نسخة. بترجّع true لو هتفتح الصفحة من جديد
+  const heal = window.dnHeal = auto => { if (healing) return true; if (auto) { if (mem('sessionStorage', 'dn-heal') === build) return false; mem('sessionStorage', 'dn-heal', build); if (mem('sessionStorage', 'dn-heal') !== build) return false; } healing = true; pull([...FIRST, ...MAIN].map(v).concat(WORKER), 'reload').then(() => location.reload(), () => { healing = false; show(); }); return true; };
+  const fail = () => { if (!ready() && !heal(true)) show(); };
+  // error من ملفاتنا بس (اسم الملف فاضي في أخطاء الـimport على Safari)، مش من إضافة في المتصفح
+  addEventListener('error', e => { if (e.message && !ready() && (!e.filename || e.filename.startsWith(location.origin))) setTimeout(fail, 1500); });
+  // النت اتعلّق: 15 ثانية ولا ملف وصل. لو وصل بعدها، ready بتشيل الرسالة
+  let seen = -1; const dog = setInterval(() => { if (ready()) return clearInterval(dog); const n = performance.getEntriesByType('resource').length; if (n === seen) show(); seen = n; }, 15000);
+  if (mem('localStorage', 'dn-build') !== build) { const f = window.fetch; window.fetch = (u, o) => f.call(window, u, { cache: 'no-cache', ...o }); addEventListener('load', () => pull(WORKER, 'no-cache').catch(() => { })); }
+  for (const f of FIRST) add('link', { rel: 'modulepreload', href: v(f) });
+  const run = () => { for (const f of MAIN) add('script', { type: 'module', async: false, src: v(f), onerror: fail }); }; document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', run) : run();
+})([
+'js/anchors.js',
+'js/audio.js',
+'js/camera.js',
+'js/detect.js',
+'js/drones.js',
+'js/eye/flags.js',
+'js/fx.js',
+'js/fx/colors.js',
+'js/fx/gallery.js',
+'js/fx/throw.js',
+'js/gear.js',
+'js/gun.js',
+'js/lens.js',
+'js/look.js',
+'js/motion.js',
+'js/net.js',
+'js/platform.js',
+'js/rules/invite.js',
+'js/ui/cards.js',
+'js/ui/combat.js',
+'js/ui/controls.js',
+'js/ui/eyefiles.js',
+'js/ui/hints.js',
+'js/ui/home.js',
+'js/ui/hud.js',
+'js/ui/icons.js',
+'js/ui/loading.js',
+'js/ui/loadout.js',
+'js/ui/reticle.js',
+'js/ui/shotreport.js',
+'js/ui/version.js',
+'js/ui/wheel.js',
+'js/viewmodel/armor.js',
+'js/viewmodel/closet.js',
+'js/viewmodel/held.js',
+'js/viewmodel/light.js',
+'js/viewmodel/recoil.js',
+'js/viewmodel/sway.js',
+'js/weapons.js',
+'vendor/three.module.min.js',
+'js/fx/body.js',
+'js/fx/index.js',
+'js/fx/nades.js',
+'js/fx/quads.js',
+'js/fx/recipes.js',
+'js/hands.js',
+'js/rules/limits.js',
+'js/rules/proto.js',
+'js/rules/referee.js',
+'js/viewmodel/barrel.js',
+'js/viewmodel/frames.js',
+'js/viewmodel/manifest.js',
+'js/viewmodel/pose.js',
+'js/viewmodel/rig.js',
+'js/viewmodel/scope.js',
+'js/viewmodel/shoulder.js',
+'js/viewmodel/toss.js',
+'js/viewmodel/view.js',
+'vendor/RoomEnvironment.js',
+'js/fx/atlas.js',
+'js/fx/blast.js',
+'js/fx/cracks.js',
+'js/fx/lens.js',
+'js/fx/shaders.js',
+'js/fx/smoke.js',
+'js/viewmodel/manifest-nade.js',
+'vendor/GLTFLoader.js',
+'vendor/meshopt_decoder.module.js',
+'vendor/BufferGeometryUtils.js',
+], [
+'js/eye-core.js',
+'js/eye-worker.js',
+'js/lens.js',
+'js/look.js',
+], ['js/ui/settings.js','js/ui/screen.js','js/ui/credits.js','js/main.js']);
+</script>
+<!-- /boot -->
 <link rel="preload" href="assets/weapons/v2/hands.glb" as="fetch" crossorigin>
 </head>
 <body data-screen="home">
@@ -167,9 +265,7 @@
 <div id="turn" role="alert" aria-live="assertive"><i aria-hidden="true"></i><b>لف الموبايل بالعرض</b><p>اللعبة بتتلعب بالعرض، والماتش مكمّل. لف وكمّل.</p><small id="turnhint" hidden></small></div>
 <div id="toast" class="glass strong" role="status"></div>
 <div id="load" role="status"><b id="lo-t">بنجهّز السلاح</b><span id="lo-pct" dir="ltr"></span><div id="lo-bar" class="any" role="progressbar" aria-label="التحميل" aria-valuemin="0" aria-valuemax="100"><i></i></div><p id="lo-note"></p><div class="lo-b"><button id="lo-again" class="big" hidden>جرّب تاني</button><button id="lo-back" class="glass light" hidden>رجوع</button></div></div>
-<div id="noboot" role="alert"><b>اللعبة ماحملتش</b><p>شوف النت وجرّب تاني</p><button class="big" onclick="location.reload()">جرّب تاني</button></div>
+<div id="noboot" role="alert"><b>اللعبة ماحملتش</b><p>شوف النت وجرّب تاني</p><button class="big" onclick="window.dnHeal?dnHeal():location.reload()">جرّب تاني</button></div>
 <script src="vendor/peerjs.min.js"></script><script src="vendor/qrcode.js"></script>
-<script type="module" src="js/ui/settings.js"></script><script type="module" src="js/ui/screen.js"></script><script type="module" src="js/ui/credits.js"></script>
-<script type="module" src="js/main.js" onerror="document.documentElement.classList.add('noboot')"></script>
 </body>
 </html>

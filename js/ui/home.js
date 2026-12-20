@@ -6,6 +6,7 @@
 //   menu.tilt {x, y}                ميل السلاح مع ميلة الموبايل، بالراديان
 //   menu.onopen = () => {}          صوت خفيف مع فتح أي ورقة
 // الأسامي جاية من اللاعبين: textContent بس.
+import { VERSION } from './version.js';
 import { icon, markSVG, MARKS } from './icons.js';
 import { eyeFiles } from './eyefiles.js';
 
@@ -17,7 +18,8 @@ let mark = MARKS[store.get('mark')] ? store.get('mark') : 'flame';
 
 export const menu = {
   onopen: null, tilt: { x: 0, y: 0 },
-  ready() { html.classList.add('ready'); this.paint(); },
+  // الكود والصفحة من نفس النسخة؟ لو لأ (كاش قديم أو النشر لسه بيوصل) الصفحة بتجدّد ملفاتها. شوف boot في index.html
+  ready() { if (html.dataset.build && html.dataset.build !== VERSION && window.dnHeal?.(true)) return; html.classList.add('ready'); html.classList.remove('noboot'); try { localStorage.setItem('dn-build', VERSION); } catch { } this.paint(); },
   paint() {
     const n = store.get('nick', '').trim(), best = +store.get('best', 0) || 0, won = +store.get('won', 0) || 0, l = last(); $('me-name').textContent = n || 'اكتب اسمك'; $('me-badge').innerHTML = markSVG(mark);
     $('me-best').textContent = [best && `تدريب ${best}`, won && `كسبت ${won}`].filter(Boolean).join(' · ') || 'لسه مالعبتش'; $('last').hidden = !l; if (l) { $('last-t').textContent = l.title; $('last-n').textContent = l.big ?? ''; $('last-at').textContent = ago(l.at); }
