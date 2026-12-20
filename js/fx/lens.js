@@ -8,6 +8,7 @@ const U = v => ({ value: v }), V2 = () => U(new THREE.Vector2());
 const SPLIT = .34;                       // مدة انفصال الألوان بعد الضربة
 const quad = (f, u) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', corners()); const m = new THREE.Mesh(g, pass(BODY_V, f, u)); m.frustumCulled = false; m.matrixAutoUpdate = false; m.visible = false; return m; };
 
+const REST = 1000; // أقصى انتظار لنور ممنوع عشان نور المكان نفسه بيتغيّر (js/cine/room.js restless)
 const GAP = 540; // مللي بين كل نورين كبار على الشاشة. أكتر من نص ثانية عشان أي 3 أنوار ياخدوا أكتر من ثانية (500 بالظبط كانت بتسمح بـ3)، وتحتهم مساحة للشرر والموجات الصغيرة عشان المجموع مايعدّيش 3 (tests/fx.mjs ‏ONLY=flash)
 
 export class Lens {
@@ -23,10 +24,11 @@ export class Lens {
   // موجة ضغط بتشوّه صورة الكاميرا نفسها لأقل من نص ثانية: مركز ونص قطر آخرها وقوتها بالبكسل
   shock(x, y, size, power) { this.sh = 0; this.shLen = .46; this.shX = x; this.shY = y; this.shR = size; this.shP = power; }
   // الإذن لأي نور بياخد مساحة كبيرة: فلاش، انفجار، ضربة راس أو درع عليك، وموجة أو قتل خصم مالي الشاشة. اللي في نفس اللحظة نور واحد، واللي قبل GAP لأ
-  light() { const t = this.now - this.lit; if (t > 0 && t < GAP) return false; this.lit = this.now; return true; }
+  // نور المكان نفسه بيتغيّر (باب بيتفتح، التعريض بيتظبط): ممنوع كمان، عشان المجموع مايعدّيش 3 في الثانية. wait: اللي مستني دوره، ومابيستناش المكان أكتر من REST
+  light(wait) { const t = this.now - this.lit; if (t === 0) return true; if (t > 0 && t < GAP || this.cine?.room?.restless(this.now) && !(wait && this.now - (wait.t ??= this.now) >= REST)) return false; this.lit = this.now; return true; }
   // فلاش: power من 0 لـ1 بيحدد البياض ومدته. كذا فلاش ورا بعض: كل واحد بمنحناه، والظاهر هو الأعلى فيهم، فالتاني مابيعيدش الأول ولا بيقصّره.
-  // اللي جه بدري عن دوره بيستنى (أقل من GAP) ومابيضيعش، وكل اللي مستنيين بيبقوا واحد بالأقوى
-  flash(power, ms) { power = Math.max(0, Math.min(1, power)); if (!(power > 0) || this.dead) return; if (!this.light()) { const n = this.next ||= { p: 0, ms }; n.p = Math.max(n.p, power); n.ms = Math.max(n.ms, ms); return; } const L = this.fls; if (L.length > 3) L.splice(L.reduce((a, f, i) => f.len - f.t < L[a].len - L[a].t ? i : a, 0), 1); L.push({ t: 0, p: power, len: ms / 1000 * (.4 + .6 * power) }); }
+  // اللي جه بدري عن دوره بيستنى (أقل من GAP، أو لحد REST لو نور المكان بيتغيّر) ومابيضيعش، وكل اللي مستنيين بيبقوا واحد بالأقوى
+  flash(power, ms, wait) { power = Math.max(0, Math.min(1, power)); if (!(power > 0) || this.dead) return; if (!this.light(wait)) { const n = this.next ||= { p: 0, ms, t: wait?.t ?? this.now }; n.p = Math.max(n.p, power); n.ms = Math.max(n.ms, ms); return; } const L = this.fls; if (L.length > 3) L.splice(L.reduce((a, f, i) => f.len - f.t < L[a].len - L[a].t ? i : a, 0), 1); L.push({ t: 0, p: power, len: ms / 1000 * (.4 + .6 * power) }); }
   get busy() { return this.quake > .01 || this.sh < this.shLen || this.fls.length > 0 || !!this.next || !this.still || this.punch > .0005 || this.split < SPLIT || this.hurt > 0 || this.head > 0 || this.shield > 0 || this.miss > 0 || this.death > 0 || this.dead || this.low > 0 || this.lowA > .01; }
   // موت: أي بياض شغّال أو مستني بيتلغى
   die() { this.dead = true; this.next = null; this.fls.length = 0; }
@@ -43,7 +45,7 @@ export class Lens {
     c.mute(this.dead ? .95 : this.low * .62, this.dead ? .82 : 1);
   }
   step(now, dt, w, h, calm, q) {
-    if (this.next) { const n = this.next; this.next = null; this.flash(n.p, n.ms); } this.rect.set(0, 0, w, h); const L = this.lu;
+    if (this.next) { const n = this.next; this.next = null; this.flash(n.p, n.ms, n); } this.rect.set(0, 0, w, h); const L = this.lu;
     if (this.quake > .01) { const a = this.quake * dt * 5200; this.kick((Math.random() - .5) * a, (Math.random() - .5) * a, (Math.random() - .5) * a * .006); this.quake *= Math.max(0, 1 - dt * 5.5); } else this.quake = 0;
     if (!this.still) { const K = 620, C = 30; for (let i = 0; i < 2; i++) { const s = dt / 2; this.vx += (-K * this.x - C * this.vx) * s; this.vy += (-K * this.y - C * this.vy) * s; this.vr += (-K * this.r - C * this.vr) * s; this.x += this.vx * s; this.y += this.vy * s; this.r += this.vr * s; } if (Math.abs(this.x) + Math.abs(this.y) + Math.abs(this.r) * 8 < .05 && Math.abs(this.vx) + Math.abs(this.vy) < 2) { this.x = this.y = this.r = this.vx = this.vy = this.vr = 0; this.still = true; } }
     this.punch *= Math.max(0, 1 - dt * 9); this.split += dt; this.sh += dt; this.push();

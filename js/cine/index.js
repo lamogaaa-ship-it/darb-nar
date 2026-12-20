@@ -65,13 +65,13 @@ export class Cine {
   warp(o) { const B = this.B; if (!o?.k) { B.uWarp.value.w = 0; return; } B.uWarp.value.set(o.x, o.y, o.r, o.k); B.uWide.value = o.wide || Math.max(12, o.r * .24); } // موجة انفجار: مركز ونص قطر وقوة بالبكسل
   mute(v = 0, dim = 1) { this.goal.mute = clamp(v); this.goal.dim = dim; }                                                // ألوان بتبهت (دم قليل، موت)
   set scope(v) { this.goal.edge = clamp(+v); }                                                                              // حافة عدسة السكوب
-  // نبضة تباين مع القتلة. نور كبير زي غيره: بإذن، ومؤثر القتلة في نفس اللحظة معاه نور واحد. ممنوع = مفيش نبضة، ولا بتتأجّل
-  pulse(v = 1) { if (!this.mode || !this.permit()) return false; this.pulsed = 0; this.beat = this.calm ? v * .3 : v; return true; }
+  // نبضة تباين مع القتلة. نور كبير زي غيره: بإذن، ومؤثر القتلة في نفس اللحظة معاه نور واحد. ممنوع = مفيش نبضة، ولا بتتأجّل. نور المكان نفسه بيتغيّر (باب بيتفتح) = ممنوع برضه
+  pulse(v = 1) { if (!this.mode || this.room.restless(this.now) || !this.permit()) return false; this.pulsed = 0; this.beat = this.calm ? v * .3 : v; return true; }
   // لوحة فوق الكاميرا وتحت المؤثرات (عروسة المعرض). null = مفيش. stamp بيتغيّر لما الرسمة تتغيّر
   plate(c, stamp = '') { if (!c) { this.over = null; return; } const k = c.width + 'x' + c.height + stamp; if (this.over !== c || this.stamp !== k) { this.plateQ.u.uTex.value?.dispose(); const t = new THREE.CanvasTexture(c); t.flipY = false; t.premultiplyAlpha = true; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; this.plateQ.u.uTex.value = t; this.over = c; this.stamp = k; } }
 
   // نهاية الماتش والرجوع للرئيسية: مفيش أي حاجة من الكاميرا تفضل، لا أرقام ولا صور ولا نسخ على كارت الشاشة. أي قراية لسه جارية بتترمي
-  clear() { this.reset(); this.room.clear(); this.show = 0; this.mode = 0; this.shot?.dispose(); this.shot = this.S.uScene.value = null; this.tex.dispose(); this.tileRT?.dispose(); this.tileRT = null; this.tiling = 0; if (this.tileBuf) { this.tileBuf.fill(0); this.tileBuf = this.tileOut = null; } }
+  clear() { this.reset(); this.room.restore(); this.room.clear(); this.show = 0; this.mode = 0; this.shot?.dispose(); this.shot = this.S.uScene.value = null; this.tex.dispose(); this.tileRT?.dispose(); this.tileRT = null; this.tiling = 0; if (this.tileBuf) { this.tileBuf.fill(0); this.tileBuf = this.tileOut = null; } }
 
   // المؤثرات: الشكل بيكبّر الفرق بين الغامق والفاتح، فالنور المضاف (وهج، شرر) بيترسم أقل بنفس النسبة (power) ويطلع بعد التلوين زي ما اتصمم، وحد الوميض مايتكسرش.
   // المعتم (دخان، تراب، شاشة الموت) زي ما هو: لو اتغمّق هو كمان وميض القنبلة على خلفية فاتحة بيزيد، ولو شفّ الخصم بيبان من ورا الدخان. الجودة 1 و0 مابيلوّنوش المرسوم أصلًا فالقوة 1
@@ -85,12 +85,13 @@ export class Cine {
   env() { return this.room.env.texture; }                                   // PMREM. نفس الـtexture طول اللعب ومحتواها بيتغيّر
   sun() { const r = this.room; return { dir: r.dir, color: r.color, k: r.k }; } // dir في العالم الثابت، k من 0 (مفيش نور واضح) لـ1
   get light() { return this.room; }                                         // level وtint زي RoomLight
-  relight(scene, light, share) { this.room.relight(scene, light, this.at || ID, share); }
+  // مشهد السلاح ياخد انعكاسات المكان وأقوى نور فيه. الجودة الكاملة بس (الخريطة مابتتبنيش غير فيها)، وبيرجع لإضاءته مع clear()
+  relight(scene, light, share) { if (this.mode === 2) this.room.relight(scene, light, this.at || ID, share); }
 
   // ---------- كل فريم ----------
   // on: شاشة فيها كاميرا (اللعب). cam: كاميرا المشهد بعد aimCam. بترجّع true لو الكاميرا اترسمت جوه #gl
   begin({ now, dt, cam, on = true }) {
-    this.power.value = 1; const t0 = performance.now(), v = this.v, b = document.body, q = clamp(+(b.dataset.q ?? 2), 0, 2), R = this.room; this.calm = b.classList.contains('calm') || !!(this.motion ||= matchMedia('(prefers-reduced-motion: reduce)')).matches; this.on = on; this.at = this.pose(now);
+    this.power.value = 1; this.now = now; const t0 = performance.now(), v = this.v, b = document.body, q = clamp(+(b.dataset.q ?? 2), 0, 2), R = this.room; this.calm = b.classList.contains('calm') || !!(this.motion ||= matchMedia('(prefers-reduced-motion: reduce)')).matches; this.on = on; this.at = this.pose(now);
     if (!on) { this.show = this.mode = 0; this.has = false; if (this.k < 1 || this.cur !== this.id) this.snap(); return false; } // برّه اللعب: مفيش أي قراية من الكاميرا
     const fed = q > 0 && !R.lost && v.readyState > 1 && v.videoWidth > 0; if (fed) { this.warm(); this.vw = v.videoWidth; this.vh = v.videoHeight; } R.step(now, dt, fed, fed && q > 1, this.pose);
     this.turn(dt); const g = this.goal, m = this.mix, k = 1 - Math.exp(-dt * 4); m.mute += (g.mute - m.mute) * k; m.dim += (g.dim - m.dim) * k; m.edge += (g.edge - m.edge) * Math.min(1, dt * 12); this.pulsed += dt;
