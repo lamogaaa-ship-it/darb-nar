@@ -68,6 +68,13 @@ export const ICONS = {
   'm-teams': '<circle cx="12" cy="7" r="3.2"/><path d="M6.7 18.5v-2.3a5.3 5.3 0 0 1 10.6 0v2.3z"/><circle cx="4.9" cy="9" r="2.3"/><circle cx="19.1" cy="9" r="2.3"/><path d="M1 17.5v-1.7a3.9 3.9 0 0 1 5-3.7 7 7 0 0 0-1.7 4.1v1.3zM23 17.5v-1.7a3.9 3.9 0 0 0-5-3.7 7 7 0 0 1 1.7 4.1v1.3z"/>',
   'm-ffa': `<g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="7.3"/><path d="M12 1.8v6.2M12 16v6.2M1.8 12H8M16 12h6.2"/></g><circle cx="12" cy="12" r="1.3"/>`,
   'm-solo': '<path fill-rule="evenodd" d="M12 1.5a3.6 3.6 0 0 1 3.6 3.6c0 1.4-.7 2.5-1.6 3.2 3.8.5 6 2.6 6 5.7v8.5H4V14c0-3.1 2.2-5.2 6-5.7-.900-.700-1.6-1.8-1.6-3.2A3.6 3.6 0 0 1 12 1.5zm0 9.3a4.7 4.7 0 1 0 0 9.4 4.7 4.7 0 0 0 0-9.4zm0 2a2.7 2.7 0 1 1 0 5.4 2.7 2.7 0 0 1 0-5.4z"/><circle cx="12" cy="15.5" r="1.2"/>',
+  // اللوبي
+  cam: `<g ${L}><path d="M4.500 7.800h3l1.500-2.300h6l1.500 2.300h3a1.500 1.500 0 0 1 1.500 1.500v8.700a1.500 1.500 0 0 1-1.500 1.500h-15A1.500 1.500 0 0 1 3 18V9.300a1.500 1.500 0 0 1 1.500-1.500z"/><circle cx="12" cy="13.300" r="3.400"/></g>`,
+  share: `<g ${L}><path d="M12 15V3.500M8 7.200l4-3.700 4 3.700"/><path d="M7 11H5.500v9.500h13V11H17"/></g>`,
+  plus: `<path ${L} d="M12 5v14M5 12h14"/>`, clock: `<g ${L}><circle cx="12" cy="13" r="8"/><path d="M12 8.500V13l3 2M9.500 2.500h5"/></g>`,
+  cup: `<g ${L}><path d="M7.500 3.500h9v6a4.500 4.500 0 0 1-9 0zM7.500 5H4v1.500a3.500 3.500 0 0 0 3.800 3.500M16.500 5H20v1.500a3.500 3.500 0 0 1-3.800 3.500M12 14v4M8 20.500h8"/></g>`,
+  house: `<g ${L}><path d="M3.500 11.500 12 4l8.500 7.500M6 10v9.500h12V10"/><path d="M10 19.500v-5h4v5"/></g>`, people: '<circle cx="8.500" cy="8" r="3.200"/><path d="M2 19v-1.200a6.500 6.500 0 0 1 13 0V19z"/><circle cx="17" cy="9" r="2.500"/><path d="M15.300 12.700A5.200 5.200 0 0 1 22 17.700V19h-5.200v-1.200c0-2-.500-3.700-1.500-5.100z"/>',
+  unlock: `<path d="M6.500 10.500h11a1.500 1.500 0 0 1 1.500 1.500v7.500a1.500 1.500 0 0 1-1.500 1.500h-11A1.500 1.500 0 0 1 5 19.500V12a1.500 1.500 0 0 1 1.500-1.500z"/><path ${L} d="M8.300 10V6.700a3.700 3.700 0 0 1 7-1.700"/>`,
   move: `<path ${L} d="M12 3v18M3 12h18M9.5 5.5 12 3l2.5 2.5M9.5 18.5 12 21l2.5-2.5M5.5 9.5 3 12l2.5 2.5M18.5 9.5 21 12l-2.5 2.5"/>`,
 };
 // شعارات اللاعب (بيختار واحد لكارته). رسمنا، من غير أي شبه بشعار حقيقي
@@ -81,7 +88,7 @@ export const MARKS = {
   star: '<path d="M12 2l2.9 6.6 7.1.7-5.4 4.7 1.6 7L12 17.3 5.8 21l1.6-7L2 9.3l7.1-.7z"/>',
   rank: '<path d="M12 3l8.5 8v4.6L12 8l-8.5 7.6V11z"/><path d="M12 11l8.5 8v2.6L12 14.4l-8.5 7.2V19z"/>',
 };
-export const markSVG = (id, cls) => `<svg class="${cls || 'ic'}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${MARKS[id] || MARKS.flame}</svg>`;
+export const markSVG = (id, cls) => `<svg class="${cls || 'ic'}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${Object.hasOwn(MARKS, id) ? MARKS[id] : MARKS.flame}</svg>`;
 export const icon = (name, cls) => `<svg class="${cls || 'ic'}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${ICONS[name]}</svg>`;
 // علامة تجهيز (خوذة، سترة): نصين فوق بعض مقسومين بخط متعرّج، عشان تتشرخ وتتكسر من غير رسمة تانية. الشكل في css/combat.css (.gm)
 export const gearMark = (name, cls) => `<span class="gm ${cls || ''}" aria-hidden="true">${icon(name, 'h1')}${icon(name, 'h2')}<i></i></span>`;

@@ -9,7 +9,7 @@ import { COLORS } from './fx/colors.js';
 import { Cine } from './cine/index.js';
 import { LookGallery } from './cine/gallery.js';
 import { Drones } from './drones.js';
-import { Detector, average, similar } from './detect.js';
+import { Detector, average } from './detect.js';
 import { EYE2 } from './eye/flags.js';
 import { Room, PROTO } from './net.js';
 import { Camera } from './camera.js';
@@ -42,6 +42,8 @@ import { menu } from './ui/home.js';
 import { loading } from './ui/loading.js';
 import { eyeFiles } from './ui/eyefiles.js';
 import { placeUI } from './ui/place.js';
+import { lobby } from './ui/lobby.js';
+import { nameOf as cleanName } from './rules/limits.js';
 
 const $ = id => document.getElementById(id), body = document.body, video = $('cam'), Q = new URLSearchParams(location.search);
 const store = { get: (k, d) => { try { return localStorage.getItem('dn-' + k) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem('dn-' + k, v); } catch { } } };
@@ -99,7 +101,7 @@ const sendKit = () => room?.send({ t: 'kit', ...loadout.v }); loadout.on(v => { 
 // البصمات عمرها ماتش واحد (EYE_PLAN): العين مابيفضلش فيها لبس حد بعد end أو الخروج. net.js بيمسح اللي عنده لوحده
 const forget = () => { eye.people = []; eye.aim = null; eye.roster = []; eye.me = null; eye.tracks = []; ghosts = []; };
 function home() {
-  hints.stop(); reticle.clear(); gallery.close(); closet?.close(); looks.close(); cine.clear(); leavePlay(); S.mode = ''; S.live = false; letGo(); body.dataset.mode = ''; clearGear(); setAds(false); body.classList.remove('scoped'); banner(''); room?.close(); room = null; if (drones) drones.run = false;
+  hints.stop(); reticle.clear(); gallery.close(); closet?.close(); looks.close(); cine.clear(); leavePlay(); S.mode = ''; S.live = false; letGo(); body.dataset.mode = ''; clearGear(); setAds(false); body.classList.remove('scoped'); banner(''); room?.close(); room = null; lobby.hide(); scanning?.done(null); if (drones) drones.run = false;
   cam.stop(); eyeFiles.hold(false); eye.people = []; eye.aim = null; eye.roster = []; eye.me = null; $('room').hidden = true; menu.invite('');
   if (Q.get('r')) { Q.delete('r'); history.replaceState(null, '', location.pathname + (Q.toString() ? '?' + Q : '')); } show('home'); loadout.show(true);
   forget(); body.classList.remove('dazed');
@@ -277,35 +279,27 @@ function overlay() {
 }
 // تصوير اللبس: 12 لقطة سليمة على حوالي ثانيتين
 let scanning = null;
-function scan(name) { return new Promise(ok => { $('scname').textContent = name; $('scbar').style.height = 0; show('scan'); scanning = { got: [], last: 0, done: v => { scanning = null; ok(v); } }; }); }
+function scan(name, id) { return new Promise(ok => { $('scname').textContent = name; $('scbar').style.height = 0; show('scan'); scanning = { id, got: [], last: 0, done: v => { scanning = null; ok(v); } }; }); }
 $('sccancel').onclick = () => scanning?.done(null);
 function scanStep(now) { const s = scanning; if (!s || now - s.last < 130) return; const o = eye.people.filter(p => p.torso > 26).sort((a, b) => Math.abs((a.sh.x + a.hip.x) / 2 - eye.c.width / 2) - Math.abs((b.sh.x + b.hip.x) / 2 - eye.c.width / 2))[0]; if (!o) return; const g = o.sig; if (!g.up) return; s.last = now; s.got.push(g); $('scbar').style.height = s.got.length / 12 * 100 + '%'; if (s.got.length >= 12) { sfx.head(); buzz(60); s.done(average(s.got)); } }
 
 // ---------- اللعب مع صحابك ----------
-const nick = () => { const n = $('nick').value.trim(); if (!n) { toast('اكتب اسمك الأول'); $('nick').focus(); return null; } store.set('nick', n); return n; };
+const nick = () => { const n = cleanName($('nick').value); if (!n) { toast('اكتب اسمك الأول'); $('nick').focus(); return null; } store.set('nick', n); return n; };
 const NETERR = { version: 'حدّث اللعبة: صاحبك على نسخة أجدد', older: 'صاحبك على نسخة قديمة. خليه يحدّث اللعبة', full: 'الغرفة مليانة', playing: 'الماتش شغّال، استنى يخلص', gone: 'مكانك في الغرفة راح', timeout: 'الغرفة مش بترد. اتأكد من الرقم والنت', 'peer-unavailable': 'مفيش غرفة بالرقم ده', 'browser-incompatible': 'المتصفح ده مش بيدعم اللعب مع صحابك' };
 async function connect(make) {
   const n = nick(), back = () => { const c = $('rc').value; home(); menu.play(); $('rc').value = c; }; if (!n) return; show('lobby'); if (!await eyes()) return back(); busyText('بندخل الغرفة'); busy(true); const r = new Room(net); room = r; r.light.calm = settings.calm;
-  try { await preload([S.main, SIDEARM]); await make(r, n); } catch (e) { r.close(); room = null; busy(false); back(); toast(NETERR[e.type] || NETERR[e.message === 'version' && !(e.v > PROTO) ? 'older' : e.message] || 'النت مش واصل، جرّب تاني', 3800); return; }
-  busy(false); $('room').hidden = false; invite(r.code); sendKit(); show('lobby'); lobbyUI();
+  loading.leave(() => { r.close(); if (room === r) back(); });
+  try { await preload([S.main, SIDEARM]); if (room !== r) return; await make(r, n); } catch (e) { r.close(); if (room !== r) return; room = null; busy(false); back(); toast(NETERR[e.type] || NETERR[e.message === 'version' && !(e.v > PROTO) ? 'older' : e.message] || 'النت مش واصل، جرّب تاني', 3800); return; }
+  if (room !== r) return r.close(); busy(false); $('room').hidden = false; invite(r.code); sendKit(); show('lobby'); lobbyUI();
 }
 const enter = make => { if (nick()) permit(() => connect(make)); };
-$('mk').onclick = () => enter(async (r, n) => { await r.host(n); if (menu.mode === 'teams') r.send({ t: 'mode', mode: 'teams' }); }); $('jf').onsubmit = e => { e.preventDefault(); const c = $('rc').value.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, ''); if (c.length !== 5) return toast('رقم الغرفة 5 أرقام'); document.activeElement.blur(); enter((r, n) => r.join(c, n)); };
-function invite(code) { const u = new URL(inviteURL(code, { loc: location, ps: Q.get('ps') || '', app: platform.app })); $('code').textContent = code; const q = qrcode(0, 'M'); q.addData(u.href); q.make(); $('qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); $('share').onclick = async () => { try { if (!await platform.share({ title: 'ضرب نار', text: 'تعالى نلعب ضرب نار', url: u.href })) { await navigator.clipboard.writeText(u.href); toast('الرابط اتنسخ'); } } catch { } }; }
-const paint = s => { if (!s?.up) return '<span></span>'; const c = a => a ? `oklab(${+a[0]} ${+a[1]} ${+a[2]})` : '#999'; return `<i style="background:${c(s.up)}"></i><i style="background:${c(s.low)}"></i>`; };
-function lobbyUI() {
-  if (!room?.list) return; const L = room.list, me = room.id, ul = $('plist'); const teams = room.mode === 'teams', full = !teams || new Set(L.map(p => p.team)).size === 2; ul.innerHTML = ''; for (const b of $('mode').children) { b.classList.toggle('on', b.dataset.m === room.mode); b.disabled = !room.isHost; } let todo = 0, close = null;
-  for (const p of L) {
-    const li = document.createElement('li'), sg = room.sigOf(p), mine = !!p.sigs[me]; li.innerHTML = `<span class="sw">${paint(sg)}</span><div><span></span><small></small></div><div class="act"></div>`; li.querySelector('div span').textContent = p.name + (p.id === me ? ' (إنت)' : ''); li.querySelector('small').textContent = p.away ? 'النت قطع عنده' : p.id === me ? (sg ? 'لبسك متسجّل' : 'خلي صاحبك يصوّرك') : mine ? 'صوّرته' : 'لسه ماصوّرتوش';
-    if (p.id !== me) { const b = document.createElement('button'); b.textContent = mine ? 'صوّره تاني' : 'صوّره'; b.className = mine ? 'ok' : ''; b.onclick = async () => { const s = await scan(p.name); show('lobby'); if (s) room?.send({ t: 'sig', target: p.id, sig: s }); }; li.lastElementChild.append(b); if (!mine) todo++; }
-    if (L.length > 1 && p.id !== 'host' && p.ready) { const r = document.createElement('i'); r.className = 'rdy'; r.innerHTML = icon('check'); r.setAttribute('role', 'img'); r.setAttribute('aria-label', p.name + ' جاهز'); li.lastElementChild.prepend(r); }
-    if (teams) { const t = TEAMS[p.team] || TEAMS[0], b = document.createElement('button'); b.className = 'team'; b.textContent = t.name; b.style.background = t.color; b.disabled = !room.isHost && p.id !== me; b.setAttribute('aria-label', `فريق ${p.name}: ${t.name}`); b.onclick = () => room?.send({ t: 'team', target: p.id }); li.lastElementChild.prepend(b); } ul.append(li);
-  }
-  placeUI.draw(room);
-  for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = room.sigOf(L[i]), b = room.sigOf(L[j]); if (a && b && similar(a, b) > .7) close = [L[i].name, L[j].name]; }
-  const all = L.length > 1 && L.every(p => L.every(q => p === q || p.sigs[q.id])), wait = L.filter(p => p.id !== 'host' && !p.ready), my = P(me); $('ready').hidden = room.isHost; $('ready').setAttribute('aria-pressed', !!my?.ready);
-  $('tip').textContent = L.length < 2 ? 'ابعت الرابط لصاحبك، أو خليه يصوّر المربع.' : close ? `لبس ${close[0]} و${close[1]} قريب من بعض. لو حد يغيّر التيشيرت هتبقى أدق.` : todo ? 'كل واحد يصوّر لبس التانيين، عشان اللعبة تعرفكم من الغُرب.' : !full ? 'لازم كل فريق يبقى فيه واحد على الأقل. دوس على لون الفريق عشان تنقل.' : !all ? 'مستنيين الباقي يصوّر.' : wait.length ? wait.some(p => p.id === me) ? 'راجع تجهيزك ودوس «جاهز».' : 'مستنيين ' + wait.map(p => p.name).join(' و') + ' يدوس «جاهز».' : 'كله جاهز.'; $('start').hidden = !room.isHost; $('start').disabled = !all || !full || wait.length > 0; roster();
-}
+$('mk').onclick = () => enter(async (r, n) => { await r.host(n, menu.mark); if (menu.mode === 'teams' || menu.mode === 'duel') r.send({ t: 'mode', mode: menu.mode }); }); $('jf').onsubmit = e => { e.preventDefault(); const c = $('rc').value.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, ''); if (c.length !== 5) return toast('رقم الغرفة 5 أرقام'); document.activeElement.blur(); enter((r, n) => r.join(c, n, menu.mark)); };
+function invite(code) { const u = new URL(inviteURL(code, { loc: location, ps: Q.get('ps') || '', app: platform.app })); lobby.link(u.href, async () => { try { if (!await platform.share({ title: 'ضرب نار', text: 'تعالى نلعب ضرب نار', url: u.href })) { await navigator.clipboard.writeText(u.href); toast('الرابط اتنسخ'); } } catch { } }); }
+const lobbyUI = () => { if (!room?.list) return; if (scanning?.id && !P(scanning.id)) { toast('اللاعب خرج من الغرفة'); scanning.done(null); } lobby.draw(room); roster(); };
+// تصوير لاعب من كارته. لو الماتش بدأ أو الغرفة اتقفلت وإنت بتصوّر: مابيرجّعش للوبي
+async function snap(p) { const r = room, s = await scan(p.name, p.id); if (room !== r) return; if (S.screen === 'scan') { show('lobby'); lobbyUI(); } if (s) r.send({ t: 'sig', target: p.id, sig: s }); }
+const TICK = { in: () => sfx.beep(true), out: () => sfx.beep(false), ready: () => sfx.hit(), kit: () => sfx.swap(), team: () => sfx.swap(), tap: () => sfx.swap() };
+lobby.bind({ send: m => { unlock(); room?.send(m); }, scan: snap, toast, sound: k => { if (S.screen === 'lobby') TICK[k]?.(); } });
 // كارت الخصم: كل اللي فوق راسه من الحَكَم. null = مفيش كارت (مش في الغرفة، أو في الدخان، أو أنا في الدخان)
 const cardMem = {}, LABCARD = { name: 'صاحبك', hp: 100, sh: 50, gun: 'kaser', ally: false, down: false, back: 0 }, cardOpt = { aim: null, ppd: 10, muzzle: id => worn('held') ? held.point(id, 'muzzle') : null };
 function playerOf(id) {
@@ -318,8 +312,6 @@ const cardOf = id => S.alive ? playerOf(id) : null; // وإنت واقع: كار
 let ghosts = [];
 function ghostOf(o) { let s = .8, g = null; if (o) for (const p of ghosts) { const v = score(o.sig, p.sig); if (v > s) { s = v; g = p; } } return g && { id: g.id, name: g.name, ally: g.ally, conf: 1 / (1 + Math.exp(-s)) }; }
 function roster() { if (!room?.list) return; const me = room.list.find(p => p.id === room.id); eye.me = me ? { sig: room.sigOf(me) } : null; ghosts = S.mode !== 'duel' ? [] : room.list.filter(p => p.id !== room.id && p.alive === false).map(p => ({ id: p.id, name: p.name, sig: room.sigOf(p), ally: room.mode === 'teams' && p.team === me?.team })); eye.roster = room.list.filter(p => p.id !== room.id && (S.mode !== 'duel' || p.alive !== false)).map(p => ({ id: p.id, name: p.name, sig: room.sigOf(p), ally: room.mode === 'teams' && p.team === me?.team })); }
-$('start').onclick = () => room.send({ t: 'start' }); $('ready').onclick = () => { unlock(); room?.send({ t: 'ready', on: !P(room.id)?.ready }); };
-for (const b of $('mode').children) b.onclick = () => room?.send({ t: 'mode', mode: b.dataset.m });
 const chip = t => { const i = document.createElement('i'); i.style.background = TEAMS[t].color; return i; }, sumOf = (L, t) => L.filter(p => p.team === t).reduce((s, p) => s + p.kills, 0);
 const nameOf = id => room?.list?.find(p => p.id === id)?.name || 'لاعب', P = id => room?.list?.find(p => p.id === id);
 let endAt = 0;
@@ -343,12 +335,13 @@ const lands = {}, bodyWord = { scout: 'كشّاف', armor: 'درع كامل', ra
 function net(m) {
   if (!room) return; const me = room.id;
   // النت قطع: اللعب بيقف والشاشة زي ما هي، وnet.js بيحاول يرجع لوحده لحد 20 ثانية. sync = رجعنا لنفس المكان
-  if (m.t === 'cut') { S.live = false; letGo(); S.mode === 'duel' ? banner('النت قطع، بنرجّعك', true) : toast('النت قطع، بنرجّعك', 3000); }
+  if (m.t === 'cut') { S.live = false; letGo(); S.mode === 'duel' ? banner('النت قطع، بنرجّعك', true) : lobbyUI(); }
+  if (m.t === 'again') toast('رجعت للغرفة');   // مكانه راح وهو نايم، فدخل من الأول
   if (m.t === 'sync') { banner(''); if (S.mode !== 'duel') { if (m.phase === 'play') return net({ ...m, t: 'start' }); lobbyUI(); } else if (m.phase !== 'play') return net({ ...m, t: 'end' }); else resync(m); }
   if (m.t === 'away') { const p = P(m.id); if (S.mode === 'duel') { feed(nameOf(m.id) + (m.on ? ' النت قطع عنده' : ' رجع')); if (m.on) { hidden[m.id] = Infinity; fx.uncloud(m.id); } else delete hidden[m.id]; if (p && m.shield) p.safeUntil = performance.now() + m.shield; } else lobbyUI(); }
   if (m.t === 'sig') S.mode === 'duel' ? roster() : lobbyUI();
   if ((m.t === 'lobby' || m.t === 'kit' || m.t === 'ready') && S.mode !== 'duel') lobbyUI();
-  if (m.t === 'lost') { toast('صاحب الغرفة خرج، الماتش اتقفل', 3500); home(); }
+  if (m.t === 'lost') { const t = S.mode === 'duel' ? 'الماتش اتقفل' : 'الغرفة اتقفلت'; home(); toast(m.why === 'bye' ? `صاحب الغرفة خرج، ${t}` : NETERR[m.why] || `صاحب الغرفة مش بيرد، ${t}`, 3800); }
   if (m.t === 'left' && S.mode === 'duel') { feed(nameOf(m.id) + ' خرج'); room.list = room.list.filter(p => p.id !== m.id); roster(); board(); }
   if (m.t === 'start') { scanning?.done(null); enterHud('duel'); S.live = false; vitals(); seeKey = ''; for (const k in theirGun) delete theirGun[k]; roster(); board(); endAt = performance.now() + m.wait + m.len * 1000; $('sub').textContent = `${m.mode === 'teams' ? 'أول فريق' : 'أول واحد'} يوصل ${m.goal}`; [3, 2, 1].forEach((n, i) => m.wait - 3000 + i * 1000 >= 0 && setTimeout(() => { if (linked()) { banner(n); sfx.beep(); } }, m.wait - 3000 + i * 1000)); setTimeout(() => { if (linked()) { banner('اضرب!'); sfx.beep(1); S.live = true; hints.start(); } }, m.wait); }
   if (m.t === 'hp') { const p = P(m.id); if (p) { p.hp = m.hp; if (m.sh != null) p.sh = m.sh; } if (worn('armor') && m.id !== me && !m.heal) armor.hit(m.id, m.part || m.zone); if (m.pop) { if (worn('armor') && m.id !== me) armor.drop(m.id, 'helmet'); if (m.id === me || m.from === me) feed(m.id === me ? 'خوذتك طارت' : 'خوذة ' + nameOf(m.id) + ' طارت'); } if (m.id === me) { setHp(m.hp); S.sh = m.sh ?? S.sh; vitals(); if (m.heal) { if (!m.regen) sfx.heal(); } else { hurt({ dir: foeDir(m.hd), zone: m.zone, part: m.part, shield: m.sdmg > 0 && !m.dmg, power: .7 + (m.dmg || 0) / 45 }); combat.hit({ zone: m.zone, part: m.part, shield: m.sdmg > 0 && !(m.dmg > 0) }); if (m.w === 'frag') { aimCam(fx.cam); shake(fx.explosion({ pos: v3().set(0, -.9, -2.6).applyQuaternion(fx.cam.quaternion), near: Math.max(.5, ((m.dmg || 0) + (m.sdmg || 0)) / 90) })); } } } else if (m.from === me) { const at = eye.aim?.who?.id === m.id && m.w !== 'frag' ? mid() : null, o = { key: m.id, at, w: m.w }; if (m.part === 'phone' && !(m.sdmg > 0)) reticle.mark('phone'); landed({ ...o, zone: m.zone, dmg: (m.dmg || 0) + (m.sdmg || 0), shield: m.sdmg > 0 }); if (m.sdmg > 0 && !m.sh) fx.shieldBreak(o); $('tag').dataset.t = performance.now(); } }
@@ -429,7 +422,7 @@ function tellPose(dt) {
 function tellSee() { if (S.mode !== 'duel' || !S.live || !room) return; const ids = S.alive ? eye.people.map(o => eye.identify(o).who?.id).filter(Boolean) : [], k = ids.sort().join(); if (k !== seeKey) { seeKey = k; room.send({ t: 'see', ids }); } }
 eye.onresult = now => { if (S.screen === 'done') return forget(); spot(now); tellSee(); if (S.screen === 'scan') scanStep(now); overlay(); if (S.mode === 'lab') labDraw(); aimUI(); };
 // موبايل بيصوّر في اللوبي وشايف ناس أكتر من اللاعبين: اقتراح «مكان فيه ناس» عنده هو (مفيش رسالة ولا تغيير لوحده)
-const onEye = eye.onresult; eye.onresult = now => { onEye(now); if (S.screen === 'scan' && room?.list && placeUI.crowd(eye.people, room)) lobbyUI(); };
+const onEye = eye.onresult; eye.onresult = now => { onEye(now); if (S.screen === 'scan' && room?.list && placeUI.crowd(eye.people, room)) lobby.draw(room); };
 function radar() { const t = drones.threats().slice(0, 6), el = $('radar'), rx = innerWidth * .34, ry = innerHeight * .33; while (el.children.length < t.length) el.append(document.createElement('i')); [...el.children].forEach((n, i) => { const x = t[i]; n.style.display = x ? '' : 'none'; if (x) { n.className = x.hot ? 'hot' : ''; n.style.transform = `translate(${Math.sin(x.a) * rx}px,${-Math.cos(x.a) * ry}px) rotate(${x.a}rad)`; } }); }
 const now2 = () => performance.now();
 let helpAt = 0; // العلامة على زميل واقع: نداء كل نص ثانية، والحَكَم بيقوّمه بعد 3 ثواني
@@ -437,5 +430,5 @@ function aimUI() { const a = eye.aim, d = S.mode === 'duel' && a && !a.who && !a
 
 size(); loadout.show(); if (Q.get('r')) menu.invite(Q.get('r')); menu.ready();
 platform.onInvite(c => { if (S.mode || room) return; Q.set('r', c); menu.invite(c); });
-if (Q.has('debug')) window.__dn = { S, eye, gun, LOOK, dress, get held() { return held; }, get armor() { return armor; }, get closet() { return closet; }, cine, looks, get drones() { return drones; }, get room() { return room; }, frame, scan, THREE, cam, mo, compass, pc, size, fx, gallery, nades, sfx, hidden, seen, anchors, get seenNow() { return seenNow; }, home, ui: { loadout, menu, armory, hall, loading, eyeFiles, settings, hud, wheel, reticle, hints, shotReport, cards, combat } };
+if (Q.has('debug')) window.__dn = { S, eye, gun, LOOK, dress, get held() { return held; }, get armor() { return armor; }, get closet() { return closet; }, cine, looks, get drones() { return drones; }, get room() { return room; }, frame, scan, THREE, cam, mo, compass, pc, size, fx, gallery, nades, sfx, hidden, seen, anchors, get seenNow() { return seenNow; }, home, ui: { loadout, menu, armory, hall, lobby, loading, eyeFiles, settings, hud, wheel, reticle, hints, shotReport, cards, combat } };
 requestAnimationFrame(frame);

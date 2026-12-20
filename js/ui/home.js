@@ -10,6 +10,7 @@
 import { VERSION } from './version.js';
 import { icon, markSVG, MARKS } from './icons.js';
 import { eyeFiles } from './eyefiles.js';
+import { nameOf } from '../rules/limits.js';
 
 const $ = id => document.getElementById(id), body = document.body, html = document.documentElement;
 const store = { get: (k, d) => { try { return localStorage.getItem('dn-' + k) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem('dn-' + k, v); } catch { } } };
@@ -21,7 +22,7 @@ let mode = Object.hasOwn(MODES, store.get('mode', '')) ? store.get('mode') : 'du
 function pick(m) { mode = m; store.set('mode', m); for (const k in MODES) { const b = $('go-' + k), on = k === m; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } }
 
 export const menu = {
-  onopen: null, tilt: { x: 0, y: 0 }, get mode() { return mode; },
+  onopen: null, tilt: { x: 0, y: 0 }, get mode() { return mode; }, get mark() { return mark; },
   // الكود والصفحة من نفس النسخة؟ لو لأ (كاش قديم أو النشر لسه بيوصل) الصفحة بتجدّد ملفاتها. شوف boot في index.html
   ready() { if (html.dataset.build && html.dataset.build !== VERSION && window.dnHeal?.(true)) return; html.classList.add('ready'); html.classList.remove('noboot'); try { localStorage.setItem('dn-build', VERSION); } catch { } this.paint(); },
   paint() {
@@ -45,7 +46,7 @@ if ($('home')) {
   const marks = $('me-marks'); for (const k in MARKS) { const b = document.createElement('button'); b.type = 'button'; b.dataset.mark = k; b.innerHTML = markSVG(k); b.setAttribute('aria-label', 'شعار'); marks.append(b); }
   const sel = k => { for (const b of marks.children) { b.classList.toggle('on', b.dataset.mark === k); b.setAttribute('aria-pressed', b.dataset.mark === k); } };
   marks.addEventListener('click', e => { const b = e.target.closest('[data-mark]'); if (b) { mark = b.dataset.mark; store.set('mark', mark); sel(mark); menu.paint(); } });
-  const save = () => { const n = $('me-in').value.trim(); if (n) store.set('nick', n); $('me-sheet').hidden = true; menu.paint(); };
+  const save = () => { const n = nameOf($('me-in').value); if (n) store.set('nick', n); $('me-sheet').hidden = true; menu.paint(); };
   $('me-card').addEventListener('click', () => { $('me-in').value = store.get('nick', ''); sel(mark); $('me-sheet').hidden = false; menu.onopen?.(); }); $('me-form').addEventListener('submit', e => { e.preventDefault(); document.activeElement?.blur(); save(); }); $('me-x').addEventListener('click', save);
   for (const k in MODES) { $('go-' + k).querySelector('i').innerHTML = icon('m-' + k); $('go-' + k).addEventListener('click', () => { pick(k); if (k !== 'solo') menu.play(); }); } pick(mode);   // «تدريب» main.js بيبدأه من نفس اللمسة (الأذونات)
   $('go').addEventListener('click', () => { if (mode === 'solo' && !$('go').classList.contains('inv')) $('go-solo').click(); else menu.play(); }); $('go-lab').addEventListener('click', () => eyeFiles.warm()); $('play-x').addEventListener('click', () => menu.play(false));

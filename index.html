@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="css/glass.css?v=0.9">
 <link rel="stylesheet" href="css/style.css?v=0.9">
 <link rel="stylesheet" href="css/home.css?v=0.9">
+<link rel="stylesheet" href="css/lobby.css?v=0.9">
 <link rel="stylesheet" href="css/hud.css?v=0.9">
 <link rel="stylesheet" href="css/combat.css?v=0.9">
 <!-- boot: tools/preload.mjs -->
@@ -83,6 +84,7 @@
 "./js/ui/icons.js":"./js/ui/icons.js?v=0.9",
 "./js/ui/loading.js":"./js/ui/loading.js?v=0.9",
 "./js/ui/loadout.js":"./js/ui/loadout.js?v=0.9",
+"./js/ui/lobby.js":"./js/ui/lobby.js?v=0.9",
 "./js/ui/pace.js":"./js/ui/pace.js?v=0.9",
 "./js/ui/place.js":"./js/ui/place.js?v=0.9",
 "./js/ui/reticle.js":"./js/ui/reticle.js?v=0.9",
@@ -151,6 +153,7 @@
 'js/net.js',
 'js/platform.js',
 'js/rules/invite.js',
+'js/rules/limits.js',
 'js/ui/armory.js',
 'js/ui/cards.js',
 'js/ui/combat.js',
@@ -163,6 +166,7 @@
 'js/ui/icons.js',
 'js/ui/loading.js',
 'js/ui/loadout.js',
+'js/ui/lobby.js',
 'js/ui/place.js',
 'js/ui/reticle.js',
 'js/ui/shotreport.js',
@@ -187,7 +191,6 @@
 'js/rules/extras.js',
 'js/rules/kit.js',
 'js/rules/light.js',
-'js/rules/limits.js',
 'js/rules/link.js',
 'js/rules/proto.js',
 'js/rules/pulse.js',
@@ -228,7 +231,7 @@
 <div id="stage"><video id="cam" playsinline muted autoplay></video><canvas id="gl"></canvas><canvas id="over"></canvas></div>
 
 <!-- القاعة: خلفيات القوايم (js/ui/hall.js). المموّهة جوه الـCSS، والكبيرة بتنزل بعد ما اللعبة تبقى جاهزة -->
-<div id="hall" aria-hidden="true"><div data-room="home"></div><div data-room="loadout"></div></div>
+<div id="hall" aria-hidden="true"><div data-room="home"></div><div data-room="loadout"></div><div data-room="lobby"></div></div>
 <section id="home" class="screen menu">
   <div class="ghost" aria-hidden="true"></div>
   <button id="show" aria-label="غيّر السلاح"></button>
@@ -250,19 +253,24 @@
   <button id="ld-ok" class="cta"><span>تأكيد</span><s aria-hidden="true"></s></button>
 </section>
 
-<section id="lobby" class="screen">
-  <button class="back glass strong" data-home>رجوع</button>
+<section id="lobby" class="screen menu">
+  <header><button id="lb-back" class="rb" data-home aria-label="رجوع"></button><h2>اللوبي</h2></header><b class="logo" aria-hidden="true">ضرب نار</b>
   <div id="room" hidden>
-    <div class="rl">
-      <div id="inv" class="glass light"><div id="qr"></div><div><span>رقم الغرفة</span><b id="code" dir="ltr"></b><button id="share" class="glass strong">ابعت الرابط</button></div></div>
-      <div id="mode" class="glass light" role="group" aria-label="نوع اللعب"><button data-m="ffa">كل واحد لنفسه</button><button data-m="teams">فرق</button></div>
-      <div id="lb-kit" class="slots glass strong" role="group" aria-label="تجهيزك"><button data-slot="main"><i></i><span><b></b></span></button><button data-slot="side"><i></i><span><b></b></span></button><button data-slot="kit"><i></i><span><b></b></span></button><button data-slot="vest"><i></i><span><b></b></span></button></div>
-      <p id="tip"></p>
+    <div id="lb-host" hidden><button id="lb-move" class="rb" aria-pressed="false" aria-label="رتّب الفرق"></button><button id="lb-lock" class="rb" aria-pressed="false"></button></div>
+    <div id="plist"><section class="tm b"><h3><span id="tn1"></span><b id="tc1"></b></h3><ul id="tm1"></ul></section><section class="tm a"><h3><span id="tn0"></span><b id="tc0"></b></h3><ul id="tm0"></ul></section></div>
+    <div id="lb-mid">
+      <div id="inv"><div class="cd"><button id="copy" aria-label="انسخ رقم الغرفة"><small>رقم الغرفة</small><b id="code" dir="ltr"></b></button><button id="share" class="rb" aria-label="ابعت الرابط"></button></div><div id="qr" role="img" aria-label="مربع الدعوة"></div><p>امسح عشان تدخل</p></div>
+      <div id="lb-set"><button id="mode" class="ch" aria-label="نوع اللعب"><i></i><span><b id="mode-t"></b><small id="mode-n"></small></span></button><button id="place" class="ch" hidden><i></i><span><small>المكان</small><b id="place-t"></b></span></button><div id="len" class="ch"><i></i><span><b id="len-t"></b></span></div><div id="goal" class="ch"><i></i><span><b id="goal-t"></b></span></div></div>
+      <button id="start" class="cta" hidden><span>ابدأ</span><small id="start-n"></small></button><button id="ready" class="cta" aria-pressed="false" hidden><span>جاهز</span><small id="ready-n"></small></button>
     </div>
-    <!-- «جاهز»: الشكل بس. بيظهر مع المرحلة 6 لما التجهيز يتبعت للغرفة -->
-    <div class="rr"><ul id="plist"></ul><div id="place" class="glass light" role="group" aria-label="نوع المكان" hidden><button data-p="private"></button><button data-p="public"></button><p id="place-t"></p><p id="place-n"></p></div><button id="ready" class="glass light" aria-pressed="false" hidden>جاهز</button><button id="start" class="big" hidden>ابدأ الحرب</button></div>
+    <div id="lb-kit" class="slots" role="group" aria-label="تجهيزك"><button data-slot="main"><i></i><span><b></b></span></button><button data-slot="side"><i></i><span><b></b></span></button><button data-slot="kit"><i></i><span><b></b></span></button><button data-slot="vest"><i></i><span><b></b></span></button></div>
+    <div id="lb-say"><p id="tip" aria-live="polite"></p><p id="place-n"></p></div>
   </div>
+  <div id="lb-pop" role="dialog" aria-modal="true" hidden><div><header><span id="lb-pop-t"></span><button id="lb-pop-x" class="rb" aria-label="اقفل"></button></header><div id="lb-opts"></div></div></div>
 </section>
+
+<!-- النت قطع عند الضيف وهو في اللوبي أو التجهيز أو التصوير: بنحاول نرجّعه، ويقدر يمشي من أول ثانية -->
+<div id="cut" role="alertdialog" aria-labelledby="cut-t" hidden><div class="glass strong"><b id="cut-t">بنرجّعك...</b><b id="cut-s" aria-hidden="true"></b><p>النت قطع. مكانك محجوز بفريقك وسلاحك.</p><button id="cut-x" data-home>ارجع للرئيسية</button></div></div>
 
 <section id="hud" class="screen">
   <!-- «نضيف»: #fire و#aim مساحتين لمس بنص الشاشة. «كامل»: نفس العنصرين زراير دايرة -->
@@ -291,13 +299,13 @@
 <!-- ورق الرئيسية -->
 <div id="play" class="paper" role="dialog" aria-modal="true" aria-labelledby="play-t" hidden><div class="glass strong">
   <div class="st-head"><h2 id="play-t">العب مع صحابك</h2><button id="play-x" class="glass round" aria-label="اقفل"></button></div>
-  <label>اسمك<input id="nick" class="glass light" maxlength="14" placeholder="اكتب اسمك" autocomplete="off" enterkeyhint="done"></label>
+  <label>اسمك<input id="nick" class="glass light" maxlength="40" placeholder="اكتب اسمك" autocomplete="off" enterkeyhint="done"></label>
   <div class="pl-2"><div class="pl-mk"><button id="mk" class="big">اعمل غرفة</button><small>وابعت الرابط لصحابك</small></div>
   <form id="jf"><input id="rc" class="glass light" inputmode="numeric" maxlength="5" placeholder="رقم الغرفة" aria-label="رقم الغرفة" autocomplete="off" enterkeyhint="go"><button>ادخل</button><small>أو صوّر المربع اللي عند صاحبك بكاميرا موبايلك</small></form></div>
 </div></div>
-<div id="me-sheet" class="paper" role="dialog" aria-modal="true" aria-label="كارتك" hidden><form id="me-form" class="glass strong"><div class="st-head"><h2>كارتك</h2><button type="button" id="me-x" class="glass round" aria-label="اقفل"></button></div><label>اسمك<input id="me-in" class="glass light" maxlength="14" placeholder="اكتب اسمك" autocomplete="off" enterkeyhint="done"></label><div id="me-marks" role="group" aria-label="شعارك"></div><button class="big">تمام</button></form></div>
+<div id="me-sheet" class="paper" role="dialog" aria-modal="true" aria-label="كارتك" hidden><form id="me-form" class="glass strong"><div class="st-head"><h2>كارتك</h2><button type="button" id="me-x" class="glass round" aria-label="اقفل"></button></div><label>اسمك<input id="me-in" class="glass light" maxlength="40" placeholder="اكتب اسمك" autocomplete="off" enterkeyhint="done"></label><div id="me-marks" role="group" aria-label="شعارك"></div><button class="big">تمام</button></form></div>
 
-<section id="scan" class="screen"><p>وقّف <b id="scname"></b> قدامك، وخلّي جسمه كله جوه الإطار</p><div id="frame"><i id="scbar"></i></div><button class="back glass strong" id="sccancel">إلغاء</button></section>
+<section id="scan" class="screen"><p>وقّف <bdi id="scname"></bdi> قدامك، وخلّي جسمه كله جوه الإطار</p><div id="frame"><i id="scbar"></i></div><button class="back glass strong" id="sccancel">إلغاء</button></section>
 <section id="done" class="screen"><h2 id="dtitle"></h2><div id="dbig"></div><div id="dres"><ol id="dlist"></ol><div id="rep" class="glass light" hidden></div></div><button id="again" class="big">تاني</button><button id="dhome" class="glass light">الرئيسية</button></section>
 <section id="warn" class="screen"><h2>قبل ما تضرب</h2><ul><li>العب في مكان مفتوح وبعيد عن العربيات والسلالم.</li><li>بص حواليك وإنت بتتحرك، مش في الشاشة بس.</li><li>ماتوجّهش الموبايل على حد مش بيلعب معاك.</li></ul><p>الكاميرا بتشتغل على موبايلك بس، مفيش صور بتتبعت. ألوان اللبس بس بتوصل لصحابك في الغرفة كأرقام.</p><button id="okwarn" class="big">تمام، شغّل الكاميرا</button></section>
 <section id="credits" class="screen"><div class="crhead"><h2>شكر وحقوق</h2><button class="back glass strong" id="crback">رجوع</button></div><p id="crnote"></p><ul id="crlist"></ul></section>

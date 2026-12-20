@@ -34,7 +34,7 @@ let slot = 'main', from = 'home', want = '', have = '', glide = -1, guns = null;
 
 const NAME = { main: () => byId[v.main].name, side: () => byId[v.side].name, kit: () => KIT[v.kit].name, vest: () => VESTS[v.vest].name };
 const PIC = { main: () => [gunPic(v.main)], side: () => [gunPic(v.side)], kit: () => [kitPic(v.kit)], vest: () => [vestPic(v.vest, v.helmet)] };
-const ROOM = { home: 'home', loadout: 'loadout' }, ROW = [...MAINS, ...SIDES], isGun = () => slot === 'main' || slot === 'side';
+const ROOM = { home: 'home', loadout: 'loadout' }, HALL = { ...ROOM, lobby: 'lobby' }, ROW = [...MAINS, ...SIDES], isGun = () => slot === 'main' || slot === 'side';
 
 export const loadout = {
   go: n => { body.dataset.screen = n; }, onpick: null, onshow: null, get v() { return v; }, get slot() { return slot; },
@@ -114,5 +114,5 @@ if ($('loadout')) {
   // سحب على لوحة الأرقام بيقلّب السلاح (السحب على السلاح نفسه بيلفّه)
   let x0 = null; $('ld-card').addEventListener('pointerdown', e => { x0 = isGun() ? e.clientX : null; }); addEventListener('pointerup', e => { if (x0 == null) return; const d = e.clientX - x0; x0 = null; if (Math.abs(d) > 44) { loadout.onpick?.(); loadout.step(d > 0 ? 1 : -1); } }); addEventListener('pointercancel', () => { x0 = null; });
   settings.on('kit', k => { if (v.kit !== k) { v.kit = k; paint(); } }); paint(); place(); addEventListener('resize', place);
-  const room = () => { hall.go(ROOM[body.dataset.screen] || null); show(); room3d(); }; new MutationObserver(room).observe(body, { attributes: true, attributeFilter: ['data-screen'] }); hall.go(ROOM[body.dataset.screen] || null);
+  const room = () => { hall.go(HALL[body.dataset.screen] || null); show(); room3d(); }; new MutationObserver(room).observe(body, { attributes: true, attributeFilter: ['data-screen'] }); hall.go(HALL[body.dataset.screen] || null);
 }
