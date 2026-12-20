@@ -1,12 +1,12 @@
 // القنابل والدخان والفرق في المتصفح: تدريب، وماتش فرق بـ3 متصفحات. محاكاة.  OUT=فولدر الصور
-import { open } from './lib.mjs';
+import { open, quit } from './lib.mjs';
 import { PeerServer } from 'peer';
 const base = process.argv[2] || 'http://127.0.0.1:8080', out = process.env.OUT, errs = []; let bad = 0; const check = (n, ok, v) => { if (!ok) bad++; console.log(ok ? 'OK  ' : 'FAIL', n, v === undefined ? '' : JSON.stringify(v)); };
 const page = async (n, init = '') => { const o = await open('chromium'); await o.c.addInitScript(init); const p = await o.c.newPage(); p.b = o.b; p.setDefaultTimeout(40000); p.on('pageerror', e => errs.push(n + ': ' + e.message)); return p; }, shot = (p, n) => out && p.screenshot({ path: `${out}/${n}.png` });
 async function solo() {
   const p = await page('solo'); await p.goto(base + '/?debug'); await p.tap('#go-solo'); await p.waitForFunction(() => __dn.drones?.list.length && __dn.drones.list[0].r < 12);
   const r = await p.evaluate(() => { const d = __dn.drones; d.list.forEach(o => { o.think = 99; o.az1 = o.az; o.el1 = o.el; o.r1 = o.r; o.hp = 60; }); const o = d.list[0]; __dn.mo.on = false; d.nearest = () => o; return { n: d.list.length, k: d.kills }; }); await p.tap('#frag'); await p.waitForTimeout(500); await shot(p, 'solo_toss'); await p.waitForFunction(k => __dn.drones.kills > k, r.k); await p.waitForTimeout(120); await shot(p, 'solo_boom'); check('تدريب: القنبلة وقّعت طيارات', true, await p.evaluate(() => [__dn.drones.kills, __dn.S.frag]));
-  await p.tap('#smk'); await p.waitForTimeout(700); const s = await p.evaluate(() => ({ blind: __dn.drones.blind > 0, fog: document.getElementById('fog').className })); await shot(p, 'solo_smoke'); check('تدريب: الدخان بيعمي الطيارات', s.blind && s.fog === 'on', s); await p.tap('#quit'); const e = await p.evaluate(() => [document.getElementById('fog').className, __dn.fx.busy]); check('الخروج بينضّف', e[0] === '' && !e[1], e); await p.b.close();
+  await p.tap('#smk'); await p.waitForTimeout(700); const s = await p.evaluate(() => ({ blind: __dn.drones.blind > 0, fog: document.getElementById('fog').className })); await shot(p, 'solo_smoke'); check('تدريب: الدخان بيعمي الطيارات', s.blind && s.fog === 'on', s); await quit(p); const e = await p.evaluate(() => [document.getElementById('fog').className, __dn.fx.busy]); check('الخروج بينضّف', e[0] === '' && !e[1], e); await p.b.close();
 }
 async function teams() {
   const look = { a: { shirt: '#2f9e4a', jean: '#2b2f3a' }, b: { shirt: '#c22f2f', jean: '#d8d2c4' }, c: { shirt: '#2f5f9e', jean: '#6b4a2a' } }, sv = PeerServer({ port: +(process.env.PORT || 9133), path: '/', host: '127.0.0.1' }), q = '?debug&ps=127.0.0.1:' + (process.env.PORT || 9133);
