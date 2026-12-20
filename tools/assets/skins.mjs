@@ -10,8 +10,8 @@ const bar = (s, w) => ((s % w) + w) % w < w / 2;
 
 // استنسل الاسم: مستطيل في مساحة السلاح على جنب واحد أو الاتنين. z0 = أوله من ناحية الماسورة، y0 = تحت
 const TAG = { // أماكن متقاسة من لقطات الجنب
-  kaser: { m: 'Rifle', z0: -.238, y0: .1, w: .1 }, dabbour: { m: 'material', z0: -.03, y0: .084, w: .1 }, hoga: { m: 'shotgun', z0: -.21, y0: .018, w: .135 },
-  gabbar: { m: 'material', z0: -.08, y0: .078, w: .14 }, ladgha: { m: 'Material', z0: -.092, y0: .071, w: .055 }, saqr: { m: 'Rifle', z0: .115, y0: -.015, w: .17 },
+  kaser: { m: 'Rifle', z0: -.152, y0: .083, w: .075, x: .0145, side: -1 }, dabbour: { m: 'material', z0: -.03, y0: .084, w: .1 }, hoga: { m: 'shotgun', z0: -.21, y0: .018, w: .135 },
+  gabbar: { m: 'material', z0: -.08, y0: .078, w: .14 }, ladgha: { m: 'Material', z0: -.092, y0: .071, w: .055, x: .0125, side: -1 }, saqr: { m: 'Rifle', z0: .115, y0: -.015, w: .17 },
 };
 
 export const gunSkin = {
@@ -35,17 +35,17 @@ export const gunSkin = {
     for (const [m, t] of Object.entries(tex)) {
       const { base, nrm, mr } = t, R = raster(tris[m], names), pid = i => (names[R.part[i]] || '').replace('#', ''), furn = i => R.part[i] >= 0 && names[R.part[i]].endsWith('#'), brass = i => C.brass.some(b => pid(i).startsWith(b));
       if (id === 'saqr') scrub(m, base, nrm, mr); scrubText(id, m, base, nrm, mr);
-      const wood = C.furn ? soft(i => furn(i)) : C.red ? maskOf(base, (h, s, v) => (h < 14 || h > 350) && s > .5 && v > .25, 3) : C.gabbar ? maskOf(base, (h, s, v, i) => h > 15 && h < 45 && s > .22 && s < .72 && v > .1 && v < .62 && !brass(i), 3) : maskOf(base, (h, s, v, i) => (h < 48 || h > 355) && s > (id === 'saqr' ? .45 : .4) && v > .1 && !brass(i), 4);
+      const wood = C.furn ? soft(i => furn(i) && base[i * 3] + base[i * 3 + 1] + base[i * 3 + 2] < 330) : C.red ? maskOf(base, (h, s, v) => (h < 14 || h > 350) && s > .5 && v > .25, 3) : C.gabbar ? maskOf(base, (h, s, v, i) => h > 15 && h < 45 && s > .22 && s < .72 && v > .1 && v < .62 && !brass(i), 3) : maskOf(base, (h, s, v, i) => (h < 48 || h > 355) && s > (id === 'saqr' ? .45 : .4) && v > .1 && !brass(i), 4);
       const box = C.box ? maskOf(base, (h, s, v, i) => h > 34 && h < 56 && s > .72 && v > .4 && !brass(i), 5) : null; if (box) for (let i = 0; i < N * N; i++) wood[i] *= 1 - box[i];
       const shell = new Float32Array(N * N); for (let i = 0; i < N * N; i++) if (brass(i)) shell[i] = 1;
       const metal = new Float32Array(N * N); for (let i = 0; i < N * N; i++) metal[i] = clamp(1 - wood[i] - (box ? box[i] : 0) - shell[i]);
       tint(base, metal, C.metal.to, C.metal.k * .85, R.used); tint(base, wood, C.wood.to, C.wood.k, R.used); if (box) tint(base, box, C.box.to, C.box.k, R.used);
-      if (m === 'Rifle') can(base, nrm, mr);
+      if (id === 'saqr' && m === 'Rifle') can(base, nrm, mr);
       for (let i = 0; i < N * N; i++) {
         const w = wood[i] + (box ? box[i] : 0); if (w > 0) { flat(nrm, i, w * (id === 'saqr' ? .15 : .45)); mr[i * 3 + 1] = mr[i * 3 + 1] * (1 - w) + 148 * w; mr[i * 3 + 2] *= 1 - w; } else mr[i * 3 + 1] = Math.max(mr[i * 3 + 1], 70);
         if (R.part[i] < 0 || shell[i]) continue; const x = R.pos[i * 3], y = R.pos[i * 3 + 1], z = R.pos[i * 3 + 2], nx = R.nrm[i * 3];
         const a = accent(id, pid(i), x, y, z, nx, wood[i], muzzle, bb); if (a) { const l = clamp(.55 + (base[i * 3] + base[i * 3 + 1] + base[i * 3 + 2]) / 765 * .9, .5, 1.15); put(base, i, a[0].map(c => c * l), a[1]); mr[i * 3 + 2] *= 1 - a[1]; mr[i * 3 + 1] = mr[i * 3 + 1] * (1 - a[1]) + 140 * a[1]; }
-        if (tag && tag.m === m && Math.abs(nx) > .6) { const s = Math.sign(nx); { const h = tag.w * 160 / 512, u = s < 0 ? (z - tag.z0) / tag.w : 1 - (z - tag.z0) / tag.w, k = sten(u, 1 - (y - tag.y0) / h); if (k > 0) { put(base, i, cream, k * .88); mr[i * 3 + 2] *= 1 - k; mr[i * 3 + 1] = mr[i * 3 + 1] * (1 - k) + 150 * k; } } }
+        if (tag && tag.m === m && Math.abs(nx) > .6 && Math.abs(x) > (tag.x || 0) && (!tag.side || tag.side * x > 0)) { const s = Math.sign(nx); { const h = tag.w * 160 / 512, u = s < 0 ? (z - tag.z0) / tag.w : 1 - (z - tag.z0) / tag.w, k = sten(u, 1 - (y - tag.y0) / h); if (k > 0) { put(base, i, cream, k * .88); mr[i * 3 + 2] *= 1 - k; mr[i * 3 + 1] = mr[i * 3 + 1] * (1 - k) + 150 * k; } } }
       }
       res[m] = { base: await webp(base, N, N, { q: 80 }), nrm: await webp(nrm, N, N, { q: 80 }), orm: await webp(mr, N, N, { size: 512, q: 78 }), occ: t.occ, raw: { base, nrm, mr, occ: t.occ, glow: t.glow } };
     } return res;
@@ -59,7 +59,7 @@ function accent(id, part, x, y, z, nx, wood, mz, bb) {
   if (id === 'dabbour') { if (wood > .5 && bar(z * .9 + y, .03)) return [rgb('#17181a'), .93]; if (d > .05 && d < .06) return [hot, 1]; }
   if (id === 'hoga') { if (d > .05 && d < .066) return [hot, 1]; if (part === 'pump' && wood > .5 && bar(z, 9)) return null; if (part === 'base' && z > -.06 && z < -.048 && y > 0) return [hot, .95]; }
   if (id === 'gabbar') { if (d > .07 && d < .085) return [hot, 1]; if (part === 'lid' && z > -.04 && z < -.03) return [hot, .95]; if (part === 'mag' && y < -.02 && y > -.034) return [cream, .85]; }
-  if (id === 'ladgha') { if (part === 'Bolt' && Math.abs(nx) > .5 && z > .014 && z < .052) return [hot, .85]; }
+  if (id === 'ladgha') { if (part === 'Bolt' && Math.abs(x) > .011 && Math.abs(nx) > .5 && z > .014 && z < .052) return [hot, .85]; }
   return null;
 }
 function fill(d, b, f = null) { // مستطيل UV بلون متوسط محيطه
@@ -96,7 +96,7 @@ export async function lowSkin(skin, mats) {
 // الإيدين الموحّدة: جوانتي وكُم Cransh الخاكي زي ما هما (مفيش عليهم كتابة). القماش مش معدن
 export async function handSkin(mt) {
   const base = await load(mt.getBaseColorTexture().getImage()), nrm = await load(mt.getNormalTexture().getImage()), mr = await load(mt.getMetallicRoughnessTexture().getImage()), occ = !!mt.getOcclusionTexture(); for (let i = 0; i < N * N; i++) mr[i * 3 + 2] = 0;
-  return { base: await webp(base, N, N, { q: 82 }), nrm: await webp(nrm, N, N, { q: 80 }), orm: await webp(mr, N, N, { size: 512, q: 76 }), occ };
+  return { base: await webp(base, N, N, { q: 82 }), nrm: await webp(nrm, N, N, { size: 768, q: 78 }), orm: await webp(mr, N, N, { size: 512, q: 74 }), occ };
 }
 // كل خامات السلاح في صورة واحدة = رسمة واحدة. A.at[مادة] = [x, y, مقاس] بالبكسل
 export async function atlas(skin, A) {

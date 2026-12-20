@@ -100,12 +100,13 @@ function animate(doc, buf, name, F, nodes, keep) {
   } return keys;
 }
 // كتف واحد لكل الأسلحة: مكانه ثابت من مسكة الزناد، والكوع بينه وبين الرسغ (IK بعضمتين). لو الإيد أبعد من طول الدراع الكتف بيتزحلق على نفس الخط، فالكُم بيدخل الكادر من نفس الناحية دايمًا
-const SHO = { L: new V3(-.3, -.36, .25), R: new V3(.2, -.15, .47) }, POLE = { L: new V3(-.6, -1, .1), R: new V3(.5, -1, .1) };
+// LOW: أقل مسافة بين الكف وكتفه في الارتفاع. STRETCH: لما الإيد تبعد، كُم العضد بيتمدّد لحد الكتف بدل ما آخره يبان (راجع RIM=1)
+const LOW = .6, STRETCH = .25, SHO = { L: new V3(-.3, -.4, .25), R: new V3(.2, -.15, .47) }, POLE = { L: new V3(-.6, -1, .1), R: new V3(.5, -1, .1) };
 function reach(w) {
   for (const s of ['L', 'R']) {
-    const e = w[s + '_elbow'], a = w[s + '_arm'], r = w[s + '_wrist'], de = e.p.clone().sub(r.p).normalize(), da = a.p.clone().sub(e.p).normalize(), D = SHO[s].clone().sub(r.p), d = Math.min(D.length(), (LEN.elbow + LEN.arm) * .985); D.normalize();
+    const e = w[s + '_elbow'], a = w[s + '_arm'], r = w[s + '_wrist'], de = e.p.clone().sub(r.p).normalize(), da = a.p.clone().sub(e.p).normalize(), S = SHO[s].clone(), D = (s === 'L' ? S.setY(Math.min(S.y, r.p.y - LOW)).setX(S.x + (r.p.x - .1 - S.x) * .5) : S).sub(r.p), d = Math.min(D.length(), (LEN.elbow + LEN.arm) * .985), far = Math.min(STRETCH, D.length() - d); D.normalize();
     const x = (LEN.elbow ** 2 - LEN.arm ** 2 + d * d) / (2 * d), X = Math.max(-LEN.elbow, Math.min(LEN.elbow, x)), h = Math.sqrt(Math.max(0, LEN.elbow ** 2 - X * X)), pole = POLE[s].clone().normalize().addScaledVector(de, .5); pole.addScaledVector(D, -pole.dot(D)).normalize();
-    e.p.copy(r.p).addScaledVector(D, X).addScaledVector(pole, h); a.p.copy(r.p).addScaledVector(D, d); e.q.premultiply(new Q4().setFromUnitVectors(de, e.p.clone().sub(r.p).normalize())); a.q.premultiply(new Q4().setFromUnitVectors(da, a.p.clone().sub(e.p).normalize()));
+    e.p.copy(r.p).addScaledVector(D, X).addScaledVector(pole, h); a.p.copy(r.p).addScaledVector(D, d + far); e.q.premultiply(new Q4().setFromUnitVectors(de, e.p.clone().sub(r.p).normalize())); a.q.premultiply(new Q4().setFromUnitVectors(da, a.p.clone().sub(e.p).normalize()));
   } return w;
 }
 // عضم الإيدين في مساحة السلاح لفريم واحد، بطول دراعنا. down: بعد reach
@@ -195,6 +196,18 @@ async function buildGun(id) {
   }
   const keep = new Set(Object.values(clips).flatMap(([a, b]) => [Math.round(a * FPS), Math.round(b * FPS)]));
 
+  if (process.env.SIDE) { // خريطة الجنب: أبعد |x| (مم) لكل خانة، عشان نلاقي مكان مسطح للاسم
+    const [z0, z1, y0, y1, st, sg] = process.env.SIDE.split(',').map(Number), T = all.flatMap(g => { const o = []; for (let i = 0; i < g.idx.length; i += 3) o.push([0, 1, 2].map(k => g.pos.slice(g.idx[i + k] * 3, g.idx[i + k] * 3 + 3))); return o; });
+    for (let y = y1; y >= y0; y -= st) { let l = y.toFixed(3).padStart(7) + ' '; for (let z = z0; z <= z1; z += st) { let m = -9; for (const [a, b, c] of T) { const d = (b[1] - c[1]) * (a[2] - c[2]) + (c[2] - b[2]) * (a[1] - c[1]); if (Math.abs(d) < 1e-12) continue; const u = ((b[1] - c[1]) * (z - c[2]) + (c[2] - b[2]) * (y - c[1])) / d, v = ((c[1] - a[1]) * (z - c[2]) + (a[2] - c[2]) * (y - c[1])) / d, w = 1 - u - v; if (u < 0 || v < 0 || w < 0) continue; m = Math.max(m, sg * (u * a[0] + v * b[0] + w * c[0])); } l += m < -1 ? '  .' : String(Math.round(m * 1000)).padStart(3); } console.log(l); }
+    return;
+  }
+  // آخر الكُم على الشاشة: لو جوه الكادر في أي فريم، الكتف محتاج ينزل (نفس شرط tests/guns.mjs، بس من غير متصفح)
+  if (process.env.RIM) { const { g } = await handMesh(), { bind } = master, rim = {}; for (const s of ['L', 'R']) { const j = HJ.indexOf(s + '_arm'), V = [], e = bind[s + '_elbow'].p, v = new V3(); for (let i = 0; i < g.pos.length / 3; i++) if ([0, 1, 2, 3].some(k => g.j[i * 4 + k] === j && g.w[i * 4 + k] > .5)) V.push([v.fromArray(g.pos, i * 3).distanceTo(e), v.clone().sub(bind[s + '_arm'].p).applyQuaternion(bind[s + '_arm'].q.clone().invert())]); V.sort((a, b) => b[0] - a[0]); rim[s] = V.slice(0, 40).map(x => x[1]); }
+    const wr = P => { const w = {}; for (const n of HJ) { const u = up(n), o = P[n]; w[n] = u ? { p: o.t.clone().applyQuaternion(w[u].q).add(w[u].p), q: w[u].q.clone().multiply(o.r) } : { p: o.t.clone(), q: o.r.clone() }; } return w; };
+    for (const [nm, asp] of [['طول', 412 / 915], ['عرض', 844 / 390]]) { const T = Math.tan((asp > 1 ? 46 : 62) * Math.PI / 360), hip = asp > 1 ? .12 : Math.min(.19, T * .62 * asp * .62), low = (id === 'ladgha' ? -.17 : -.25) + (asp > 1 ? .06 : 0), H = new M4().compose(new V3(hip, low, -.62), new Q4().setFromEuler(new THREE.Euler(.03, .07, 0)), new V3(1, 1, 1)), bad = [];
+      for (const [k, [a, b]] of Object.entries(clips)) if (k !== 'hide') for (let f = Math.round(a * FPS); f <= Math.round(b * FPS); f++) { const w = wr(F[f]), rg = new M4().compose(F[f].rig.t, F[f].rig.r, new V3(1, 1, 1)); for (const s of ['L', 'R']) { let m = -9; for (const v of rim[s]) { const q = v.clone().applyQuaternion(w[s + '_arm'].q).add(w[s + '_arm'].p).applyMatrix4(rg).applyMatrix4(H); if (q.z > -.01) continue; m = Math.max(m, Math.min(1 - Math.abs(q.x / -q.z / T / asp), 1 - Math.abs(q.y / -q.z / T))); } if (m > -.04) bad.push(`${k} ${((f / FPS - a) / (b - a)).toFixed(2)} ${s} ${m.toFixed(2)}`); } }
+      console.log(id, nm, bad.length ? bad.join(' | ') : 'تمام'); }
+    return; }
   // DRY=1: الهندسة والحركة والنقط بس، من غير خامات ولا كتابة
   if (process.env.DRY) { console.log(JSON.stringify({ id, scale: +s.toFixed(5), tri: Object.fromEntries(Object.entries(geo).map(([m, L]) => [m, L.reduce((t, g) => t + g.idx.length / 3, 0)])), frames: F.length, box: [r5(bb.min.toArray()), r5(bb.max.toArray())], muzzle: r5(muzzle), port: r5(PO), sight: r5(sight), pivots: Object.fromEntries(names.map(k => [k, r5(pivot[k].toArray())])), handL: r5(palmAt(R0, 'L').toArray()), wristL: r5(R0.L_wrist.p.toArray()), wristR: r5(R0.R_wrist.p.toArray()), fingersL: Object.fromEntries(Object.keys(R0).filter(k => /^L_(thumb|point|middle|pink)/.test(k)).map(k => [k.slice(2), r5(R0[k].p.toArray())])), clips, cues }, null, 1)); return { F, names }; }
   // الخامات

@@ -34,7 +34,7 @@ async function draw(job) {
   const sheet = document.createElement('canvas'); sheet.width = W * C; sheet.height = H * R; const x = sheet.getContext('2d');
   for (const [i, s] of job.shots.entries()) {
     const key = s.glb || s.gun || s.low || 'throw';
-    const g = await (K.glb[key] ||= s.glb ? new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('/abs?f=' + encodeURIComponent(s.glb)) : (async () => { const V = await import('/js/viewmodel/rig.js'); if (s.low) return { scene: await V.loadLow(s.low), animations: [] }; const r = s.gun ? await V.loadRig(s.gun) : await V.loadThrow(); return { scene: r.root, animations: Object.values(r.clips) }; })());
+    const g = await (K.glb[key] ||= s.glb ? new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('/abs?f=' + encodeURIComponent(s.glb)) : (async () => { const V = await import('/js/viewmodel/rig.js'); if (s.low) return { scene: await V.loadLow(s.low), animations: [] }; if (s.gun) { const { GUNS } = await import('/js/viewmodel/manifest.js'); if (!GUNS[s.gun]) Object.assign(GUNS, (await import('/js/viewmodel/manifest-rare.js')).RARE); } const r = s.gun ? await V.loadRig(s.gun) : await V.loadThrow(); return { scene: r.root, animations: Object.values(r.clips) }; })());
     const scene = new THREE.Scene(); scene.background = new THREE.Color(s.bg || '#8b949b'); scene.environment = K.env; scene.environmentIntensity = .9;
     const sun = new THREE.DirectionalLight('#fff1dc', 2.6); sun.position.set(-1.5, 2.5, 1.5); scene.add(sun, g.scene); g.scene.position.set(...(s.at || [0, 0, 0])); g.scene.rotation.set(...(s.rot || [0, 0, 0]));
     const mx = g.mx ||= new THREE.AnimationMixer(g.scene); mx.stopAllAction();

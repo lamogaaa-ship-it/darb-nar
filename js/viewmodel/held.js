@@ -11,7 +11,7 @@ import { byId } from '../weapons.js';
 const MAX = [2, 7, 7], AHEAD = .26, BARE = 11, OFF = .15; // أقصى لاعبين حسب الجودة، الإيد قدام الصدر بكام متر، من غير كفوف بعد كام متر، وأقل مسافة بين محور السلاح ونص الراس
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (x, a, b) => Math.max(a, Math.min(b, x)), step = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 const mixAt = (hz, dt) => 1 - Math.exp(-6.283 * hz * dt), UP = V(0, 1, 0), O = V();
-const LIFT = { kaser: .045, dabbour: .085, hoga: .08, saqr: .075, gabbar: .03, ladgha: .035 }; // ارتفاع جسم السلاح عن المسكة: هو اللي يغطي الموبايل اللي في إيده
+const LIFT = { kaser: .08, dabbour: .085, hoga: .08, saqr: .075, gabbar: .03, ladgha: .035 }; // ارتفاع جسم السلاح عن المسكة: هو اللي يغطي الموبايل اللي في إيده
 export const quality = () => +(document.body.dataset.q ?? 2);
 
 function spark() {
@@ -108,7 +108,7 @@ export class Held {
     if (s.next) { s.sw -= dt * 9; if (s.sw <= 0 || !s.mesh) { s.strip(); Object.assign(s, s.next); const d = GUNS[s.gun]; s.next = null; s.sw = 0; s.in.add(s.mesh); if (s.hands) { s.in.add(s.hands); s.hands.onBeforeRender = (r, sc, c, g) => g.setDrawRange(0, s.two ? Infinity : g.userData.right); } s.fire.position.fromArray(d.muzzle); s.gR = V(...d.gripR); s.gL = V(...d.gripL); } }
     else if (s.mesh) s.sw = Math.min(1, s.sw + dt * 7);
     s.kv += (-s.kick * 260 - s.kv * 19) * dt; s.kick += s.kv * dt; s.fl -= dt; s.fire.visible = s.fl > 0 && !(b && s.face < -.4); const act = this.acting(s, dt);
-    if (s.mesh) { s.in.rotation.x = s.kick * .22; const two = s.both * (byId[s.gun]?.side ? 0 : 1); s.grip.lerpVectors(s.gR, s.gL, .12 + .36 * two); s.grip.y += .035 + (LIFT[s.gun] - .035) * two; if (byId[s.gun]?.side) s.grip.lerp(_p.set(0, .085, GUNS[s.gun].muzzle[2] * .42), s.both); if (s.hands) { s.hands.visible = quality() > 0 && s.eff < BARE; s.two = two > .5; } s.push.value = b ? .8 * step(-.45, -.1, s.face) - .12 * step(-.1, -.45, s.face) : 0; if (act) { s.in.rotation.x += act.x; s.in.rotation.z = act.z; } else s.in.rotation.z = 0; s.in.position.copy(s.grip).negate().applyEuler(s.in.rotation); s.in.position.z += s.kick * .07; if (act) s.in.position.y += act.y; }
+    if (s.mesh) { s.in.rotation.x = s.kick * .22; const two = s.both * (byId[s.gun]?.side ? 0 : 1); s.grip.lerpVectors(s.gR, s.gL, .12 + .36 * two); s.grip.y += .035 + (LIFT[s.gun] - .035) * two; if (byId[s.gun]?.side) s.grip.lerp(_p.set(0, GUNS[s.gun].muzzle[1], GUNS[s.gun].muzzle[2] * .42), s.both); if (s.hands) { s.hands.visible = quality() > 0 && s.eff < BARE; s.two = two > .5; } s.push.value = b ? .8 * step(-.45, -.1, s.face) - .12 * step(-.1, -.45, s.face) : 0; if (act) { s.in.rotation.x += act.x; s.in.rotation.z = act.z; } else s.in.rotation.z = 0; s.in.position.copy(s.grip).negate().applyEuler(s.in.rotation); s.in.position.z += s.kick * .07; if (act) s.in.position.y += act.y; }
     const goal = step(.03, .5, v.fade) * (b ? 1 - step(-.1, -.5, s.face) * (1 - step(.12, .32, Math.max(v.pts.wrL.v, v.pts.wrR.v))) : step(-.5, -.1, s.face)); s.a += (goal - s.a) * Math.min(1, dt * 14); s.g.visible = !!s.mesh && s.a * s.sw > .02; this.alpha(s);
   }
   // التعمير والتبديل: الموديل الخفيف قطعة واحدة، فالحركة كلها ميل ونزول ونفضتين مكان الخزنة
