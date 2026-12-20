@@ -265,7 +265,7 @@ function labShot() {
 }
 document.addEventListener('pointerdown', e => { if (EYE2.cue === true && S.mode === 'lab' && S.screen === 'hud' && eye.map && !e.target.closest?.('button,#labui,#sheet,#closet,#fxgal')) labShot(); });
 function labDraw() {
-  const a = eye.aim, per = eye.people.length; $('labtxt').innerHTML = [['أشخاص', per], ['العلامة على', a ? ZN[a.zone] : 'مفيش'], ['المسافة', a ? a.dist.toFixed(1) + ' م' : '-'], ['تشابه اللبس', labSig && a ? Math.round(a.score * 100) + '%' : '-'], ['النتيجة', !a ? '-' : !labSig ? 'صوّره الأول' : a.status === 'enemy' ? 'هو ده' : 'حد غريب'], ['سرعة الكشف', `${Math.round(eye.ms)} مللي · ${Math.round(eye.fps)}/ث`], ...EYE2.cue ? [['آخر طلقة', labHits.t || 'المس الصورة'], ['عادي · قصّة · محدش', labHits.n.join(' · ')]] : []].map(([k, v]) => `<div>${k}<b>${v}</b></div>`).join('');
+  const a = eye.aim, per = eye.people.length; $('labtxt').innerHTML = [['أشخاص', per], ['العلامة على', a ? ZN[a.zone] : 'مفيش'], ['المسافة', a ? a.dist.toFixed(1) + ' م' : '-'], ['تشابه اللبس', labSig && a ? Math.round(a.score * 100) + '%' : '-'], ['النتيجة', !a ? '-' : !labSig ? 'صوّره الأول' : a.status === 'enemy' ? 'هو ده' : 'حد غريب'], ['سرعة الكشف', `${Math.round(eye.ms)} مللي · ${Math.round(eye.fps)}/ث`], ...EYE2.cue === true ? [['آخر طلقة', labHits.t || 'المس الصورة'], ['عادي · قصّة · محدش', labHits.n.join(' · ')]] : []].map(([k, v]) => `<div>${k}<b>${v}</b></div>`).join('');
 }
 function overlay() {
   const c = over.canvas, w = innerWidth, h = innerHeight; if (c.width !== w) { c.width = w; c.height = h; } over.clearRect(0, 0, w, h); if (S.mode !== 'lab' && S.screen !== 'scan' || !video.videoWidth || !eye.map) return;
