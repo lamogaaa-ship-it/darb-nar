@@ -7,8 +7,11 @@ const AT = { land: { hip: [-.4, -.3, -1.2], ads: [-.42, -.28, -1.08] }, port: { 
 const TURN = -.5;                              // الجسم ملفوف يمين: الكتف الشمال قدام
 const GRIP = { hip: [.24, -.15, -.3], ads: [.25, -.015, -.3] };  // مسكة السلاح من أسفل الرقبة
 const JOINT = { L: [-.178, -.072, .0], R: [.178, -.072, .0] }, POLE = { L: V(-.5, -1, .1), R: V(.3, -1, .3) };
+const SOAK = .85;                              // قد إيه الكتف بيفضل مكانه لما السلاح يتهز
+// عضم الدراعين مرة واحدة وقت التحميل
+export const armsOf = root => ['L', 'R'].map(s => [s, ['arm', 'elbow', 'wrist'].map(n => root.getObjectByName(`${s}_${n}`))]).filter(([, b]) => b.every(Boolean));
 export class Shoulder {
-  constructor(scene) { this.g = new THREE.Group(); this.g.visible = false; scene.add(this.g); this.k = 0; this.want = false; this.save = []; this.at = V(); this.gun = V(); this.t = 0; this.lean = 0; }
+  constructor(scene) { this.g = new THREE.Group(); this.g.visible = false; scene.add(this.g); this.k = 0; this.want = false; this.hold = []; this.n = this.w = 0; this.at = V(); this.gun = V(); this.t = 0; this.lean = 0; }
   // بيرجّع false لو الجسم مانزلش، فاللعب بيفضل بالمنظور الأول
   async use(on) { this.want = on; if (on && !this.body) try { this.body = await loadBody(); this.g.add(this.body); } catch { this.want = false; } return this.want === on; }
   get on() { return this.k > .002; }
@@ -19,21 +22,22 @@ export class Shoulder {
     this.at.set(mix(P.hip, P.ads, 0), mix(P.hip, P.ads, 1) + breathe, mix(P.hip, P.ads, 2) + kick * .018); this.gun.set(...[0, 1, 2].map(i => mix(GRIP.hip, GRIP.ads, i))).add(this.at);
     this.g.position.copy(this.at); this.g.position.y -= (1 - k) * .9; this.g.position.x -= (1 - k) * .25; this.g.rotation.set(-.05 - ads * .07 - kick * .03, TURN, 0); this.g.updateMatrixWorld(true);
   }
-  // بعد حركة السلاح: الكتف على الجسم والكوع بينهم، والرسغ مكانه بالظبط
-  arms(root) {
-    if (!this.w || this.w < .002) return; root.updateWorldMatrix(true, true);
-    for (const s of ['L', 'R']) {
-      const b = ['arm', 'elbow', 'wrist'].map(n => root.getObjectByName(`${s}_${n}`)); if (!b[2]) return; for (const o of b) this.save.push([o, o.position.clone(), o.quaternion.clone()]);
-      const [A, E, W] = b.map(o => V().setFromMatrixPosition(o.matrixWorld)), [qa, qe, qw] = b.map(o => o.getWorldQuaternion(new THREE.Quaternion())), S = this.g.localToWorld(V(...JOINT[s])); S.lerpVectors(A, S, this.w);
-      let l1 = A.distanceTo(E), l2 = E.distanceTo(W); const D = W.clone().sub(S), d = D.length(); D.divideScalar(d); const r = Math.max(1, d / ((l1 + l2) * .985)); l1 *= r; l2 *= r;
-      const x = Math.min(l1, Math.max(-l1, (l1 * l1 - l2 * l2 + d * d) / (2 * d))), h = Math.sqrt(Math.max(0, l1 * l1 - x * x)), pole = E.clone().sub(S).lerp(POLE[s], this.w); pole.addScaledVector(D, -pole.dot(D)).normalize();
-      const N = S.clone().addScaledVector(D, x).addScaledVector(pole, h);
-      qa.premultiply(_q.setFromUnitVectors(E.clone().sub(A).normalize(), N.clone().sub(S).normalize())); qe.premultiply(_q.setFromUnitVectors(W.clone().sub(E).normalize(), W.clone().sub(N).normalize()));
+  // بعد حركة السلاح: الكتف على الجسم والكوع بينهم، والرسغ مكانه بالظبط.
+  // still = من مكان السلاح بعد الهزّة لمكانه قبلها: في المنظور الأول الكتف بيفضل ثابت معاه، فالكوع هو اللي بيتني
+  arms(root, still = null) {
+    const k = this.w > .002 ? this.w : 0, B = root.userData.bones; if (!B || !k && !still) return; root.updateWorldMatrix(true, true);
+    for (const [s, b] of B) {
+      const [A, E, W, S, D, N, pole, t] = _v, [qa, qe, qw] = _qs; for (let i = 0; i < 3; i++) { const h = this.hold[this.n++] ||= [null, V(), new THREE.Quaternion()], o = b[i]; h[0] = o; h[1].copy(o.position); h[2].copy(o.quaternion); _v[i].setFromMatrixPosition(o.matrixWorld); o.getWorldQuaternion(_qs[i]); }
+      S.copy(A); if (still) S.lerp(t.copy(A).applyMatrix4(still), SOAK); if (k) S.lerp(this.g.localToWorld(t.fromArray(JOINT[s])), k);
+      let l1 = A.distanceTo(E), l2 = E.distanceTo(W); const d = D.copy(W).sub(S).length(); D.divideScalar(d); const r = Math.max(1, d / ((l1 + l2) * .985)); l1 *= r; l2 *= r;
+      const x = Math.min(l1, Math.max(-l1, (l1 * l1 - l2 * l2 + d * d) / (2 * d))), h = Math.sqrt(Math.max(0, l1 * l1 - x * x)); pole.copy(E).sub(S).lerp(POLE[s], k); pole.addScaledVector(D, -pole.dot(D)).normalize();
+      N.copy(S).addScaledVector(D, x).addScaledVector(pole, h);
+      qa.premultiply(_q.setFromUnitVectors(t.copy(E).sub(A).normalize(), D.copy(N).sub(S).normalize())); qe.premultiply(_q.setFromUnitVectors(t.copy(W).sub(E).normalize(), D.copy(W).sub(N).normalize()));
       put(b[0], S, qa); put(b[1], N, qe); put(b[2], W, qw);
     }
   }
   // قبل الحركة اللي بعدها: كل عضمة ترجع زي ما الحركة سابتها
-  undo() { for (const [o, p, q] of this.save) { o.position.copy(p); o.quaternion.copy(q); } this.save.length = 0; }
+  undo() { for (let i = 0; i < this.n; i++) { const [o, p, q] = this.hold[i]; o.position.copy(p); o.quaternion.copy(q); } this.n = 0; }
 }
-const _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _pq = new THREE.Quaternion();
+const _v = Array.from({ length: 8 }, () => V()), _qs = [0, 1, 2].map(() => new THREE.Quaternion()), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _pq = new THREE.Quaternion();
 function put(o, p, q) { const P = o.parent; o.position.copy(p).applyMatrix4(_m.copy(P.matrixWorld).invert()); o.quaternion.copy(P.getWorldQuaternion(_pq).invert().multiply(q)); o.updateMatrixWorld(true); }

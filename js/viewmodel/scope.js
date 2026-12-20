@@ -42,9 +42,9 @@ export class Scope {
   }
   resize(w, h) { this.u.res.value.set(w, h); this.asp = w / h; }
   // k: 0..1 دخول السكوب، kick ارتداد. tan = ظل نص زاوية الكاميرا الرأسية
-  update(dt, k, kick, tan) {
+  update(dt, k, kick, tan, move = null) {
     this.on = k > .01; this.body.visible = this.on; if (!this.on) return; this.t += dt; const t = this.t, calm = document.body.classList.contains('calm') ? .35 : 1;
-    this.sway.set((Math.sin(t * 1.05) * .011 + Math.sin(t * 2.7) * .003) * calm, (Math.sin(t * 1.55 + .8) * .014 + Math.sin(t * 3.4) * .003) * calm + kick * .05); this.u.k.value = Math.min(1, k * 1.3);
+    this.sway.set((Math.sin(t * 1.05) * .011 + Math.sin(t * 2.7) * .003) * calm, (Math.sin(t * 1.55 + .8) * .014 + Math.sin(t * 3.4) * .003) * calm + kick * .06 * (calm < 1 ? .5 : 1)); if (move) { this.sway.x -= move.lag[1] * 2; this.sway.y += move.lag[0] * 2; } this.u.k.value = Math.min(1, k * 1.3);
     const D = .2, s = D * tan * Math.min(1, this.asp) ; this.body.scale.setScalar(s * R); this.body.position.set(this.sway.x * s, this.sway.y * s, -D + (1 - k) * .12); this.body.rotation.set(-this.sway.y * .8, this.sway.x * .8, kick * .05);
   }
   render(r, cam) { if (this.on) r.render(this.scene, cam); }
