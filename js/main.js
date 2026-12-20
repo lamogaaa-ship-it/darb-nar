@@ -353,7 +353,7 @@ function net(m) {
   if (m.t === 'seen') S.seenBy = m.n;
   if (m.t === 'radar' && S.alive) dirs.radar(m.l);
   if (m.t === 'mark' && S.mode === 'duel' && dirs.mark(m.id, m.hd, m.kind, nameOf(m.id))) { feed(nameOf(m.id) + (m.kind === 'help' ? ' محتاج مساعدة' : m.kind === 'go' ? ' بينادي' : ' علّم خصم')); sfx.beep(); }
-  if (m.t === 'rec' || m.t === 'start' || m.t === 'sync' || m.t === 'left') hud.rec(room.list.filter(p => p.rec && p.id !== me).map(p => p.name));
+  if (m.t === 'rec' || m.t === 'start' || m.t === 'sync' || m.t === 'left') for (const n of hud.rec(room.list.filter(p => p.rec && p.id !== me).map(p => p.name))) if (S.mode === 'duel') feed(n + ' بدأ يسجّل');
   if (worn('held') && m.t === 'arm') held.arm(m.id, fx.arming(m.id, m.kind, m.on)); // القنبلة بإيد والسلاح في التانية
   if (m.t === 'toss' && m.id !== me) { feed(nameOf(m.id) + (m.kind === 'flash' ? ' رمى فلاش' : ' رمى قنبلة')); sfx.pin(); const to = lands[m.id + m.kind] = landing(m.id, m); if (to) fx.toss(to, m.kind, null, m.id); if (worn('held')) held.arm(m.id, fx.arming(m.id, m.kind, false)); }
   if (m.t === 'boom' && m.id !== me) { const at = lands[m.id + m.kind]; delete lands[m.id + m.kind]; if (!m.ids.includes(me)) { if (at && m.kind === 'frag') shake(fx.explosion({ pos: at })); else if (at) fx.burstFlash(at), sfx.blast(.4); else sfx.blast(.35); } }

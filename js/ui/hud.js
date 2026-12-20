@@ -20,7 +20,8 @@ export const hud = {
     p.setAttribute('aria-label', rows.map(r => `${r.name} ${r.n}`).join('، '));
   },
   // مين بيسجّل دلوقتي. بتفضل باينة طول ما التسجيل شغّال
-  rec(names) { const e = $('recs'); if (!e) return; e.hidden = !names.length; const t = names.length > 2 ? `${names.length} بيسجّلوا` : names.join(' و') + (names.length > 1 ? ' بيسجّلوا' : ' بيسجّل'); if (names.length && e.lastElementChild.textContent !== t) e.lastElementChild.textContent = t; },
+  // نقطة حمرا في الكبسولة طول ما فيه حد بيسجّل. بترجّع الأسامي الجديدة، والأحداث بتكتبها
+  rec(names) { const e = $('recs'); if (!e) return []; const old = new Set(e.dataset.n ? JSON.parse(e.dataset.n) : []); e.dataset.n = JSON.stringify(names); e.hidden = !names.length; e.setAttribute('aria-label', names.join(' و') + (names.length > 1 ? ' بيسجّلوا' : ' بيسجّل')); return names.filter(n => !old.has(n)); },
   note(t) { const p = $('pts'); if (p && p.textContent !== t) p.textContent = t; },
   ads(on) { body.classList.toggle('ads', !!on); },
   get paused() { return !$('sheet').hidden; },
