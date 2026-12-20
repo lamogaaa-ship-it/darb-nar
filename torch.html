@@ -138,8 +138,9 @@ let clock = 'العرض'; function frames(fn) {
   const f = (now, m) => { if (!on) return; const t = m.captureTime > 0 && Math.abs(now - m.captureTime) < 2000 ? m.captureTime : null; clock = t === null ? 'العرض' : 'الالتقاط'; fn(t ?? now, now); video.requestVideoFrameCallback(f); }; video.requestVideoFrameCallback(f); return () => { on = false; };
 }
 // كل النور بيطلع من هنا بس، وأي نبضتين بينهم ثانيتين على الأقل مهما اتداس
-let last = -1e9, lit = null; async function flash(ms = PULSE) {
-  const from = Math.max(performance.now(), last + EVERY); last = from; await wait(from - performance.now()); if (document.hidden) return null; const on = performance.now(); lit = cam.torch(true); const r = await lit; if (!r.ok) return { ...r, on };
+let last = -1e9, lit = null; async function flash(ms = PULSE, quit) {
+  const from = Math.max(performance.now(), last + EVERY); last = from; await wait(from - performance.now()); if (document.hidden || quit?.()) return null; // اتوقف وهو مستني دوره: مفيش نور زيادة
+  const on = performance.now(); lit = cam.torch(true); const r = await lit; if (!r.ok) return { ...r, on };
   await wait(Math.max(0, on + ms - performance.now())); const off = performance.now(), d = await dark(); return { ...r, on, off, dark: d };
 }
 async function dark() { lit = null; const r = await cam.torch(false); if (!r.ok && cam.live) cam.stop(); return r.ok; } // لو القفل اترفض نقفل الكاميرا نفسها: الكشّاف بيطفي معاها
@@ -167,7 +168,7 @@ $('lag').onclick = only(async () => {
 $('beat').onclick = async () => {
   if (beating) { beating.off = true; return; } if (busy) return; busy = true; const me = beating = { off: false }; if (!await openCam()) { beating = null; busy = false; return; }
   platform.keepAwake(true); $('beat').textContent = 'وقّف النبض'; $('beat').className = 'stop'; $('lag').disabled = $('try').disabled = true; const end = performance.now() + 600000; let n = 0, bad = null;
-  while (!me.off && !document.hidden && performance.now() < end) { const r = await flash(); if (!r) break; if (!r.ok) { bad = r; break; } say('beat-say', `نوّر ${++n} مرة. روح للموبايل التاني`, 'ok'); await wait(50); }
+  while (!me.off && !document.hidden && performance.now() < end) { const r = await flash(PULSE, () => me.off); if (!r) break; if (!r.ok) { bad = r; break; } say('beat-say', `نوّر ${++n} مرة. روح للموبايل التاني`, 'ok'); await wait(50); }
   await dark(); platform.keepAwake(false); beating = null; busy = false; $('beat').textContent = 'ابدأ النبض'; $('beat').className = ''; $('lag').disabled = $('try').disabled = false;
   say('beat-say', bad ? 'وقف: ' + WHY[bad.why] + (bad.name ? ` [${bad.name}]` : '') : `وقف بعد ${n} نبضة`, bad ? 'no' : ''); if (bad) { db.lamp.why = `النبض وقف بعد ${n}: ` + WHY[bad.why] + (bad.name ? ` [${bad.name}]` : ''); keep(); }
 };
@@ -198,7 +199,7 @@ async function look(sec, fake) {
 }
 const session = (id, sec, fake, label, done) => async () => {
   if (halt) return halt(); if (busy) return; busy = true; const o = mo.ask(); // إذن الحركة لازم يتطلب جوه اللمسة نفسها
-  try { await o; if (!await openCam()) return; frameBox(); platform.keepAwake(true); const b = $(id), was = b.className; b.textContent = 'وقّف'; b.className = 'stop'; for (const x of ['run', 'fool']) if (x !== id) $(x).disabled = true; say(id + '-say', fake ? 'لف بالموبايل على اللمبات والتلفزيون…' : 'خلّي الموبايل المنوّر جوه المربع…'); const r = await look(sec, fake); b.textContent = label; b.className = was; $('run').disabled = $('fool').disabled = false; platform.keepAwake(false); if (r.cut) { say(id + '-say', 'وقفت قبل ما تخلص، فماتحسبتش'); return; } done(r); } finally { busy = false; }
+  try { await o; if (!await openCam()) return; frameBox(); platform.keepAwake(true); const b = $(id), was = b.className; b.textContent = 'وقّف'; b.className = 'stop'; for (const x of ['run', 'fool']) if (x !== id) $(x).disabled = true; say(id + '-say', fake ? 'لف بالموبايل على اللمبات والتلفزيون…' : 'خلّي الموبايل المنوّر جوه المربع…'); const r = await look(sec, fake); b.textContent = label; b.className = was; $('run').disabled = $('fool').disabled = false; platform.keepAwake(false); if (r.cut) { say(id + '-say', 'وقفت قبل ما تخلص، فماتحسبتش'); return; } done(r); if (!r.gyro) $(id + '-say').textContent += '. (إذن الحركة مقفول، فرعشة إيدك مش محسوبة. لو تقدر افتحه من إعدادات المتصفح وكرّر)'; } finally { busy = false; }
 };
 $('run').onclick = session('run', 30, false, 'ابدأ 30 ثانية', r => {
   r.place = PLACES[pick.place]; r.turn = TURNS[pick.turn]; db.runs = db.runs.filter(q => q.place !== r.place || q.turn !== r.turn); db.runs.push(r); keep();
