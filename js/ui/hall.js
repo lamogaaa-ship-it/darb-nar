@@ -27,7 +27,7 @@ export function spotOf(room, W, H) {
     o.ring = { x: cx, y: floor - r * .992, r }; o.w = Math.min(near * .92, r * 3.05); o.h = r * 1.34; o.cy = o.ring.y + r * .06;
   } else {
     const [px, py, pa, pb] = R.pod; o.pod = { x: x + px * w, y: y + py * h, a: pa * w, b: pb * h }; const up = tall ? Math.min(floor - 132, W * .62) : floor - 4;
-    o.w = Math.min(o.pod.a * 1.7, W * (tall ? .92 : .56)); o.h = up * .82; o.cy = floor - up * .535;
+    o.w = Math.min(o.pod.a * 1.7, W * (tall ? .92 : .5)); o.h = up * .82; o.cy = floor - up * .535;
   }
   return o;
 }
