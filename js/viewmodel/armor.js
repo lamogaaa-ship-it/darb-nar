@@ -17,7 +17,7 @@ function plain(m) { const g = m.geometry, p = g.attributes.position, a = new Flo
 
 // ---------- الخامة ----------
 const DECO = /* glsl */`
-uniform float uKind, uCalm; varying vec3 vL, vTeam, vTint, vHit; varying vec4 vFx; varying float vA;
+uniform float uKind, uCalm; varying vec3 vL, vTeam, vTint, vHit; varying vec4 vFx; varying float vA, vOut;
 #ifdef NEAR
 varying vec4 vArmL, vArmR;
 #endif
@@ -44,7 +44,7 @@ float strip(vec3 p) {
   return d;
 }`;
 const VERT = /* glsl */`
-attribute vec4 aTeam, aFx, aTint; attribute vec3 aHit; varying vec3 vL, vTeam, vTint, vHit; varying vec4 vFx; varying float vA;
+attribute vec4 aTeam, aFx, aTint; attribute vec3 aHit; varying vec3 vL, vTeam, vTint, vHit; varying vec4 vFx; varying float vA, vOut;
 #ifdef NEAR
 attribute vec4 aArmL, aArmR; varying vec4 vArmL, vArmR;
 #endif
@@ -55,14 +55,14 @@ function skin(kind, near) {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>' + VERT).replace('#include <project_vertex>', `#include <project_vertex>
       { vec4 z = projectionMatrix * vec4(mvPosition.xy, min(mvPosition.z + aFx.x, -.06), 1.); gl_Position.z = z.z / z.w * gl_Position.w; }
-      vL = position; vTeam = aTeam.rgb; vA = aTeam.a; vFx = aFx; vTint = aTint.rgb; vHit = aHit;
+      vL = position; vOut = dot(normal, position); vTeam = aTeam.rgb; vA = aTeam.a; vFx = aFx; vTint = aTint.rgb; vHit = aHit;
       #ifdef NEAR
       vArmL = aArmL; vArmR = aArmR;
       #endif`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>' + DECO).replace('#include <color_fragment>', /* glsl */`
       float al = vA; if (uKind < 2.5) al *= mix(vFx.y, 1., smoothstep(-.34, -.2, vL.y));
       if (al < .02) discard;
-      float hard = vColor.a, px = max(length(fwidth(vL)), 1e-5), sd = strip(vL), on = 1. - smoothstep(-px * .5, px * .5, sd), rough = mix(.94, .46, smoothstep(0., .45, hard)), metal = hard * .5; vec3 alb = vColor.rgb * vTint;
+      float hard = vColor.a, px = max(length(fwidth(vL)), 1e-5), sd = uKind > 2.5 && uKind < 3.5 && vOut < 0. ? 9. : strip(vL), on = 1. - smoothstep(-px * .5, px * .5, sd), rough = mix(.94, .46, smoothstep(0., .45, hard)), metal = hard * .5; vec3 alb = vColor.rgb * vTint;
       bool glass = uKind > 3.5 && uKind < 4.5 && hard > .8; if (glass) { alb = vec3(.012, .014, .02); rough = .07; metal = .55; }
       #ifdef NEAR
       if (!glass) {
