@@ -16,6 +16,7 @@ import { EYE2 } from './eye/flags.js';
 import { Room, PROTO } from './net.js';
 import { Camera } from './camera.js';
 import { Motion } from './motion.js';
+import { Compass, arrow, behind } from './heading.js';
 import { LENS } from './lens.js';
 import { score } from './look.js';
 import { FX } from './fx.js';
@@ -49,7 +50,7 @@ renderer.autoClear = false; renderer.setPixelRatio(Math.min(devicePixelRatio, 2)
 const cine = new Cine(renderer, { video, pose: t => worldAt(t), look: Q.get('look') || store.get('look'), permit: () => fx.lens?.light(), nudge: (...k) => fx.lens?.kick(...k) }), looks = new LookGallery(cine); cine.onlook = id => store.set('look', id);
 const gun = new GunView(renderer), eye = new Detector(video), cam = new Camera(video, store), mo = new Motion(), quat = mo.quat, fx = new FX(renderer, { cine }), gallery = new Gallery(fx), held = new Held(renderer, gun.scene.environment), armor = new Armor(renderer, gun.scene.environment), closet = new Closet(armor, held); let drones = null, room = null;
 for (const o of [gun.flash, ...gun.shells]) o.material.visible = false; body.dataset.q = 2; installIcons(); // الألوان بتتطبّق من settings.palette (js/fx/colors.js). النار والفوارغ بقوا في fx.muzzle، والنور على السلاح زي ما هو
-eye.drift = (t, to) => mo.drift(t, to); const CUE = EYE2.cue; if (Q.get('cue') === '1') EYE2.cue = true; // الرابط بيفتح القصّات في «اختبار الكشف» بس. الماتش بياخد المفتاح اللي في الملف (CUE)، فمفيش لاعب بياخد ميزة من الرابط
+const compass = new Compass(mo); eye.heading = () => compass.heading(); eye.drift = (t, to) => mo.drift(t, to); const CUE = EYE2.cue; if (Q.get('cue') === '1') EYE2.cue = true; // الرابط بيفتح القصّات في «اختبار الكشف» بس. الماتش بياخد المفتاح اللي في الملف (CUE)، فمفيش لاعب بياخد ميزة من الرابط
 const over = $('over').getContext('2d');
 
 // ---------- حالة اللاعب ----------
@@ -64,7 +65,7 @@ const busy = on => on ? loading.show() : loading.hide(), busyText = t => loading
 let yaw0 = null, drag = { x: 0, y: 0 };
 const camera = () => { fx.load(); if (cine.tame(fx.scenes)) fx.warm(); cine.warm(); return cam.start(); };
 const steps = new Steps(); // مشي اللاعب، لتمايل السلاح بس
-async function motion() { if (await mo.ask()) steps.start(); else toast('من غير إذن الحركة هتلف بصباعك على الشاشة'); }
+async function motion() { if (await mo.ask()) { steps.start(); compass.start(); } else toast('من غير إذن الحركة هتلف بصباعك على الشاشة'); }
 document.addEventListener('visibilitychange', () => { if (document.hidden) { S.hold = false; $('fire').classList.remove('on'); return; } if (S.mode || cam.want) { cam.revive(); eye.check(); } });
 addEventListener('pageshow', e => { if (e.persisted && cam.want) cam.revive(true); });
 addEventListener('pointerup', () => { if (cam.want && video.paused) cam.play(); }); // توفير الطاقة على iPhone بيوقف الفيديو لحد أول لمسة
@@ -121,7 +122,7 @@ function passedBy() {
   for (const v of seenNow) { if (v.status !== 'enemy' || v.lost || v.fade < .4 || P(v.id)?.alive === false) continue; const b = v.box, miss = Math.hypot(Math.max(b.x - x, 0, x - b.x - b.w), Math.max(b.y - y, 0, y - b.y - b.h)) * .11 / Math.max(1, v.pts.head.r); if (miss < .6) return { id: v.id, miss: +miss.toFixed(2), side: x > b.x + b.w / 2 ? -1 : 1 }; }
   return null;
 }
-const heading = () => { const h = eye.heading?.(); return h?.ok ? +h.deg.toFixed(1) : null; }; // اتجاه البوصلة، أو null لو مش موثوق
+const heading = () => { const h = eye.heading?.(); return h?.ok ? +h.deg.toFixed(1) : null; }, foeDir = hd => room?.rules?.compass === false ? null : arrow(hd, heading()); // اتجاه البوصلة، أو null لو مش موثوق. وfoeDir: الضارب فين على شاشتي من اتجاه كاميرته
 function shoot(now) {
   const w = W(); if (!S.live || !S.alive || S.reloading || now < S.next || S.overheated) return;
   if (S.ammo[w.id] <= 0) { sfx.dry(); S.next = now + 250; S.hold = false; reload(); return; }
@@ -340,10 +341,10 @@ function net(m) {
   if (m.t === 'lost') { toast('صاحب الغرفة خرج، الماتش اتقفل', 3500); home(); }
   if (m.t === 'left' && S.mode === 'duel') { feed(nameOf(m.id) + ' خرج'); room.list = room.list.filter(p => p.id !== m.id); roster(); board(); }
   if (m.t === 'start') { scanning?.done(null); enterHud('duel'); S.live = false; combat.vitals({ sh: S.sh, max: S.shMax }); seeKey = ''; for (const k in theirGun) delete theirGun[k]; roster(); board(); endAt = performance.now() + m.wait + m.len * 1000; $('sub').textContent = `${m.mode === 'teams' ? 'أول فريق' : 'أول واحد'} يوصل ${m.goal}`; [3, 2, 1].forEach((n, i) => m.wait - 3000 + i * 1000 >= 0 && setTimeout(() => { if (linked()) { banner(n); sfx.beep(); } }, m.wait - 3000 + i * 1000)); setTimeout(() => { if (linked()) { banner('اضرب!'); sfx.beep(1); S.live = true; hints.start(); } }, m.wait); }
-  if (m.t === 'hp') { const p = P(m.id); if (p) { p.hp = m.hp; if (m.sh != null) p.sh = m.sh; } if (m.id !== me && !m.heal) armor.hit(m.id, m.part || m.zone); if (m.pop) { if (m.id !== me) armor.drop(m.id, 'helmet'); if (m.id === me || m.from === me) feed(m.id === me ? 'خوذتك طارت' : 'خوذة ' + nameOf(m.id) + ' طارت'); } if (m.id === me) { setHp(m.hp); S.sh = m.sh ?? S.sh; combat.vitals({ sh: S.sh, max: S.shMax }); if (m.heal) { if (!m.regen) sfx.heal(); } else { hurt({ dir: null, zone: m.zone, part: m.part, shield: m.sdmg > 0 && !m.dmg, power: .7 + (m.dmg || 0) / 45 }); combat.hit({ zone: m.zone, part: m.part, shield: m.sdmg > 0 && !(m.dmg > 0) }); if (m.w === 'frag') { aimCam(fx.cam); shake(fx.explosion({ pos: v3().set(0, -.9, -2.6).applyQuaternion(fx.cam.quaternion), near: Math.max(.5, ((m.dmg || 0) + (m.sdmg || 0)) / 90) })); } } } else if (m.from === me) { const at = eye.aim?.who?.id === m.id && m.w !== 'frag' ? mid() : null, o = { key: m.id, at, w: m.w }; if (m.part === 'phone' && !(m.sdmg > 0)) reticle.mark('phone'); landed({ ...o, zone: m.zone, dmg: (m.dmg || 0) + (m.sdmg || 0), shield: m.sdmg > 0 }); if (m.sdmg > 0 && !m.sh) fx.shieldBreak(o); $('tag').dataset.t = performance.now(); } }
+  if (m.t === 'hp') { const p = P(m.id); if (p) { p.hp = m.hp; if (m.sh != null) p.sh = m.sh; } if (m.id !== me && !m.heal) armor.hit(m.id, m.part || m.zone); if (m.pop) { if (m.id !== me) armor.drop(m.id, 'helmet'); if (m.id === me || m.from === me) feed(m.id === me ? 'خوذتك طارت' : 'خوذة ' + nameOf(m.id) + ' طارت'); } if (m.id === me) { setHp(m.hp); S.sh = m.sh ?? S.sh; combat.vitals({ sh: S.sh, max: S.shMax }); if (m.heal) { if (!m.regen) sfx.heal(); } else { hurt({ dir: foeDir(m.hd), zone: m.zone, part: m.part, shield: m.sdmg > 0 && !m.dmg, power: .7 + (m.dmg || 0) / 45 }); combat.hit({ zone: m.zone, part: m.part, shield: m.sdmg > 0 && !(m.dmg > 0) }); if (m.w === 'frag') { aimCam(fx.cam); shake(fx.explosion({ pos: v3().set(0, -.9, -2.6).applyQuaternion(fx.cam.quaternion), near: Math.max(.5, ((m.dmg || 0) + (m.sdmg || 0)) / 90) })); } } } else if (m.from === me) { const at = eye.aim?.who?.id === m.id && m.w !== 'frag' ? mid() : null, o = { key: m.id, at, w: m.w }; if (m.part === 'phone' && !(m.sdmg > 0)) reticle.mark('phone'); landed({ ...o, zone: m.zone, dmg: (m.dmg || 0) + (m.sdmg || 0), shield: m.sdmg > 0 }); if (m.sdmg > 0 && !m.sh) fx.shieldBreak(o); $('tag').dataset.t = performance.now(); } }
   if (m.t === 'gun') theirGun[m.id] = m.w;
   if (m.t === 'shot' && m.id !== me) held.fire(m.id), sfx.gun(m.w, { own: false, dist: 12, pan: 0 });
-  if (m.t === 'near' && m.target === me) { sfx.whizz(m.side); fx.nearMiss?.(null); buzz(20); }
+  if (m.t === 'near' && m.target === me) { sfx.whizz(m.side); fx.nearMiss?.(foeDir(m.hd)); buzz(20); }
   if (m.t === 'seen') S.seenBy = m.n;
   if (m.t === 'arm') held.arm(m.id, fx.arming(m.id, m.kind, m.on)); // القنبلة بإيد والسلاح في التانية
   if (m.t === 'toss' && m.id !== me) { feed(nameOf(m.id) + (m.kind === 'flash' ? ' رمى فلاش' : ' رمى قنبلة')); sfx.pin(); const to = lands[m.id + m.kind] = landing(m.id, m); if (to) fx.toss(to, m.kind, null, m.id); held.arm(m.id, fx.arming(m.id, m.kind, false)); }
@@ -355,7 +356,7 @@ function net(m) {
   // العمى بيعدّي على حد الوميض المشترك جوه fx.flash (js/fx/lens.js)
   if (m.t === 'flash') { if (m.id === me) { fx.flash(m.power, m.ms); sfx.flashbang(); buzz(60); } else if (m.from === me) feed(nameOf(m.id) + ' مش شايف'); }
   if (m.t === 'smoke') { const now = performance.now(); if (m.id === me) m.ms ? hide(m.ms) : unhide(); else { hidden[m.id] = now + m.ms; if (m.ms) { fx.cloud(m.id, m.ms); sfx.hiss(); } else fx.uncloud(m.id); } }
-  if (m.t === 'kill') { const a = P(m.from), b = P(m.to); if (a) a.kills = m.kills; if (b) { b.alive = false; b.deaths++; b.hp = 0; b.backAt = performance.now() + (m.wait || 4000); } combat.feed({ from: m.from, to: m.to, w: m.w, zone: m.zone, fromName: nameOf(m.from), toName: nameOf(m.to), me }); if (m.to !== me) { if (m.zone === 'head') armor.drop(m.to, 'helmet'); fx.ghost(m.to, true); } if (m.from === me) { felled({ weapon: m.w, key: m.to, at: eye.aim?.who?.id === m.to && m.w !== 'frag' ? mid() : undefined }); sfx.killShot(m.w); combat.kill({ w: m.w, name: nameOf(m.to), dist: m.dist, zone: m.zone, medals: m.medals, streak: m.streak }); combat.streak(m.streak); } fx.uncloud(m.to); delete seen[m.to]; delete hidden[m.to]; if (m.to === me) { unhide(); letGo(); S.alive = false; setAds(false); sfx.dead(); buzz(300); hints.stop(); banner(''); fx.death(true); combat.death({ by: nameOf(m.from), w: m.w, dist: m.dist, left: m.left, hits: m.hits, hd: m.hd, facing: null, wait: m.wait, zone: m.zone }); } roster(); board(); }
+  if (m.t === 'kill') { const a = P(m.from), b = P(m.to); if (a) a.kills = m.kills; if (b) { b.alive = false; b.deaths++; b.hp = 0; b.backAt = performance.now() + (m.wait || 4000); } combat.feed({ from: m.from, to: m.to, w: m.w, zone: m.zone, fromName: nameOf(m.from), toName: nameOf(m.to), me }); if (m.to !== me) { if (m.zone === 'head') armor.drop(m.to, 'helmet'); fx.ghost(m.to, true); } if (m.from === me) { felled({ weapon: m.w, key: m.to, at: eye.aim?.who?.id === m.to && m.w !== 'frag' ? mid() : undefined }); sfx.killShot(m.w); combat.kill({ w: m.w, name: nameOf(m.to), dist: m.dist, zone: m.zone, medals: m.medals, streak: m.streak }); combat.streak(m.streak); } fx.uncloud(m.to); delete seen[m.to]; delete hidden[m.to]; if (m.to === me) { unhide(); letGo(); S.alive = false; setAds(false); sfx.dead(); buzz(300); hints.stop(); banner(''); fx.death(true); combat.death({ by: nameOf(m.from), w: m.w, dist: m.dist, left: m.left, hits: m.hits, hd: room.rules?.compass === false ? null : behind(m.hd), facing: heading(), wait: m.wait, zone: m.zone }); } roster(); board(); }
   if (m.t === 'end') { forget(); body.classList.remove('dazed'); }
   if (m.t === 'spawn' && m.id === me) { suit(); combat.vitals({ sh: S.sh, max: S.shMax }); } // لبسي الجديد قبل ما العدد والدم يترسموا
   if (m.t === 'spawn') { const p = P(m.id); if (p) { p.alive = true; p.hp = m.hp ?? 100; p.sh = m.sh ?? p.sh; p.backAt = 0; p.safeUntil = performance.now() + (m.shield ?? 2000); } if (m.id === me) { S.alive = true; S.med = 1; medUI(); stock(); setHp(m.hp ?? 100); S.sh = m.sh ?? 50; combat.alive(); hints.start(); combat.vitals({ sh: S.sh }); seeKey = ''; arm(); sfx.respawn(); fx.death(false); banner('رجعت'); } else fx.respawn(m.id, m.shield || 2000); roster(); }
@@ -425,5 +426,5 @@ function aimUI() { const a = eye.aim, d = S.mode === 'duel' && a && !a.who && !a
 
 size(); loadout.show(); if (Q.get('r')) menu.invite(Q.get('r')); menu.ready();
 platform.onInvite(c => { if (S.mode || room) return; Q.set('r', c); menu.invite(c); });
-if (Q.has('debug')) window.__dn = { S, eye, gun, held, armor, closet, cine, looks, get drones() { return drones; }, get room() { return room; }, frame, scan, THREE, cam, mo, pc, size, fx, gallery, nades, sfx, hidden, seen, anchors, get seenNow() { return seenNow; }, home, ui: { loadout, menu, loading, eyeFiles, settings, hud, wheel, reticle, hints, shotReport, cards, combat } };
+if (Q.has('debug')) window.__dn = { S, eye, gun, held, armor, closet, cine, looks, get drones() { return drones; }, get room() { return room; }, frame, scan, THREE, cam, mo, compass, pc, size, fx, gallery, nades, sfx, hidden, seen, anchors, get seenNow() { return seenNow; }, home, ui: { loadout, menu, loading, eyeFiles, settings, hud, wheel, reticle, hints, shotReport, cards, combat } };
 requestAnimationFrame(frame);
