@@ -18,8 +18,8 @@ const b = await chromium.launch({ channel: 'chromium', args: ['--use-fake-ui-for
 try {
   const c = await b.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, permissions: ['camera'] }), p = await c.newPage(); p.setDefaultTimeout(240000); p.on('pageerror', e => errs.push(e.message));
   const shot = n => out && p.screenshot({ path: `${out}/${n}.jpg`, quality: 70, type: 'jpeg' }), sec = a => +((Date.now() - a) / 1000).toFixed(1);
-  // الكلام والعناصر اللي بتقول للاعب إن فيه تحميل: نسبة، progress، أو كلمة تحميل ظاهرة
-  const told = () => p.evaluate(() => { const v = e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && +s.opacity > .1; }; return [...document.querySelectorAll('progress,[role=progressbar],body *')].filter(e => (e.matches('progress,[role=progressbar]') || !e.children.length && /تحميل|بيحمّل|بيجهز|بيجهّز|استنى|\d+\s*[%٪]/.test(e.textContent)) && v(e)).map(e => e.id || e.textContent.trim().slice(0, 40)).slice(0, 4); });
+  // شاشة التحميل ظاهرة؟ ومكتوب فيها نسبة (رقم ٪ أو progressbar بقيمة) ولا حركة بس؟
+  const told = () => p.evaluate(() => { const e = document.getElementById('load'), on = !!e && getComputedStyle(e).display !== 'none', bar = document.querySelector('progress[value],[role=progressbar][aria-valuenow]'); return { 'شاشة تحميل': on ? e.textContent.trim().slice(0, 40) : 'مفيش', 'نسبة حقيقية': !!bar || on && /\d+\s*[%٪]/.test(e.textContent) }; });
   let a = Date.now(); await p.goto(url, { waitUntil: 'commit' }); await p.waitForSelector('#go-solo', { state: 'visible' }); t['الرئيسية ظهرت'] = sec(a); await p.waitForFunction(() => window.__dn?.gun.gun); t['الرئيسية والسلاح'] = sec(a); await shot('home'); t['نزل لحد الرئيسية (MB)'] = +(sent / 1e6).toFixed(2); const s0 = sent;
   a = Date.now(); await p.tap('#go-lab'); if (await p.locator('#okwarn').isVisible().catch(() => false)) await p.tap('#okwarn');
   const ready = p.waitForFunction(() => __dn.S.mode === 'lab' && __dn.eye.map && __dn.eye.ms > 0).then(() => { t['أول كشف جاهز'] = sec(a); });
