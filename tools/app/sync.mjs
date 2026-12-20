@@ -1,6 +1,6 @@
 // بينسخ ملفات اللعبة لـapp/www، ومعاها ملحقات السلاح من assets-private/kit لو موجودة (للتطبيق بس، من غيرها التطبيق كامل بشكل الرابط)، بيوحّد رقم النسخة في المنصتين، وبعدها cap sync.
 // الاستخدام: node tools/app/sync.mjs [android|ios] [--no-cap]
-import { PRIVATE, home } from './private.mjs';
+import { PRIVATE, home } from './apponly.mjs';
 import { cp, rm, mkdir, readFile, writeFile, readdir, stat } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import { join, dirname, basename, relative } from 'node:path';

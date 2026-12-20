@@ -3,7 +3,7 @@
 // الأداة بترفض تكتب لو الفولدر مش متجاهل، وبتحط جوه كل GLB علامة (PRIVATE) بيدوّر عليها tests/pages.mjs في أي ملف متسجّل.
 import { execFileSync } from 'node:child_process'; import { mkdirSync, writeFileSync, rmSync, readdirSync } from 'node:fs'; import { fileURLToPath } from 'node:url'; import { homedir } from 'node:os'; import path from 'node:path';
 import { Document, NodeIO } from '@gltf-transform/core'; import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions'; import { quantize, reorder } from '@gltf-transform/functions'; import { MeshoptEncoder, MeshoptDecoder } from 'meshoptimizer'; import sharp from 'sharp';
-import '../three-node.mjs'; import { empty, merge, simplify } from './geo.mjs'; import { PRIVATE, home } from '../app/private.mjs';
+import '../three-node.mjs'; import { empty, merge, simplify } from './geo.mjs'; import { PRIVATE, home } from '../app/apponly.mjs';
 const THREE = await import('three'), { Matrix4: M4, Matrix3: M3, Vector3: V3, Quaternion: Q4, Euler } = THREE, here = path.dirname(fileURLToPath(import.meta.url)), raw = path.join(process.env.DN_ASSETS || path.join(homedir(), 'Projects/darb-nar-assets'), 'new');
 await Promise.all([MeshoptEncoder.ready, MeshoptDecoder.ready]); const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
 const out = path.join(home(here), 'kit'); try { execFileSync('git', ['-C', path.dirname(path.dirname(out)), 'check-ignore', '-q', path.join(out, 'x.glb')]); } catch { console.error('assets-private/ مش متجاهل من git. مش هكتب فيه حاجة.'); process.exit(1); }
