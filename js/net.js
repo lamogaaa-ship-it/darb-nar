@@ -9,10 +9,11 @@ import { FLOOD, LIMITS, RESPAWN_MS, SAFE_MS, absorb, cleanHit, cleanSees, fireGa
 export { PROTO };
 const PREFIX = 'darb-nar-v2-', MAX = 4, LEN = 180, GOAL = 10, TEAM_GOAL = 15, RESPAWN = RESPAWN_MS, SHIELD = SAFE_MS, HELLO_MS = 5000;
 const opts = () => { const q = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('ps'); if (!q) return { debug: 1 }; const [host, port] = q.split(':'); return { host, port: +port, path: '/', debug: 1, config: { iceServers: [] } }; };
+const GUN_HOST = [12, 1000];   // العميل بيجمّع gun على 4/ث، وبيبعت واحدة زيادة قبل أول ضربة
 const quiet = fn => { try { return fn(); } catch { } };
 
 export class Room {
-  constructor(on) { this.on = on; this.players = {}; this.conns = {}; this.phase = 'lobby'; this.mode = 'ffa'; this.last = {}; this.seen = {}; this.out = {}; this.pend = null; }
+  constructor(on) { this.on = on; this.players = {}; this.conns = {}; this.phase = 'lobby'; this.mode = 'ffa'; this.last = {}; this.seen = {}; this.out = {}; this.pend = {}; this.pt = {}; this.waits = new Set(); this.gunSent = null; }
   host(name) {
     this.code = String(10000 + Math.floor(Math.random() * 90000)); this.isHost = true;
     return new Promise((ok, no) => {
@@ -22,15 +23,15 @@ export class Room {
       p.on('disconnected', () => { if (!this.closed) p.reconnect(); });
       p.on('connection', c => {
         // اللي مابيقولش hello في 5 ثواني (نسخة قديمة أو حاجة تانية) بيتقفل ومايفضلش معلّق
-        const wait = setTimeout(() => { if (!c.pid) quiet(() => c.close()); }, HELLO_MS);
-        c.on('data', m => this.fromClient(c, m)); c.on('close', () => { clearTimeout(wait); this.drop(c.pid); }); c.on('error', () => this.drop(c.pid));
+        const wait = setTimeout(() => { this.waits.delete(wait); if (!c.pid) quiet(() => c.close()); }, HELLO_MS); this.waits.add(wait);
+        c.on('data', m => this.fromClient(c, m)); c.on('close', () => { clearTimeout(wait); this.waits.delete(wait); this.drop(c.pid); }); c.on('error', () => this.drop(c.pid));
       });
     });
   }
   join(code, name) {
     this.code = code; this.isHost = false;
     return new Promise((ok, no) => {
-      const t = setTimeout(() => no(new Error('timeout')), 15000), fail = e => { clearTimeout(t); no(e); };
+      const t = this.jt = setTimeout(() => no(new Error('timeout')), 15000), fail = e => { clearTimeout(t); no(e); };
       const p = this.peer = new Peer(opts());
       p.on('error', e => this.id ? null : fail(e));
       p.on('open', () => {
@@ -43,18 +44,24 @@ export class Room {
             this.id = m.id; clearTimeout(t); this.beat = setInterval(() => this.send({ t: 'ping' }), 2000); ok(code);
           } else if (m.t === 'full') fail(new Error(text(m.why, 12) || 'full')); else if (this.id) this.apply(m);
         });
-        c.on('close', () => { if (!this.closed) this.on({ t: 'lost' }); });
+        c.on('close', () => { if (!this.closed && this.id) this.on({ t: 'lost' }); });   // قبل الـwelcome (رفض: النسخة أو مليانة) الرفض هو الرسالة، مش «lost»
       });
     });
   }
-  // الحدود دي بيلتزم بيها العميل نفسه عشان مايبعتش أكتر من العقد. see بيتأجّل لآخر قايمة، والباقي بيتسيب.
+  // الحدود دي بيلتزم بيها العميل نفسه عشان مايبعتش أكتر من العقد. see وgun بيتأجّلوا لآخر قيمة، والباقي بيتسيب.
   send(m) {
-    const lim = LIMITS[m?.t];
-    if (lim && !allow(this.out, m.t, Date.now(), lim[0], lim[1])) { if (m.t === 'see') this.defer(m); return; }
-    if (this.isHost) this.handle(this.id, m); else if (this.up?.open) this.up.send(m);
+    const t = m?.t, lim = LIMITS[t];
+    // الحَكَم لازم يعرف السلاح قبل أول ضربة بيه، حتى لو gun اتأجّلت: بنبعته الأول من غير حد
+    if ((t === 'hit' || t === 'shot') && typeof m.w === 'string' && m.w !== this.gunSent) this.raw({ t: 'gun', w: m.w });
+    if (lim && !allow(this.out, t, Date.now(), lim[0], lim[1])) { if (t === 'see' || t === 'gun') this.defer(m); return; }
+    this.raw(m);
   }
-  defer(m) { this.pend = m; if (this.pt) return; this.pt = setTimeout(() => { this.pt = 0; const x = this.pend; this.pend = null; if (x && !this.closed) this.send(x); }, 520); }
-  close() { this.closed = true; clearInterval(this.timer); clearInterval(this.beat); clearTimeout(this.pt); try { this.peer?.destroy(); } catch { } }
+  raw(m) { if (m.t === 'gun') this.gunSent = m.w; if (this.isHost) this.handle(this.id, m); else if (this.up?.open) this.up.send(m); }
+  defer(m) {
+    this.pend[m.t] = m; if (this.pt[m.t]) return;
+    this.pt[m.t] = setTimeout(() => { this.pt[m.t] = 0; const x = this.pend[m.t]; this.pend[m.t] = null; if (x && !this.closed && !(x.t === 'gun' && x.w === this.gunSent)) this.send(x); }, 520);
+  }
+  close() { this.closed = true; clearInterval(this.timer); clearInterval(this.beat); clearTimeout(this.jt); for (const k in this.pt) clearTimeout(this.pt[k]); for (const w of this.waits) clearTimeout(w); this.waits.clear(); try { this.peer?.destroy(); } catch { } }
 
   // ---- الحَكَم ----
   // لاعب بالمعرّف ده، من غير ما '__proto__' أو 'constructor' يعدّوا
@@ -63,7 +70,7 @@ export class Room {
   // في الفرق لازم الناحيتين فيهم ناس
   ready() { const L = Object.values(this.players); return L.length > 1 && (this.mode !== 'teams' || new Set(L.map(p => p.team)).size === 2); }
   mates(p, q) { return this.mode === 'teams' && p.team === q.team; }
-  drop(id) { if (!id || !this.players[id]) return; delete this.players[id]; delete this.conns[id]; delete this.last[id]; for (const p of Object.values(this.players)) delete p.sigs[id]; this.cast({ t: 'left', id }); this.lobby(); if (this.phase === 'play' && !this.ready()) this.end(); else this.reseen(Date.now()); }
+  drop(id) { if (!id || !this.players[id]) return; delete this.players[id]; delete this.conns[id]; delete this.last[id]; delete this.seen[id]; for (const p of Object.values(this.players)) delete p.sigs[id]; this.cast({ t: 'left', id }); this.lobby(); if (this.phase === 'play' && !this.ready()) this.end(); else this.reseen(Date.now()); }
   // بيرفض بكلمة واضحة وبيقفل الوصلة، ومابيدخّلش حد في الغرفة
   refuse(c, why) { quiet(() => c.send({ t: 'full', why, v: PROTO })); const t = setTimeout(() => quiet(() => c.close()), 400); t.unref?.(); }
   fromClient(c, m) {
@@ -84,7 +91,7 @@ export class Room {
   handle(id, m) {
     const p = this.players[id], now = Date.now(); if (!p || !sane(m)) return;
     const t = m.t; if (!allow(p.rate, '*', now, FLOOD[0], FLOOD[1])) return;                  // أي حد بيغرق الرسايل بيتتجاهل
-    const lim = LIMITS[t]; if (lim && !allow(p.rate, t, now, ...hostLimit(lim))) return;
+    const lim = t === 'gun' ? GUN_HOST : LIMITS[t] && hostLimit(LIMITS[t]); if (lim && !allow(p.rate, t, now, lim[0], lim[1])) return;
     if (t === 'sig') { const q = this.pl(m.target); if (q && q !== p && validSig(m.sig)) { q.sigs[id] = m.sig; this.lobby(); } return; }
     if (t === 'mode') { if (id === 'host' && this.phase !== 'play') { this.mode = m.mode === 'teams' ? 'teams' : 'ffa'; this.lobby(); } return; }
     if (t === 'team') { if (this.phase !== 'play') { const q = id === 'host' ? this.pl(m.target) : p; if (q) { q.team = 1 - q.team; this.lobby(); } } return; }

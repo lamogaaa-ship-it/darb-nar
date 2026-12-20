@@ -31,6 +31,8 @@ check('صاحب الغرفة: لاعب واحد والرقم ثابت', P().leng
   check('وماتدخلش الغرفة ومافيش وصلة معلّقة', P().length === 1 && Object.keys(room.conns).length === 0 && !o.got.some(m => m.t === 'welcome'));
   check('والوصلة بتتقفل من صاحب الغرفة', await until(() => o.c.closed, 2000)); }
 for (const [n, v] of [['نسخة أقدم (4)', 4], ['نسخة أحدث', PROTO + 1], ['v نص', String(PROTO)], ['v عشري', PROTO + .5], ['v null', null], ['v كائن', {}]]) { const o = raw(code, { t: 'hello', name: 'x', v }); await until(() => o.got.length); check('hello ' + n + ': مرفوض', o.got[0]?.why === 'version' && P().length === 1, o.got[0]); }
+// رفض الحَكَم الحقيقي للنسخة القديمة عند عميل جديد بيبعت hello من غير v: مفيش lost
+{ const evs = []; const x = new Room(m => evs.push(m.t)); x.peer = new Peer(); const c = x.up = x.peer.connect('darb-nar-v2-' + code); c.on('open', () => c.send({ t: 'hello', name: 'ق' })); c.on('data', m => { if (m.t === 'full') x.refused = m.why; }); c.on('close', () => { if (!x.closed && x.id) x.on({ t: 'lost' }); }); await until(() => x.refused); await wait(500); check('الرفض الحقيقي ماتبعوش lost', x.refused === 'version' && !evs.length); }
 // 2) وصلة ساكتة بتتقفل ومابتاخدش مكان
 { const p = new Peer(), c = p.connect('darb-nar-v2-' + code); let closed = false; c.on('close', () => { closed = true; }); await until(() => c.open); c.send({ t: 'ping' }); c.send({ t: 'hit', target: 'host' }); await wait(60); check('وصلة من غير hello: رسايلها بتتتجاهل ومابتاخدش مكان', P().length === 1 && Object.keys(room.conns).length === 0); c.close(); }
 // 3) رسالة باظة قبل hello ماتكسرش حاجة
@@ -60,9 +62,9 @@ cl.send({ t: 'near', target: 'host', miss: .25, hd: 10, side: 1 }); await until(
 // 6) لعبة شغّالة: لاعب جديد بيتقال له playing، وقديم بيتقال له version قبلها
 { const a = raw(code, { t: 'hello', name: 'متأخر', v: PROTO }); await until(() => a.got.length); check('ماتش شغّال: playing', a.got[0]?.why === 'playing'); const b = raw(code, { t: 'hello', name: 'قديم' }); await until(() => b.got.length); check('ماتش شغّال + نسخة قديمة: الرفض بسبب النسخة', b.got[0]?.why === 'version', b.got[0]); }
 // 7) العميل الجديد على صاحب غرفة قديم (0.4 بيرد welcome من غير v)
-{ const oldHost = new Peer('darb-nar-v2-77777'); oldHost.on('connection', c => c.on('data', m => { if (m.t === 'hello') c.send({ t: 'welcome', id: 'p1' }); })); const x = new Room(() => { }); let err = null; await x.join('77777', 'جديد').catch(e => { err = e; }); check('صاحب غرفة قديم (welcome من غير v): الانضمام بيفشل بـversion', err?.message === 'version' && !x.id, err?.message); x.close(); }
+{ const oldHost = new Peer('darb-nar-v2-77777'); oldHost.on('connection', c => c.on('data', m => { if (m.t === 'hello') c.send({ t: 'welcome', id: 'p1' }); })); const evs = []; const x = new Room(m => evs.push(m.t)); let err = null; await x.join('77777', 'جديد').catch(e => { err = e; }); await wait(60); check('صاحب غرفة قديم (welcome من غير v): الانضمام بيفشل بـversion من غير lost', err?.message === 'version' && !x.id && !evs.includes('lost'), [err?.message, evs]); x.close(); }
 // 8) صاحب غرفة جديد بيرد full بسبب النسخة على عميل جديد من الغلط: بيظهر للمستخدم كلمة واضحة
-{ const fake = new Peer('darb-nar-v2-88888'); fake.on('connection', c => c.on('data', () => c.send({ t: 'full', why: 'version', v: 99 }))); const x = new Room(() => { }); let err = null; await x.join('88888', 'ن').catch(e => { err = e; }); check('full why=version عند العميل: الخطأ version', err?.message === 'version', err?.message); x.close(); }
+{ const fake = new Peer('darb-nar-v2-88888'); fake.on('connection', c => c.on('data', () => c.send({ t: 'full', why: 'version', v: 99 }))); const evs = []; const x = new Room(m => evs.push(m.t)); let err = null; await x.join('88888', 'ن').catch(e => { err = e; }); await wait(60); check('full why=version عند العميل: الخطأ version ومفيش lost', err?.message === 'version' && !evs.includes('lost'), [err?.message, evs]); x.close(); }
 // 9) غرفة مش موجودة
 { const x = new Room(() => { }); let err = null; await x.join('11111', 'ن').catch(e => { err = e; }); check('غرفة مش موجودة: peer-unavailable', err?.type === 'peer-unavailable', err?.type); x.close(); }
-cl.close(); room.close(); process.exit(bad ? 1 : 0);
+const w0 = room.waits.size; room.close(); check('close(): مؤقتات الـhello اتلغت', room.waits.size === 0 && w0 >= 0); cl.close(); process.exit(bad ? 1 : 0);
