@@ -1,11 +1,11 @@
 // جسم اللاعب لمنظور ورا الكتف: كتاف وضهر وراس بطاقية وسماعة وشنطة. متولّد كله من معادلات (SDF)، مفيش أصل خارجي.
 // المقاسات بالمتر، الأصل عند أسفل الرقبة، وشّه ناحية -z. الألوان على الرؤوس (COLOR_0)، من غير صور.
 import { THREE } from './rig.mjs';
-const V = (x, y, z) => new THREE.Vector3(x, y, z), mixc = (a, b, k) => a.map((x, i) => x + (b[i] - x) * k), rgb = h => new THREE.Color(h).toArray(), sm = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
-const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k / 4; };
-const ell = (p, c, r) => { const x = (p.x - c[0]) / r[0], y = (p.y - c[1]) / r[1], z = (p.z - c[2]) / r[2], k0 = Math.hypot(x, y, z), k1 = Math.hypot(x / r[0], y / r[1], z / r[2]); return k1 ? k0 * (k0 - 1) / k1 : -Math.min(...r); };
-const cap = (p, a, b, r, r2 = r) => { const ax = b[0] - a[0], ay = b[1] - a[1], az = b[2] - a[2], px = p.x - a[0], py = p.y - a[1], pz = p.z - a[2], t = Math.max(0, Math.min(1, (px * ax + py * ay + pz * az) / (ax * ax + ay * ay + az * az))); return Math.hypot(px - ax * t, py - ay * t, pz - az * t) - (r + (r2 - r) * t); };
-const box = (p, c, b, r) => { const x = Math.abs(p.x - c[0]) - b[0] + r, y = Math.abs(p.y - c[1]) - b[1] + r, z = Math.abs(p.z - c[2]) - b[2] + r; return Math.hypot(Math.max(x, 0), Math.max(y, 0), Math.max(z, 0)) + Math.min(Math.max(x, y, z), 0) - r; };
+export const V = (x, y, z) => new THREE.Vector3(x, y, z), mixc = (a, b, k) => a.map((x, i) => x + (b[i] - x) * k), rgb = h => new THREE.Color(h).toArray(), sm = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+export const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k / 4; };
+export const ell = (p, c, r) => { const x = (p.x - c[0]) / r[0], y = (p.y - c[1]) / r[1], z = (p.z - c[2]) / r[2], k0 = Math.hypot(x, y, z), k1 = Math.hypot(x / r[0], y / r[1], z / r[2]); return k1 ? k0 * (k0 - 1) / k1 : -Math.min(...r); };
+export const cap = (p, a, b, r, r2 = r) => { const ax = b[0] - a[0], ay = b[1] - a[1], az = b[2] - a[2], px = p.x - a[0], py = p.y - a[1], pz = p.z - a[2], t = Math.max(0, Math.min(1, (px * ax + py * ay + pz * az) / (ax * ax + ay * ay + az * az))); return Math.hypot(px - ax * t, py - ay * t, pz - az * t) - (r + (r2 - r) * t); };
+export const box = (p, c, b, r) => { const x = Math.abs(p.x - c[0]) - b[0] + r, y = Math.abs(p.y - c[1]) - b[1] + r, z = Math.abs(p.z - c[2]) - b[2] + r; return Math.hypot(Math.max(x, 0), Math.max(y, 0), Math.max(z, 0)) + Math.min(Math.max(x, y, z), 0) - r; };
 const C = { coat: rgb('#4b5038'), vest: rgb('#262b30'), pack: rgb('#3b4233'), dark: rgb('#1d2125'), cap: rgb('#2d3338'), hot: rgb('#ff5a1f'), web: rgb('#14171a') };
 // كل قطعة: المسافة ولونها
 const fold = p => Math.sin(p.y * 46 + Math.sin(p.x * 19 + p.z * 13) * 1.9) * .0035 * sm(.02, .16, Math.abs(p.x)) ;
@@ -20,17 +20,19 @@ const parts = [
 ];
 const sdf = p => { let b = 9, i = 0; for (let k = 0; k < parts.length; k++) { const d = parts[k][0](p); if (d < b) { b = d; i = k; } } return [Math.max(b, -.5 - p.y), i]; };
 
-// surface nets: رأس في كل خلية السطح بيعدّي فيها، وبعدين ننزّله على السطح بالظبط
-export function bodyMesh(h = .0085) {
-  const lo = V(-.3, -.52, -.16), n = [.6, .84, .42].map(x => Math.ceil(x / h)), [X, Y, Z] = n, at = (i, j, k) => i + X * (j + Y * k), F = new Float32Array(X * Y * Z), p = V(); for (let k = 0; k < Z; k++) for (let j = 0; j < Y; j++) for (let i = 0; i < X; i++) F[at(i, j, k)] = sdf(p.set(lo.x + i * h, lo.y + j * h, lo.z + k * h))[0];
+// surface nets: رأس في كل خلية السطح بيعدّي فيها، وبعدين ننزّله على السطح بالظبط. مشتركة مع قطع الحماية (armor.mjs).
+// field(p) → [المسافة, رقم الجزء]، paint(رقم الجزء, p) → لون، lo وsize حدود الشبكة بالمتر، h حجم الخلية
+export function nets(field, paint, lo, size, h, { ao: AO = [[.015, .4], [.04, .35], [.09, .25]], steps = 2 } = {}) {
+  const n = size.map(x => Math.ceil(x / h)), [X, Y, Z] = n, at = (i, j, k) => i + X * (j + Y * k), F = new Float32Array(X * Y * Z), p = V(); for (let k = 0; k < Z; k++) for (let j = 0; j < Y; j++) for (let i = 0; i < X; i++) F[at(i, j, k)] = field(p.set(lo.x + i * h, lo.y + j * h, lo.z + k * h))[0];
   const id = new Int32Array(F.length).fill(-1), o = { pos: [], nrm: [], col: [], idx: [] }, E = []; for (let a = 0; a < 8; a++) for (const b of [1, 2, 4]) if (!(a & b)) E.push([a, a | b]);
-  const grad = (p, e = .0015) => { const d = (x, y, z) => sdf(V(p.x + x, p.y + y, p.z + z))[0]; return V(d(e, 0, 0) - d(-e, 0, 0), d(0, e, 0) - d(0, -e, 0), d(0, 0, e) - d(0, 0, -e)).normalize(); };
+  const grad = (p, e = .0015) => { const d = (x, y, z) => field(V(p.x + x, p.y + y, p.z + z))[0]; return V(d(e, 0, 0) - d(-e, 0, 0), d(0, e, 0) - d(0, -e, 0), d(0, 0, e) - d(0, 0, -e)).normalize(); };
   for (let k = 0; k < Z - 1; k++) for (let j = 0; j < Y - 1; j++) for (let i = 0; i < X - 1; i++) {
     const c = []; for (let a = 0; a < 8; a++) c.push(F[at(i + (a & 1), j + (a >> 1 & 1), k + (a >> 2))]); if (c.every(v => v > 0) || c.every(v => v <= 0)) continue;
-    const s = V(); let m = 0; for (const [a, b] of E) if (c[a] > 0 !== c[b] > 0) { const t = c[a] / (c[a] - c[b]), q = b => V(b & 1, b >> 1 & 1, b >> 2); s.add(q(a).lerp(q(b), t)); m++; } s.multiplyScalar(1 / m).add(V(i, j, k)).multiplyScalar(h).add(lo); for (let t = 0; t < 2; t++) s.addScaledVector(grad(s), -sdf(s)[0]);
-    const g = grad(s), [, w] = sdf(V(s.x, s.y, s.z)); let ao = 0; for (const [r, q] of [[.015, .4], [.04, .35], [.09, .25]]) ao += q * Math.max(0, Math.min(1, sdf(s.clone().addScaledVector(g, r))[0] / r)); ao = .28 + .72 * ao; const col = parts[w][1](s), dust = 1 + .06 * Math.sin(s.x * 310) * Math.sin(s.y * 290) * Math.sin(s.z * 270);
+    const s = V(); let m = 0; for (const [a, b] of E) if (c[a] > 0 !== c[b] > 0) { const t = c[a] / (c[a] - c[b]), q = b => V(b & 1, b >> 1 & 1, b >> 2); s.add(q(a).lerp(q(b), t)); m++; } s.multiplyScalar(1 / m).add(V(i, j, k)).multiplyScalar(h).add(lo); for (let t = 0; t < steps; t++) s.addScaledVector(grad(s), -field(s)[0]);
+    const g = grad(s), [, w] = field(V(s.x, s.y, s.z)); let ao = 0; for (const [r, q] of AO) ao += q * Math.max(0, Math.min(1, field(s.clone().addScaledVector(g, r))[0] / r)); ao = .28 + .72 * ao; const col = paint(w, s), dust = 1 + .06 * Math.sin(s.x * 310) * Math.sin(s.y * 290) * Math.sin(s.z * 270);
     id[at(i, j, k)] = o.pos.length / 3; o.pos.push(s.x, s.y, s.z); o.nrm.push(g.x, g.y, g.z); o.col.push(...col.map(x => Math.min(1, x * ao * dust)));
   }
   const ax = [1, X, X * Y]; for (let k = 1; k < Z - 1; k++) for (let j = 1; j < Y - 1; j++) for (let i = 1; i < X - 1; i++) for (let d = 0; d < 3; d++) { const a = at(i, j, k), b = a + ax[d]; if (F[a] > 0 === F[b] > 0) continue; const u = ax[(d + 1) % 3], v = ax[(d + 2) % 3], q = [a, a - u, a - u - v, a - v].map(x => id[x]); if (q.some(x => x < 0)) continue; F[a] <= 0 ? o.idx.push(q[0], q[1], q[2], q[0], q[2], q[3]) : o.idx.push(q[0], q[2], q[1], q[0], q[3], q[2]); }
   return o;
 }
+export const bodyMesh = (h = .0085) => nets(sdf, (w, s) => parts[w][1](s), V(-.3, -.52, -.16), [.6, .84, .42], h);
