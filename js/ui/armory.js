@@ -85,16 +85,20 @@ export class Armory {
 
   // ---------- اللمس ----------
   bind(el) {
-    const H = this.hands; let span = 0, last = 0, start = 0;
-    el.addEventListener('pointerdown', e => { if (e.target.closest('[data-nospin]')) return; H.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }); if (H.size === 1) { this.moved = false; start = e.timeStamp; } span = 0; this.vy = this.vx = 0; this.touched = performance.now(); });
+    const H = this.hands, st = this.grip ||= this.listen();
+    el.addEventListener('pointerdown', e => { if (e.target.closest('[data-nospin]')) return; H.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }); if (H.size === 1) { this.moved = false; st.start = st.last = e.timeStamp; } st.span = 0; this.vy = 0; this.back0 = false; this.touched = performance.now(); });
+    el.addEventListener('click', e => { if (this.moved) { e.stopImmediatePropagation(); e.preventDefault(); this.moved = false; } }, true); el.addEventListener('wheel', e => { this.zoom = clamp(this.zoom * Math.exp(-e.deltaY * .0016), .75, 1.7); this.touched = performance.now(); this.dirty = true; }, { passive: true });
+  }
+  // مرة واحدة على الصفحة كلها: الصباع بيكمّل لفّ حتى لو خرج من المكان
+  listen() {
+    const H = this.hands, st = { span: 0, last: 0, start: 0 };
     addEventListener('pointermove', e => {
       const p = H.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; if (Math.hypot(p.x - p.x0, p.y - p.y0) > 8) this.moved = true; this.touched = performance.now(); this.dirty = true;
-      if (H.size > 1) { const [a, b] = [...H.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (span) this.zoom = clamp(this.zoom * d / span, .75, 1.7); span = d; this.moved = true; return; } if (!this.moved) return;
-      const k = 4.2 / Math.max(300, innerWidth), v = dx * k, dt = Math.max(.004, (e.timeStamp - last) / 1000); last = e.timeStamp; this.yaw += v; this.pitch = clamp(this.pitch + dy * k * .7, -.45, .75); this.vy = this.vy * .6 + clamp(v / dt, -9, 9) * .4;
+      if (H.size > 1) { const [a, b] = [...H.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (st.span) this.zoom = clamp(this.zoom * d / st.span, .75, 1.7); st.span = d; this.moved = true; return; } if (!this.moved) return;
+      const k = 4.2 / Math.max(300, innerWidth), v = dx * k, dt = Math.max(.004, (e.timeStamp - st.last) / 1000); st.last = e.timeStamp; this.yaw += v; this.pitch = clamp(this.pitch + dy * k * .7, -.45, .75); this.vy = this.vy * .6 + clamp(v / dt, -9, 9) * .4;
     });
-    const up = e => { if (!H.delete(e.pointerId)) return; span = 0; this.touched = performance.now(); if (e.type === 'pointerup' && !this.moved && e.timeStamp - start < 350) { if (start - this.tap < 320) this.home(); this.tap = e.timeStamp; } if (performance.now() - last > 4000 || e.timeStamp - last > 80) this.vy = 0; };
-    addEventListener('pointerup', up); addEventListener('pointercancel', up);
-    el.addEventListener('click', e => { if (this.moved) { e.stopImmediatePropagation(); e.preventDefault(); this.moved = false; } }, true); el.addEventListener('wheel', e => { this.zoom = clamp(this.zoom * Math.exp(-e.deltaY * .0016), .75, 1.7); this.touched = performance.now(); this.dirty = true; }, { passive: true });
+    const up = e => { if (!H.delete(e.pointerId)) return; st.span = 0; this.touched = performance.now(); if (e.type === 'pointerup' && !this.moved && e.timeStamp - st.start < 350) { if (st.start - this.tap < 320) this.home(); this.tap = e.timeStamp; } if (e.timeStamp - st.last > 80) this.vy = 0; };   // وقف قبل ما يرفع صباعه: مفيش قصور ذاتي
+    addEventListener('pointerup', up); addEventListener('pointercancel', up); return st;
   }
   tap = -1e9;
   home() { const t = Math.PI * 2; this.yaw = HERO + Math.atan2(Math.sin(this.yaw - HERO), Math.cos(this.yaw - HERO)) % t; this.back0 = true; this.vy = 0; this.dirty = true; }
@@ -117,6 +121,7 @@ export class Armory {
     this.turn(dt, now, still); for (const o of [...this.old]) { o.t += dt / OUT; if (o.t >= 1 || still) { this.old.splice(this.old.indexOf(o), 1); this.drop(o); } else this.pose(o, X, Y, S, u, t, true); }
     const c = this.cur; if (c) { if (c.g.parent !== c.seat) { this.drop(c); this.cur = null; } else { if (c.key !== c.u.kitKey) { this.measure(c); c.seat.add(c.g); } c.t = Math.min(1, c.t + dt / IN); this.pose(c, X, Y, S, u, t, false); c.u.hang?.update(dt); } }
     this.draw(W, H, T, S, F, now, sh);
+    if (this.drawn % 40 === 0 && !this.env.loadout && c?.t === 1) this.light('loadout');   // جاهزة قبل ما شاشة السلاح تتفتح، عشان الانتقال مايقطعش
   }
   turn(dt, now, still) {
     if (this.back0) { const d = HERO - this.yaw; this.yaw += d * (1 - Math.exp(-dt * 10)); this.pitch += (PITCH - this.pitch) * (1 - Math.exp(-dt * 10)); this.zoom += (1 - this.zoom) * (1 - Math.exp(-dt * 10)); if (Math.abs(d) < .01) this.back0 = false; else this.dirty = true; return; }
