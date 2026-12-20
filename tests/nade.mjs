@@ -54,11 +54,13 @@ async function dies() {
 // كارت الشاشة اتسحب ورجع (بيحصل على الموبايل لما اللعبة تروح الخلفية): السلاح والخصم مايسودّوش
 async function lost() {
   if (process.env.BREAK) await p.evaluate(() => { __dn.gun.relight = () => { }; });
-  const r = await p.evaluate(async () => {
-    const { gun, held, armor } = __dn, R = gun.r, lum = () => { const c = R.getContext(), w = c.drawingBufferWidth, h = c.drawingBufferHeight, d = new Uint8Array(w * h * 4); gun.update(0); R.setRenderTarget(null); R.clear(); gun.render(); c.readPixels(0, 0, w, h, c.RGBA, c.UNSIGNED_BYTE, d); let s = 0, n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 250) { s += d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11; n++; } return [+(s / n).toFixed(2), n]; };
+  // own: بنور السلاح نفسه (لازم يرجع زي ما كان بالظبط). من غيره: زي اللعب، وإضاءة المكان بتتقاس من الأول بعد الرجوع، فالفرق مسموح بس مايسودّش
+  const probe = own => p.evaluate(async own => {
+    const { gun, held, armor, cine } = __dn; if (own) { cine.relight = () => { }; cine.room.restore(); gun.light(); gun.light = () => { }; } const R = gun.r, lum = () => { const c = R.getContext(), w = c.drawingBufferWidth, h = c.drawingBufferHeight, d = new Uint8Array(w * h * 4); gun.update(0); R.setRenderTarget(null); R.clear(); gun.render(); c.readPixels(0, 0, w, h, c.RGBA, c.UNSIGNED_BYTE, d); let s = 0, n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 250) { s += d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11; n++; } return [+(s / n).toFixed(2), n]; };
     const a = lum(), env = gun.scene.environment, el = R.domElement, when = t => new Promise(ok => el.addEventListener(t, ok, { once: true })), x = R.getContext().getExtension('WEBGL_lose_context'), B = []; for (let i = 0; i < 2; i++) { const gone = when('webglcontextlost'), back = when('webglcontextrestored'); x.loseContext(); await gone; await new Promise(ok => setTimeout(ok, 50)); x.restoreContext(); await back; await new Promise(ok => setTimeout(ok, 50)); B.push(lum()); } const t = R.properties.get(env).__webglTexture;
     return { a, b: B[0], c: B[1], same: held.scene.environment === env && armor.scene.environment === env, alive: !!t && R.getContext().isTexture(t) };
-  }); check('كارت الشاشة رجع مرتين: السلاح بنفس النور', [r.b, r.c].every(x => Math.abs(x[0] - r.a[0]) < r.a[0] * .02 && Math.abs(x[1] - r.a[1]) < r.a[1] * .02) && r.alive && r.same, r); await p.waitForTimeout(300); await shot('context');
+  }, own); const g = await probe(false); check('كارت الشاشة رجع مرتين وسط اللعب: السلاح مااسودّش', [g.b, g.c].every(x => x[0] > g.a[0] * .75 && x[1] > g.a[1] * .9), g); await p.waitForTimeout(400);
+  const r = await probe(true); check('كارت الشاشة رجع مرتين: السلاح بنفس النور', [r.b, r.c].every(x => Math.abs(x[0] - r.a[0]) < r.a[0] * .02 && Math.abs(x[1] - r.a[1]) < r.a[1] * .02) && r.alive && r.same, r); await p.waitForTimeout(300); await shot('context');
 }
 const shotHome = async () => { await p.clock.resume(); await quit(p); await p.waitForFunction(() => __dn.S.screen === 'home'); const s = await p.evaluate(() => ({ s: __dn.gun.toss.state, seen: __dn.gun.toss.g.visible })); check('الرئيسية: مفيش قنبلة في الإيد', s.s === '' && !s.seen, s); };
 

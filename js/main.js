@@ -333,7 +333,7 @@ function net(m) {
   if (!room) return; const me = room.id;
   // النت قطع: اللعب بيقف والشاشة زي ما هي، وnet.js بيحاول يرجع لوحده لحد 20 ثانية. sync = رجعنا لنفس المكان
   if (m.t === 'cut') { S.live = false; letGo(); S.mode === 'duel' ? banner('النت قطع، بنرجّعك', true) : toast('النت قطع، بنرجّعك', 3000); }
-  if (m.t === 'sync') { banner(''); if (S.mode !== 'duel') { if (m.phase === 'play') return net({ ...m, t: 'start' }); } else if (m.phase !== 'play') return net({ ...m, t: 'end' }); else resync(m); }
+  if (m.t === 'sync') { banner(''); if (S.mode !== 'duel') { if (m.phase === 'play') return net({ ...m, t: 'start' }); lobbyUI(); } else if (m.phase !== 'play') return net({ ...m, t: 'end' }); else resync(m); }
   if (m.t === 'away') { const p = P(m.id); if (S.mode === 'duel') { feed(nameOf(m.id) + (m.on ? ' النت قطع عنده' : ' رجع')); if (m.on) { hidden[m.id] = Infinity; fx.uncloud(m.id); } else delete hidden[m.id]; if (p && m.shield) p.safeUntil = performance.now() + m.shield; } else lobbyUI(); }
   if (m.t === 'sig') S.mode === 'duel' ? roster() : lobbyUI();
   if ((m.t === 'lobby' || m.t === 'kit' || m.t === 'ready') && S.mode !== 'duel') lobbyUI();
@@ -410,9 +410,9 @@ function frame(now) {
 // مين من الخصوم شايفه الموبايل ده: بيتبلّغ للحَكَم لما القايمة تتغير (العميل نفسه بيحدّها بمرتين في الثانية)
 let seeKey = '';
 // ميل ولفّة موبايلي وحالتي، والقنبلة اللي بجهّزها. pt لفوق، rl مع عقارب الساعة من ناحيتي. net.js بيبعت آخر قيمة 10 في الثانية
-const pose = {}, qWas = new THREE.Quaternion(), pf = v3(), pr = v3(), pu = v3(); let armed = null;
+const pose = {}, qWas = new THREE.Quaternion(), pf = v3(), pr = v3(), pu = v3(); let armed = null, armT = 0;
 function tellPose(dt) {
-  if (!room || !S.live) return; const k = nades.a?.shown && S.alive ? nades.a.kind : null; if (k !== armed) { if (armed) room.send({ t: 'arm', kind: armed, on: false }); if (k) room.send({ t: 'arm', kind: k, on: true }); armed = k; }
+  if (!room || !S.live) return; const k = nades.a?.shown && S.alive ? nades.a.kind : null; armT -= dt; if (k !== armed || k && armT <= 0) { if (armed && armed !== k) room.send({ t: 'arm', kind: armed, on: false }); if (k) room.send({ t: 'arm', kind: k, on: true }); armed = k; armT = 3; } // بيتأكّد كل 3 ثواني: عند الباقي بتختفي لوحدها بعد 9، وكمان لو النت قطع ورجع
   if (!S.alive) return; const D = 180 / Math.PI, f = pf.set(0, 0, -1).applyQuaternion(quat), r = pr.set(1, 0, 0).applyQuaternion(quat), u = pu.set(0, 1, 0).applyQuaternion(quat), v = dt > 0 ? qWas.angleTo(quat) * D / dt : 0; qWas.copy(quat);
   room.send({ t: 'sway', hd: heading(), pt: mo.on ? Math.asin(Math.max(-1, Math.min(1, f.y))) * D : 0, rl: mo.on ? Math.atan2(-r.y, u.y) * D : 0, a: Math.min(99, v / 4), s: (S.ads ? 1 : 0) + (S.reloading ? 2 : 0) });
 }
