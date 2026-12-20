@@ -13,7 +13,8 @@ const KEY = new THREE.Vector3(-1.5, 2.5, 1.5).normalize(), KEYC = new THREE.Colo
 // فباب بيتفتح ويتقفل أو لمبة بترعش مايعملوش سطوع رايح جاي. DEAD وقفات مالهاش رد، وRATE سرعة الحركة (وقفة في الثانية لكل وقفة فرق)
 const FIRST = 1.2, BACK = 4, DEAD = .35, RATE = .45, SWING = .07;
 // REST: بعد أي تغيّر باين في نور المكان أو التعريض، المللي اللي المؤثرات بتستنى فيها عن أي نور كبير (restless). JOLT: أقل فرق في متوسط الصورة يتحسب تغيّر باين (حد WCAG هو .1)
-const REST = 1000, JOLT = .08;
+// SAME: بنقارن كادرين باصين على نفس الحتة (12 درجة)، عشان اللاعب اللي بيلفّ الموبايل مايتحسبش باب بيتفتح
+const REST = 1000, JOLT = .08, SAME = Math.cos(6 * Math.PI / 180);
 const gainOf = y => y < .16 ? Math.min(2.4, Math.pow(.16 / y, .46)) : y > .34 ? Math.max(.8, Math.pow(.34 / y, .5)) : 1, lit = (y, g) => y * g / (1 + y * (g - 1));
 const MEAN = 1;                       // متوسط إضاءة الخريطة بعد التوحيد، قريب من الأوضة القديمة (RoomEnvironment)
 
@@ -49,7 +50,7 @@ export class RoomMap {
   // القراية كل EVERY، وفي الضلمة أسرع (الرفعة بتكبّر أي رعشة)، ولو النور لسه متهز دلوقتي كل 45 مللي لحد ما يبان هو بيرعش ولا اتغيّر وخلاص
   // gpu: الجودة 1 و2، القراية من كارت الشاشة. من غيرها (الجودة الخفيفة): رسمة 16×9 على canvas زي زمان. live: خريطة المكان شغّالة (الجودة 2)
   step(now, dt, gpu, live, pose) {
-    const v = this.v; if (!this.lost && now - this.at > (gpu ? this.gain > 1.2 && now < this.shook ? 45 : !this.awake || this.gain > 1.2 ? 90 : EVERY : 660) && !this.busy && v?.readyState > 1 && v.videoWidth && !v.paused) { this.at = now; if (gpu) this.read(now, live, pose); else this.paint(now); }
+    const v = this.v; if (!this.lost && now - this.at > (gpu ? this.gain > 1.2 && now < this.shook ? 45 : !this.awake || this.gain > 1.2 ? 90 : EVERY : 660) && !this.busy && v?.readyState > 1 && v.videoWidth && !v.paused) { this.at = now; if (gpu) this.read(now, live, pose); else this.paint(now, pose); }
     // level: نور المكان × رفعة التعريض، فالسلاح بيتنوّر قد الكاميرا اللي باينة وراه (التعريض نفسه على الكاميرا بس)
     const ease = t => 1 - Math.exp(-dt / t), m = ease(1 / 3), [L, r, g, b] = this.goal, l = L * this.gain, t = this.tint, T = this.to; this.level += (l - this.level) * m; t.r += (r - t.r) * m; t.g += (g - t.g) * m; t.b += (b - t.b) * m; this.expose(now, dt);
     const w = ease(4); this.wb.x += (T[0] - this.wb.x) * w; this.wb.y += (T[1] - this.wb.y) * w; this.wb.z += (T[2] - this.wb.z) * w; const s = ease(.5), p = this.peak; this.dir.lerp(p.dir, s).normalize(); this.color.lerp(p.color, s); this.k += (p.k - this.k) * s;
@@ -66,8 +67,8 @@ export class RoomMap {
   }
   // three بتسيب الـbuffer مربوط لحد ما الكارت يرد، وأي readPixels من حد تاني ساعتها بيفشل، فبنفكّه على طول
   async read(now, live, pose) {
-    const { r, v, px, epoch } = this, was = r.getRenderTarget(), vw = v.videoWidth, vh = v.videoHeight, gl = r.getContext(); this.busy = true; const q = live ? _q.copy(pose(now - LAG)).toArray() : null;
-    try { r.setRenderTarget(this.rt); this.small.draw(r); r.setRenderTarget(was); const got = r.readRenderTargetPixelsAsync(this.rt, 0, 0, W, H, px); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); await got; if (epoch !== this.epoch || this.lost || gl.isContextLost()) { this.stats.dropped++; return; } this.stats.reads++; if (!this.awake && !this.wake(px, now)) return; this.meter(px, W * H, now); if (q && now - this.mapped >= EVERY - 20) { this.mapped = now; this.add(q, vw, vh); } }
+    const { r, v, px, epoch } = this, was = r.getRenderTarget(), vw = v.videoWidth, vh = v.videoHeight, gl = r.getContext(); this.busy = true; const q = _q.copy(pose(now - LAG)).toArray();
+    try { r.setRenderTarget(this.rt); this.small.draw(r); r.setRenderTarget(was); const got = r.readRenderTargetPixelsAsync(this.rt, 0, 0, W, H, px); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); await got; if (epoch !== this.epoch || this.lost || gl.isContextLost()) { this.stats.dropped++; return; } this.stats.reads++; if (!this.awake && !this.wake(px, now)) return; this.meter(px, W * H, now, q); if (live && now - this.mapped >= EVERY - 20) { this.mapped = now; this.add(q, vw, vh); } }
     catch (e) { if (epoch === this.epoch && !gl.isContextLost() && !this.warned) { this.warned = true; console.warn('cine room', e); } } finally { if (epoch === this.epoch) { this.busy = false; if (r.getRenderTarget() === this.rt) r.setRenderTarget(was); } }
   }
   // أول كادر فعلي: iOS بيبعت كام كادر أسود لكارت الشاشة في الأول، والـ<video> نفسه باين عادي. لو فضلت سودا بنسأل الـ<video>: هو كمان أسود = أوضة ضلمة بجد
@@ -76,8 +77,8 @@ export class RoomMap {
     this.fedAt = now; const c = this.peek(); if (!c) return false; let low = 0; for (let i = 0; i < c.length; i += 4) low = Math.max(low, c[i], c[i + 1], c[i + 2]); return this.awake = low <= 20;
   }
   peek() { if (!this.x) { const c = document.createElement('canvas'); c.width = 16; c.height = 9; this.x = c.getContext('2d', { willReadFrequently: true }); } try { this.x.drawImage(this.v, 0, 0, 16, 9); return this.x.getImageData(0, 0, 16, 9).data; } catch { return null; } }
-  paint(now) { const d = this.peek(); if (d) this.meter(d, 144, now); }
-  meter(d, n, now) {
+  paint(now, pose) { const d = this.peek(); if (d) this.meter(d, 144, now, _q.copy(pose(now - LAG)).toArray()); }
+  meter(d, n, now, q) {
     const s = [0, 0, 0]; for (let i = 0; i < n * 4; i += 4) { s[0] += LIN[d[i]]; s[1] += LIN[d[i + 1]]; s[2] += LIN[d[i + 2]]; }
     const [r, g, b] = this.mean = s.map(x => x / n + .002), y = this.y = .3 * r + .6 * g + .1 * b;
     // نفس أرقام js/viewmodel/light.js: أوضة عادية حوالي .2، والجذر عشان السلاح مايختفيش في الضلمة
@@ -87,8 +88,8 @@ export class RoomMap {
     // أول قياس بياخد مكانه على طول: الكاميرا لسه ماظهرتش من الـshader
     if (!this.met) { this.met = true; this.ev = Math.log2(y); this.gain = this.seen = gainOf(y); this.dark = 1 - step(.012, .085, y); this.wb.fromArray(this.to); this.cap = 9; }
     // نور بيرعش (لمبة، تلفزيون): رفعة الضلمة بتكبّر الرعشة كمان، فبتقل لحد ما الفرق اللي هي مزوّداه يبقى صغير، وترجع بعد 6 ثواني هدوء
-    const P = this.past; P.push([now, y]); while (now - P[0][0] > 2500) P.shift(); let turns = 0, dir = 0, ref = P[0][1], lo = ref, hi = ref; for (const [, v] of P) { lo = Math.min(lo, v); hi = Math.max(hi, v); const e = v - ref, q = Math.abs(e) > .12 * Math.max(v, ref) ? Math.sign(e) : 0; if (q && q !== dir) { if (dir) turns++; dir = q; } if (q) ref = v; } const L = P.length; if (L > 1 && Math.abs(y - P[L - 2][1]) > .12 * y) this.shook = now + 600;
-    let a = y, z = y; for (let i = L - 2; i >= 0 && now - P[i][0] < 800; i--) { a = Math.min(a, P[i][1]); z = Math.max(z, P[i][1]); } if (Math.max(z - a, lit(z, this.gain) - lit(a, this.gain)) > JOLT) this.stir = now;
+    const P = this.past; P.push([now, y, q]); while (now - P[0][0] > 2500) P.shift(); let turns = 0, dir = 0, ref = P[0][1], lo = ref, hi = ref; for (const [, v] of P) { lo = Math.min(lo, v); hi = Math.max(hi, v); const e = v - ref, q = Math.abs(e) > .12 * Math.max(v, ref) ? Math.sign(e) : 0; if (q && q !== dir) { if (dir) turns++; dir = q; } if (q) ref = v; } const L = P.length; if (L > 1 && Math.abs(y - P[L - 2][1]) > .12 * y) this.shook = now + 600;
+    let a = y, z = y; for (let i = L - 2; i >= 0 && now - P[i][0] < 800; i--) { const o = P[i][2]; if (Math.abs(o[0] * q[0] + o[1] * q[1] + o[2] * q[2] + o[3] * q[3]) < SAME) continue; a = Math.min(a, P[i][1]); z = Math.max(z, P[i][1]); } if (Math.max(z - a, lit(z, this.gain) - lit(a, this.gain)) > JOLT) this.stir = now;
     if (turns > 1) { let g = Math.max(1, gainOf(Math.pow(2, this.ev))); while (g > 1 && lit(hi, g) - lit(lo, g) > Math.max(SWING, (hi - lo) * 1.15)) g -= .1; this.cap = Math.min(this.cap, Math.max(1, g)); this.calmAt = now + 6000; }
   }
   // الكادر الصغير على الخريطة، في اتجاه الموبايل وقت الكادر

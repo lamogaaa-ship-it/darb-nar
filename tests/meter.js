@@ -7,10 +7,11 @@ export function meter(g) {
   class Meter {
     constructor(step, red) { const f = () => new Float32Array(cells); this.step = step; this.red = red; this.lo = f(); this.hi = f(); this.tl = f(); this.th = f(); this.dir = new Int8Array(cells); this.s = new Uint8Array(cells); this.log = Array.from({ length: cells }, () => []); this.i = 0; }
     add(v) {
-      const { lo, hi, tl, th, dir, s, step, red, i } = this; for (let c = 0; c < cells; c++) {
+      const { lo, hi, tl, th, dir, s, step, red, i } = this, near = step * .1; // حبيبات الفيلم بتهزّ الرقم شعرة: البداية = آخر فريم قريب من القاع أو القمة، مش أول مرة لمسهم
+      for (let c = 0; c < cells; c++) {
         const x = v[c]; if (red) s[c] |= sat[c]; if (!i) { lo[c] = hi[c] = x; continue; } let go = -1;
-        if (dir[c] <= 0) if (x <= lo[c]) { lo[c] = x; tl[c] = i; } else if (x - lo[c] >= step && (red ? s[c] : lo[c] < .8)) go = 1;
-        if (go < 0 && dir[c] >= 0) if (x >= hi[c]) { hi[c] = x; th[c] = i; } else if (hi[c] - x >= step && (red ? s[c] : x < .8)) go = 0;
+        if (dir[c] <= 0) if (x <= lo[c] + near) { if (x < lo[c]) lo[c] = x; tl[c] = i; } else if (x - lo[c] >= step && (red ? s[c] : lo[c] < .8)) go = 1;
+        if (go < 0 && dir[c] >= 0) if (x >= hi[c] - near) { if (x > hi[c]) hi[c] = x; th[c] = i; } else if (hi[c] - x >= step && (red ? s[c] : x < .8)) go = 0;
         if (go < 0) continue; this.log[c].push((go ? tl[c] : th[c]) * 2 + go); dir[c] = go ? 1 : -1; lo[c] = hi[c] = x; tl[c] = th[c] = i; s[c] = red ? sat[c] : 0;
       }
       this.i++; }
