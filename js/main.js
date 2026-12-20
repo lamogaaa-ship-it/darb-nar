@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { byId, SIDEARM } from './weapons.js';
 import { sfx, unlock, buzz } from './audio.js';
 import { GunView, preload } from './gun.js';
+import { RECOIL } from './viewmodel/recoil.js';
+import { Steps } from './viewmodel/sway.js';
 import { Held } from './viewmodel/held.js';
 import { Armor } from './viewmodel/armor.js';
 import { Closet } from './viewmodel/closet.js';
@@ -58,7 +60,8 @@ const busy = on => on ? loading.show() : loading.hide(), busyText = t => loading
 // ---------- الكاميرا والحركة ----------
 let yaw0 = null, drag = { x: 0, y: 0 };
 const camera = () => { fx.load(); return cam.start(); };
-async function motion() { if (!await mo.ask()) toast('من غير إذن الحركة هتلف بصباعك على الشاشة'); }
+const steps = new Steps(); // مشي اللاعب، لتمايل السلاح بس
+async function motion() { if (await mo.ask()) steps.start(); else toast('من غير إذن الحركة هتلف بصباعك على الشاشة'); }
 document.addEventListener('visibilitychange', () => { if (document.hidden) { S.hold = false; $('fire').classList.remove('on'); return; } if (S.mode || cam.want) { cam.revive(); eye.check(); } });
 addEventListener('pageshow', e => { if (e.persisted && cam.want) cam.revive(true); });
 addEventListener('pointerup', () => { if (cam.want && video.paused) cam.play(); }); // توفير الطاقة على iPhone بيوقف الفيديو لحد أول لمسة
@@ -115,7 +118,7 @@ const heading = () => { const h = eye.heading?.(); return h?.ok ? +h.deg.toFixed
 function shoot(now) {
   const w = W(); if (!S.live || !S.alive || S.reloading || now < S.next || S.overheated) return;
   if (S.ammo[w.id] <= 0) { sfx.dry(); S.next = now + 250; S.hold = false; reload(); return; }
-  S.next = now + 60000 / w.rpm; S.ammo[w.id]--; ammoUI(); gun.fire(); if (!body.classList.contains('scoped')) { const a = muzzleAt(); fx.muzzle({ ...a, w, size: innerHeight * (S.ads ? .17 : .32), port: gun.point('port') }); fx.tracer({ from: a, to: mid(), w }); } sfx.gun(w.id); buzz(w.kick > 1.5 ? 60 : 18);
+  S.next = now + 60000 / w.rpm; S.ammo[w.id]--; ammoUI(); gun.fire(); if (!body.classList.contains('scoped')) { const a = muzzleAt(); fx.muzzle({ ...a, w, size: innerHeight * (S.ads ? .17 : .32), port: gun.point('port') }); fx.tracer({ from: a, to: mid(), w }); } sfx.gun(w.id); buzz(RECOIL[w.id].buzz);
   if (S.smoke > now) { unhide(); if (S.mode === 'duel') room.send({ t: 'unsmoke' }); }
   const spread = w.spread * (S.ads ? .45 : 1) * (1 + S.bloom); S.bloom = Math.min(w.bloom.max, S.bloom + w.bloom.add);
   if (w.heat) { S.heat += w.heat; if (S.heat >= 1) { S.overheated = true; toast(w.name + ' سخن، استنى يبرد'); setTimeout(() => { S.overheated = false; S.heat = 0; }, 2200); } }
@@ -181,7 +184,7 @@ const pads = bindControls({
   fire: { down: () => { unlock(); S.hold = true; shoot(performance.now()); }, up: () => { S.hold = false; } },
   aim: on => { unlock(); aimTo(on); }, look: () => !mo.on, reload: () => { unlock(); reload(); }, swap: () => { unlock(); if (!S.alive) return; sfx.swap(); equip(S.cur === S.main ? SIDEARM : S.main); },
   med: () => { unlock(); medUse(); } });
-settings.on('view', v => { gun.view = v; });
+settings.on('view', v => { gun.view = v; }); settings.on('sway', v => { gun.sway = v; });
 // القنبلة والمعدّة: سحب من الزرار = تصويب بمسار، لمسة سريعة = رمية قدام. الدخان بيقع تحت رجلك فمالوش تصويب
 const nades = new Throw(fx, { hand: () => gun.hand?.() }); nades.bind($('frag'), 'frag', { can: () => { unlock(); return ready() && S.frag > 0; }, throw: frag }); nades.bind($('smk'), () => S.kit, { can: () => { unlock(); return ready() && S.smk > 0; }, aim: () => S.kit !== 'smoke', throw: kit });
 // زرار المعدّات الواحد وعجلته: اللي اتختار بيترمي بالسحب من نفس الزرار
@@ -353,7 +356,7 @@ function frame(now) {
   if (S.screen === 'hud') { fx.back(); if (foes) held.render(armor.busy); } // الدرع والحافة ورا سلاح الخصم
   if (S.screen === 'home' || S.screen === 'loadout') showcase(dt);
   else if (spotKey) { spotKey = null; gun.resize(innerWidth, innerHeight); }
-  if (S.screen === 'hud' && S.mode !== 'lab' && S.alive) { gun.update(now < S.stop ? 0 : dt); gun.render(); }
+  if (S.screen === 'hud' && S.mode !== 'lab' && S.alive) { gun.motion({ q: mo.on ? quat : null, dt, walk: steps.walk }); gun.update(now < S.stop ? 0 : dt); gun.render(); }
   if (S.screen === 'hud') fx.front();
   if (S.mode === 'duel' && S.screen === 'hud') { const s = Math.max(0, Math.min(180, Math.ceil((endAt - now) / 1000))); $('clock').textContent = `${s / 60 | 0}:${String(s % 60).padStart(2, '0')}`; }
   if (!window.__hold) requestAnimationFrame(frame);

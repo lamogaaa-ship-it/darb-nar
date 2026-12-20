@@ -7,7 +7,7 @@
 import { icon } from './icons.js';
 import { PALETTES, setColors } from '../fx/colors.js';
 
-export const DEF = { level: 'clean', hand: 'right', aim: 'hold', dip: true, view: 'first', calm: null, nums: true, size: 1, palette: 'normal', kit: 'smoke', pos: {} };
+export const DEF = { level: 'clean', hand: 'right', aim: 'hold', dip: true, view: 'first', calm: null, nums: true, size: 1, palette: 'normal', kit: 'smoke', sway: 'normal', pos: {} };
 const SIZE = { small: .86, mid: 1, big: 1.2 };
 const ROWS = [
   ['level', 'الشاشة', [['full', 'كامل'], ['clean', 'نضيف'], ['cine', 'سينمائي']], 'كامل: زراير واضحة. نضيف: الضرب والتصويب من غير زراير. سينمائي: العلامة بس'],
@@ -15,13 +15,14 @@ const ROWS = [
   ['aim', 'التصويب', [['hold', 'باستمرار'], ['tap', 'بضغطة']]],
   ['size', 'حجم الزراير', [[SIZE.small, 'صغير'], [SIZE.mid, 'وسط'], [SIZE.big, 'كبير']]],
   ['view', 'المنظور', [['first', 'من عينك'], ['shoulder', 'من ورا الكتف']]],
+  ['sway', 'قوة التمايل', [['off', 'مقفول'], ['light', 'خفيف'], ['normal', 'عادي']], 'السلاح بيتأخر سنة ورا لفّة موبايلك. شكل بس، العلامة والضرب ثابتين'],
   ['kit', 'معدّة «كامل»', [['smoke', 'دخان'], ['flash', 'فلاش']], 'في «نضيف» بتختارها من عجلة المعدّات'],
   ['dip', 'وطّي الموبايل تعمّر', [[true, 'شغّال'], [false, 'مقفول']], 'وجّه الموبايل ناحية الأرض وارفعه'],
   ['nums', 'أرقام الضرر', [[true, 'ظاهرة'], [false, 'مخفية']]],
   ['calm', 'وميض أقل', [[true, 'شغّال'], [false, 'مقفول']]],
   ['palette', 'ألوان الخصم والزميل', Object.entries(PALETTES).map(([k, p]) => [k, p.name, [p.foe, p.mate]]), 'بتتلخبط بين لونين؟ اختارهم من هنا'],
 ];
-const OK = { level: ['full', 'clean', 'cine'], hand: ['right', 'left'], aim: ['hold', 'tap'], view: ['first', 'shoulder'], kit: ['smoke', 'flash'], palette: Object.keys(PALETTES), size: Object.values(SIZE) };
+const OK = { level: ['full', 'clean', 'cine'], hand: ['right', 'left'], aim: ['hold', 'tap'], view: ['first', 'shoulder'], kit: ['smoke', 'flash'], sway: ['off', 'light', 'normal'], palette: Object.keys(PALETTES), size: Object.values(SIZE) };
 const read = () => { try { return JSON.parse(localStorage.getItem('dn-ui')) || {}; } catch { return {}; } };
 const old = k => { try { return localStorage.getItem('dn-' + k); } catch { return null; } };   // view وkit وpalette كانوا محفوظين لوحدهم قبل الشاشة دي
 const doc = typeof document !== 'undefined', quiet = () => doc && matchMedia('(prefers-reduced-motion: reduce)').matches;
