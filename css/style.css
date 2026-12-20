@@ -50,7 +50,7 @@ input{width:100%;min-height:58px;padding:0 18px;font-size:20px;font-weight:600;u
 #credits{touch-action:pan-y}
 
 /* ===== فوق كل الشاشات ===== (اللعب في hud.css) */
-#toast{position:fixed;left:50%;top:calc(46px + var(--t));transform:translate(-50%,-10px);padding:5px 16px;font-weight:600;font-size:14px;opacity:0;transition:.2s;pointer-events:none;max-width:min(88vw,520px);text-align:center;z-index:29}body:not([data-screen=hud]) #toast{background:rgba(23,18,14,.88)}#toast.on{opacity:1;transform:translate(-50%,0)}
+#toast{position:fixed;left:50%;top:calc(46px + var(--t));transform:translate(-50%,-10px);padding:5px 16px;font-weight:600;font-size:14px;opacity:0;transition:.2s;pointer-events:none;max-width:min(88vw,520px);text-align:center;z-index:29}body:not([data-screen=hud]) #toast{background:rgba(23,18,14,.88);color:var(--glass-text)}#toast.on{opacity:1;transform:translate(-50%,0)}
 #fog{position:absolute;inset:-12%;opacity:0;pointer-events:none;transition:opacity .5s;background:radial-gradient(45% 34% at 12% 22%,#dfe3e5ee,transparent),radial-gradient(52% 36% at 92% 14%,#cfd4d7ee,transparent),radial-gradient(60% 40% at 4% 84%,#d6dadcf2,transparent),radial-gradient(58% 42% at 98% 88%,#c8cdd0f2,transparent),radial-gradient(ellipse at center,transparent 30%,#d4d9dbcc 95%)}#fog.on{opacity:1;animation:drift 5s infinite alternate ease-in-out}@keyframes drift{to{transform:translate(4%,-3%) scale(1.06)}}
 #stage.shake{animation:shake .45s}@keyframes shake{0%,90%{transform:scale(1.05)}15%{transform:scale(1.05) translate(-9px,7px)}30%{transform:scale(1.05) translate(8px,-6px)}50%{transform:scale(1.05) translate(-6px,-4px)}70%{transform:scale(1.05) translate(4px,3px)}}
 

@@ -103,14 +103,14 @@ try {
   ok('الهزة مابترميش error', await ev(`Promise.all([Capacitor.Plugins.Haptics.impact({style:'HEAVY'}),Capacitor.Plugins.Haptics.vibrate({duration:60})]).then(()=>true)`) && errs.length === before, (sh(`dumpsys vibrator_manager | grep -c ${PKG}`).trim() || '0') + ' سطر باسم التطبيق في vibrator_manager');
 
   // ---------- الكشف ----------
-  await tap('#quit'); await until(() => ev('document.body.dataset.screen==="home"'), 8000, 'رجوع'); await sleep(500);
+  await tap('#pause'); await sleep(400); await tap('#quit'); await until(() => ev('document.body.dataset.screen==="home"'), 8000, 'رجوع'); await sleep(500);
   for (const [i, v] of [[1, '0:9.81:0'], [2, '-9.81:0:0']]) { adb('emu', 'sensor', 'set', 'acceleration', v); await sleep(1500); const s = await size(); ok(`بعد الخروج من اللعب ${i}/2: لسه بالعرض`, !s.portrait, s.type); }
   await tapTo('#go-lab', 'document.body.dataset.screen!=="home" || document.getElementById("load").classList.contains("on")', 8000, 'زرار اختبار الكشف'); await until(() => ev('document.body.dataset.screen==="hud" && __dn.S.mode==="lab" && !!__dn.eye.info'), 120000, 'الكشف'); await until(() => ev('__dn.eye.at>0'), 30000, 'أول نتيجة كشف'); await sleep(2500);
   const again = ui(); ok('إذن الكاميرا ماتسألش تاني', !/permission_allow/.test(again));
   if (process.env.CAM) { const seen = await until(() => ev('__dn.eye.people.length'), 15000, 'شخص في الكاميرا').catch(() => 0); ok('الكشف شاف العروسة من الكاميرا نفسها', seen > 0, seen + ' شخص'); }
   const info = await ev('__dn.eye.info'); ok('الكشف شغّال جوه الـWebView', info.ok, info); ok('زمن كشف الكاميرا على الـemulator (مش مقياس لموبايل)', true, await ev('Math.round(__dn.eye.ms)+"ms"')); shot('6-lab');
   ok('كارت الشاشة', true, await ev(`(()=>{const g=document.createElement('canvas').getContext('webgl2'),e=g.getExtension('WEBGL_debug_renderer_info');return g.getParameter(e?e.UNMASKED_RENDERER_WEBGL:g.RENDERER)})()`));
-  await tap('#quit'); await sleep(800); ok('الشاشة ترجع تطفي عادي بعد اللعب', (await ev('Capacitor.Plugins.KeepAwake.isKeptAwake()')).isKeptAwake === false);
+  await tap('#pause'); await sleep(400); await tap('#quit'); await sleep(800); ok('الشاشة ترجع تطفي عادي بعد اللعب', (await ev('Capacitor.Plugins.KeepAwake.isKeptAwake()')).isKeptAwake === false);
 
   // ---------- النت: لحد هنا ماينفعش أي طلب يطلع برّه ----------
   // android-webview-video-poster عنوان داخلي في WebView لصورة الفيديو الفاضية، مش نت

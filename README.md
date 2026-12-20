@@ -59,6 +59,7 @@
 | حركة رمي القنابل (اتعدّلت) | ["Fps Arms throwing" by DJMaesen](https://sketchfab.com/3d-models/fps-arms-throwing-99ff0b0e5b144cbfbf67cb34f8ce83bb) | CC BY 4.0 |
 | موديلات الأسلحة الاحتياطي (لو التحميل فشل) | Quaternius، Ultimate Guns Pack | CC0 1.0 |
 | جسم منظور الكتف (`assets/weapons/v2/body.glb`) | معمول للعبة: متولّد بالكود من `tools/assets/body.mjs`، من غير أصل خارجي | بتاعنا |
+| سترة وخوذة الخصم (`assets/weapons/v2/armor.glb`) | معمول للعبة: متولّد بالكود من `tools/assets/armor.mjs`، من غير أصل خارجي | بتاعنا |
 | meshoptimizer 1.3.0 (فك ضغط الموديلات) | Arseny Kapoulkine | MIT |
 | صور المؤثرات: نار ودخان وشرر (اتعدّلت) | [Brackeys VFX Bundle](https://brackeysgames.itch.io/brackeys-vfx-bundle): Picster, Kenney, Thomas Iche, CodeManu | CC0 1.0 |
 | صور الأماكن في اختبار الصورة ولقطاته بس (مش في اللعبة ولا في المستودع) | Poly Haven: [Urban Street 04](https://polyhaven.com/a/urban_street_04) (Andreas Mischok)، [Lebombo](https://polyhaven.com/a/lebombo) و[Lythwood Lounge](https://polyhaven.com/a/lythwood_lounge) و[Rooitou Park](https://polyhaven.com/a/rooitou_park) (Greg Zaal) | CC0 1.0 |

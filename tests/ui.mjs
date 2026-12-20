@@ -147,6 +147,7 @@ const turn = p => p.evaluate(() => { const e = document.getElementById('turn'), 
 // ---------- 3) الشكر والنسخة ----------
 {
   const { b, c } = await open('chromium', { w: 844, h: 390 }), p = watch(await c.newPage()); await p.goto(base + '/?debug'); await p.waitForFunction(() => window.__dn?.gun.gun);
+  ok(await p.evaluate(() => { const t = document.getElementById('toast'); t.style.transition = 'none'; t.classList.add('on'); const c = getComputedStyle(t).color; t.classList.remove('on'); t.style.transition = ''; return c === 'rgb(255, 255, 255)'; }), 'الرسالة السريعة برّه الماتش كلامها فاتح على غامق');
   await p.tap('#go-set'); const { VERSION } = await p.evaluate(() => import('./js/ui/version.js'));
   ok(await p.evaluate(v => document.getElementById('ver').textContent === 'نسخة ' + v, VERSION), `#ver بيقرا من version.js (${VERSION})`);
   await p.tap('#go-credits'); await p.waitForTimeout(100); ok(await p.evaluate(() => document.body.dataset.screen === 'credits' && document.getElementById('settings').hidden), 'زرار الشكر في الإعدادات بيفتح الشاشة');
