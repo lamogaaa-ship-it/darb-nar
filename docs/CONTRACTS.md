@@ -1,0 +1,140 @@
+# العقود بين الموديولات
+
+المرجع لأي حاجة بتعدّي من ملف لملف. التغيير هنا من المدير بس. لو محتاج تعديل، اكتبه في تقريرك وكمّل بأقرب شكل موافق.
+
+## 0. قواعد عامة
+- ES modules من غير bundler، مسارات نسبية (الموقع تحت `/darb-nar/`). مفيش CDN، كل مكتبة في `vendor/`.
+- **إحداثيات الشاشة:** CSS px، الأصل فوق شمال، شاملة الزووم وقص الفيديو (`object-fit: cover`).
+- **إحداثيات العالم:** متر، `-z` قدام، `+y` فوق، الأصل عند الموبايل، ثابت مع لفّة الموبايل. `main.js: aimCam(cam)` و`worldAt(t)`.
+- **الوقت:** `performance.now()` على الجهاز. مفيش وقت جهاز بيتبعت على الشبكة غير كمدة.
+- يمين وشمال الشخص = يمينه وشماله هو، مش على الشاشة.
+- كل موديول جديد بيتعمله `import` من `main.js` (المدير). العامل بيكتب في تقريره سطور الربط المطلوبة بالظبط.
+- الجودة: `body.dataset.q` = `2` عالي، `1` متوسط، `0` خفيف. «وميض أقل»: `body.classList.contains('calm')`، وبيتفعّل كمان مع `prefers-reduced-motion`.
+
+## 1. الملكية
+| ملفات | صاحبها |
+|---|---|
+| js/detect.js, eye-core.js, eye-worker.js, lens.js, look.js, camera.js, motion.js, js/eye/ | eye-engineer |
+| js/gun.js, js/hands.js, js/viewmodel/, assets/weapons/, tools/assets/ | weapons-engineer |
+| js/fx.js (يتنقل لـjs/fx/), js/fx/, assets/fx/, js/drones.js | fx-artist |
+| index.html, css/, js/ui/ | ui-engineer |
+| js/net.js, js/rules/ | net-engineer |
+| js/audio.js, assets/audio/, tools/audio/ | audio-engineer |
+| tests/ | qa-tester (العامل ممكن يضيف ملف اختبار جديد باسم مجاله لو اتكتب في تكليفه) |
+| js/main.js, js/weapons.js, js/gear.js, docs/, STATE.md, README.md, vendor/ | المدير |
+
+## 2. العين (`eye`)
+الموجود ويفضل شغال: `load(force)`, `step(now)`, `check()`, `onresult`, `people`, `aim`, `roster=[{id,name,sig,ally}]`, `me={sig}`, `zoom`, `drift`, `ms`, `fps`, `info`, `spot(o)`, `identify(o)`.
+
+### `eye.visible(now)` ← بتتنده كل فريم رسم
+بترجع مصفوفة منعّمة ومتوقّعة بين الكشفين:
+```js
+{ key,              // رقم ثابت للشخص طول ما هو متتبّع، حتى لو مش معروف
+  id,               // رقم اللاعب في الغرفة، أو null
+  status,           // 'enemy' | 'ally' | 'stranger' | 'mirror' | 'unsure' | 'none'
+  conf,             // 0..1 ثقة التعرف المدمجة
+  dist,             // متر
+  age,              // مللي من آخر كشف حقيقي
+  fade,             // 0..1 ظهور واختفاء ناعم، اضربه في الشفافية
+  pts: { head:{x,y,r,v}, shL, shR, elL, elR, wrL, wrR, hipL, hipR, knL, knR, anL, anR }, // {x,y,v} شاشة، v=0..1 وضوح
+  box: {x,y,w,h},   // شاشة
+  mask }            // { src, rect:{x,y,w,h}, at } أو null. src صورة alpha فيها الشخص ده بس، وrect مكانها على الشاشة
+```
+ترتيب المصفوفة من الأقرب للأبعد. الكائنات بيتعاد استخدامها: ماتخزّنش reference بين الفريمات.
+
+### `eye.shoot(w, spread, t)` ← `t` وقت الضغط
+```js
+{ who, ally, status, key, zone:'head'|'body'|'limb', part:'head'|'chest'|'belly'|'armL'|'armR'|'legL'|'legR'|'phone', hits, dist, at:{x,y} }  // at: شاشة
+// أو null لو الطلقة مالمستش حد. وقتها eye.near = { who, miss (متر), side:-1|1 } لو عدّت أقرب من 0.6م من خصم معروف، وإلا null
+```
+### التسجيل: `eye.scan(onstep)` → `Promise<sig|null>`، `eye.cancelScan()`
+`onstep({ step:'front'|'side'|'back'|'phone', p:0..1, warn:null|'dark'|'far'|'near'|'out'|'many' })`. لحد ما تتعمل (موجة 2) التسجيل القديم في `main.js` يفضل.
+### البصمة `sig`
+كائن أرقام بس، أقصى 6KB كـJSON، فيه `v` رقم نسخة. `look.js: validSig(sig)` هي اللي الحَكَم بيتأكد بيها. مفيش أي حاجة من الوش.
+### البوصلة: `eye.heading()` → `{ deg: 0..360, acc: درجات, ok }`
+اتجاه الكاميرا المطلق. `ok=false` لو مش موثوقة، وساعتها محدش يرسم اتجاه.
+
+## 3. السلاح
+### `js/viewmodel/manifest.js` (بيتولّد من الـpipeline)
+```js
+export const GUNS = { kaser: {
+  url, low,                         // glb عالي، وخفيف لسلاح الخصم (≤4000 مثلث، من غير إيدين)
+  len,                              // متر
+  muzzle:[x,y,z], port:[x,y,z], sight:[x,y,z], gripR:[x,y,z], gripL:[x,y,z],   // في مساحة السلاح الموحّدة
+  clips: { idle, fire, reload, reloadFull, draw, hide },   // ثواني: [بداية, نهاية] أو اسم clip
+  cues: { reload:{ magOut, magIn, bolt }, reloadFull:{...} } // كسر 0..1 من طول التعمير
+} }
+```
+**مساحة السلاح الموحّدة:** متر، الماسورة `-z`، فوق `+y`، الأصل عند مسكة الزناد.
+### `GunView`
+الموجود يفضل: `set(w, showcase)`, `fire()`, `reload(sec)`, `throwing(sec)`, `adsTo`, `ads`, `resize`, `update(dt)`, `render()`.
+يتضاف: `view: 'shoulder'|'first'`، `point('muzzle'|'port')` → `{ x, y, world:[x,y,z] }`، `oncue(name)` بيتنده وقت `magOut/magIn/bolt/pump`.
+### سلاح الخصم: `js/viewmodel/held.js`
+`held.update(visible, gunOf, dt)` حيث `gunOf(id)` → معرّف السلاح، `held.fire(id)`, `held.point(id,'muzzle')` → شاشة أو null، `held.render()`.
+
+## 4. المؤثرات (`fx`)
+الموجود يفضل لحد بديله: `resize, busy, clear, toss, explode, cloud, uncloud, place, update(dt), render()`.
+```js
+fx.frame({ now, dt, visible, w, h, cam })       // مرة كل فريم قبل الرسم
+fx.back() / fx.front()                          // قبل السلاح / بعد السلاح
+fx.muzzle({ x, y, w, own })                     // شاشة
+fx.tracer({ from, to, w })                      // شاشة
+fx.hit({ zone, at:{x,y}, key, w, shield })
+fx.shieldBreak({ key, at })
+fx.kill({ weapon, key, dir:{x,y} })             // بياخد الـmask من visible بالـkey
+fx.ghost(id, on) ; fx.respawn(id)
+fx.hurt({ dir, zone, low })                     // dir: زاوية على الشاشة بالراديان أو null. low: 0..1
+fx.death(on) ; fx.smoke({ id|pos, ms }) ; fx.explosion({ pos, near }) ; fx.flash(power) ; fx.nearMiss(dir)
+```
+مفيش مؤثر بيقرا بكسلات الكاميرا بـ`getImageData`، ولا بيأخّر حساب الضرب.
+
+## 5. الصوت (`sfx` من js/audio.js)
+الأسامي الموجودة تفضل (`shot, dry, magOut, magIn, bolt, swap, hit, head, kill, hurt, dead, heal, wave, charge, bolt2, boom, beep, pin, blast, hiss`)، و`unlock()`, `buzz()`.
+```js
+sfx.load()                                      // تحميل متأخر بعد أول لمسة. لو الملف ماوصلش: الصوت المتولّد بالكود
+sfx.gun(id, { own=true, dist=0, pan=0 })        // طلقة: قريب + ذيل + ميكانيكا. غيرك: مسافة واتجاه وكتم
+sfx.cue(id, 'magOut'|'magIn'|'bolt'|'pump')     // تعمير متزامن
+sfx.shield(), sfx.killShot(w), sfx.respawn(), sfx.whizz(pan), sfx.flashbang(), sfx.heart(on), sfx.muffle(0..1)
+```
+الحجم الكلي لـ`assets/audio` ≤ 1.5MB.
+
+## 6. الواجهة (`js/ui/`)
+```js
+// screen.js
+enterPlay()        // جوه اللمسة: ملء شاشة + قفل بالعرض لو متاح. مابترميش error أبدًا
+leavePlay()
+isPortrait(), onturn(fn)          // شاشة «لف الموبايل» بتظهر لوحدها في اللعب لو بالطول
+// controls.js
+bindControls({ fire:{down,up}, aim:{down,up}, reload, swap, frag, smoke, med, view })
+// credits.js : CREDITS = [{ what, by, url, license, changed }]
+```
+الـids الموجودة في `index.html` بيستخدمها `main.js` والاختبارات: ماتتغيّرش من غير ما تتكتب في التقرير.
+بطاقة الخصم (موجة 2): `cards.update(visible, playerOf, now)` حيث `playerOf(id)` → `{ name, hp, sh, gun, ally, down, back }`.
+
+## 7. الشبكة
+كل الرسائل أرقام ونصوص قصيرة. ممنوع أي صورة أو جزء من كادر الكاميرا. `PROTO` رقم البروتوكول: `hello {name, v}`، والمختلف يترفض بـ`full {why:'version'}`. الاتجاهات `hd` درجات البوصلة (0..360) أو `null`.
+
+| من اللاعب للحَكَم | الحقول |
+|---|---|
+| hello / ping / sig / start / mode / team / heal / unsmoke | زي الموجود |
+| gun | `{ w }` السلاح اللي في الإيد دلوقتي |
+| hit | `{ target, w, zone, part, n, dist, hd }` |
+| shot | `{ w, hd }` بحد أقصى 4 في الثانية، للصوت ونار سلاح الخصم |
+| near | `{ target, miss, hd, side }` |
+| see | `{ ids }` لما القايمة تتغير، أقصى مرتين في الثانية |
+| toss | `{ kind:'frag'|'smoke'|'flash', hd }` ثم `boom { kind, hits:[{target,d}] }` |
+| sway | `{ a:[...] }` طاقة حركة الموبايل، 10 قيم في الثانية |
+| revive | `{ target }` كل 500ms طول ما العلامة عليه |
+
+| من الحَكَم للكل | الحقول |
+|---|---|
+| welcome / full / lobby / start / end / left / spawn / smoke | زي الموجود، واللاعب فيه `{id,name,hp,sh,kills,deaths,alive,team,gun,sigs}` |
+| gun | `{ id, w }` |
+| hp | `{ id, hp, sh, from, dmg, sdmg, zone, part, w, hd, dist, heal }` |
+| shot / near / toss / boom | نفس الحقول + `id` اللي عمله |
+| kill | `{ from, to, w, zone, part, dist, hd, left, kills, streak, medals:[...], wait, hits:[{part,dmg}] }` |
+| seen | `{ id, n }` كام خصم شايف اللاعب |
+| streak | `{ id, kind:'scout'|'armor'|'raid', ms }` |
+| revived | `{ id, by }` |
+
+**الدرع:** `sh` من 0 لـ50، كل واحد بيرجع بـ50، والضرر بياخد من الدرع الأول. سلسلة 5 بتملاه لـ100.

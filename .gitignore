@@ -1,9 +1,9 @@
 darb-nar.zip
 PROMPT*.md
 .DS_Store
-node_modules/
+node_modules
 .claude/
-tests/data/
+tests/data
 GAME_PLAN.md
 team/
 TEAM.md
