@@ -33,11 +33,17 @@ export const loadRig = id => once(id, async () => {
 });
 // القنبلة في الإيد (js/viewmodel/toss.js): body, fuse, lever, ring, smoke, flash. ملف واحد 133KB
 export const loadNade = () => once('nade', async () => { const s = (await fetchGlb(NADE.url)).scene; s.traverse(o => { if (o.isMesh) o.frustumCulled = false; }); return s; });
-// وهي طايرة أو في إيد الخصم. بترجّع make(kind, { held, q }): نسخة جديدة والهندسة والخامة مشتركين. held = الذراع لسه عليها.
-// q 2 = موديل الإيد بتفاصيله (لو نزل)، 1 الخفيفة، 0 الأخف
+// وهي طايرة أو في إيد الخصم (مشهد fx، مافيهوش انعكاسات فالمعدن بيترسم مطفي). بترجّع make(kind, { held, q }): نسخة جديدة، والهندسة والخامة مشتركين.
+// q 2 = موديل الإيد بتفاصيله (لو نزل)، 1 الخفيفة، 0 الأخف. الأصل نص القنبلة.
+// held = لسه ماترمتش: الذراع عليها وكف ماسكها. المحاور ساعتها محاور الرسغ (y اتجاه الصوابع، وناظم الكف -x)، وuserData.side(1 يمين، -1 شمال) بتقلب الكف
 export const loadNadeLow = () => once('nade-low', async () => {
-  const low = (await fetchGlb(NADE.low)).scene; let full = null; loadNade().then(s => full = s).catch(() => { });
-  return (kind, { held = false, q = 2 } = {}) => { const g = new THREE.Group(), rich = q > 1 && full, src = rich ? full : low, tag = rich || q > 0 ? '' : '0', names = [...(kind === 'frag' ? rich ? ['body', 'fuse'] : ['body'] : [kind, 'fuse']), ...(held ? ['lever'] : [])]; for (const n of names) g.add(src.getObjectByName(n + tag).clone()); return g; };
+  const low = (await fetchGlb(NADE.low)).scene, seat = new THREE.Quaternion(...NADE.seat), dull = new Map(); let full = null; loadNade().then(s => full = s).catch(() => { });
+  const mat = m => { if (!dull.has(m)) { const c = m.clone(); c.metalnessMap = c.roughnessMap = c.aoMap = c.normalMap = null; c.metalness = .12; c.roughness = m.name === 'glove' ? .95 : .55; dull.set(m, c); } return dull.get(m); };
+  const part = (src, name) => { const o = src.getObjectByName(name).clone(); o.traverse(n => { if (n.isMesh) n.material = mat(n.material); }); return o; };
+  return (kind, { held = false, q = 2 } = {}) => {
+    const g = new THREE.Group(), n = new THREE.Group(), rich = !held && q > 1 && full, src = rich || low, tag = rich || q > 0 ? '' : '0'; for (const k of [...(kind === 'frag' ? rich ? ['body', 'fuse'] : ['body'] : [kind, 'fuse']), ...(held ? ['lever'] : [])]) n.add(part(src, k + tag)); g.add(n); if (!held) return g; n.scale.setScalar(1.25); // أكبر سنة من الكف عشان تتقري من بعيد
+    const fist = q > 0 ? part(low, 'grip') : null; if (fist) g.add(fist); g.userData.side = s => { const m = s > 0 ? -1 : 1; n.quaternion.set(seat.x, seat.y * m, seat.z * m, seat.w); if (fist) fist.scale.x = m; }; g.userData.side(-1); return g;
+  };
 });
 // جسم اللاعب لمنظور ورا الكتف (tools/assets/body.mjs)
 export const loadBody = () => once('body', async () => { const s = (await fetchGlb('assets/weapons/v2/body.glb')).scene; s.traverse(o => { if (o.isMesh) o.frustumCulled = false; }); return s; });

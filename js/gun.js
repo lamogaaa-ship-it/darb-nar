@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from '../vendor/RoomEnvironment.js';
 import { WEAPONS, SIDEARM, byId } from './weapons.js';
 import { makeHands, poseHands } from './hands.js';
-import { loadRig, loadNade, fetchGlb } from './viewmodel/rig.js';
+import { loadRig, loadNade, loadNadeLow, fetchGlb } from './viewmodel/rig.js';
 import { GUNS } from './viewmodel/manifest.js';
 import { Scope, AXIS } from './viewmodel/scope.js';
 import { Shoulder, armsOf } from './viewmodel/shoulder.js';
@@ -84,7 +84,7 @@ export class GunView {
     this.glow = new THREE.PointLight('#ff9a3c', 0, 1); this.scene.add(this.glow); this.lit = this.hot = 0;
     this.shells = Array.from({ length: 14 }, () => { const s = new THREE.Mesh(new THREE.CylinderGeometry(.006, .006, .026, 8), new THREE.MeshStandardMaterial({ color: '#d9a441', metalness: .9, roughness: .3 })); s.visible = false; s.userData = { v: new THREE.Vector3(), life: 0 }; this.scene.add(s); return s; });
     this.ads = 0; this.adsTo = 0; this.rel = 0; this.relT = 0; this.swap = 1; this.t = 0; this.fl = 0; this.show = null; this.si = 0; this.thr = this.thrT = 0;
-    this.toss = new Toss(this.scene); this.thrower = null; this.onnade = null; this.toss.onevent = (name, kind) => this.onnade?.(name, kind); this.next = null; this.hideT = 0; this.now = null; this.shots = {}; this.size = [1, 1];
+    this.toss = new Toss(this.scene); this.thrower = null; this.onnade = this.onmodels = null; this.toss.onevent = (name, kind) => this.onnade?.(name, kind); this.next = null; this.hideT = 0; this.now = null; this.shots = {}; this.size = [1, 1];
   }
   // قوة التمايل مع حركة الموبايل: 'off' أو 'light' أو 'normal'. «وميض أقل» بيخليها light بالكتير
   get sway() { return this.lean.level; }
@@ -145,8 +145,8 @@ export class GunView {
   get busy() { return this.rel > 0 || !!this.next || !!(this.w?.scope && this.ads > .4); }
   // مكان القنبلة اللي في إيده على الشاشة بالـCSS px، أو null لو مش في إيده (رمية سريعة مثلًا)
   hand() { const p = !this.show && this.gun && this.toss.held; if (!p) return null; const s = _s.copy(p).project(this.cam); return { x: (s.x + 1) / 2 * this.size[0], y: (1 - s.y) / 2 * this.size[1] }; }
-  // موديل القنبلة بينزل مع أول سلاح في اللعب، وبيتجهّز للرسم من بدري عشان أول سحبة ماتهنّجش. لو مانزلش: الحركة من غيره
-  async arm() { if (this.toss.parts || this.arming) return; this.arming = true; try { this.toss.use(await loadNade()); this.level(this.q); this.r.compile(this.toss.g, this.cam, this.scene); this.toss.g.traverse(o => { if (o.isMesh) for (const k of ['map', 'normalMap', 'roughnessMap']) if (o.material[k]) this.r.initTexture(o.material[k]); }); } catch { setTimeout(() => { this.arming = false; }, 20000); } }
+  // onmodels(make): الموديل الطاير وإيد الخصم لـfx.setNade. موديل القنبلة بينزل مع أول سلاح في اللعب، وبيتجهّز للرسم من بدري عشان أول سحبة ماتهنّجش. لو مانزلش: الحركة من غيره
+  async arm() { if (this.toss.parts || this.arming) return; this.arming = true; loadNadeLow().then(make => this.onmodels?.(make), () => { }); try { this.toss.use(await loadNade()); this.level(this.q); this.r.compile(this.toss.g, this.cam, this.scene); this.toss.g.traverse(o => { if (o.isMesh) for (const k of ['map', 'normalMap', 'roughnessMap']) if (o.material[k]) this.r.initTexture(o.material[k]); }); } catch { setTimeout(() => { this.arming = false; }, 20000); } }
   // مكان الماسورة أو منفذ الفوارغ أو المنظار ('muzzle' | 'port' | 'sight'): x,y على الشاشة بالـCSS px، وworld قدام الكاميرا. لو cam (كاميرا aimCam) اتبعتت، world بيبقى في عالم اللعبة
   point(name = 'muzzle', cam = null) {
     const g = this.gun; if (!g) return null; const u = g.userData, p = _p.copy(u[name] || u.muzzle); this.hold.updateWorldMatrix(true, true); p.applyMatrix4(u.joint.matrixWorld); const s = _s.copy(p).project(this.cam);

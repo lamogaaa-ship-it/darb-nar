@@ -12,9 +12,7 @@ const FLING = { out: .15, stay: .32, down: .64 };
 // الأماكن قدام العين بالمتر (بالعرض): n نص القنبلة، f اتجاه الصوابع، p اتجاه الكف، open فتحة الصوابع
 const at = (n, f, p, open = 0) => { const y = V(...f).normalize(), x = V(...p).addScaledVector(y, -V(...p).dot(y)).normalize().negate(), z = x.clone().cross(y); return { n: V(...n), q: new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(x, y, z)), open }; };
 export const POSE = { belt: at([-.3, -.44, -.3], [.25, .5, -.85], [.9, 0, .2]), hold: at([-.165, -.085, -.42], [.7, .35, -.45], [.5, -.2, .8]), front: at([-.15, -.03, -.64], [.16, .3, -.94], [.4, -.75, -.5], 1) };
-const CHEST = V(-.17, -.27, .05), POLE = V(-.65, -1, .2).normalize(), TWIST = { twista: .36, twistb: .78 }, HOLD = V(...NADE.hold).add(V(0, 0, -.013)), REST = new Quaternion(...NADE.rest);
-// القنبلة جوه الكف: راسها ناحية الصباع الكبير وذراعها تحت الكف
-const SEAT = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(V(0, 1, 0), V(0, 0, -1), V(-1, 0, 0))).multiply(new Quaternion().setFromAxisAngle(V(0, 1, 0), -.5)).multiply(new Quaternion().setFromAxisAngle(V(1, 0, 0), .18));
+const CHEST = V(-.17, -.27, .05), POLE = V(-.65, -1, .2).normalize(), TWIST = { twista: .36, twistb: .78 }, HOLD = V(...NADE.hold), REST = new Quaternion(...NADE.rest), SEAT = new Quaternion(...NADE.seat);
 const ROOTS = FINGERS.map(n => V(...NADE.pos[n.slice(0, -1)][n.at(-1) - 1])), SHUT = FINGERS.map(n => new Quaternion(...NADE.shut[n.slice(0, -1)][n.at(-1) - 1])), OPEN = FINGERS.map(n => new Quaternion(...NADE.open[n.slice(0, -1)][n.at(-1) - 1]));
 const FLICK = [new Quaternion().setFromAxisAngle(V(0, 0, 1), -.55), new Quaternion().setFromAxisAngle(V(0, 0, 1), .5), new Quaternion().setFromAxisAngle(V(0, 0, 1), .45)];
 // عضم الدراع الشمال مرة واحدة وقت التحميل، ومعاه مكان نحفظ فيه اللي الحركة سابته
