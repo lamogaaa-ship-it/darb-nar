@@ -14,15 +14,15 @@ const HERO = -Math.PI / 2 - .34, PITCH = .2, IDLE = 2600, IN = .32, OUT = .2, SL
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), calm = () => document.body.classList.contains('calm'), out3 = x => 1 - (1 - x) ** 3;
 // دايرة العرض، الأزرق والبرتقالي من نور القاعة نفسها (الصور)
 const CYAN = [.09, .95, .93], LIGHTS = {
-  home: { rim: new THREE.Color(.25, .95, 1), at: [.2, 1.7, -1.5], power: 110, key: 1.5 },
-  loadout: { rim: new THREE.Color(.55, .8, 1), at: [0, 1.7, -1.4], power: 90, key: 2 },
+  home: { rim: new THREE.Color(.25, .95, 1), at: [.2, 1.7, -1.5], power: 240, key: 1.25 },
+  loadout: { rim: new THREE.Color(.55, .8, 1), at: [0, 1.7, -1.4], power: 190, key: 1.7 },
 };
 
 // بيئة القاعة للانعكاسات: علبة غامقة ولمبات في نفس أماكن اللي في الصورة
 function hallScene(room) {
   const s = new THREE.Scene(), geo = new THREE.BoxGeometry(), put = (p, z, c, k, side) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: new THREE.Color(...c).multiplyScalar(k), side: side ?? THREE.FrontSide })); m.position.set(...p); m.scale.set(...z); s.add(m); return m; };
   put([0, 3, 0], [22, 13, 22], [.035, .045, .05], 1, THREE.BackSide); put([0, -3.4, 0], [22, .1, 22], [.02, .03, .034], 1);
-  put([0, 1.2, 9], [12, 3, .1], [.8, .93, 1], .36); put([0, 5.4, 6.5], [11, .7, .5], [.9, .98, 1], 11); put([-6.2, 2, 6], [.5, 6, .5], [1, .93, .86], 6); put([6.6, 2.4, 5], [.35, 5, .35], [.7, .95, 1], 6); put([0, -3.2, 1.5], [10, .1, 4], CYAN, room === 'home' ? .28 : .2);   // ورا الكاميرا: لوح هادي، وشريط عالي بيمسح على المعدن، وعمودين. وتحت: لون الأرضية المنوّرة
+  put([0, 1.2, 9], [12, 3, .1], [.8, .93, 1], .17); put([0, 5.4, 6.5], [11, .7, .5], [.9, .98, 1], 15); put([-6.2, 2, 6], [.5, 6, .5], [1, .93, .86], 8); put([6.6, 2.4, 5], [.35, 5, .35], [.7, .95, 1], 6); put([0, -3.2, 1.5], [10, .1, 4], CYAN, room === 'home' ? .28 : .2);   // ورا الكاميرا: لوح هادي، وشريط عالي بيمسح على المعدن، وعمودين. وتحت: لون الأرضية المنوّرة
   if (room === 'home') {
     put([0, 7.6, 1.5], [9, .1, 2.6], [1, .97, .92], 8); for (let i = 0; i < 28; i++) { const a = i / 28 * Math.PI * 2; put([Math.cos(a) * 4, Math.sin(a) * 4 + .4, -6.5], [.95, .95, .2], CYAN, 6.5); }
     put([-9, -1.6, -5], [.7, 3.4, .7], [1, .62, .3], 9); put([9, -1.6, -5], [.7, 3.4, .7], [1, .62, .3], 9);
