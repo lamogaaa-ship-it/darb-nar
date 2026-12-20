@@ -36,7 +36,7 @@ export const gunSkin = {
     for (const [m, t] of Object.entries(tex)) {
       const { base, nrm, mr } = t, R = raster(tris[m], names), pid = i => (names[R.part[i]] || '').replace('#', ''), furn = i => R.part[i] >= 0 && names[R.part[i]].endsWith('#'), brass = i => C.brass.some(b => pid(i).startsWith(b));
       if (id === 'saqr') scrub(m, base, nrm, mr); scrubText(id, m, base, nrm, mr);
-      const wood = C.furn ? soft(i => furn(i) && base[i * 3] + base[i * 3 + 1] + base[i * 3 + 2] < 222) : C.red ? maskOf(base, (h, s, v) => (h < 14 || h > 350) && s > .5 && v > .25, 3) : C.gabbar ? maskOf(base, (h, s, v, i) => h > 15 && h < 45 && s > .22 && s < .72 && v > .1 && v < .62 && !brass(i), 3) : maskOf(base, (h, s, v, i) => (h < 48 || h > 355) && s > (id === 'saqr' ? .45 : .4) && v > .1 && !brass(i), 4);
+      const screw = C.furn && blur(soft(i => base[i * 3] + base[i * 3 + 1] + base[i * 3 + 2] > 222), 5), wood = C.furn ? soft(i => furn(i) && screw[i] < .3) : C.red ? maskOf(base, (h, s, v) => (h < 14 || h > 350) && s > .5 && v > .25, 3) : C.gabbar ? maskOf(base, (h, s, v, i) => h > 15 && h < 45 && s > .22 && s < .72 && v > .1 && v < .62 && !brass(i), 3) : maskOf(base, (h, s, v, i) => (h < 48 || h > 355) && s > (id === 'saqr' ? .45 : .4) && v > .1 && !brass(i), 4);
       const box = C.box ? maskOf(base, (h, s, v, i) => h > 34 && h < 56 && s > .72 && v > .4 && !brass(i), 5) : null; if (box) for (let i = 0; i < N * N; i++) wood[i] *= 1 - box[i];
       const shell = new Float32Array(N * N); for (let i = 0; i < N * N; i++) if (brass(i)) shell[i] = 1;
       const metal = new Float32Array(N * N); for (let i = 0; i < N * N; i++) metal[i] = clamp(1 - wood[i] - (box ? box[i] : 0) - shell[i]);
