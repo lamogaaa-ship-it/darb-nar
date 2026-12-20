@@ -77,7 +77,8 @@ export class Room {
   // الحدود دي بيلتزم بيها العميل نفسه عشان مايبعتش أكتر من العقد. الحالة (LATEST) بتتأجّل لآخر قيمة، والباقي بيتسيب.
   send(m) {
     const t = m?.t, lim = LIMITS[t];
-    if (t === 'sway' && !this.isHost) { this.sw = m; return; }                                 // آخر قيمة بس، وبتركب مع النبضة اللي طالعة
+    // آخر قيمة بس، وبتركب مع النبضة اللي طالعة. main.js بتندهها كل فريم، وصاحب الغرفة بيوزّعها على 10 في الثانية برضه
+    if (t === 'sway') { this.sw = m; if (this.isHost) { const x = this.mySway(Date.now()); if (x) this.raw(x); } return; }
     // الحَكَم لازم يعرف السلاح قبل أول ضربة بيه، حتى لو gun اتأجّلت: بنبعته الأول من غير حد
     if ((t === 'hit' || t === 'shot') && typeof m.w === 'string' && m.w !== this.gunSent) this.raw({ t: 'gun', w: m.w });
     if (t === 'toss') this.pend.arm = null;                                                    // «بيجهّز» مستنية مالهاش معنى بعد الرمية
