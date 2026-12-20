@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { WEAPONS, byId, SIDEARM } from './weapons.js';
+import { WEAPONS, byId, SIDEARM, bars } from './weapons.js';
 import { sfx, unlock, buzz } from './audio.js';
 import { GunView, preload } from './gun.js';
 import { Held } from './viewmodel/held.js';
@@ -60,7 +60,7 @@ const mains = WEAPONS.filter(w => !w.side);
 function pick(d = 0) {
   const i = (mains.findIndex(w => w.id === S.main) + d + mains.length) % mains.length, w = mains[i]; S.main = w.id; store.set('gun', w.id);
   $('wname').textContent = w.name; $('wkind').textContent = w.kind;
-  $('bars').innerHTML = ['قوة', 'سرعة', 'دقة'].map((t, k) => `<div><dt>${t}</dt><dd><i style="width:${w.bars[k]}%"></i></dd></div>`).join('');
+  $('bars').innerHTML = ['قوة', 'سرعة', 'دقة'].map((t, k) => `<div><dt>${t}</dt><dd><i style="width:${bars(w)[[0, 1, 3][k]]}%"></i></dd></div>`).join('');
   gun.set(w, true).catch(e => console.warn(e)); if (d) sfx.swap();
 }
 $('prev').onclick = () => { unlock(); pick(-1); }; $('next').onclick = () => { unlock(); pick(1); };
@@ -99,7 +99,7 @@ function shoot(now) {
   if (S.ammo[w.id] <= 0) { sfx.dry(); S.next = now + 250; S.hold = false; reload(); return; }
   S.next = now + 60000 / w.rpm; S.ammo[w.id]--; ammoUI(); gun.fire(); if (!body.classList.contains('scoped')) { const a = muzzleAt(); fx.muzzle({ ...a, w, size: innerHeight * (S.ads ? .17 : .32), port: gun.point('port') }); fx.tracer({ from: a, to: mid(), w }); } sfx.gun(w.id); buzz(w.kick > 1.5 ? 60 : 18);
   if (S.smoke > now) { unhide(); if (S.mode === 'duel') room.send({ t: 'unsmoke' }); }
-  const spread = w.spread * (S.ads ? .45 : 1) * (1 + S.bloom); S.bloom = Math.min(2.2, S.bloom + w.kick * .28);
+  const spread = w.spread * (S.ads ? .45 : 1) * (1 + S.bloom); S.bloom = Math.min(w.bloom.max, S.bloom + w.bloom.add);
   if (w.heat) { S.heat += w.heat; if (S.heat >= 1) { S.overheated = true; toast(w.name + ' سخن، استنى يبرد'); setTimeout(() => { S.overheated = false; S.heat = 0; }, 2200); } }
   if (S.mode === 'solo') { const h = drones.shoot(w, spread); if (h) { const at = onScreen(h.at, drones.cam); landed({ zone: h.zone, at, w, dmg: h.dmg, size: h.size }); if (h.down) felled({ weapon: w.id, at }); } }
   else if (S.mode === 'duel') {
@@ -294,7 +294,7 @@ function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now; mo.update(dt); pace(now);
   if (S.screen === 'hud') {
     if (S.reloading) { S.reloading = Math.max(0, S.reloading - dt); if (!S.reloading) { S.ammo[S.cur] = W().mag; ammoUI(); } }
-    if (S.hold && W()?.auto) shoot(now); S.bloom = Math.max(0, S.bloom - dt * 5); if (!S.hold) S.heat = Math.max(0, S.heat - dt * .35); dip(now);
+    if (S.hold && W()?.auto) shoot(now); S.bloom = Math.max(0, S.bloom - dt * (W()?.bloom.back || 5)); if (!S.hold) S.heat = Math.max(0, S.heat - dt * .35); dip(now);
     const w = W(), z = S.ads && w && S.mode !== 'lab' ? w.zoom : 1; S.zoom += (z - S.zoom) * Math.min(1, dt * 14); if (Math.abs(z - S.zoom) < .005) S.zoom = z; eye.zoom = S.zoom;
     video.style.transform = S.zoom > 1 ? `scale(${S.zoom.toFixed(3)})` : ''; body.classList.toggle('scoped', !!(w?.scope && S.ads && gun.ads > .6)); $('scope').style.display = gun.lens ? 'none' : ''; ambient.step(now, dt); gun.light(ambient.level, ambient.tint); held.light(ambient.level, ambient.tint); if (w) $('cross').style.setProperty('--g', 8 + (w.spread * (S.ads ? .4 : 1) * (1 + S.bloom)) * 420 + 'px');
   } else if (S.screen === 'home') { gun.light(); if (S.zoom !== 1) { S.zoom = 1; eye.zoom = 1; video.style.transform = ''; } } else if (S.zoom !== 1) { S.zoom = 1; eye.zoom = 1; video.style.transform = ''; }

@@ -40,11 +40,15 @@ export function fireGate(last, w, now) {
   return l > now ? null : l + gap * .9;
 }
 
-// الدرع الأول وبعدين الدم. بترجع { dmg: اللي نزل من الدم, sdmg: اللي نزل من الدرع } وبتعدّل اللاعب.
-export function absorb(q, dmg) {
-  const sdmg = Math.min(q.sh || 0, dmg), d = Math.min(q.hp, dmg - sdmg);
-  q.sh = (q.sh || 0) - sdmg; q.hp -= d; return { dmg: d, sdmg };
+// الدرع الأول وبعدين الدم. k: قوة السلاح على الدرع (shieldK)، والباقي من الطلقة بعد كسر الدرع بينزل على الدم من غير k.
+// بترجع { dmg: اللي نزل من الدم، sdmg: اللي نزل من الدرع } وبتعدّل اللاعب.
+export function absorb(q, dmg, k = 1) {
+  const sh = q.sh || 0, sdmg = Math.min(sh, Math.round(dmg * k)), left = sdmg < sh || !dmg ? 0 : sh ? Math.max(0, Math.round(dmg - sh / k)) : dmg, d = Math.min(q.hp, left);
+  q.sh = sh - sdmg; q.hp -= d; return { dmg: d, sdmg };
 }
+
+// الخوذة بتمتص أول ضربة راس وبتطير: الضربة بتتحسب جسم. بترجع المنطقة بعد الخوذة، وpopped لو طارت دلوقتي
+export function helmet(q, zone) { if (zone !== 'head' || !q.helm) return { zone, popped: false }; q.helm = false; return { zone: 'body', popped: true }; }
 
 // سجل إصابات المقتول بالأماكن، لكارت الوقعة
 export function logHit(q, part, dmg) {
