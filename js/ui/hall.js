@@ -13,6 +13,7 @@ export const IMG = { w: 2560, h: 1182 }, SLACK = 8;   // SLACK: هامش برّ�
 const ROOMS = {
   home: { floor: .802, wide: { at: [.62, .80], to: [.628, .80], zoom: 1.05 }, tall: { at: [.62, .80], to: [.5, .55], zoom: 2 } },
   // القاعدة: نص سطحها [.4995, .583]، ونص عرضها ربع الصورة
+  lobby: { floor: .68, wide: { at: [.5, .69], to: [.5, .8], zoom: 1.04 }, tall: { at: [.5, .69], to: [.5, .8], zoom: 1.5 } },
   loadout: { floor: .588, pod: [.4995, .5845, .2495, .0375], wide: { at: [.4995, .583], to: [.5, .455], zoom: 1.2 }, low: { at: [.4995, .583], to: [.5, .42], zoom: 1.36 }, tall: { at: [.4995, .583], to: [.5, .42], zoom: 1.7 } },
 };
 const mid = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -26,7 +27,7 @@ export function spotOf(room, W, H) {
     const r = Math.min(floor * .505, (tall ? W * .44 : W * .25)), left = tall ? 0 : (W < 620 ? 200 : mid(W * .27, 206, 262) + 18) + 6;   // آخر زراير الأوضاع (--nav في home.css)
     const gx = tall ? cx : cx + mid((left + W - 10) / 2 - cx, -r * .16, r * .16), near = Math.min(W - gx, gx - left) * 2; o.cx = gx;   // السلاح في نص المساحة الفاضية، قريب من نص الدايرة
     o.ring = { x: cx, y: floor - r * .992, r }; o.w = Math.min(near * .92, r * 3.05); o.h = r * 1.34; o.cy = o.ring.y + r * .06;
-  } else {
+  } else if (R.pod) {
     const [px, py, pa, pb] = R.pod; o.pod = { x: x + px * w, y: y + py * h, a: pa * w, b: pb * h }; const up = tall ? Math.min(floor - 132, W * .62) : floor - 4;
     o.w = Math.min(o.pod.a * 1.7, W * (tall ? .92 : .5)); o.h = tall ? up * .82 : floor - 42; o.cy = tall ? floor - up * .535 : 25 + o.h / 2;   // بالعرض: من تحت الحرف اللي فوق لحد فوق سطح القاعدة بشوية، فالقاعدة باينة كلها
   }

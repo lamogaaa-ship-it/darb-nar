@@ -7,7 +7,7 @@ export async function open(kind = 'chromium', { w = 915, h = 412, ua, ui = 'full
   const c = await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true, userAgent: ua, deviceScaleFactor: dpr }); await c.addInitScript(fakeCam); await c.addInitScript(([ui, hints]) => { try { if (!localStorage.getItem('dn-ui')) localStorage.setItem('dn-ui', JSON.stringify({ level: ui })); if (!hints && !localStorage.getItem('dn-hints')) localStorage.setItem('dn-hints', 'all'); } catch { } }, [ui, hints]); return { b, c };
 }
 // window.__scene(ctx, W, H, t) بيرسم الكادر. الافتراضي العروسة المرسومة بالكود.
-function fakeCam() {
+export function fakeCam() {
   try { localStorage.setItem('dn-warned', '1'); } catch { } window.__cams = 0;
   MediaDevices.prototype.getUserMedia = async () => {
     window.__cams++; const c = document.createElement('canvas'); c.width = 720; c.height = 1280; const x = c.getContext('2d'); let draw = window.__scene;

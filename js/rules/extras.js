@@ -3,7 +3,7 @@ import { flag, heading, oneOf } from './limits.js';
 
 // near صفير الطلقة، revenge التار، heal الاستخبا بيداوي، streaks السلاسل، medals الميداليات، revive الإنعاش، sway اتجاه الموبايل.
 // compass وglint (مؤشر الاتجاه ولمعة السكوب) رسم عند اللاعب بس: الحَكَم بيوصّل المفتاح
-export const RULES = Object.freeze({ near: true, revenge: true, heal: true, streaks: true, medals: true, revive: true, sway: true, compass: true, glint: true, loot: false });
+export const RULES = Object.freeze({ swap: true, near: true, revenge: true, heal: true, streaks: true, medals: true, revive: true, sway: true, compass: true, glint: true, loot: false });
 export const LOCKED = ['loot'];                      // لسه مالوش منطق (المرحلة 7): المفتاح مابيتفتحش
 // مفاتيح جاية في رسالة: المعروف منها وبس، وtrue أو false وبس. can: المفاتيح المقفولة من اللعبة نفسها
 export function cleanRules(m, old, can = () => true) { const out = { ...old }; for (const k of Object.keys(old)) { const v = Object.hasOwn(m, k) ? flag(m[k]) : null; if (v !== null) out[k] = v && can(k); } return out; }

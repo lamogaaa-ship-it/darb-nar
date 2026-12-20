@@ -5,6 +5,20 @@ export const clamp = (v, lo, hi) => v < lo ? lo : v > hi ? hi : v;
 export const num = (v, lo, hi, d = null) => isNum(v) ? clamp(v, lo, hi) : d;
 export const int = (v, lo, hi, d = null) => isNum(v) ? clamp(Math.trunc(v), lo, hi) : d;
 export const text = (v, max) => typeof v === 'string' ? v.slice(0, max) : '';
+// اسم لاعب. الدالة دي لوحدها اللي بتقصّ: خانة الكتابة والشبكة والحَكَم.
+// 16 حرف زي ما العين بتعدّهم (الإيموجي المركّب حرف واحد ومابيتقصّش من النص)، و128 بايت بالكتير، من غير سطور ولا حروف مخفية بتقلب اتجاه الكلام
+export const NAME_MAX = 16, NAME_BYTES = 128;
+const HIDDEN = /[\p{Cc}\p{Zl}\p{Zp}\p{Cs}\u061c\u200b\u200e\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/gu;
+const GLYPH = /\p{Regional_Indicator}{2}|.(?:[\p{M}\u{1f3fb}-\u{1f3ff}\u{e0020}-\u{e007f}]|\u200d.)*/gsu;   // بديل Segmenter للمتصفحات القديمة: العلم حرفين، والإيموجي بلونه وتشكيله ووصلاته
+const bytes = s => { let n = 0; for (const c of s) { const k = c.codePointAt(0); n += k < 128 ? 1 : k < 2048 ? 2 : k < 65536 ? 3 : 4; } return n; };
+// حرف بيتشاف فعلًا: مش مسافة ولا وصلة ولا تشكيل لوحده ولا حشو فاضي (U+3164، U+2800)
+const SEEN = /[^\p{Z}\p{C}\p{M}\p{Default_Ignorable_Code_Point}\u2800]/u;
+export const glyphs = (s, seg = globalThis.Intl?.Segmenter) => seg ? Array.from(new seg('ar', { granularity: 'grapheme' }).segment(s), x => x.segment) : s.match(GLYPH) || [];
+export function nameOf(v, seg) {
+  let out = '', n = 0, left = NAME_BYTES;
+  for (const c of glyphs(text(v, 400).replace(HIDDEN, ' ').replace(/\s+/g, ' ').trim(), seg)) { const b = bytes(c); if (b > 32) continue; if (n === NAME_MAX || b > left) break; out += c; n++; left -= b; }   // حرف واحد أكبر من 32 بايت (تشكيل فوق بعضه) بيتشال
+  return SEEN.test(out) ? out.trim() : '';   // اسم مابيبانش = من غير اسم
+}
 export const oneOf = (v, list, d = null) => typeof v === 'string' && list.includes(v) ? v : d;
 export const flag = v => v === true ? true : v === false ? false : null;
 // اتجاه البوصلة 0..360 أو null

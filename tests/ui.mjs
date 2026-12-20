@@ -15,28 +15,29 @@ const SCREENS = {
   'home-me': () => { window.__sheet(); document.getElementById('me-sheet').hidden = false; },
   ...Object.fromEntries(['main', 'side', 'kit', 'vest'].map(k => ['loadout-' + k, `() => { window.__sheet(); __dn.ui.loadout.open('${k}'); }`])),
   warn: () => { document.body.dataset.screen = 'warn'; },
-  'lobby-room': () => {
-    window.__sheet(); document.getElementById('room').hidden = false; document.getElementById('code').textContent = '48213'; document.getElementById('qr').innerHTML = '<svg viewBox="0 0 10 10"><path d="M0 0h10v10H0z M2 2h2v2H2z M6 6h2v2H6z" fill="#17120e" fill-rule="evenodd"/></svg>';
-    document.getElementById('tip').textContent = 'كل واحد يصوّر لبس التانيين، عشان اللعبة تعرفكم من الغُرب.'; document.querySelector('#mode button').classList.add('on');
-    document.getElementById('plist').innerHTML = ['أنا (إنت)', 'سعيد', 'منى', 'كريم'].map((n, i) => `<li><span class="sw"><i style="background:oklab(.6 .1 .05)"></i><i style="background:oklab(.3 0 0)"></i></span><div><span>${n}</span><small>${i ? 'لسه ماصوّرتوش' : 'لبسك متسجّل'}</small></div><div class="act">${i ? '<button>صوّره</button>' : ''}</div></li>`).join('');
-    const s = document.getElementById('start'); s.hidden = false; document.body.dataset.screen = 'lobby';
-  },
-  // نوع المكان (EYE2.place، هنا بس): صاحب الغرفة، والاقتراح وهو أطول سطر، والضيف. بعدهم بيرجع مقفول ومخفي
-  ...Object.fromEntries(['host', 'hint', 'guest', 'off'].map(k => ['lobby-' + k, `async () => { const { EYE2 } = await import(new URL('js/eye/flags.js', location.href).href), { placeUI } = await import(new URL('js/ui/place.js', location.href).href), r = { list: [1, 2], place: 'private', isHost: '${k}' !== 'guest', send() { } }; EYE2.place = '${k}' !== 'off'; placeUI.draw(r); if ('${k}' === 'hint') { for (let i = 0; i < 8; i++) placeUI.crowd([{ torso: 40 }, { torso: 40 }], r); placeUI.draw(r); } document.body.dataset.screen = 'lobby'; }`])),
+  // اللوبي بغرفة وهمية مرسومة بالكود الحقيقي: 8 فرق، 8 لوحدهم، دويل، الضيف، الاقتراح وهو أطول سطر، ومن غير «نوع المكان»، والنت قاطع
+  ...Object.fromEntries(Object.entries({ room: { n: 8, mode: 'teams' }, ffa: { n: 8 }, duel: { n: 2, duel: true }, one: { n: 1, duel: true }, host: { n: 5, mode: 'teams', place: 'private' }, hint: { n: 2, duel: true, hint: true }, guest: { n: 8, mode: 'teams', guest: true }, off: { n: 4, mode: 'teams', off: true }, away: { n: 4, mode: 'teams', away: true }, awayduel: { n: 2, duel: true, away: true }, cut: { n: 4, mode: 'teams', guest: true, cut: true } }).map(([k, o]) => ['lobby-' + k, `() => window.__lob(${JSON.stringify(o)})`])),
   scan: () => { document.getElementById('scname').textContent = 'سعيد'; document.body.dataset.screen = 'scan'; },
   done: () => { document.getElementById('dtitle').textContent = 'كسبت'; document.getElementById('dbig').textContent = '10'; document.getElementById('dlist').innerHTML = ['أنا', 'سعيد', 'منى', 'كريم'].map((n, i) => `<li><span>${n}</span><b>${10 - i * 3}</b></li>`).join(''); document.body.dataset.screen = 'done'; },
   credits: () => { document.body.dataset.screen = 'credits'; },
 };
 // الأزرار اللي لازم تفضل باينة كاملة من غير سكرول في العرض
 const HOME = ['go', 'go-duel', 'go-teams', 'go-ffa', 'go-solo', 'go-set', 'me-card', 'show', 'strip'], LOAD = ['ld-ok', 'ld-back', 'ld-tabs', 'ld-pick', 'ld-card'];
-const MUST = { home: HOME, 'home-full': [...HOME, 'last'], 'home-play': ['mk', 'nick', 'rc', 'play-x'], 'home-me': ['me-in', 'me-marks', 'me-x'], 'loadout-main': LOAD, 'loadout-side': LOAD, 'loadout-kit': LOAD, 'loadout-vest': LOAD, warn: ['okwarn'], 'lobby-room': ['start', 'share', 'lb-kit'], 'lobby-host': ['start', 'share', 'lb-kit', 'place', 'place-n'], 'lobby-hint': ['start', 'share', 'lb-kit', 'place', 'place-n'], 'lobby-guest': ['start', 'lb-kit', 'place', 'place-t', 'place-n'], 'lobby-off': ['start', 'lb-kit'], scan: ['sccancel'], done: ['again', 'dhome'], credits: ['crback'] };
+const LOB = ['lb-back', 'copy', 'share', 'qr', 'lb-kit'];
+const MUST = { home: HOME, 'home-full': [...HOME, 'last'], 'home-play': ['mk', 'nick', 'rc', 'play-x'], 'home-me': ['me-in', 'me-marks', 'me-x'], 'loadout-main': LOAD, 'loadout-side': LOAD, 'loadout-kit': LOAD, 'loadout-vest': LOAD, warn: ['okwarn'], 'lobby-room': [...LOB, 'start', 'lb-move', 'lb-lock'], 'lobby-ffa': [...LOB, 'start'], 'lobby-duel': [...LOB, 'start'], 'lobby-one': [...LOB, 'start'], 'lobby-host': [...LOB, 'start', 'place', 'place-n'], 'lobby-hint': [...LOB, 'start', 'place', 'place-n'], 'lobby-guest': [...LOB, 'ready', 'place', 'place-t', 'place-n'], 'lobby-off': [...LOB, 'start'], 'lobby-away': [...LOB, 'start'], 'lobby-awayduel': [...LOB, 'start'], 'lobby-cut': ['cut-x', 'cut-s'], scan: ['sccancel'], done: ['again', 'dhome'], credits: ['crback'] };
 {
   const { b, c } = await open(process.env.KIND || 'chromium', { w: 568, h: 320 }), p = watch(await c.newPage());
   await p.goto(base + '/?debug'); await p.waitForFunction(() => window.__dn?.gun.gun);
-  await p.evaluate(async () => { const { spotOf } = await import(new URL('js/ui/hall.js', location.href).href); window.__pod = (W, H) => spotOf('loadout', W, H).pod; window.__sheet = () => { for (const i of ['play', 'me-sheet']) document.getElementById(i).hidden = true; localStorage.removeItem('dn-last'); __dn.ui.menu.invite(''); }; });
+  await p.evaluate(async () => { const { spotOf } = await import(new URL('js/ui/hall.js', location.href).href); window.__pod = (W, H) => spotOf('loadout', W, H).pod; window.__sheet = () => { for (const i of ['play', 'me-sheet']) document.getElementById(i).hidden = true; localStorage.removeItem('dn-last'); __dn.ui.menu.invite(''); __dn.ui.lobby.hide(); };
+    const { EYE2 } = await import(new URL('js/eye/flags.js', location.href).href), { placeUI } = await import(new URL('js/ui/place.js', location.href).href), N = ['سلمى', 'عبدالرحمن المصري', 'Maximilian Smith', '🔥ملك النار🔥🇪🇬', 'نور', 'كريم', 'منى', 'يوسف'], G = ['kaser', 'saqr', 'dabbour', 'hoga'];
+    window.__lob = async o => {
+      window.__sheet(); EYE2.place = !o.off; const list = N.slice(0, o.n).map((name, i) => ({ id: i ? 'p' + i : 'host', name, slot: i, team: i % 2, mark: '', ready: i % 3 !== 2, away: o.away && i === Math.min(2, o.n - 1) ? Date.now() : 0, sigs: {}, kit: { main: G[i % 4], side: 'ladgha', kit: 'smoke', vest: 'mid', helmet: true } }));
+      const r = { list, id: o.guest ? 'p1' : 'host', isHost: !o.guest, up: !o.cut, left: o.cut ? { ms: 60000, at: Date.now() } : null, code: '48213', phase: 'lobby', mode: o.mode || 'ffa', duel: !!o.duel, place: o.place || (o.n > 2 ? 'public' : 'private'), rules: { swap: true }, players: {}, sigOf: () => null, send() { } };
+      document.getElementById('room').hidden = false; __dn.ui.lobby.link('https://example.com/?r=48213', () => { }); __dn.ui.lobby.draw(r); if (o.hint) { for (let i = 0; i < 8; i++) placeUI.crowd([{ torso: 40 }, { torso: 40 }], r); __dn.ui.lobby.draw(r); } document.body.dataset.screen = 'lobby'; await new Promise(f => requestAnimationFrame(f));
+    }; });
   for (const [name, land] of [['العرض', LAND], ['الطول', PORT]]) for (const [w, h] of land) {
     await p.setViewportSize({ width: w, height: h }); const bad0 = bad;
-    for (const [sn, fn] of Object.entries(SCREENS)) {
+    for (const [sn, fn] of Object.entries(SCREENS)) { if (process.env.SN && !new RegExp(process.env.SN).test(sn)) continue;
       await (typeof fn === 'string' ? p.evaluate(`(${fn})()`) : p.evaluate(fn)); await p.waitForTimeout(60); await p.evaluate(() => { for (const a of document.getAnimations()) try { a.finish(); } catch { } });   // الأماكن النهائية، من غير حركة الدخول
       const r = await p.evaluate(({ must, sn, land }) => {
         const o = [], W = innerWidth, H = innerHeight, sc = document.scrollingElement;
@@ -53,12 +54,18 @@ const MUST = { home: HOME, 'home-full': [...HOME, 'last'], 'home-play': ['mk', '
           for (const e of document.querySelectorAll('.paper:not([hidden]) :is(button,input),#home button,#loadout button')) { const r = e.getBoundingClientRect(); if (r.width && Math.min(r.width, r.height) < 43.5) o.push(`${e.id || e.textContent.trim()} أصغر من 44px (${Math.round(Math.min(r.width, r.height))})`); }
           for (const e of document.querySelectorAll('.paper:not([hidden])')) if (land && e.scrollHeight > e.clientHeight + 1) o.push(`${e.id} فيها سكرول`);
         }
+        // اللوبي بالعرض: كل الكروت باينة من غير سحب، ومفيش حاجة راكبة على حاجة ولا كارت كلامه طالع منه
+        if (land && sn.startsWith('lobby') && W > H) {
+          const L = [...document.querySelectorAll('#lb-back,#lobby h2,#lobby>.logo,#lb-host,#lb-mid,#plist li,#plist .slot,#lb-kit,#tip')].map(e => [e.id || e.textContent.trim().slice(0, 12), e.getBoundingClientRect(), e]).filter(([, r]) => r.width); for (const [id, r, e] of L) { if (r.top < -.5 || r.left < -.5 || r.right > W + .5 || r.bottom > H + .5) o.push(id + ' برّه الشاشة'); if (e.matches('.lp')) for (const x of e.querySelectorAll('.av,.nm,.say,.scan,.gn,.rdy')) { const q = x.getBoundingClientRect(); if (q.width && q.height && (q.top < r.top - 1 || q.bottom > r.bottom + 1 || q.left < r.left - 1 || q.right > r.right + 1)) o.push(`${id} ${x.className}: طالع من كارته ${[r.top - q.top, q.bottom - r.bottom, r.left - q.left, q.right - r.right].map(Math.round)}`); } }
+          if (H > 350) L.forEach(([a, r], i) => { for (const [b, q] of L.slice(i + 1)) if (r.left < q.right - 1 && q.left < r.right - 1 && r.top < q.bottom - 1 && q.top < r.bottom - 1) o.push(`${a}×${b}`); });
+          for (const e of document.querySelectorAll('#plist .nm bdi')) { const r = document.createRange(); r.selectNodeContents(e); if (W >= 667 && r.getBoundingClientRect().width > e.closest('.nm').clientWidth + 1) o.push('اسم مقصوص ' + e.textContent); }
+        }
         for (const id of must) { const e = document.getElementById(id), r = e.getBoundingClientRect(); if (!r.width) { o.push(id + ' مش باين'); continue; } if (land && (r.top < -.5 || r.left < -.5 || r.right > W + .5 || r.bottom > H + .5)) o.push(id + ' بيقطع برّه الشاشة'); if (e.tagName === 'BUTTON' && Math.min(r.width, r.height) < 44) o.push(id + ' أصغر من 44px'); }
         for (const e of document.querySelectorAll('.screen button')) { const r = e.getBoundingClientRect(); if (r.width && e.scrollWidth > e.clientWidth + 2) o.push('نص بيفيض في زرار ' + (e.id || e.textContent.trim().slice(0, 10))); }
         return o;
       }, { must: MUST[sn], sn, land: name === 'العرض' || !sn.startsWith('lobby') && !['credits', 'home-play', 'home-me'].includes(sn) });
       // «ابدأ» في اللوبي بـ4 لاعبين لازم تبقى باينة من غير سكرول حتى بالطول (sticky)
-      const ss = sn.startsWith('lobby') ? await p.evaluate(() => { const r = document.getElementById('start').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + .5 && r.height > 40; }) : true;
+      const ss = sn.startsWith('lobby') ? await p.evaluate(() => { const r = document.querySelector('#start:not([hidden]),#ready:not([hidden])').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + .5 && r.height > 40; }) : true;
       if (!ss) r.push('زرار ابدأ مقطوع');
       if (r.length) bad++; if (r.length || (out && w === 568) || (out && w === 844)) console.log(r.length ? 'FAIL' : 'OK  ', `${name} ${w}x${h} ${sn}`, r.join('، '));
       if (out) await p.screenshot({ path: `${out}/${sn}_${w}x${h}.png` });

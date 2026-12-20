@@ -144,8 +144,8 @@ try {
       const { open } = await import('../../tests/lib.mjs'), { b, c } = await open('chromium');
       try {
         await c.addInitScript(`try { localStorage.setItem('dn-nick', 'web') } catch { }`); const w = await c.newPage(); await w.goto(`${process.env.WEB}/?debug&r=${made}`); await w.tap('#go-duel'); await w.tap('#jf button');
-        const both = await until(async () => await ev('document.getElementById("plist").children.length===2') && await w.evaluate(() => document.getElementById('plist').children.length === 2), 90000, 'الاتنين في الغرفة').catch(() => false);
-        ok('لاعب من الرابط دخل غرفة التطبيق', both, await ev('[...document.querySelectorAll("#plist div > span")].map(e=>e.textContent).join(" + ")')); shot('12-crossplay');
+        const both = await until(async () => await ev('document.querySelectorAll("#plist li").length===2') && await w.evaluate(() => document.querySelectorAll('#plist li').length === 2), 90000, 'الاتنين في الغرفة').catch(() => false);
+        ok('لاعب من الرابط دخل غرفة التطبيق', both, await ev('[...document.querySelectorAll("#plist .nm")].map(e=>e.textContent).join(" + ")')); shot('12-crossplay');
       } finally { await b.close(); }
     }
     ok('اللي طلع على النت في الغرفة', true, [...new Set(reqs.filter(out).map(u => { try { return new URL(u).host; } catch { return u.slice(0, 60); } }))].join(', '));

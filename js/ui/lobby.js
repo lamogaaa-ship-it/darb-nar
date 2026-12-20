@@ -1,0 +1,102 @@
+// اللوبي: كروت اللاعبين، رقم الغرفة، شرايح الإعدادات، و«ابدأ» بالسبب مكتوب عليه.
+//   lobby.bind({ send, scan, toast, sound })   main.js مرة واحدة. scan(p) بيصوّر لبس لاعب، وsound(kind) صوت خفيف: in | out | ready | kit | team
+//   lobby.draw(room)                           بعد أي رسالة. بيقارن وبيغيّر اللي اتغيّر بس: كل لاعب كارت واحد ثابت بالـid (data-pid)، ومابيتبنيش تاني
+//   lobby.link(url, share)                     رابط الدعوة: الـQR وزرار «ابعت الرابط»
+// الشكل (data-v): teams عمودين (البرتقالي شمال والأزرق يمين)، duel كارتين وش لوش، ffa لستة واحدة. الدويل اللي دخله تالت بيبقى «الكل ضد الكل» لوحده.
+// الأسامي جاية من اللاعبين: textContent جوه bdi بس.
+import { TEAMS } from '../gear.js';
+import { similar } from '../detect.js';
+import { LEN } from '../net.js';
+import { MAX, MAX_TEAM, goalOf } from '../rules/referee.js';
+import { EYE2 } from '../eye/flags.js';
+import { icon, markSVG } from './icons.js';
+import { gunPic } from './loadout.js';
+import { PLACE, SHORT, placeUI } from './place.js';
+
+const $ = id => document.getElementById(id), el = (t, c) => { const e = document.createElement(t); if (c) e.className = c; return e; }, calm = () => document.body.classList.contains('calm');
+// الكتابة للي اتغيّر بس، فأي كارت مااتغيّرش مابيتلمسش
+const T = (e, s) => { if (e.textContent !== s) e.textContent = s; }, A = (e, k, v) => { if (e.getAttribute(k) !== String(v)) e.setAttribute(k, v); }, C = (e, c, on) => { if (e.classList.contains(c) !== !!on) e.classList.toggle(c, !!on); }, H = (e, on) => { if (e.hidden !== !!on) e.hidden = !!on; }, D = (e, on) => { if (e.disabled !== !!on) e.disabled = !!on; };
+// جملة فيها أسامي: [نص، { n: اسم }]. الاسم في bdi عشان الإنجليزي مايقلبش الجملة
+const say = (e, parts) => { const L = (Array.isArray(parts) ? parts : [parts]).filter(Boolean), key = JSON.stringify(L); if (e.dataset.s === key) return; e.dataset.s = key; e.replaceChildren(...L.map(x => { if (!x.n) return x; const b = el('bdi'); b.textContent = x.n; return b; })); };
+const names = L => L.flatMap((p, i) => i ? [' و', { n: p.name }] : [{ n: p.name }]), kills = n => n + (n <= 10 ? ' قتلات' : ' قتلة');
+const MODES = { duel: ['دويل', '1 ضد 1'], teams: ['فرق', '4 ضد 4'], ffa: ['الكل ضد الكل', 'لحد 8'] }, VIEW = { duel: 'دويل', teams: 'فرق', ffa: 'الكل' };
+const oklab = a => a ? `oklab(${+a[0]} ${+a[1]} ${+a[2]})` : '#999';
+
+// لاعب النت قاطع عنده: 20 ثانية «ابدأ» بتستناه، وبعدها صاحب الغرفة يقدر يبدأ من غيره (مكانه بيفضل محجوز)
+const WAIT_AWAY = 20000, late = (r, p) => p.away && r.isHost && Date.now() - (r.players[p.id]?.away || Infinity) > WAIT_AWAY;
+let io = {}, of = null, timer = 0, cards = new Map(), first = true, moving = false, room = null;
+const pop = (e, from) => { if (!calm()) e.animate?.(from === 'in' ? [{ opacity: 0, transform: 'translateY(8px) scale(.97)' }, { opacity: 1, transform: 'none' }] : [{ transform: 'scale(1.18)' }, { transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.2,.8,.25,1)' }); };
+
+function build(p) {
+  const li = el('li', 'lp'), av = el('i', 'av'), who = el('div', 'who'), nm = el('b', 'nm'), n = el('bdi'), note = el('small', 'say'), mv = el('button', 'mv'), gn = el('span', 'gn'), rdy = el('i', 'rdy'); li.dataset.pid = p.id; mv.type = 'button';
+  nm.append(n); who.append(nm, note); li.append(av, who, gn, rdy); rdy.innerHTML = icon('check'); rdy.setAttribute('role', 'img'); mv.onclick = () => io.send({ t: 'team', target: p.id }); const c = { li, av, nm, n, note, mv, gn, rdy, scan: null, was: {} };
+  if (p.id !== room.id) { const b = c.scan = el('button', 'scan'); b.type = 'button'; c.sw = el('i', 'sw'); c.st = el('span'); b.innerHTML = icon('cam'); b.append(c.st, c.sw); b.onclick = () => io.scan(room.list.find(q => q.id === p.id) || p); who.append(b); }
+  if (p.id === 'host') { const k = el('i', 'crown'); k.innerHTML = markSVG('crown'); k.setAttribute('role', 'img'); k.setAttribute('aria-label', 'صاحب الغرفة'); nm.prepend(k); } return c;
+}
+// بيرجّع إيه اللي اتغيّر، للصوت
+function fill(c, p, teams) {
+  const w = c.was, me = p.id === room.id, sg = room.sigOf(p), mine = !!p.sigs[room.id], ready = p.id === 'host' || !!p.ready, gun = p.kit?.main || 'kaser', col = teams ? 't' + p.team : 'tn'; let what = '';
+  if (w.col !== col) { if (w.col) { c.li.classList.remove(w.col); what = 'team'; } c.li.classList.add(col); } if (w.mark !== p.mark) c.av.innerHTML = markSVG(p.mark); C(c.li, 'me', me); C(c.li, 'away', p.away);
+  T(c.n, p.name); C(c.nm, 'lg', p.name.length > 11); T(c.note, p.away ? 'بيرجع...' : me ? 'إنت' : ''); A(c.note, 'data-x', me && sg && !p.away ? ' · اتصوّرت' : '');
+  // النت قاطع عنده: صاحب الغرفة يقدر يفضّي الخانة
+  if (!!p.away && room.isHost && !me) { if (!c.out) { const b = c.out = el('button', 'out'); b.type = 'button'; b.textContent = 'شيله'; b.onclick = () => io.send({ t: 'kick', target: p.id }); } A(c.out, 'aria-label', `شيل ${p.name} من الغرفة`); if (!c.out.isConnected) c.li.append(c.out); } else if (c.out?.isConnected) c.out.remove();
+  if (c.scan) { H(c.scan, p.away); T(c.st, mine ? 'اتصوّر' : 'صوّره'); C(c.scan, 'ok', mine); const k = sg?.up ? oklab(sg.up) + oklab(sg.low) : ''; if (w.sw !== k) { H(c.sw, !k); c.sw.style.background = k ? `linear-gradient(${oklab(sg.up)} 50%,${oklab(sg.low)} 50%)` : ''; w.sw = k; } A(c.scan, 'aria-label', `${mine ? 'صوّر لبس ' + p.name + ' تاني' : 'صوّر لبس ' + p.name}`); }
+  if ((teams && room.isHost) !== c.mv.isConnected) teams && room.isHost ? c.note.after(c.mv) : c.mv.remove(); A(c.mv, 'aria-label', `انقل ${p.name} للفريق التاني`); if (!c.mv.firstChild) c.mv.innerHTML = icon('swap');
+  if (w.gun !== gun) { if (w.gun) what = 'kit'; c.gn.replaceChildren(gunPic(gun)); if (w.gun) pop(c.gn); } if (w.ready !== ready) { C(c.li, 'on', ready); A(c.rdy, 'aria-label', ready ? 'جاهز' : 'لسه مش جاهز'); if (ready && w.ready != null) { what = 'ready'; pop(c.rdy); } }
+  Object.assign(w, { col, mark: p.mark, gun, ready }); return what;
+}
+// الخانات الفاضية: زرار بينقلني لو في الفريق التاني ومسموح، وإلا شكل بس
+function slots(ul, n, team, go) {
+  const S = ul.slots ||= []; while (S.length < n) { const b = el('button', 'slot'), s = el('span'); b.type = 'button'; b.innerHTML = icon('plus'); b.append(s); b.onclick = () => io.send({ t: 'team', target: room.id }); S.push(b); } S.forEach((b, i) => { const on = i < n; if (on && !b.isConnected) { ul.append(b); if (!first) pop(b, 'in'); } else if (!on) b.remove(); if (on && b.nextSibling && i === n - 1) ul.append(b); D(b, !go); T(b.lastChild, go ? 'انقل هنا' : 'مستني'); });
+}
+function place(ul, L) { L.forEach((li, i) => { if (ul.children[i] !== li) ul.insertBefore(li, ul.children[i] || null); }); }
+
+// ---------- ورقة الاختيار (الوضع، نوع المكان) ----------
+let sheet = null;
+function open(kind) {
+  const box = $('lb-pop'), L = $('lb-opts'); sheet = kind; H(box, !kind); if (!kind) return; io.sound?.('tap'); T($('lb-pop-t'), kind === 'mode' ? 'نوع اللعب' : 'نوع المكان'); L.replaceChildren();
+  const add = (key, ic, t, note, on, off, m) => { const b = el('button'), s = el('span'), k = el('b'), n = el('small'); b.type = 'button'; b.dataset[kind === 'mode' ? 'm' : 'p'] = key; b.innerHTML = icon(ic); k.textContent = t; n.textContent = note; s.append(k, n); b.append(s); b.disabled = !!off; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.onclick = () => { io.send(m); open(null); }; L.append(b); };
+  if (kind === 'mode') { const now = view(); for (const k in MODES) add(k, 'm-' + k, MODES[k][0], k === 'duel' && room.list.length > 2 ? 'للاعبين اتنين بس' : MODES[k][1], k === now, k === 'duel' && room.list.length > 2, { t: 'mode', mode: k }); }
+  else for (const k in PLACE) add(k, k === 'private' ? 'house' : 'people', PLACE[k], placeUI.note(k), k === room.place, false, { t: 'place', place: k });
+}
+// الوقت الباقي على محاولات الرجوع. مؤقّت واحد، شغّال بس طول ما حد النت قاطع عنده
+function ticking(r) {
+  const lost = r && !r.closed && !r.over && !r.isHost && !r.up && r.phase !== 'play' && r.left, on = lost || r?.isHost && !r.closed && r.phase !== 'play' && r.list.some(p => p.away);
+  H($('cut'), !lost); if (lost) T($('cut-s'), String(Math.max(0, Math.ceil((r.left.ms - (Date.now() - r.left.at)) / 1000)))); if (on && !timer) timer = setInterval(() => { if (room.isHost && !room.closed && room.phase !== 'play') lobby.draw(room); else ticking(room); }, 500); else if (!on && timer) timer = clearInterval(timer) || 0;
+}
+const view = () => room.mode === 'teams' ? 'teams' : room.duel && room.list.length < 3 ? 'duel' : 'ffa';
+
+export const lobby = {
+  bind(o) { io = o; },
+  link(url, share) { const q = qrcode(0, 'M'); q.addData(url); q.make(); $('qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); $('share').onclick = share; },
+  hide() { of = null; ticking(null); },   // خرجنا من الغرفة
+  draw(r) {
+    if (!r?.list) return; room = r; if (of !== r) { of = r; for (const c of cards.values()) c.li.remove(); cards.clear(); first = true; moving = false; open(null); }
+    const L = r.list, host = !!r.isHost, v = view(), teams = v === 'teams', me = L.find(p => p.id === r.id), box = $('room'), cut = !host && !r.up, uls = [$('tm0'), $('tm1')]; A(box, 'data-v', v); A($('lobby'), 'data-v', v); if (code.textContent !== r.code) T($('code'), r.code); const sounds = new Set();
+    // ---- الكروت ----
+    const here = new Set(L.map(p => p.id)); for (const [id, c] of cards) if (!here.has(id)) { c.li.remove(); cards.delete(id); sounds.add('out'); }
+    const side = [[], []]; L.forEach((p, i) => { let c = cards.get(p.id); if (!c) { cards.set(p.id, c = build(p)); fill(c, p, teams); if (!first) { pop(c.li, 'in'); sounds.add('in'); } } else { const k = fill(c, p, teams); if (k && p.id !== r.id) sounds.add(k); } side[teams ? p.team : v === 'duel' ? i : 0].push(c.li); });
+    uls.forEach((ul, t) => place(ul, side[t])); const free = MAX - L.length, may = teams && !!me && (host || r.rules?.swap !== false);
+    if (teams) uls.forEach((ul, t) => slots(ul, Math.max(0, 4 - side[t].length), t, may && me.team !== t && side[t].length < MAX_TEAM)); else if (v === 'duel') uls.forEach((ul, t) => slots(ul, 1 - side[t].length)); else { slots(uls[0], Math.min(free, Math.max(4, L.length + (L.length % 2 ? 1 : 2)) - L.length)); slots(uls[1], 0); }
+    for (const t of [0, 1]) { T($('tn' + t), teams ? 'ال' + TEAMS[t].name : t || v === 'duel' ? '' : 'اللاعيبة'); T($('tc' + t), teams ? `${side[t].length}/${Math.max(4, side[t].length)}` : t || v === 'duel' ? '' : `${L.length}/${MAX}`); uls[t].style.setProperty('--n', Math.max(4, side[t].length)); C(uls[t], 'tight', teams && side[t].length > 4); } uls[0].style.setProperty('--m', Math.ceil((L.length + (uls[0].slots?.filter(b => b.isConnected).length || 0)) / 2));
+    // ---- أدوات صاحب الغرفة في الفرق ----
+    if (moving && !(teams && host)) moving = false; H($('lb-host'), !(teams && host)); C(box, 'moving', moving); A($('lb-move'), 'aria-pressed', moving); const lock = r.rules?.swap === false; if ($('lb-lock').dataset.k !== String(lock)) { $('lb-lock').dataset.k = lock; $('lb-lock').innerHTML = icon(lock ? 'lock' : 'unlock'); A($('lb-lock'), 'aria-pressed', lock); A($('lb-lock'), 'aria-label', lock ? 'الفرق مقفولة: إنت بس اللي بتنقل' : 'الفرق مفتوحة: كل واحد بيختار فريقه'); }
+    // ---- الشرايح ----
+    if ($('mode').dataset.k !== v) { $('mode').dataset.k = v; $('mode').firstElementChild.innerHTML = icon('m-' + v); T($('mode-t'), VIEW[v]); T($('mode-n'), MODES[v][1]); } D($('mode'), !host); D($('place'), !host); T($('len-t'), `${LEN / 60} دقايق`); T($('goal-t'), kills(goalOf(r.mode, L.length))); placeUI.draw(r); if (sheet && (!host || sheet === 'place' && !EYE2.place)) open(null);
+    // ---- «ابدأ» و«جاهز» والسبب ----
+    let close = null; for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = r.sigOf(L[i]), b = r.sigOf(L[j]); if (a && b && similar(a, b) > .7) close = [L[i], L[j]]; }
+    const N = L.filter(p => !late(r, p)), full = !teams || new Set(N.map(p => p.team)).size > 1, todo = N.some(p => p.id !== r.id && !p.sigs[r.id]), all = N.every(p => N.every(q => p === q || p.sigs[q.id])), wait = N.filter(p => p.id !== 'host' && !p.ready), gone = N.filter(p => p.away);
+    const why = N.length < 2 ? 'مستني لاعب' : gone.length ? [{ n: gone[0].name }, ' بيرجع...'] : !full ? 'كل فريق محتاج لاعب' : todo ? 'صوّر لبس الباقي' : !all ? 'مستنيين الباقي يصوّر' : wait.length > 1 ? `${wait.length} مش جاهزين` : wait.length ? [{ n: wait[0].name }, ' مش جاهز'] : '';
+    const s = $('start'), g = $('ready'); H(s, !host); D(s, why !== ''); say($('start-n'), why); H(g, host); if (me && !host) { D(g, cut); A(g, 'aria-pressed', !!me.ready); say($('ready-n'), me.ready ? 'مستنيين صاحب الغرفة' : ''); }
+    say($('tip'), moving ? 'دوس على أي لاعب ينتقل للفريق التاني.' : L.length < 2 ? 'ابعت الرابط لصاحبك، أو خليه يصوّر المربع.' : close ? ['لبس ', { n: close[0].name }, ' و', { n: close[1].name }, ' قريب من بعض. لو حد يغيّر التيشيرت هتبقى أدق.'] : todo ? 'كل واحد يصوّر لبس التانيين: دوس على كارت صاحبك.' : !full ? 'دوس على خانة فاضية في الفريق التاني عشان تنقل.' : !all ? 'مستنيين الباقي يصوّر.' : wait.length ? wait.some(p => p.id === r.id) ? 'راجع تجهيزك ودوس «جاهز».' : ['مستنيين ', ...names(wait.slice(0, 2)), wait.length > 2 ? ' والباقي' : '', ' يدوس «جاهز».'] : 'كله جاهز.');
+    if (!first) for (const k of sounds) io.sound?.(k); first = false; ticking(r);
+  },
+};
+
+if ($('lobby')) {
+  for (const [i, n] of [['lb-back', 'back'], ['share', 'share'], ['lb-move', 'swap'], ['lb-pop-x', 'close']]) $(i).insertAdjacentHTML('afterbegin', icon(n)); $('copy').insertAdjacentHTML('beforeend', icon('copy')); for (const [i, n] of [['len', 'clock'], ['goal', 'cup'], ['place', 'house']]) $(i).firstElementChild.innerHTML = icon(n);
+  $('copy').onclick = async () => { const t = $('code').textContent; try { await navigator.clipboard.writeText(t); io.toast('الرقم اتنسخ'); } catch { io.toast('رقم الغرفة ' + t); } };
+  $('mode').onclick = () => open(sheet === 'mode' ? null : 'mode'); $('place').onclick = () => open(sheet === 'place' ? null : 'place'); $('lb-pop-x').onclick = () => open(null); $('lb-pop').onclick = e => { if (e.target === $('lb-pop')) open(null); };
+  $('lb-move').onclick = () => { moving = !moving; io.sound?.('tap'); lobby.draw(room); }; $('lb-lock').onclick = () => { io.sound?.('tap'); io.send({ t: 'rules', swap: room.rules?.swap === false }); };
+  $('start').onclick = () => io.send({ t: 'start' }); $('ready').onclick = () => { const p = room?.list?.find(q => q.id === room.id); if (p) io.send({ t: 'ready', on: $('ready').getAttribute('aria-pressed') !== 'true' }); };
+}
