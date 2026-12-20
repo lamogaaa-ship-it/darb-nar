@@ -75,6 +75,8 @@ export class Drones {
   }
   // انفجار قنبلة: الأقرب بياخد أكتر، والطلقات القريبة بتتفرقع
   blast(p, r, dmg) { let n = 0, killed = 0; for (const o of [...this.list]) { const d = o.g.position.distanceTo(p); if (d < r) { n++; if (this.wound(o, Math.round(dmg * (1 - d / r * .7)), 'body')) killed++; } } for (const s of [...this.shots]) if (s.g.position.distanceTo(p) < r) { this.scene.remove(s.g); this.shots.splice(this.shots.indexOf(s), 1); } if (killed && !this.list.length) this.on({ t: 'clear', n: this.wave }); return n; }
+  // فلاش: الطيارة القريبة بتتلخبط وتبطّل شحن. power(d) من dazzle في gear.js
+  stun(p, power, ms) { let n = 0; for (const o of this.list) { const k = power(o.g.position.distanceTo(p)); if (k <= 0) continue; n++; o.charge = 0; o.g.userData.eye.scale.setScalar(1); o.cool = Math.max(o.cool, ms / 1000 * (.5 + k)); o.think = Math.min(o.think, .1); o.hurt = .25; } return n; }
   // أقرب طيارة لاتجاه العلامة
   nearest(dir) { let b = null, ba = .35; for (const o of this.list) { const a = dir.angleTo(o.g.position); if (a < ba) { ba = a; b = o; } } return b; }
   // أقرب خطر برّه الشاشة
