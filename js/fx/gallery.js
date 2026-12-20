@@ -3,7 +3,7 @@
 import { WEAPONS } from '../weapons.js';
 import { sfx } from '../audio.js';
 import { Throw } from './throw.js';
-import { dazzle } from '../gear.js';
+import { dazzle, FLASH } from '../gear.js';
 import { PALETTES } from './colors.js';
 import { SHMAX } from './body.js';
 
@@ -46,8 +46,8 @@ export class Gallery {
     const H = (dir, o = {}) => () => { this.fx.hurt({ dir, ...o }); sfx.hurt?.(); };
     row('إنت بتتضرب', [['من اليمين', H(0)], ['من الشمال', H(Math.PI)], ['من قدام', H(-Math.PI / 2)], ['من ورا', H(Math.PI / 2)], ['من غير اتجاه', H(null)], ['في الراس', H(0, { zone: 'head' })], ['على الدرع', H(Math.PI, { shield: true })], ['عدّت جنبك', () => { this.fx.nearMiss(R() < .5 ? 0 : Math.PI); sfx.whizz?.(0); }], ['دم قليل', () => { this.low = !this.low; this.fx.low = this.low ? .85 : 0; return this.low; }, 1], ['موت', () => { this.dead = !this.dead; this.fx.death(this.dead); return this.dead; }, 1]]);
     const boom = d => () => sfx.blast?.(this.fx.explode(this.ahead(d, -1.1)));
-    row('القنابل', [['انفجار قريب', boom(3)], ['انفجار بعيد', boom(11)], ['دخان عليه', () => { this.gas = !this.gas; this.fx.smoke({ id: 'lab', ms: this.gas ? 8000 : 0 }); if (this.gas) sfx.hiss?.(); return this.gas; }, 1], ['إنت في الدخان', () => { this.fog = !this.fog; this.fx.smoke({ self: true, ms: this.fog ? 8000 : 0 }); if (this.fog) sfx.hiss?.(); return this.fog; }, 1], ['فلاش قريب', () => { this.fx.burstFlash(this.ahead(2, -.6)); this.fx.flash(1); sfx.flashbang?.(); }], ['فلاش بعيد', () => { this.fx.burstFlash(this.ahead(6, -1)); this.fx.flash(dazzle(6)); sfx.flashbang?.(); }]]);
-    const aim = this.aim = new Throw(this.fx), land = this.land = { frag: p => sfx.blast?.(this.fx.explode(p)), flash: p => { this.fx.burstFlash(p); this.fx.flash(dazzle(p.length())); sfx.flashbang?.(); }, smoke: p => { this.fx.smoke({ pos: p }); sfx.hiss?.(); } }, drag = row('رمي تجريبي: اسحب من الزرار وسيب. ارجع للزرار عشان تلغي', [['قنبلة', () => { }], ['فلاش', () => { }], ['دخان', () => { }]]);
+    row('القنابل', [['انفجار قريب', boom(3)], ['انفجار بعيد', boom(11)], ['دخان عليه', () => { this.gas = !this.gas; this.fx.smoke({ id: 'lab', ms: this.gas ? 8000 : 0 }); if (this.gas) sfx.hiss?.(); return this.gas; }, 1], ['إنت في الدخان', () => { this.fog = !this.fog; this.fx.smoke({ self: true, ms: this.fog ? 8000 : 0 }); if (this.fog) sfx.hiss?.(); return this.fog; }, 1], ['فلاش قريب', () => { this.fx.burstFlash(this.ahead(2, -.6)); this.fx.flash(1, FLASH.ms, sfx.flashbang); }], ['فلاش بعيد', () => { this.fx.burstFlash(this.ahead(6, -1)); this.fx.flash(dazzle(6), FLASH.ms, sfx.flashbang); }]]);
+    const aim = this.aim = new Throw(this.fx), land = this.land = { frag: p => sfx.blast?.(this.fx.explode(p)), flash: p => { this.fx.burstFlash(p); this.fx.flash(dazzle(p.length()), FLASH.ms, sfx.flashbang); }, smoke: p => { this.fx.smoke({ pos: p }); sfx.hiss?.(); } }, drag = row('رمي تجريبي: اسحب من الزرار وسيب. ارجع للزرار عشان تلغي', [['قنبلة', () => { }], ['فلاش', () => { }], ['دخان', () => { }]]);
     ['frag', 'flash', 'smoke'].forEach((k, i) => { const b = drag.children[i]; b.classList.add('drag'); b.dataset.k = k; aim.bind(b, k, { throw: o => { sfx.pin?.(); this.fx.toss(o.to, k, p => { if (this.on) land[k](p); }, o.from); } }); });
     const q = row('الجودة', [['خفيف', () => this.q(0), 2], ['متوسط', () => this.q(1), 2], ['عالي', () => this.q(2), 2]]); row('إعدادات', [['وميض أقل', () => document.body.classList.toggle('calm'), 1], ['أرقام الضرر', () => (this.fx.numbers = !this.fx.numbers), 1], ['شخص حقيقي', () => { this.useDoll = !this.useDoll; return !this.useDoll; }, 1]]); sc.lastChild.children[1].classList.add('on'); this.hud?.append(el);
   }

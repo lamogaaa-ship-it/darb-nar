@@ -14,7 +14,8 @@ const KEY = new THREE.Vector3(-1.5, 2.5, 1.5).normalize(), KEYC = new THREE.Colo
 const FIRST = 1.2, BACK = 4, DEAD = .35, RATE = .45, SWING = .07;
 // REST: بعد أي تغيّر باين في نور المكان أو التعريض، المللي اللي المؤثرات بتستنى فيها عن أي نور كبير (restless). JOLT: أقل فرق في متوسط الصورة يتحسب تغيّر باين (حد WCAG هو .1)
 // SAME: بنقارن كادرين باصين على نفس الحتة (12 درجة)، عشان اللاعب اللي بيلفّ الموبايل مايتحسبش باب بيتفتح ولا لمبة بترعش
-const REST = 1000, JOLT = .08, SAME = Math.cos(6 * Math.PI / 180), same = (a, b) => Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]) > SAME;
+// FLICK: نطّتين أو أكتر في المدة دي = المكان نفسه بيومض (تلفزيون)، فمفيش أي نور كبير فوقه (القتلة بتاخد ختم ثابت بداله، js/fx/index.js)
+const REST = 1000, FLICK = 5000, JOLT = .08, SAME = Math.cos(6 * Math.PI / 180), same = (a, b) => Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]) > SAME;
 const gainOf = y => y < .16 ? Math.min(2.4, Math.pow(.16 / y, .46)) : y > .34 ? Math.max(.8, Math.pow(.34 / y, .5)) : 1, lit = (y, g) => y * g / (1 + y * (g - 1));
 const MEAN = 1;                       // متوسط إضاءة الخريطة بعد التوحيد، قريب من الأوضة القديمة (RoomEnvironment)
 
@@ -42,7 +43,7 @@ export class RoomMap {
   // مسح كل اللي اتعرف عن المكان: الخريطة والانعكاسات والمصفوفات والأرقام ونسخة كارت الشاشة. نهاية الماتش، والرجوع للرئيسية، وبعد استعادة الـcontext
   clear() {
     this.drop(); for (const m of [this.sum, this.pano, this.a, this.b]) m.fill(0); this.mean = [.2, .2, .2]; this.goal = [1, 1, 1, 1]; this.to = [1, 1, 1]; this.level = 1; this.tint.setRGB(1, 1, 1); this.wb.set(1, 1, 1);
-    this.ev = Math.log2(.2); this.y = .2; this.gain = this.cap = 1; this.dark = 0; this.met = this.going = false; this.side = this.last = 0; this.wait = 0; this.past = []; this.calmAt = this.shook = 0; this.stir = -1e9; this.seen = 1;
+    this.ev = Math.log2(.2); this.y = .2; this.gain = this.cap = 1; this.dark = 0; this.met = this.going = false; this.side = this.last = 0; this.wait = 0; this.past = []; this.calmAt = this.shook = 0; this.stir = -1e9; this.hits = []; this.seen = 1;
     this.peak.dir.copy(KEY); this.peak.color.copy(KEYC); this.peak.k = this.k = 0; this.dir.copy(KEY); this.color.copy(KEYC); this.at = this.made = this.mapped = 0; this.dirty = this.cooked = false; this.stats.seen = 0; this.awake = false; this.fedAt = 0; this.x?.clearRect(0, 0, 16, 9);
     if (this.lost) return; const { r } = this, was = r.getRenderTarget(); r.setRenderTarget(this.rt); r.clear(); r.setRenderTarget(was); this.cook(); this.bake();
   }
@@ -57,7 +58,7 @@ export class RoomMap {
     if (this.lost) return; if (this.cooked) { this.cooked = false; this.bake(); } else if (live && this.dirty && now - this.made > 420) { this.made = now; this.cook(); this.cooked = true; } // نصين في فريمين، عشان مفيش فريم يشيل الاتنين
   }
   // نور المكان أو التعريض بيتحرك دلوقتي أو في آخر ثانية: ده نفسه ممكن يتحسب وميضة، فمفيش نور كبير فوقه. بيسأل عنها fx.lens.light وcine.pulse
-  restless(now) { return this.going || now - this.stir < REST; }
+  restless(now) { return this.going || now - this.stir < REST || this.hits.length > 1 && now - this.hits[this.hits.length - 2] < FLICK; }
   expose(now, dt) {
     if (!this.met) return; const d = Math.log2(this.y) - this.ev, far = Math.abs(d), side = Math.sign(d);
     if (far < (this.going ? .08 : DEAD)) { if (this.going) this.last = this.side; this.going = false; this.wait = 0; } else if (side !== this.side) { if (this.going) this.last = this.side; this.side = side; this.going = false; this.wait = 0; } else if ((this.wait += dt) > (this.last && this.last !== side ? BACK : FIRST)) this.going = true;
@@ -89,7 +90,7 @@ export class RoomMap {
     if (!this.met) { this.met = true; this.ev = Math.log2(y); this.gain = this.seen = gainOf(y); this.dark = 1 - step(.012, .085, y); this.wb.fromArray(this.to); this.cap = 9; }
     // نور بيرعش (لمبة، تلفزيون): رفعة الضلمة بتكبّر الرعشة كمان، فبتقل لحد ما الفرق اللي هي مزوّداه يبقى صغير، وترجع بعد 6 ثواني هدوء
     const P = this.past; P.push([now, y, q]); while (now - P[0][0] > 2500) P.shift(); let turns = 0, dir = 0, ref = P[0][1], lo = ref, hi = ref, at = P[0][2]; for (const [, v, o] of P) { if (!same(at, o)) { at = o; ref = lo = hi = v; turns = dir = 0; continue; } lo = Math.min(lo, v); hi = Math.max(hi, v); const e = v - ref, q = Math.abs(e) > .12 * Math.max(v, ref) ? Math.sign(e) : 0; if (q && q !== dir) { if (dir) turns++; dir = q; } if (q) ref = v; } const L = P.length; if (L > 1 && same(P[L - 2][2], q) && Math.abs(y - P[L - 2][1]) > .12 * y) this.shook = now + 600;
-    let a = y, z = y; for (let i = L - 2; i >= 0 && now - P[i][0] < 800; i--) { if (!same(P[i][2], q)) continue; a = Math.min(a, P[i][1]); z = Math.max(z, P[i][1]); } if (Math.max(z - a, lit(z, this.gain) - lit(a, this.gain)) > JOLT) this.stir = now;
+    let a = y, z = y; for (let i = L - 2; i >= 0 && now - P[i][0] < 800; i--) { if (!same(P[i][2], q)) continue; a = Math.min(a, P[i][1]); z = Math.max(z, P[i][1]); } if (Math.max(z - a, lit(z, this.gain) - lit(a, this.gain)) > JOLT) { this.stir = now; const H = this.hits; if (!H.length || now - H[H.length - 1] > 850) { H.push(now); if (H.length > 2) H.shift(); } } // النطّة الواحدة بتفضل باينة هنا 800 مللي
     if (turns > 1) { let g = Math.max(1, gainOf(Math.pow(2, this.ev))); while (g > 1 && lit(hi, g) - lit(lo, g) > Math.max(SWING, (hi - lo) * 1.15)) g -= .1; this.cap = Math.min(this.cap, Math.max(1, g)); this.calmAt = now + 6000; }
   }
   // الكادر الصغير على الخريطة، في اتجاه الموبايل وقت الكادر

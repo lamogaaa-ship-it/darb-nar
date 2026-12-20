@@ -17,6 +17,7 @@ import { FLASH, SMOKE as GAS } from '../gear.js';
 
 const R = Math.random, rnd = (a, b) => a + R() * (b - a), NONE = [], PALE = [1, .95, .86], WHITE = [1, 1, 1], INK = [.06, .05, .04], SMOKE = [1.35, 1.32, 1.28], DUST = [1.75, 1.6, 1.4], BRASS = [.86, .62, .24], EMBER = [1, .55, .16], TURQ = ZONES.shield;
 const QK = [.4, .7, 1];                       // نصيب الجسيمات في كل مستوى جودة
+const SEAL = .95, SOON = 600;                 // ثواني ختم القتلة، وأكتر مللي التفتّت يستناهم
 const MARK = { limb: .15, body: .19, shield: .24, head: .3, broke: .42, kill: .62 }, RANK = { limb: 0, body: 1, shield: 2, head: 3, broke: 4, kill: 5 };
 
 export class FX extends Nades {
@@ -24,7 +25,7 @@ export class FX extends Nades {
     super(renderer); this.cine = cine; this.host = dom || globalThis.document?.getElementById('hud');
     this.now = 0; this.w = this.vw = 1; this.h = this.vh = 1; this.visible = NONE; this.q = 2; this.calm = false; this.stats = { calls: 0, live: 0, ms: 0 }; this.numbers = true; this.lowHp = 0; this.few = 1; this.k = 1; this.tmp = [0, 0, 0]; this.hit3 = new THREE.Vector3(); this.iq = new THREE.Quaternion(); this.cv = new THREE.Vector3(); this.clouds = new Clouds(); this.overlays = new Set(); this.pid = 0;
     this.motion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)'); this.pq = new THREE.Quaternion(); this.hasQ = false; this.tq = new THREE.Quaternion(); this.tv = new THREE.Vector3(); this.yaw = 0; this.stop = 0;
-    this.mark = { type: '', t: 9, c: WHITE, n: 0 }; this.arcs = Array.from({ length: 4 }, () => ({ t: 9, a: 0, yaw: 0, p: 1, c: WHITE })); this.nums = Array.from({ length: 6 }, () => ({ t: 9, x: 0, y: 0, v: 0, key: null, c: WHITE, big: 0 }));
+    this.mark = { type: '', t: 9, c: WHITE, n: 0 }; this.seal = { t: 9, id: null, c: WHITE, x: 0, y: 0, r: 0 }; this.arcs = Array.from({ length: 4 }, () => ({ t: 9, a: 0, yaw: 0, p: 1, c: WHITE })); this.nums = Array.from({ length: 6 }, () => ({ t: 9, x: 0, y: 0, v: 0, key: null, c: WHITE, big: 0 }));
     this.find = id => { if (id == null) return null; for (const v of this.visible) if ((v.id === id || v.key === id) && !v.lost && v.fade > .05) return v; return null; };
   }
 
@@ -59,14 +60,14 @@ export class FX extends Nades {
   spot(p, out) { const v = this.cv.copy(p).applyQuaternion(this.iq); if (v.z > -.12) return false; out.set(this.w / 2 + this.k * v.x / -v.z, this.h / 2 - this.k * v.y / -v.z, -v.z); return true; }
   ray(x, y, out) { return out.set((x - this.w / 2) / this.k, (this.h / 2 - y) / this.k, -1).normalize().applyQuaternion(this.cam.quaternion); }
   side(p) { const v = this.cv.copy(p).applyQuaternion(this.iq); return Math.atan2(v.z > 0 ? Math.abs(v.z) : -v.y, v.x); }
-  clear() { super.clear(); this.late = null; this.lowHp = 0; this.stop = 0; this.mark.t = 9; for (const a of this.arcs) a.t = 9; for (const n of this.nums) n.t = 9; this.clouds.clear(); for (const o of this.overlays) o.cancel(); if (!this.kit) return; this.P.clear(); this.cracks.clear(); this.bodies.clear(); this.lens.low = 0; this.lens.reset(); this.B.begin(); this.B.end(); this.F.begin(); this.F.end(); this.hasQ = false; }
+  clear() { super.clear(); this.late = null; this.lowHp = 0; this.stop = 0; this.mark.t = this.seal.t = 9; for (const a of this.arcs) a.t = 9; for (const n of this.nums) n.t = 9; this.clouds.clear(); for (const o of this.overlays) o.cancel(); if (!this.kit) return; this.P.clear(); this.cracks.clear(); this.bodies.clear(); this.lens.low = 0; this.lens.reset(); this.B.begin(); this.B.end(); this.F.begin(); this.F.end(); this.hasQ = false; }
   // الحواف والألوان الباهتة مع الدم القليل: 0 مفيش، 1 على الآخر
   set low(v) { this.lowHp = Math.max(0, Math.min(1, v || 0)); if (this.kit) this.lens.low = this.lowHp; }
   get low() { return this.lowHp; }
   // ألوان الخصم والزميل والدرع من الإعدادات: normal | redgreen | blueyellow
   set colors(name) { setColors(name); }
   get colors() { return COLORS.name; }
-  get active() { return !!this.kit && (this.P.live > 0 || this.clouds.live || this.aiming || this.bodies.live || this.cracks.live || this.lens.busy || this.mark.t < 1 || this.arms.size > 0 || this.warns || this.arcs.some(a => a.t < 2) || this.nums.some(n => n.t < 1.2)); }
+  get active() { return !!this.kit && (this.P.live > 0 || this.clouds.live || this.aiming || this.bodies.live || this.cracks.live || this.lens.busy || this.mark.t < 1 || this.seal.t < SEAL || this.arms.size > 0 || this.warns || this.arcs.some(a => a.t < 2) || this.nums.some(n => n.t < 1.2)); }
   get aiming() { for (const o of this.overlays) if (o.a) return true; return false; }
   // few: أقل من 1 لما النور ممنوع أو الخصم مالي الشاشة، عشان الشرر الكتير مايبقاش هو الوميض
   count(n) { return Math.max(1, Math.round(n * QK[this.q] * this.few)); }
@@ -74,13 +75,13 @@ export class FX extends Nades {
   // ---------- كل فريم ----------
   // playerOf: نفس دالة الشارة (cards). بتدّي الدرع والزميل والواقع، والباقي على fx. null = مستخبي (دخان)، undefined = خرج من الغرفة
   frame({ now, dt, visible, w, h, cam, playerOf }) {
-    if (!this.kit) this.load(); const t0 = performance.now(); this.now = now; this.visible = visible || NONE; this.who = this.player || playerOf; this.lens.now = now; this.w = w; this.h = h; this.res.value.set(w, h); const b = document.body, q = b.dataset.q; this.q = q === '0' ? 0 : q === '1' ? 1 : 2; this.calm = b.classList.contains('calm') || !!this.motion?.matches; this.stats.calls = 0; if (cam) this.focal(cam); if (this.late && this.lens.light(this.late)) { const l = this.late, v = this.find(l.id); this.late = null; if (v) l.run(v); } this.bodies.look(this.visible, this.who, w, h);
+    if (!this.kit) this.load(); const t0 = performance.now(); this.now = now; this.visible = visible || NONE; this.who = this.player || playerOf; this.lens.now = now; this.w = w; this.h = h; this.res.value.set(w, h); const b = document.body, q = b.dataset.q; this.q = q === '0' ? 0 : q === '1' ? 1 : 2; this.calm = b.classList.contains('calm') || !!this.motion?.matches; this.stats.calls = 0; if (cam) this.focal(cam); if (this.late?.kill && now - this.late.t > SOON) this.late = null; if (this.late && this.lens.light(this.late)) { const l = this.late, v = this.find(l.id); this.late = null; if (v) l.run(v); } this.bodies.look(this.visible, this.who, w, h);
     let sx = 0, sy = 0; // لفّة الموبايل من الفريم اللي فات: الشرر بيفضل على الحيطة مش على الشاشة
     if (cam) { const k = this.k; if (this.hasQ) { const v = this.tv.set(0, 0, -1).applyQuaternion(this.pq).applyQuaternion(this.tq.copy(cam.quaternion).invert()); if (v.z < -.5) { sx = k * v.x / -v.z; sy = -k * v.y / -v.z; } } this.pq.copy(cam.quaternion); this.hasQ = true; const f = this.tv.set(0, 0, -1).applyQuaternion(cam.quaternion); if (Math.abs(f.x) + Math.abs(f.z) > .05) this.yaw = Math.atan2(f.x, -f.z); }
     if (!this.active) { if (this.was) { this.B.begin(); this.B.end(); this.F.begin(); this.F.end(); this.lens.step(now, dt, w, h, this.calm, this.q); this.was = false; } this.stats.live = 0; this.stats.ms = 0; return; } this.was = true;
     this.stop = Math.max(0, this.stop - dt); const kdt = this.stop > 0 ? dt * .12 : dt; // الوقفة بتبطّأ المؤثرات بس
     this.B.begin(); this.F.begin(); this.bodies.step(now, dt, kdt, sx, sy, this.find, this.calm, this.q); this.lens.step(now, dt, w, h, this.calm, this.q);
-    this.cracks.step(dt, this.F, this.calm ? .45 : 1); this.clouds.step(dt, this); this.P.step(kdt, sx, sy, this.B, this.F); this.drawArms(dt); this.drawWarns(); this.drawArcs(dt); for (const o of this.overlays) o.draw(this.F, now); this.drawNums(dt, sx, sy); this.drawMark(dt); this.B.end(); this.F.end(); this.stats.live = this.P.live;
+    this.cracks.step(dt, this.F, this.calm ? .45 : 1); this.clouds.step(dt, this); this.P.step(kdt, sx, sy, this.B, this.F); this.drawArms(dt); this.drawWarns(); this.drawArcs(dt); for (const o of this.overlays) o.draw(this.F, now); this.drawNums(dt, sx, sy); this.drawSeal(dt, sx, sy); this.drawMark(dt); this.B.end(); this.F.end(); this.stats.live = this.P.live;
     this.stats.ms = performance.now() - t0;
   }
   pass(i) { this.r.render(this.scenes[i], this.ortho); this.stats.calls += this.r.info.render.calls; }
@@ -134,9 +135,9 @@ export class FX extends Nades {
   // بترجّع مدة الوقفة بالمللي: السلاح بس هو اللي يقف، الحساب مايقفش
   kill({ weapon = 'kaser', key, dir, at } = {}) {
     const id = weapon?.id || weapon, st = recipe(id); if (!this.kit) return st.stop; this.stamp('kill', st.col); this.stop = st.stop / 1000; this.lens.punch = this.calm ? .012 : .038; const v = this.find(key), l = dir ? Math.hypot(dir.x, dir.y) : 0; let d = l > .01 ? { x: dir.x / l, y: dir.y / l } : null;
-    const p = v ? v.chest : key == null ? at : null; if (!p) { if (this.q) this.lens.miss = 0; return st.stop; } d ||= { x: p.x >= this.w / 2 ? .94 : -.94, y: -.34 }; const lit = !v || !this.wide(v, .06) || this.lens.light(); this.fell(id, st, v, at || p, d, lit); if (!lit) this.late = { id: v.id, kill: true, run: v => this.fell(id, st, v, v.chest, d, true) }; return st.stop;
+    const p = v ? v.chest : key == null ? at : null; if (!p) { if (this.q) this.lens.miss = 0; return st.stop; } d ||= { x: p.x >= this.w / 2 ? .94 : -.94, y: -.34 }; const late = v && { id: v.id, kill: true, big: this.wide(v), run: v => this.fell(id, st, v, v.chest, d, true) }, lit = !v || !this.wide(v, .06) || this.lens.light(late); this.fell(id, st, v, at || p, d, lit); if (!lit) { this.late = late; const e = this.seal; e.t = e.t < SEAL && e.id === v.id ? Math.min(e.t, .05) : 0; e.id = v.id; e.c = st.col; } return st.stop;
   }
-  // التفتّت والفرقعة. لو النور ممنوع: الشرر والعلامة والوقفة على طول، والتفتّت نفسه بيستنى دوره (أقل من GAP)
+  // التفتّت والفرقعة. لو النور ممنوع: الشرر والعلامة والوقفة والختم على طول، والتفتّت نفسه بيستنى دوره لحد SOON. بعدها الخصم بقى شبح، فالتفتّت بيتلغى والختم بداله (باب، تلفزيون، أو قتلة تانية كبيرة في نفس الثانية)
   fell(id, st, v, at, d, lit) {
     const big = !!v && this.wide(v), h = v && lit ? this.bodies.shatter(v, at, d, st, this.q, this.calm, big) : null; this.few = !lit ? .6 : big ? .45 : 1; this.burst(id, st, at, h, Math.min(big ? 1.2 : 9, h ? h.s : v ? Math.max(.45, v.chest.r / 34) : 1), d, lit, big); this.few = 1;
   }
@@ -208,8 +209,8 @@ export class FX extends Nades {
   explosion(o) { const p = explosion(this, o); this.few = 1; return p; }
   explode(pos) { return this.explosion({ pos }); }
   burstFlash(pos) { return this.explosion({ pos, kind: 'flash' }); }
-  // بياض الشاشة: power من dazzle() في gear.js
-  flash(power, ms = FLASH.ms) { if (this.kit) this.lens.flash(power, ms); }
+  // بياض الشاشة: power من dazzle() في gear.js. go: الصوت والاهتزاز، بيتنده مع النور نفسه (ممكن يستنى لحد ثانية، js/fx/lens.js)
+  flash(power, ms = FLASH.ms, go) { this.kit ? this.lens.flash(power, ms, go) : go?.(); }
   // id: سحابة ماشية مع لاعب. pos: سحابة ثابتة في مكان. self: إنت اللي جوه الدخان. ms=0 بينهيها
   smoke({ id, pos, self, ms = GAS.ms } = {}) {
     if (self) { this.clouds.me.left = ms / 1000; return; } if (!ms) return this.clouds.stop(id);
@@ -235,6 +236,13 @@ export class FX extends Nades {
     else if (m.type === 'broke') { const s = (60 + 70 * k) * u; F.put(x, y, s, s, .5236 + k * .5, .2, HEX, .1 * (1 - k) + .03, .72 - k * .4, 0, 0, 0, c[0], c[1], c[2], a); for (let i = 0; i < 6; i++) tooth(i * 1.0472 + k * .5, 30 + 44 * k, 13 * (1 - k * .5), 9, c, a); }
     else if (m.type === 'head') { bow(46 - 18 * snap, 4.6, 4, 0, .42, c, a); for (let i = 0; i < 4; i++) tooth(i * 1.5708 + .7854, 34 + 22 * Math.sqrt(k), 15, 7, [1, .82, .3], a); const s = 60 * u * (1 - k * .4); F.spr('star', 0, x, y, s, s, .785, .4, PALE, (1 - k) * .9); }
     else { const q = Math.min(1, m.t / .11), z = Math.max(0, (m.t - .11) / (T - .11)), e = 1 - (1 - z) * (1 - z); if (q < 1) bow(52 - 24 * q, 5, 2, 0, .5 * (1 - q), WHITE, 1); else { bow(28 + 46 * e, 5 * (1 - z) + .8, 8, z * .12, .12 + z * .5, c, 1 - z); for (let i = 0; i < 8; i++) tooth(i * .7854 + .3927 + z * .35, 22 + 58 * e, 24 * (1 - z * .6), 11 * (1 - z * .5), i % 2 ? c : WHITE, 1 - z * z); } }
+  }
+  // ختم القتلة: لما النور ممنوع والخصم قريب. حلقة على صدره بنور ثابت ومكان ثابت عليه، مساحتها أقل من 3% من الشاشة: بتبان على طول ومابتتحسبش وميضة مهما اتكررت
+  drawSeal(dt, sx, sy) {
+    const e = this.seal; if (e.t >= SEAL) return; e.t += dt; const v = this.find(e.id), F = this.F, u = Math.max(.8, Math.min(1.3, this.h / 412)); if (v) { const r = e.r = Math.max(this.h * .2, Math.min(this.h * .34, v.chest.r * 1.5)), k = r * .8; e.x = Math.max(k, Math.min(this.w - k, v.chest.x)); e.y = Math.max(k, Math.min(this.h - k, v.chest.y)); } // لازق فيك: الحلقة تفضل جوه الشاشة
+    else { e.x += sx; e.y += sy; }
+    const a = Math.min(1, e.t / .05) * Math.min(1, Math.max(0, SEAL - e.t) / .3), r = e.r, c = e.c, ring = (s, th, n, gap, k, al) => F.put(e.x, e.y, s * 2, s * 2, 0, 0, RING, th / s, n, .5, gap, 0, k[0], k[1], k[2], al);
+    ring(r + 3 * u, 12 * u, 4, .16, INK, a * .6); ring(r, 6 * u, 4, .2, c, a); for (let i = 0; i < 4; i++) { const an = i * 1.5708 + .7854, x = e.x + Math.cos(an) * (r - 4 * u), y = e.y + Math.sin(an) * (r - 4 * u); F.put(x, y, 36 * u, 22 * u, an, 0, TOOTH, 0, 0, 0, 0, 0, INK[0], INK[1], INK[2], a * .6); F.put(x, y, 29 * u, 15 * u, an, 0, TOOTH, 0, 0, 0, 0, 0, 1, 1, 1, a); }
   }
   drawArcs(dt) {
     const s = Math.min(this.h * 1.24, this.w * .8), T = 1.15; for (const e of this.arcs) { if (e.t >= T) { e.t = 9; continue; } e.t += dt; const k = Math.min(1, e.t / T), in_ = Math.min(1, e.t / .07), a = e.a - (this.yaw - e.yaw), al = in_ * (1 - k * k * k), z = s * (1.12 - .12 * in_); this.F.put(this.w / 2, this.h / 2, z, z, a, 0, ARC, .71, .5, 7, .6 + .5 * e.p * (1 - k), 0, INK[0], INK[1], INK[2], al * .35); this.F.put(this.w / 2, this.h / 2, z, z, a, .2, ARC, .715, .46, 7, .5 + .5 * e.p * (1 - k), 0, e.c[0], e.c[1], e.c[2], al); }
