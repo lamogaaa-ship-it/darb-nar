@@ -1,6 +1,7 @@
 // عين اللعبة: بتاخد لقطات من الكاميرا، وتعرف العلامة واقفة على راس ولا جسم، وده لاعب معانا ولا حد غريب.
 import { CW, focalOf } from './lens.js';
 import { score, decide } from './look.js';
+import { EYE2 } from './eye/flags.js';
 export { average, similar } from './look.js';
 
 const CROPS = [1, .55, .3];          // الكادر كله، ثم تقريب على النص عشان البعيد
@@ -10,7 +11,7 @@ const wait = (p, ms, m) => Promise.race([p, new Promise((_, no) => setTimeout(()
 export class Detector {
   constructor(video) {
     this.v = video; this.c = { width: CW, height: 384 }; this.people = []; this.at = 0; this.ms = 0; this.fps = 0; this.ci = 0; this.miss = 0; this.zoom = 1; this.roster = []; this.me = null; this.tracks = [];
-    this.busy = false; this.last = 0; this.onresult = null; this.drift = null; this.info = null;
+    this.busy = false; this.last = 0; this.cue = null; this.onresult = null; this.drift = null; this.info = null;
   }
   // q: لازم تتنده قبل اللعب. force: 'main' أو 'cpu' أو 'gpu' للتجربة من الرابط (?eye=)
   load(force) { return this.loading ||= this.open(force).catch(e => { this.loading = null; throw e; }); }
@@ -19,7 +20,8 @@ export class Detector {
     if (force !== 'main' && typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined' && typeof createImageBitmap === 'function') {
       try {
         this.w = new Worker(new URL('./eye-worker.js', import.meta.url));
-        const r = await wait(this.ask({ t: 'load', force: dg }), 45000, 'worker timeout'); this.info = { ...r.info, where: 'worker' }; return;
+        const r = await wait(this.ask({ t: 'load', force: dg }), 45000, 'worker timeout'); this.info = { ...r.info, where: 'worker' };
+        if (EYE2.cue) await import('./eye/cue.js').then(({ Cue }) => this.cue ||= new Cue(this)).catch(e => console.warn(e)); return; // في الـworker بس: في الصفحة كل قصّة هتوقّف الرسم
       } catch (e) { console.warn('worker eye failed, using page', e); this.w?.terminate(); this.w = null; }
     }
     const { Core } = await import('./eye-core.js'); this.core = new Core(); this.info = { ...await this.core.load(dg), where: 'page' };
@@ -51,7 +53,7 @@ export class Detector {
       } else { this.core.fit(m.H); this.core.x.drawImage(this.v, m.sx, m.sy, m.w, m.h, 0, 0, CW, m.H); res = this.core.run(this.core.c, m); }
       this.fail = 0;
     } catch (e) { console.warn(e); this.busy = false; if ((this.fail = (this.fail || 0) + 1) >= 3) { this.fail = 0; this.check(); } return; }
-    this.busy = false; this.take(res.people, m, shot, performance.now() - t0); this.onresult?.(performance.now());
+    this.busy = false; this.take(res.people, m, shot, performance.now() - t0); this.onresult?.(performance.now()); this.cue?.pump();
   }
   take(people, m, shot, ms) {
     this.ms = this.ms ? this.ms * .8 + ms * .2 : ms; this.fps = this.fps * .8 + 200 / Math.max(1, shot - this.at); this.at = shot;
@@ -59,7 +61,7 @@ export class Detector {
     const t = people[0]; // اختيار القصّة الجاية
     if (!t) { this.miss++; if (this.miss >= 2) { this.ci = (this.ci + 1) % CROPS.length; this.miss = 0; } }
     else { this.miss = 0; const b = Math.max(...people.map(p => p.hCanvas)) / m.H; if (b > .92 && this.ci > 0) this.ci--; else if (b < .28 && this.ci < CROPS.length - 1) this.ci++; }
-    this.follow(); this.aim = this.look();
+    this.follow(); this.aim = this.look(); this.cue?.seen();
   }
   // كل شخص بيتتبع لوحده عبر اللقطات، ودرجات الشبه بتتجمع عليه هو. لقطة واحدة وحشة ماتقلبش الحكم.
   follow() {
@@ -94,11 +96,14 @@ export class Detector {
   // كام رشّة لمست الهدف (للشوتجن)، والباقي طلقة واحدة
   shoot(w, spread) {
     if (!this.map || performance.now() - this.at > FRESH) return null; const a = this.look(); if (!a) return null;
-    const { x, y, f } = this.cross(), n = w.pellets || 1; let hits = 0, zone = null; const rank = { head: 3, body: 2, limb: 1 };
-    for (let i = 0; i < n; i++) { const an = Math.random() * 6.283, d = Math.sqrt(Math.random()) * spread * f, z = this.zoneAt(a.o, x + Math.cos(an) * d, y + Math.sin(an) * d); if (z) { hits++; if (!zone || rank[z] > rank[zone]) zone = z; } }
+    const { x, y, f } = this.cross(), h = this.pellets(a.o, x, y, f, w, spread); if (!h) return null;
+    return { who: a.who, status: a.status, zone: h.zone, hits: h.hits, dist: a.dist };
+  }
+  pellets(o, x, y, f, w, spread) {
+    const n = w.pellets || 1; let hits = 0, zone = null; const rank = { head: 3, body: 2, limb: 1 };
+    for (let i = 0; i < n; i++) { const an = Math.random() * 6.283, d = Math.sqrt(Math.random()) * spread * f, z = this.zoneAt(o, x + Math.cos(an) * d, y + Math.sin(an) * d); if (z) { hits++; if (!zone || rank[z] > rank[zone]) zone = z; } }
     if (!hits) return null;
-    if (n > 1 && zone === 'head' && hits > 2) zone = 'body';
-    return { who: a.who, status: a.status, zone, hits, dist: a.dist };
+    if (n > 1 && zone === 'head' && hits > 2) zone = 'body'; return { zone, hits };
   }
   identify(o) {
     const t = this.tracks.find(t => t.o === o), all = this.known(), v = decide(all.map(r => ({ id: r.id, self: r.self, s: t?.sum[r.id]?.sig === r.sig ? t.sum[r.id].s : score(o.sig, r.sig) })));

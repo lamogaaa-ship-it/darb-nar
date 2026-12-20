@@ -9,6 +9,7 @@ import { COLORS } from './fx/colors.js';
 import { RoomLight } from './viewmodel/light.js';
 import { Drones } from './drones.js';
 import { Detector, average, similar } from './detect.js';
+import { EYE2 } from './eye/flags.js';
 import { Room } from './net.js';
 import { Camera } from './camera.js';
 import { Motion } from './motion.js';
@@ -39,7 +40,7 @@ const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), alpha: true, antiali
 renderer.autoClear = false; renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.outputColorSpace = THREE.SRGBColorSpace;
 const gun = new GunView(renderer), eye = new Detector(video), cam = new Camera(video, store), mo = new Motion(), quat = mo.quat, fx = new FX(renderer), gallery = new Gallery(fx), held = new Held(renderer, gun.scene.environment), armor = new Armor(renderer, gun.scene.environment), closet = new Closet(armor, held), ambient = new RoomLight(video); let drones = null, room = null;
 for (const o of [gun.flash, ...gun.shells]) o.material.visible = false; body.dataset.q = 2; installIcons(); // الألوان بتتطبّق من settings.palette (js/fx/colors.js). النار والفوارغ بقوا في fx.muzzle، والنور على السلاح زي ما هو
-eye.drift = t => mo.drift(t);
+eye.drift = t => mo.drift(t); const CUE = EYE2.cue; if (Q.get('cue') === '1') EYE2.cue = true; // الرابط بيفتح القصّات في «اختبار الكشف» بس. الماتش بياخد المفتاح اللي في الملف (CUE)، فمفيش لاعب بياخد ميزة من الرابط
 const over = $('over').getContext('2d');
 
 // ---------- حالة اللاعب ----------
@@ -114,11 +115,15 @@ function shoot(now) {
   if (w.heat) { S.heat += w.heat; if (S.heat >= 1) { S.overheated = true; toast(w.name + ' سخن، استنى يبرد'); setTimeout(() => { S.overheated = false; S.heat = 0; }, 2200); } }
   if (S.mode === 'solo') { const h = drones.shoot(w, spread); if (h) { const at = onScreen(h.at, drones.cam); landed({ zone: h.zone, at, w, dmg: h.dmg, size: h.size }); if (h.down) felled({ weapon: w.id, at }); } }
   else if (S.mode === 'duel') {
-    const h = eye.shoot(w, spread), hd = heading(); room.send({ t: 'shot', w: w.id, hd });
-    const by = h ? null : passedBy(); if (by) { room.send({ t: 'near', target: by.id, miss: by.miss, hd, side: by.side }); reticle.mark('near', by.side); }
-    if (h?.who && hidden[h.who.id] > now) reticle.why('smoke');
-    else if (h?.who) { room.send({ t: 'hit', target: h.who.id, w: w.id, zone: h.zone, part: h.part, n: h.hits, dist: +h.dist.toFixed(1), hd, last: S.ammo[w.id] === 0, ads: S.ads }); }
-    else if (!by && !ghostOf(eye.aim?.o)) reticle.why(h ? h.why || (h.status === 'none' ? 'unscanned' : h.status) : 'none');
+    const first = eye.shoot(w, spread), hd = heading(), last = S.ammo[w.id] === 0, ads = S.ads; room.send({ t: 'shot', w: w.id, hd });
+    const pass = first ? null : passedBy(), verdict = h => {
+      const by = h ? null : pass; if (by) { room.send({ t: 'near', target: by.id, miss: by.miss, hd, side: by.side }); reticle.mark('near', by.side); }
+      if (h?.who && hidden[h.who.id] > now) reticle.why('smoke');
+      else if (h?.who) { room.send({ t: 'hit', target: h.who.id, w: w.id, zone: h.zone, part: h.part, n: h.hits, dist: +h.dist.toFixed(1), hd, last, ads }); }
+      else if (!by && !ghostOf(eye.aim?.o)) reticle.why(h ? h.why || (h.status === 'none' ? 'unscanned' : h.status) : 'none');
+    };
+    // مالقاش حد والقصّات مفتوحة: الحكم بييجي بعد كشف أو اتنين على لقطة لحظة الضغط نفسها
+    if (first || !CUE || !eye.cue?.fire(w, spread, h => { if (S.live && S.alive && room && S.mode === 'duel') verdict(h); })) verdict(first);
   }
   if (!S.ammo[w.id]) setTimeout(reload, 220);
 }
@@ -215,13 +220,20 @@ function soloEnd() { hints.stop(); shotReport.hide(); const best = Math.max(dron
 $('go-lab').onclick = () => permit(lab);
 let labSig = null;
 async function eyes() { busyText('بنشغّل عين اللعبة'); busy(true); const ok = await camera(); if (!ok) { busy(false); toast('لازم تسمح بالكاميرا عشان نشوف صاحبك', 4000); return false; } try { await eye.load(Q.get('eye')); } catch (e) { console.error(e); busy(false); toast('كشف الأشخاص ماشتغلش على المتصفح ده. جرّب Chrome أو Safari محدّث', 5000); return false; } busy(false); return true; }
-async function lab() { if (!await eyes()) return home(); labSig = null; eye.roster = []; eye.me = null; enterHud('lab'); cam.lenses().then(L => $('lablens').hidden = L.length < 2); $('sub').textContent = 'وجّه العلامة على حد'; }
+async function lab() { if (!await eyes()) return home(); labSig = null; labHits.n.fill(0); labHits.t = ''; eye.roster = []; eye.me = null; enterHud('lab'); cam.lenses().then(L => $('lablens').hidden = L.length < 2); $('sub').textContent = 'وجّه العلامة على حد'; }
 $('labscan').onclick = async () => { const s = await scan('صاحبك'); show('hud'); if (s) { labSig = s; eye.roster = [{ id: 'lab', name: 'صاحبك', sig: s }]; toast('اتحفظ. وجّه على حد تاني وشوف هيفرّق ولا لأ', 3500); } };
 $('lablens').onclick = async () => { const n = await cam.nextLens(); size(); if (n) toast(n); };
 $('labclr').onclick = () => { labSig = null; eye.roster = []; toast('اتمسح'); };
 const ZN = { head: 'الراس', body: 'الجسم', limb: 'دراع أو رجل' };
+// طلقة تجربة (?cue=1 بس): المس الصورة، والسطر بيقول الكشف العادي اللي لقاها ولا القصّة
+const labHits = { n: [0, 0, 0], t: '' };
+function labShot() {
+  const w = byId[S.main], t0 = performance.now(), say = h => { const k = !h ? 2 : h.cue ? 1 : 0; labHits.n[k]++; labHits.t = ['الكشف العادي', 'القصّة', 'محدش'][k] + (h ? `: ${ZN[h.zone]}، ${h.dist.toFixed(1)} م${labSig ? h.who ? '، هو' : '، مش هو' : ''}` : '') + (k ? `، ${Math.round(performance.now() - t0)} مللي` : ''); labDraw(); }, h = eye.shoot(w, w.spread);
+  if (h || !eye.cue?.fire(w, w.spread, h => S.mode === 'lab' && say(h))) say(h);
+}
+document.addEventListener('pointerdown', e => { if (EYE2.cue && S.mode === 'lab' && S.screen === 'hud' && eye.map && !e.target.closest?.('button,#labui,#sheet,#closet,#fxgal')) labShot(); });
 function labDraw() {
-  const a = eye.aim, per = eye.people.length; $('labtxt').innerHTML = [['أشخاص', per], ['العلامة على', a ? ZN[a.zone] : 'مفيش'], ['المسافة', a ? a.dist.toFixed(1) + ' م' : '-'], ['تشابه اللبس', labSig && a ? Math.round(a.score * 100) + '%' : '-'], ['النتيجة', !a ? '-' : !labSig ? 'صوّره الأول' : a.status === 'enemy' ? 'هو ده' : 'حد غريب'], ['سرعة الكشف', `${Math.round(eye.ms)} مللي · ${Math.round(eye.fps)}/ث`]].map(([k, v]) => `<div>${k}<b>${v}</b></div>`).join('');
+  const a = eye.aim, per = eye.people.length; $('labtxt').innerHTML = [['أشخاص', per], ['العلامة على', a ? ZN[a.zone] : 'مفيش'], ['المسافة', a ? a.dist.toFixed(1) + ' م' : '-'], ['تشابه اللبس', labSig && a ? Math.round(a.score * 100) + '%' : '-'], ['النتيجة', !a ? '-' : !labSig ? 'صوّره الأول' : a.status === 'enemy' ? 'هو ده' : 'حد غريب'], ['سرعة الكشف', `${Math.round(eye.ms)} مللي · ${Math.round(eye.fps)}/ث`], ...EYE2.cue ? [['آخر طلقة', labHits.t || 'المس الصورة'], ['عادي · قصّة · محدش', labHits.n.join(' · ')]] : []].map(([k, v]) => `<div>${k}<b>${v}</b></div>`).join('');
 }
 function overlay() {
   const c = over.canvas, w = innerWidth, h = innerHeight; if (c.width !== w) { c.width = w; c.height = h; } over.clearRect(0, 0, w, h); if (S.mode !== 'lab' && S.screen !== 'scan' || !video.videoWidth || !eye.map) return;
