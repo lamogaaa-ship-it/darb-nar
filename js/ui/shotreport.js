@@ -27,11 +27,11 @@ export const shotReport = {
   hide() { const b = $('rep'); if (b) { b.hidden = true; b.textContent = ''; } },
   show(summary, opt = {}) {
     const b = $('rep'), r = tidy(summary); if (!b) return false; if (!r) { this.hide(); return false; } b.textContent = '';
-    const top = el('div', 'rp-top'); top.append(el('b', 'rp-pct', r.pct + '%'), el('span', '', `${r.hits} من ${r.shots} طلقة اتحسبت`)); const cp = el('button', 'glass'); cp.id = 'repcopy'; cp.type = 'button'; cp.innerHTML = icon('copy', 'ic'); const lb = el('span', '', 'انسخ الأرقام'); cp.append(lb); top.append(cp); b.append(top);
+    const top = el('div', 'rp-top'); top.append(el('b', 'rp-pct', r.pct + '%'), el('span', '', `${r.hits} من ${r.shots} طلقة اتحسبت`)); const cp = el('button', 'glass'); cp.id = 'repcopy'; cp.type = 'button'; cp.innerHTML = icon('copy', 'ic'); const lb = el('span', '', 'انسخ'); cp.append(lb); top.append(cp); b.append(top);
     const miss = Math.max(0, r.shots - r.hits - r.near), P = [['head', 'راس', r.head], ['body', 'جسم', r.body], ['limb', 'أطراف', r.limb], ['phone', 'موبايل', r.phone], ['near', 'قريبة', r.near], ['miss', 'راحت', miss]], bar = el('div', 'rp-bar'), key = el('ul', 'rp-key');
     for (const [k, t, v] of P) { if (!v) continue; const i = el('i', 'p-' + k); i.style.flexGrow = v; bar.append(i); const li = el('li'); li.append(el('i', 'p-' + k), t + ' ', el('b', '', v)); key.append(li); } b.append(bar, key);
     const lines = r.text.length ? r.text : r.why.map(([k, v]) => `${WHY[k] || k}: ${v}`).slice(0, 4); if (lines.length) { const ul = el('ul', 'rp-why'); for (const t of lines) ul.append(el('li', '', t)); b.append(ul); }
-    cp.onclick = async () => { const ok = await copy(asText(r, opt)); lb.textContent = ok ? 'اتنسخت' : 'ماتنسختش'; setTimeout(() => { lb.textContent = 'انسخ الأرقام'; }, 1800); };
+    cp.onclick = async () => { const ok = await copy(asText(r, opt)); lb.textContent = ok ? 'اتنسخت' : 'ماتنسخش'; setTimeout(() => { lb.textContent = 'انسخ'; }, 1800); };
     b.hidden = false; return true;
   },
 };
