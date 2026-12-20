@@ -44,10 +44,9 @@ export function give(p, what, now) {
   if (what === 'med') p.med = Math.min(3, (p.med || 0) + GIFTS.med);
   else if (what === 'nades') { p.frag = (p.frag || 0) + GIFTS.frag; p.tac = (p.tac || 0) + GIFTS.tac; }
   else if (what === 'double') p.double = now + POWERS.double.ms;
-  else if (what === 'mask') p.mask = now + POWERS.mask.ms;
   else if (what === 'scout') { p.scout = now + POWERS.scout.ms; p.ping = now; }
   else if (RARE.includes(what)) p.rare = what;   // لحد ما يقع
-  return false;   // ammo: الخزنة عند اللاعب نفسه
+  return false;   // ammo: الخزنة عند اللاعب نفسه. mask: رسم عند الكل من رسالة taken نفسها، والحَكَم مالوش دعوة بيه
 }
 // مضاعف ضرر السلاح دلوقتي
 export const boost = (p, now) => p.double > now ? POWERS.double.k : 1;

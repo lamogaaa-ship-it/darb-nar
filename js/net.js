@@ -270,7 +270,7 @@ export class Room {
     if (!q.hp) this.kill(p, q, w, zone, now, { part, hd, dist, last: x.last, ads: x.ads, via: x.via });
   }
   kill(p, q, w, zone, now, x) {
-    q.alive = false; q.deaths++; p.kills++; p.streak = (p.streak || 0) + 1; p.st.best = Math.max(p.st.best, p.streak); q.streak = 0; const teams = this.mode === 'teams', wait = teams && this.rules.revive ? teamWait(Object.values(this.players)) : RESPAWN; q.back = now + wait; look(q, [], now); q.hidden = 0; q.scout = 0; q.raid = null; q.double = q.mask = 0; q.rare = null; this.disarm(q);
+    q.alive = false; q.deaths++; p.kills++; p.streak = (p.streak || 0) + 1; p.st.best = Math.max(p.st.best, p.streak); q.streak = 0; const teams = this.mode === 'teams', wait = teams && this.rules.revive ? teamWait(Object.values(this.players)) : RESPAWN; q.back = now + wait; look(q, [], now); q.hidden = 0; q.scout = 0; q.raid = null; q.double = 0; q.rare = null; this.disarm(q);
     const revenge = this.rules.revenge && p.nemesis === q.id; if (revenge) { p.nemesis = null; p.st.revenge++; } q.nemesis = p.id;       // التار: اللي وقّعك يتعلّم
     this.cast({ t: 'kill', from: p.id, to: q.id, w, zone, part: x.part, dist: x.dist, hd: x.hd, left: p.alive ? p.hp : 0, kills: p.kills, streak: p.streak, medals: this.rules.medals ? medals({ w, zone, dist: x.dist, last: x.last, ads: x.ads }, p.streak, revenge) : [], wait, hits: hitsOf(q), ...x.via && { via: x.via } });
     this.reseen(now); this.reward(p, now);
@@ -312,7 +312,7 @@ export class Room {
   // صندوق واحد في الوقت: الجديد بيشيل القديم لو ماحدش أخده. كل لاعب بياخد خطواته (المتأخر أقرب)، والمصوّر الرقم الأساسي
   lootTick(now) {
     if (!this.rules.loot || now < this.t0) return; const L = Object.values(this.players);
-    if (this.lootAt && now >= this.lootAt) { for (const p of L) p.open = null; const d = this.lootD = newDrop(++this.lootN, now, this.area, L, this.mode === 'teams'); this.lootAt = after(now, DROPS.every); for (const p of L) this.lootShow(p); for (const id in this.cams) this.post(id, dropMsg(d)); }
+    if (this.lootAt && now >= this.lootAt) { for (const p of L) this.lootCut(p, 'gone'); const d = this.lootD = newDrop(++this.lootN, now, this.area, L, this.mode === 'teams'); this.lootAt = after(now, DROPS.every); for (const p of L) this.lootShow(p); for (const id in this.cams) this.post(id, dropMsg(d)); }
     const d = this.lootD, p = d && !d.by && L.filter(p => p.open?.id === d.id && now - p.open.at >= DROPS.open).sort((a, b) => a.open.at - b.open.at)[0]; if (p) this.lootTake(p, d, now);
   }
   lootShow(p) { const d = this.lootD; if (this.rules.loot && this.phase === 'play' && d && !d.by) this.to(p.id, dropMsg(d, p)); }
@@ -322,7 +322,7 @@ export class Room {
     const d = this.lootD, why = openWhy(d, p, o, now); if (why) return this.to(p.id, { t: 'open', id: o.id, by: p.id, on: false, why });
     this.unsmoke(p, now); p.open = { id: d.id, at: now }; this.cast({ t: 'open', id: d.id, by: p.id, on: true, ms: DROPS.open });
   }
-  // الفتح بيتقطع: stop ساب، hit اتضرب، shot ضرب، away النت قطع أو خرج، taken حد سبقه
+  // الفتح بيتقطع: stop ساب، hit اتضرب، shot ضرب، away النت قطع أو خرج، taken حد سبقه، gone صندوق جديد نزل مكانه
   lootCut(p, why) { const o = p?.open; if (!o) return; p.open = null; this.cast({ t: 'open', id: o.id, by: p.id, on: false, why }); }
   // أول واحد كمّل ثانيتين ياخده، والباقي بيتقطع عليهم
   lootTake(p, d, now) {
@@ -331,7 +331,7 @@ export class Room {
   }
   begin() {
     if (!this.enough()) return; this.place = this.where(); this.phase = 'play'; this.t0 = Date.now() + 4000; this.t1 = this.t0 + LEN * 1000; this.last = {}; this.calls = []; this.goal = goalOf(this.mode, Object.keys(this.players).length); this.lootD = null; this.lootN = 0; this.lootAt = this.rules.loot ? after(this.t0, DROPS.first) : 0;
-    for (const p of Object.values(this.players)) { Object.assign(p, { kills: 0, deaths: 0, streak: 0, nemesis: null, spot: null, sw: null, swT: 0, gone: 0, st: newStats(), foe: null, scout: 0, raid: null, fired: [], locks: {}, open: null, double: 0, mask: 0, rare: null }); if (p.away) p.away = Date.now(); fresh(p, this.t0 + 1000); }
+    for (const p of Object.values(this.players)) { Object.assign(p, { kills: 0, deaths: 0, streak: 0, nemesis: null, spot: null, sw: null, swT: 0, gone: 0, st: newStats(), foe: null, scout: 0, raid: null, fired: [], locks: {}, open: null, double: 0, rare: null }); if (p.away) p.away = Date.now(); fresh(p, this.t0 + 1000); }
     this.cast({ t: 'start', wait: 4000, len: LEN, mode: this.mode, place: this.place, rules: this.rules, ...this.lootInfo(), ...this.glow(), goal: this.goal, players: this.view() });
   }
   // البصمة عمرها ماتش واحد: بتتمسح هنا وعند كل لاعب مع رسالة end (apply)، والريماتش بيعدّي على التصوير من الأول

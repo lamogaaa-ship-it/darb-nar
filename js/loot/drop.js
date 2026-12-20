@@ -4,7 +4,7 @@
 //   loot.on('step',  { id, left, walked, ok, off })     خطوة اتعدّت (ok) أو اتمشت بعيد عن الاتجاه (ok:false). off: الفرق بالدرجات أو null من غير بوصلة
 //   loot.on('here',  { id })                            وصل: يثبّت العلامة على الصندوق عشان يفتحه
 //   loot.on('run',   { on })                            بيجري: العدّاد واقف لحد ما يمشي عادي
-//   loot.on('open',  { id, by, on, mine, ms, why })     حد بدأ يفتح أو وقف. why لما on:false: stop, hit, shot, away, taken, gone, far, fast
+//   loot.on('open',  { id, by, on, mine, ms, why })     حد بدأ يفتح أو وقف. why لما on:false: stop, hit, shot, away, taken, gone (اتاخد أو صندوق جديد نزل), far, fast
 //   loot.on('taken', { id, by, what, mine, ms })        اتاخد. ms مدة القوة المؤقتة (double, scout, mask) أو 0
 // الحالة كل فريم: loot.view() → { id, hd, tier, steps, left, walked, state:'walk'|'here'|'open'|'taken', open:0..1, run, dir } أو null
 // اللي بيوصّل (main.js): loot.hear(m) لكل رسالة من الغرفة، loot.listen() بعد إذن الحركة، loot.hold(true/false) لما العلامة تثبت على الصندوق أو تسيبه، loot.view() كل فريم
