@@ -5,17 +5,17 @@ const R = Math.random, rnd = (a, b) => a + R() * (b - a), WHITE = [1, 1, 1], PAL
 // near: قوة الهزة 0..1 لو معروفة، وإلا من البعد. بترجّعها عشان الصوت والاهتزاز يمشوا معاها
 export function explosion(fx, { pos, near, kind = 'frag' } = {}) {
   const d = pos ? Math.max(.6, pos.length()) : 4, power = near ?? Math.max(.12, Math.min(1, 1.15 - d / 13)); if (!fx.kit) return power;
-  const { P, w, h, calm, lens, q } = fx, at = pos && fx.spot(pos, fx.hit3), flash = kind === 'flash', k = calm ? .35 : 1, m = Math.min(fx.k / d, h * .34); let o;
+  const { P, w, h, calm, lens, q } = fx, at = pos && fx.spot(pos, fx.hit3), flash = kind === 'flash', k = calm ? .35 : 1, m = Math.min(fx.k / d, h * .34), lit = lens.light(); let o; // lit: كذا انفجار ورا بعض، النور الكبير مايزيدش عن 3 في الثانية. النار والشرر والدخان زي ما هم
   lens.quake = Math.max(lens.quake, (flash ? .35 : 1) * power * k); if (!calm) lens.punch = Math.max(lens.punch, .05 * power);
   if (!at || fx.hit3.x < -m * 2 || fx.hit3.x > w + m * 2) { // ورا ضهرك أو برّه الكادر: نور جاي من ناحيته بس
-    const a = at ? fx.hit3.x < 0 ? Math.PI : 0 : pos ? fx.side(pos) : Math.PI / 2; o = P.next(GLOW, w / 2 + Math.cos(a) * w * .56, h / 2 + Math.sin(a) * h * .62, h * 1.9, .42, flash ? PALE : FIRE); o.a = .85 * power * k; o.add = .55; o.layer = 1; P.put(); return power;
+    if (!lit) return power; const a = at ? fx.hit3.x < 0 ? Math.PI : 0 : pos ? fx.side(pos) : Math.PI / 2; o = P.next(GLOW, w / 2 + Math.cos(a) * w * .56, h / 2 + Math.sin(a) * h * .62, h * 1.9, .42, flash ? PALE : FIRE); o.a = .85 * power * k; o.add = .55; o.layer = 1; P.put(); return power;
   }
   const x = fx.hit3.x, y = fx.hit3.y, put = (what, sx, sy, size, life, col, a, add) => { o = P.next(what, x + sx * m, y + sy * m, size * m, life, col); o.a = a; o.add = add; return o; }, n = v => fx.count(v);
   if (q && !calm) lens.shock(x, y, (flash ? 3.4 : 5.2) * m, Math.min(h * .12, (flash ? .16 : .34) * m));
   // نور: ومضة بيضا، وهالة كبيرة، ونور على الأرض
-  put(GLOW, 0, -.2, 13, flash ? .22 : .38, flash ? PALE : EMBER, .75 * k, .7); P.put(); put(GLOW, 0, .25, 9, .5, flash ? SUN : FIRE, .6 * k, .6); o.h = 1.6 * m; o.h1 = 2.4 * m; P.put(); put(GLOW, 0, 0, 3.6, .1, WHITE, k, .15); P.grow(1.3); P.put(); put('starC', 0, 0, flash ? 6.5 : 4.4, .11, PALE, k, .4); o.rot = R() * 6; P.grow(1.3); P.put();
+  if (lit) { put(GLOW, 0, -.2, 13, flash ? .22 : .38, flash ? PALE : EMBER, .75 * k, .7); P.put(); put(GLOW, 0, .25, 9, .5, flash ? SUN : FIRE, .6 * k, .6); o.h = 1.6 * m; o.h1 = 2.4 * m; P.put(); put(GLOW, 0, 0, 3.6, .1, WHITE, k, .15); P.grow(1.3); P.put(); put('starC', 0, 0, flash ? 6.5 : 4.4, .11, PALE, k, .4); o.rot = R() * 6; P.grow(1.3); P.put(); }
   if (flash) {
-    put('star', 0, 0, 7, .2, WHITE, k, .3); P.put(); put(RING, 0, 0, .6, .32, SUN, .9, .35); o.w1 = o.h1 = 5 * m; o.p = .08; P.put();
+    if (lit) { put('star', 0, 0, 7, .2, WHITE, k, .3); P.put(); } put(RING, 0, 0, .6, .32, SUN, .9, .35); o.w1 = o.h1 = 5 * m; o.p = .08; P.put();
     for (let i = n(34); i--;) { const a = R() * 6.283, v = rnd(2, 13) * m; put(STREAK, 0, 0, rnd(.2, .5), rnd(.18, .5), R() < .5 ? WHITE : SUN, 1, .4); o.h = o.h1 = Math.max(2.5, .045 * m); o.vx = Math.cos(a) * v; o.vy = Math.sin(a) * v; o.drag = 3; o.g = 5 * m; o.align = 2; P.put(); }
     for (let i = n(5); i--;) { put(PUFF, rnd(-.3, .3), rnd(-.4, .1), rnd(.7, 1.1), rnd(.9, 1.4), [.9, .9, .9], .62, 0); o.u0 = R() * 40; o.vy = -rnd(.2, .8) * m; o.vx = rnd(-.6, .6) * m; o.wait = .06; P.grow(2); P.put(); } return power;
   }

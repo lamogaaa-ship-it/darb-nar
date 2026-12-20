@@ -71,9 +71,9 @@ export class FX extends Nades {
   count(n) { return Math.max(1, Math.round(n * QK[this.q])); }
 
   // ---------- كل فريم ----------
-  // playerOf: نفس دالة الشارة (cards). بتدّي الدرع والزميل والواقع، والباقي على fx
+  // playerOf: نفس دالة الشارة (cards). بتدّي الدرع والزميل والواقع، والباقي على fx. null = مستخبي (دخان)، undefined = خرج من الغرفة
   frame({ now, dt, visible, w, h, cam, playerOf }) {
-    if (!this.kit) this.load(); const t0 = performance.now(); this.now = now; this.visible = visible || NONE; this.w = w; this.h = h; this.res.value.set(w, h); const b = document.body, q = b.dataset.q; this.q = q === '0' ? 0 : q === '1' ? 1 : 2; this.calm = b.classList.contains('calm') || !!this.motion?.matches; this.stats.calls = 0; if (cam) this.focal(cam); this.bodies.look(this.visible, this.player || playerOf, w, h);
+    if (!this.kit) this.load(); const t0 = performance.now(); this.now = now; this.visible = visible || NONE; this.who = this.player || playerOf; this.lens.now = now; this.w = w; this.h = h; this.res.value.set(w, h); const b = document.body, q = b.dataset.q; this.q = q === '0' ? 0 : q === '1' ? 1 : 2; this.calm = b.classList.contains('calm') || !!this.motion?.matches; this.stats.calls = 0; if (cam) this.focal(cam); this.bodies.look(this.visible, this.who, w, h);
     let sx = 0, sy = 0; const zoom = cam?.zoom || 1; // لفّة الموبايل من الفريم اللي فات: الشرر بيفضل على الحيطة مش على الشاشة
     if (cam) { const k = this.k; if (this.hasQ) { const v = this.tv.set(0, 0, -1).applyQuaternion(this.pq).applyQuaternion(this.tq.copy(cam.quaternion).invert()); if (v.z < -.5) { sx = k * v.x / -v.z; sy = -k * v.y / -v.z; } } this.pq.copy(cam.quaternion); this.hasQ = true; const f = this.tv.set(0, 0, -1).applyQuaternion(cam.quaternion); if (Math.abs(f.x) + Math.abs(f.z) > .05) this.yaw = Math.atan2(f.x, -f.z); }
     if (!this.active) { if (this.was) { this.B.begin(); this.B.end(); this.F.begin(); this.F.end(); this.lens.step(now, dt, w, h, zoom, this.calm, this.q); this.was = false; } this.stats.live = 0; this.stats.ms = 0; return; } this.was = true;
@@ -112,7 +112,7 @@ export class FX extends Nades {
   hit({ zone = 'body', at, key, w = 'kaser', shield = false, dmg, size } = {}) {
     if (!this.kit) return; const type = shield ? 'shield' : zone, v = this.find(key), c = ZONES[type] || ZONES.body; this.stamp(type, c); const p = v ? at || (zone === 'head' ? v.pts.head : v.chest) : key == null && at ? at : null;
     if (dmg > 0) this.number(p || { x: this.w / 2 + this.h * .13, y: this.h / 2 - this.h * .07 }, dmg, key ?? 'x', c, zone === 'head'); if (!p) return;
-    const s = v ? Math.max(.45, Math.min(1.9, v.chest.r / 34)) : size || 1; if (v) { const b = this.bodies.slot(v.id), m = b.u.uHitC.value; this.bodies.touch(b, v, p); b.hit = 0; m.fromArray(c); if (shield) b.brk = Math.min(b.brk, BREAK_SOFT); } this.impact(p.x, p.y, s, type, w?.id || w);
+    const s = v ? Math.max(.45, Math.min(1.9, v.chest.r / 34)) : size || 1; if (v) { const b = this.bodies.slot(v.id), m = b.u.uHitC.value; if (!this.calm || b.hit >= GAP) { this.bodies.touch(b, v, p); b.hit = 0; m.fromArray(c); if (shield) b.brk = Math.min(b.brk, BREAK_SOFT); } } this.impact(p.x, p.y, s, type, w?.id || w);
   }
   impact(x, y, s, type, w) {
     const P = this.P, head = type === 'head', sh = type === 'shield', c = sh ? TURQ : head ? [1, .62, .22] : [1, .86, .6], calm = this.calm ? .5 : 1; let o;
@@ -123,7 +123,7 @@ export class FX extends Nades {
   }
   shieldBreak({ key, at } = {}) {
     if (!this.kit) return; this.stamp('broke', TURQ); const v = this.find(key), p = v ? at || v.chest : key == null ? at : null; if (!p) return; const s = v ? Math.max(.45, Math.min(1.9, v.chest.r / 34)) : 1, P = this.P; let o;
-    if (v) { const b = this.bodies.slot(v.id); this.bodies.touch(b, v, p); b.brk = 0; b.hit = 0; b.u.uHitC.value.fromArray(TURQ); } o = P.next(HEX, p.x, p.y, 60 * s, .34, TURQ); o.p = .1; o.w1 = o.h1 = 330 * s; o.add = .35; P.put(); o = P.next('arcs', p.x, p.y, 190 * s, .2, TURQ); o.rot = R() * 6; o.add = .5; P.put(); o = P.next(GLOW, p.x, p.y, 260 * s, .16, TURQ); o.a = .7; P.put();
+    if (v) { const b = this.bodies.slot(v.id); this.bodies.touch(b, v, p); b.brk = 0; if (!this.calm || b.hit >= GAP) b.hit = 0; b.u.uHitC.value.fromArray(TURQ); } o = P.next(HEX, p.x, p.y, 60 * s, .34, TURQ); o.p = .1; o.w1 = o.h1 = 330 * s; o.add = .35; P.put(); o = P.next('arcs', p.x, p.y, 190 * s, .2, TURQ); o.rot = R() * 6; o.add = .5; P.put(); o = P.next(GLOW, p.x, p.y, 260 * s, .16, TURQ); o.a = .7; P.put();
     for (let i = this.count(30); i--;) { const a = R() * 6.283, d = rnd(10, 60) * s, u = rnd(130, 560) * s; o = P.next(SHARD, p.x + Math.cos(a) * d * .7, p.y + Math.sin(a) * d * 1.3, rnd(10, 27) * s, rnd(.4, .85), R() < .3 ? WHITE : TURQ); o.vx = Math.cos(a) * u; o.vy = Math.sin(a) * u - 90 * s; o.g = 900 * s; o.drag = 1.8; o.vr = rnd(-12, 12); o.p = .5; o.u0 = rnd(-.3, .3); o.u1 = rnd(-.2, .2); o.add = .3; P.put(); }
   }
   // بترجّع مدة الوقفة بالمللي: السلاح بس هو اللي يقف، الحساب مايقفش
@@ -173,7 +173,8 @@ export class FX extends Nades {
   }
   drawArms(dt) {
     for (const [id, a] of this.arms) {
-      const v = this.find(id); a.age += dt; if (a.age > 9) a.on = false; const seen = a.on && v && this.palm(a, v); a.a += ((seen ? 1 : 0) - a.a) * Math.min(1, dt * (seen ? 11 : 9)); if (seen) if (a.set) a.p.lerp(a.goal, Math.min(1, dt * 16)); else { a.p.copy(a.goal); a.set = true; } if (!a.on && a.a < .03) { this.drop(id); continue; }
+      const who = this.who?.(id); if (this.who && (who === undefined || who?.down)) { this.drop(id); continue; } // وقع أو خرج: خلاص. null (دخان): تستخبى وترجع
+      const v = this.find(id), hide = this.who && !who; a.age += dt; a.left -= dt; if (a.left < 0) a.on = false; const seen = a.on && !hide && v && this.palm(a, v); a.a += ((seen ? 1 : 0) - a.a) * Math.min(1, dt * (seen ? 11 : hide ? 24 : 9)); if (!seen && a.a < .03) a.set = false; if (seen) if (a.set) a.p.lerp(a.goal, Math.min(1, dt * 16)); else { a.p.copy(a.goal); a.set = true; } if (!a.on && a.a < .03) { this.drop(id); continue; }
       a.g.visible = a.a > .03; a.g.position.copy(a.p); a.g.scale.setScalar(1.5 * a.a); a.g.rotation.set(.35 + Math.sin(a.age * 2.1) * .12, a.age * .9, Math.sin(a.age * 1.7) * .14); if (!a.g.visible || !this.spot(a.p, this.hit3)) continue;
       const c = TINT[a.kind], m = this.k / Math.max(.7, this.hit3.z), k = .5 - .5 * Math.cos(a.age * 6.2832 * (this.calm ? PULSE / 2 : PULSE)), z = Math.max(26, m * .62), { x, y } = this.hit3, B = this.B; B.put(x, y, z * (1.1 + .5 * k), z * (1.1 + .5 * k), 0, .45, GLOW, 0, 0, 0, 0, 0, c[0], c[1], c[2], a.a * (.22 + .5 * k)); B.put(x, y, z * .95, z * .95, 0, .1, RING, .09, 3, a.age * .25 % 1, .35, 0, c[0], c[1], c[2], a.a * (.55 + .45 * k)); B.put(x, y - m * .1, z * .3, z * .3, 0, .2, GLOW, 0, 0, 0, 0, 0, 1, .95, .85, a.a * k);
     }
@@ -230,4 +231,5 @@ export class FX extends Nades {
   }
   digit(F, x, y, v, H, c, a) { const W = H * .62, len = v > 99 ? 3 : v > 9 ? 2 : 1; for (let i = len - 1; i >= 0; i--) { const d = v % 10; v = v / 10 | 0; F.put(x + (i - (len - 1) / 2) * W * .86, y, H * .778, H, 0, 0, GLYPH, 0, d / 10, 0, .1, 1, c[0], c[1], c[2], a); } }
 }
+const GAP = .34;       // «وميض أقل»: أقل وقت بين موجتين على نفس الجسم، يعني أقل من 3 في الثانية
 const BREAK_SOFT = .3; // إصابة درع: خلايا حوالين المكان من غير كسر كامل

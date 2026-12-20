@@ -1,5 +1,5 @@
 diff --git a/js/main.js b/js/main.js
-index c115ce6..e050309 100644
+index c115ce6..5ec945b 100644
 --- a/js/main.js
 +++ b/js/main.js
 @@ -28,7 +28,7 @@ const store = { get: (k, d) => { try { return localStorage.getItem('dn-' + k) ??
@@ -11,6 +11,15 @@ index c115ce6..e050309 100644
  eye.drift = t => mo.drift(t);
  const over = $('over').getContext('2d');
  
+@@ -240,7 +240,7 @@ function lobbyUI() {
+ // كارت الخصم: كل اللي فوق راسه من الحَكَم. null = مفيش كارت (مش في الغرفة، أو في الدخان، أو أنا في الدخان)
+ function playerOf(id) {
+   const now = performance.now(); if (S.mode === 'lab') return id === 'lab' ? { name: 'صاحبك', hp: 100, sh: 50, gun: 'kaser', ally: false } : null;
+-  const p = P(id); if (!p || id === room?.id || hidden[id] > now || S.smoke > now) return null;
++  const p = P(id); if (!p || id === room?.id) return undefined; if (hidden[id] > now || S.smoke > now) return null; // undefined: مش في الغرفة (قنبلته تتشال). null: جوه الدخان (تستخبى وترجع)
+   return { name: p.name, hp: p.alive === false ? 0 : p.hp, sh: p.sh, gun: theirGun[id] || p.gun, ally: room.mode === 'teams' && p.team === P(room.id)?.team, down: p.alive === false ? p.backAt || true : false, back: p.safeUntil };
+ }
+ const cardOf = id => S.alive ? playerOf(id) : null; // وإنت واقع: كارت الوقعة لوحده، وسلاح الخصم يفضل باين
 @@ -301,13 +301,13 @@ function frame(now) {
    const watch = S.mode === 'duel' || S.mode === 'lab' || S.screen === 'scan';
    if (watch) eye.step(now); else if (!watch && over.canvas.dataset.c !== '0') { over.clearRect(0, 0, 9999, 9999); over.canvas.dataset.c = 0; } if (watch) over.canvas.dataset.c = 1;

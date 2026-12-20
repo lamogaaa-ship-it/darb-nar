@@ -6,6 +6,8 @@ import { FRAG, FLASH } from '../gear.js';
 export const FUSE = { frag: FRAG.fuse, flash: FLASH.fuse, smoke: .55 };
 export const TINT = { frag: [1, .353, .122], flash: [1, .77, .18], smoke: [.62, .93, .90] };
 export const PULSE = 2.2;       // نبضات ضوء القنبلة في الثانية. لازم تفضل أقل من 3
+const HOLD = 9;                // ثانية: أطول مسكة من غير نداء جديد، لو رسالة الرمية ضاعت
+const known = k => typeof k === 'string' && Object.hasOwn(TINT, k); // النوع جاي من الشبكة: الغلط بيتتجاهل
 const CLOSE = 5;               // متر: القنبلة اللي واقعة أقرب من كده بيبان معاها تحذير
 const LIFT = .1; // ارتفاع القوس بالنسبة للمسافة. واطي عشان المسار كله يفضل جوه زاوية الكاميرا (حوالي 32 درجة بالعرض)
 // نقطة على مسار الرمية: t من 0 لـ1
@@ -30,10 +32,12 @@ export class Nades {
   get busy() { return this.nades.length > 0 || this.arms.size > 0; }
   clear() { for (const n of this.nades) this.scene.remove(n.g); this.nades.length = 0; for (const id of [...this.arms.keys()]) this.drop(id); }
   model(kind) { const g = new THREE.Group(); g.add((this.models[kind] ||= shape(kind)).clone()); return g; }
-  // قنبلة في إيد لاعب تاني (fx.arming). المكان بيتحسب في fx من نقط إيده
+  // قنبلة في إيد لاعب تاني (fx.arming). المكان بيتحسب في fx من نقط إيده.
+  // النداء المتكرر بيمدّ left بس. age (طور النبض) مابيرجعش من الأول أبدًا، ولا لما النوع يتغيّر، عشان الضوء مايومضش مع الشبكة
   hold(id, kind, on) {
-    let a = this.arms.get(id); if (!on) { if (a) a.on = false; return; } if (a && a.kind !== kind) { this.drop(id); a = null; }
-    if (!a) { a = { kind, g: this.model(kind), a: 0, side: 0, set: false, p: new THREE.Vector3(), goal: new THREE.Vector3() }; a.g.visible = false; this.scene.add(a.g); this.arms.set(id, a); } a.on = true; a.age = 0;
+    let a = this.arms.get(id); if (!on) { if (a) a.on = false; return; } if (!known(kind)) return;
+    if (!a) this.arms.set(id, a = { kind: '', g: null, a: 0, age: 0, side: 0, set: false, p: new THREE.Vector3(), goal: new THREE.Vector3() });
+    if (a.kind !== kind) { if (a.g) this.scene.remove(a.g); a.kind = kind; a.g = this.model(kind); a.g.visible = false; this.scene.add(a.g); } a.on = true; a.left = HOLD;
   }
   drop(id) { const a = this.arms.get(id); if (a) { this.scene.remove(a.g); this.arms.delete(id); } }
   // مكان الإيد في العالم. at: نقطة على الشاشة (gun.hand) أو null
@@ -41,7 +45,7 @@ export class Nades {
   // from: نقطة في العالم، أو رقم لاعب = من كفّه (ولو مش ظاهر: من بعيد في اتجاه to، فالأحسن تبعت نقطة من البوصلة).
   // بترمي من الإيد لحد to، وتنادي onland(to) لما توصل. kind: 'frag'|'smoke'|'flash' (وtrue القديمة = دخان)
   toss(to, kind, onland, from) {
-    kind = kind === true ? 'smoke' : kind || 'frag'; const his = from != null && !from.isVector3, g = this.model(kind); if (his) { const a = this.arms.get(from), v = this.find(from), o = new THREE.Vector3(), t = { side: 0, goal: o }; if (a?.set) o.copy(a.p); else if (!v) o.copy(to).setY(0).setLength(8); else if (!this.palm(t, v)) this.ray(v.chest.x, v.chest.y, o).multiplyScalar(v.dist); from = o; if (a) this.drop([...this.arms].find(e => e[1] === a)[0]); }
+    kind = kind === true ? 'smoke' : kind || 'frag'; if (!known(kind)) return; const his = from != null && !from.isVector3, g = this.model(kind); if (his) { const a = this.arms.get(from), v = this.find(from), o = new THREE.Vector3(), t = { side: 0, goal: o }; if (a?.set) o.copy(a.p); else if (!v) o.copy(to).setY(0).setLength(8); else if (!this.palm(t, v)) this.ray(v.chest.x, v.chest.y, o).multiplyScalar(v.dist); from = o; if (a) this.drop([...this.arms].find(e => e[1] === a)[0]); }
     g.scale.setScalar(his ? 1.5 : 1.2); const n = { g, kind, warn: his && to.length() < CLOSE, from: (from || this.hand()).clone(), to: to.clone(), t: 0, land: onland, spin: 7 + Math.random() * 5, trail: 0 }; g.position.copy(n.from); this.scene.add(g); this.nades.push(n);
   }
   update(dt) {
