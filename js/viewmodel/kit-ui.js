@@ -3,7 +3,7 @@ import { mods } from './kit.js';
 import { loadout } from '../ui/loadout.js';
 const NAME = { sight: 'المنظار', muzzle: 'الفوهة', side: 'الجنب', charm: 'التعليقة' }, CSS = `
 #ld-mods{display:none;position:absolute;inset-inline-start:0;bottom:4px;gap:6px;flex-wrap:wrap;z-index:2;max-width:100%}#ld-stage{position:relative}#loadout:is([data-slot=main],[data-slot=side]) #ld-mods{display:flex}
-#ld-mods button{min-height:44px;padding:4px 12px;border-radius:var(--glass-r);border:2px solid transparent;background:var(--glass-light);font-weight:600;font-size:13px;line-height:1.25;display:grid;justify-items:start;text-align:start}#ld-mods button small{font-size:11px;opacity:.75}#ld-mods button.on{border-color:var(--ink)}`;
+#ld-mods button{min-height:44px;padding:4px 12px;border-radius:var(--glass-r);border:2px solid transparent;background:var(--glass-light);font-weight:600;font-size:13px;line-height:1.25;display:grid;justify-items:start;text-align:start}#ld-mods button small{font-size:11px;opacity:.75}#ld-mods button.on{border-color:var(--ink)}/* خزنة السلاح بتعدّي ورا الأزرار بالعرض */@media(orientation:landscape){#ld-mods button{background:rgba(255,214,150,.94)}}`;
 export function mount() {
   const stage = document.getElementById('ld-stage'); if (!stage || document.getElementById('ld-mods')) return; const css = document.createElement('style'), box = document.createElement('div'); css.textContent = CSS; document.head.append(css); box.id = 'ld-mods'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', 'ملحقات السلاح'); stage.removeAttribute('aria-hidden'); stage.append(box);
   const paint = () => {

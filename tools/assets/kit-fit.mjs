@@ -14,4 +14,4 @@ export const FIT = {
   ladgha: { base: {}, muzzle: ends('ladgha', .003, ['mute', 'long']) },
 };
 // التعليقة: من حلقة على شمال السلاح (ناحية اللاعب). len طول الحبل لحد نص الوزن، للبندول
-for (const [id, p] of Object.entries({ saqr: [-.02, .03, -.2], kaser: [-.028, .075, -.2], dabbour: [-.024, .06, -.19], hoga: [-.024, .03, -.1], gabbar: [-.04, .09, -.22], ladgha: [-.016, .03, -.07] })) FIT[id].charm = Object.fromEntries(['bear', 'chip', 'star'].map(k => [k, { at: p, s: id === 'ladgha' ? 1 : 1.35 }]));
+for (const [id, p] of Object.entries({ saqr: [-.02, .03, -.2], kaser: [-.028, .075, -.2], dabbour: [-.026, .06, -.12], hoga: [-.024, .03, -.1], gabbar: [-.046, .1, -.07], ladgha: [-.018, .04, -.13] })) FIT[id].charm = Object.fromEntries(['bear', 'chip', 'star'].map(k => [k, { at: p, s: id === 'ladgha' ? 1 : 1.35 }]));

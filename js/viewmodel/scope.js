@@ -38,12 +38,12 @@ export class Scope {
     this.body.add(mask, ring([[1, -.02], [1.005, .05], [1.04, .085], [1.1, .09], [1.15, .05], [1.16, -.06], [1.14, -.1]], rubber), ring([[1.14, -.1], [1.2, -.13], [1.2, -.3], [1.13, -.34], [1.1, -.9]], metal), ring([[1.201, -.2], [1.206, -.2], [1.206, -.235], [1.201, -.235]], hot));
     const knob = (a, s) => { const g = new THREE.Group(), n = 22, c = new THREE.Mesh(new THREE.CylinderGeometry(.2 * s, .2 * s, .3, n), metal), cap = new THREE.Mesh(new THREE.CylinderGeometry(.16 * s, .19 * s, .05, n), rubber), t = new THREE.Mesh(new THREE.BoxGeometry(.02, .006, .13), hot); c.position.y = 1.24; cap.position.y = 1.41; t.position.y = 1.437; for (let i = 0; i < 16; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(.018, .2, .03), rubber), q = i / 16 * 6.283; b.position.set(Math.sin(q) * .2 * s, 1.25, Math.cos(q) * .2 * s); b.rotation.y = q; g.add(b); } g.add(c, cap, t); g.rotation.z = a; g.position.z = -.55; return g; };
     this.body.add(knob(-Math.PI / 2, 1), knob(0, .9)); const strap = new THREE.Mesh(new THREE.BoxGeometry(.5, .5, .5), metal); strap.position.set(0, -1.2, -.7); this.body.add(strap);
-    this.sway = this.u.sway.value; this.t = 0; this.own = this.body.children.filter(o => o !== mask); this.real = null;
+    this.sway = this.u.sway.value; this.t = 0; this.own = this.body.children.slice(2); this.real = null; // من غير القرص وحلقة المطاط: الاتنين دول لكل منظار
   }
-  // منظار من الملحقات: جسمه الحقيقي حوالين العدسة بدل المرسوم بالكود. العمق مضغوط عشان العجل يبان من ورا الحافة. k = null بيرجّع المرسوم
+  // منظار من الملحقات: جسمه الحقيقي حوالين العدسة بدل المرسوم بالكود. حلقة المطاط بتاعتنا بتفضل قدامه عشان الحافة تبقى مدوّرة، وهو ورا القرص فجوّه الماسورة مابيبانش في العدسة. العمق مضغوط عشان العجل يبان من ورا الحافة. k = null بيرجّع المرسوم
   wear(k) {
-    this.real?.removeFromParent(); this.real = null; for (const o of this.own) o.visible = !k; if (!k) return; const g = k.scene.clone(), [x, y, z] = k.eye, s = 1 / k.eye[3]; g.traverse(o => { if (o.isMesh && o.material.name === 'glass') o.visible = false; });
-    g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); g.scale.set(s, s, s * .15); g.position.set(-x * s, -y * s, -z * s * .15 + .05); this.real = g; this.body.add(g);
+    this.real?.removeFromParent(); this.real = null; for (const o of this.own) o.visible = !k; if (!k) return; const g = k.scene.clone(), [x, y, z] = k.eye, s = .96 / k.eye[3]; g.traverse(o => { if (o.isMesh && o.material.name === 'glass') o.visible = false; });
+    g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); g.scale.set(s, s, s * .15); g.position.set(-x * s, -y * s, -z * s * .15 - .03); this.real = g; this.body.add(g);
   }
   resize(w, h) { this.u.res.value.set(w, h); this.asp = w / h; }
   // k: 0..1 دخول السكوب، kick ارتداد. tan = ظل نص زاوية الكاميرا الرأسية
