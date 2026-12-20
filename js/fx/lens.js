@@ -18,7 +18,8 @@ export class Lens {
     this.over = quad(LENS_F, this.lu); this.low = 0; this.reset();
   }
   reset() { this.x = this.y = this.r = this.vx = this.vy = this.vr = 0; this.punch = 0; this.split = 9; this.amt = 0; this.blur = 0; this.hurt = this.head = this.shield = this.miss = 0; this.dead = false; this.death = 0; this.lowA = 0; this.quake = 0; this.sh = 9; this.shLen = 0; this.fls = []; this.next = null; this.lit = -1e9; this.blind = 0; this.still = true; this.dx = .7; this.dy = .2; this.push(); }
-  kick(x, y, r = 0) { this.vx += x; this.vy += y; this.vr += r; this.still = false; }
+  // zoom: زقّة تكبير بترجع لوحدها (الطلقة، من cine.kick)
+  kick(x, y, r = 0, zoom = 0) { this.vx += x; this.vy += y; this.vr += r; this.still = false; if (zoom > this.punch) this.punch = zoom; }
   // موجة ضغط بتشوّه صورة الكاميرا نفسها لأقل من نص ثانية: مركز ونص قطر آخرها وقوتها بالبكسل
   shock(x, y, size, power) { this.sh = 0; this.shLen = .46; this.shX = x; this.shY = y; this.shR = size; this.shP = power; }
   // الإذن لأي نور بياخد مساحة كبيرة: فلاش، انفجار، ضربة راس أو درع عليك، وموجة أو قتل خصم مالي الشاشة. اللي في نفس اللحظة نور واحد، واللي قبل GAP لأ

@@ -87,7 +87,7 @@ gun.motion({ q, dt, walk })              // كل فريم قبل update(). q ل�
 gun.heat                                 // 0..1، بتسخن مع الرش وبتبرد لوحدها
 RECOIL[id] = { mass, back, up, roll, side, spring, damp, clip, ads, scope, heat, cam: { x, y, roll, zoom, ms }, buzz }  // js/viewmodel/recoil.js، الوحدات مكتوبة فوق الجدول
 ```
-شكل بس: العلامة والضرب والعين مابيتأثروش. من غير إذن حركة (`q: null`): تنفّس هادي من غير قفزات. `cam` جاهزة لـ`cine.kick`، و`buzz` لـ`buzz()`. الأرقام كلها: `node tests/feel.mjs table`.
+شكل بس: العلامة والضرب والعين مابيتأثروش. من غير إذن حركة (`q: null`): تنفّس هادي من غير قفزات. `cam` هي المصدر الوحيد لهزّة الصورة: `cine.kick(id)` بتقراها مع كل طلقة (القمة بالبكسل مظبوطة، و`ms` تقريبي لأن الزنبرك واحد في `js/fx/lens.js`)، و`buzz` لـ`buzz()`. الأرقام كلها: `node tests/feel.mjs table`.
 ### القنابل في الإيد
 `gun.throwing(sec, kind)` حيث kind = `'frag'|'smoke'|'flash'`: حركة الرمي من `THROW` بموديل القنبلة مربوط بعضمة الكف. `gun.hand()` → مكان القنبلة على الشاشة لحظة الرمي `{x,y}` أو null.
 ### سلاح الخصم: `js/viewmodel/held.js`

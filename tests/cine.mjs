@@ -1,5 +1,5 @@
 // الخط السينمائي (js/cine): مكان النقط في الوضعين، التبديل من غير سواد، خريطة المكان، معرض الأشكال، وزمن الفريم. محاكاة على الماك.
-//   node tests/cine.mjs http://127.0.0.1:8092      ONLY=match|switch|first|room|clear|lost|flash|fx|gallery|view|night|looks|game|build|perf (بفاصلة)   KIND=webkit   OUT=فولدر الصور   PANO=/src/صورة.jpg (بانوراما CC0 من غير ناس)
+//   node tests/cine.mjs http://127.0.0.1:8092      ONLY=match|switch|first|room|clear|lost|kick|flash|fx|gallery|view|night|looks|game|build|perf (بفاصلة)   KIND=webkit   OUT=فولدر الصور   PANO=/src/صورة.jpg (بانوراما CC0 من غير ناس)
 //   flash: NAMES=regex للحالات   RATE=10,5,4   PHASE=0,1,2,3   Q=2,1 (العدّاد tests/meter.js، نفس بتاع fx.mjs)
 //   perf وbuild: BASE=رابط النسخة القديمة، بالتبادل وبإبطاء المعالج SLOW مرات. شغّله لوحده (slot.py timing)
 import { open, quit } from './lib.mjs';
@@ -146,6 +146,18 @@ if (only.includes('night')) { // «ليل»: خصم جوه البيت ونور �
     }
     const R = k => +(res.night[k] / res.natural[k]).toFixed(2); check(`«ليل» قصاد «طبيعي»، ${sc.title}، q=${q}`, res.natural.n > 400 && R('نور') > .75 && R('تباين') > .75 && R('تفاصيل') > .75 && R('كل_الشاشة') < (sc.noise ? 1.25 : .9), { نور_الخصم: R('نور'), تباينه_مع_اللي_وراه: R('تباين'), تفاصيله: R('تفاصيل'), الشاشة_كلها: R('كل_الشاشة') }); if (p.errs.length) check('من غير errors', false, p.errs); await b.close();
   }
+}
+
+if (only.includes('kick')) { // هزّة الطلقة: مصدرها RECOIL وبس، مرة واحدة لكل طلقة، بنفس البكسل اللي في الجدول
+  const { b, p } = await game({ kind: 'bars', w: 1280, h: 720 }); await settle(p, 2);
+  const r = await p.evaluate(async () => {
+    const { RECOIL } = await import('/js/viewmodel/recoil.js'), { cine, fx, S, drones, gun } = __dn, { byId } = await import('/js/weapons.js'), L = fx.lens, o = {}, wait = ms => new Promise(f => setTimeout(f, ms)); drones.run = false; S.live = false; let n = 0; const was = L.kick; L.kick = function (...a) { n++; return was.apply(this, a); };
+    const peak = async f => { L.reset(); n = 0; let y = 0, x = 0, rot = 0, z = 0; f(); const t0 = performance.now(); while (performance.now() - t0 < 320) { await new Promise(requestAnimationFrame); y = Math.max(y, Math.abs(cine.y)); x = Math.max(x, Math.abs(cine.x)); rot = Math.max(rot, Math.abs(cine.rot)); z = Math.max(z, cine.punch); } return { y: +y.toFixed(2), x: +x.toFixed(2), rot: +rot.toFixed(3), z: +z.toFixed(4), n }; };
+    for (const id in RECOIL) { document.body.classList.remove('calm'); const c = RECOIL[id].cam, k = innerHeight / 390, a = await peak(() => cine.kick(id)), m = await peak(() => fx.muzzle({ w: byId[id], x: 500, y: 300 })); document.body.classList.add('calm'); await wait(60); const q = await peak(() => cine.kick(id)); o[id] = { want: +(c.y * k).toFixed(2), ...a, نار_لوحدها: m.y, نداءات_النار: m.n, هادي: q.y, زووم_هادي: q.z }; } document.body.classList.remove('calm');
+    // طلقة فعلية من اللعبة: نداء واحد بالظبط للزنبرك
+    S.live = true; S.alive = true; S.cur = 'kaser'; S.ammo.kaser = 30; await wait(400); L.reset(); n = 0; const a0 = S.ammo.kaser; S.hold = true; while (S.ammo.kaser === a0) await new Promise(requestAnimationFrame); S.hold = false; await wait(60); o.طلقة = { طلقات: a0 - S.ammo.kaser, نداءات: n }; return o; });
+  for (const [id, v] of Object.entries(r)) if (id === 'طلقة') check('طلقة من اللعبة = نداء واحد للزنبرك', v.طلقات > 0 && v.نداءات === v.طلقات, v); else check('هزّة ' + id, v.n === 1 && Math.abs(v.y / v.want - 1) < .35 && v.z > 0 && !v.نار_لوحدها && !v.نداءات_النار && v.هادي < v.y * .4 && !v.زووم_هادي, v);
+  if (p.errs.length) check('من غير errors', false, p.errs.slice(0, 4)); await b.close();
 }
 
 if (only.includes('flash')) {

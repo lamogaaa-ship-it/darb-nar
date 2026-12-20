@@ -9,10 +9,12 @@ import { LOOKS, IDS, BASE, N, bake, soft } from './looks.js';
 import { CAM1_F, CAM2_F, FILM1_F, GRADE_F, TILE_F, PLATE_F } from './shaders.js';
 import { quad } from './quad.js';
 import { RoomMap } from './room.js';
+import { RECOIL } from '../viewmodel/recoil.js';
 
 const U = value => ({ value }), V2 = (x = 0, y = 0) => U(new THREE.Vector2(x, y)), _s = new THREE.Vector2(), _v = new THREE.Vector3(), _q = new THREE.Quaternion(), ID = new THREE.Quaternion();
 const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
 const TW = 192, TH = 108;             // مقاس صورة المعرض
+const PUSH = 65;                     // سرعة الزنبرك في js/fx/lens.js لكل بكسل عايزينه في القمة، على 60 فريم (على 30 القمة أقل بحوالي الربع)
 const SWAP = .6, FADE = .45;         // ثواني: النقلة بين شكلين، وظهور الكاميرا من الـshader. أكتر من نص ثانية للشكل عشان اللي بيقلّب بسرعة مايعملش وميض
 
 const SOFT = Object.fromEntries(IDS.map(id => [id, soft(LOOKS[id])]));
@@ -27,9 +29,9 @@ function noise(M = 128) {
 }
 
 export class Cine {
-  // pose(t) ← لفّة الموبايل في العالم الثابت وقت t (main.js: worldAt). permit() ← إذن النور الكبير (fx.lens.light)
-  constructor(renderer, { video, pose = () => ID, look, permit } = {}) {
-    this.r = renderer; this.v = video; this.pose = pose; this.canvas = renderer.domElement; this.mode = 0; this.zoom = 1; this.w = this.h = 1; this.calm = false; this.grain = 1; this.tables = {}; this.stats = { ms: 0 }; this.permit = permit || (() => this.pulsed > .54); this.css = {}; this.power = U(1);
+  // pose(t) ← لفّة الموبايل في العالم الثابت وقت t (main.js: worldAt). permit() ← إذن النور الكبير (fx.lens.light). nudge(x, y, لفّة, زووم) ← زنبرك الصورة (fx.lens.kick)
+  constructor(renderer, { video, pose = () => ID, look, permit, nudge } = {}) {
+    this.r = renderer; this.v = video; this.pose = pose; this.canvas = renderer.domElement; this.mode = 0; this.zoom = 1; this.w = this.h = 1; this.calm = false; this.grain = 1; this.tables = {}; this.stats = { ms: 0 }; this.permit = permit || (() => this.pulsed > .54); this.css = {}; this.nudge = nudge; this.way = 1; this.power = U(1);
     this.tex = new THREE.VideoTexture(video); this.tex.flipY = false; this.shot = null; const show = this.show1 = U(0);
     const res = this.res = V2(1, 1), vid = U(this.tex), fit = this.fit = { uVid: vid, uFit: V2(1, 1), uOff: V2(), uRot: V2(1, 0), uScale: U(1) };
     const E = this.E = { uWb: U(new THREE.Vector3(1, 1, 1)), uGain: U(1) }, L = this.L = { uLut: U(null), uLutB: U(null), uLutK: U(1), uMute: U(0), uDim: U(1), uPulse: U(0) }, B = this.B = { uWarp: U(new THREE.Vector4()), uDir: V2(.7, .2), uWide: U(1), uAmt: U(0), uBlur: U(0), uEdge: U(0) }, F = this.F = { uNoise: U(noise()), uJit: V2(), uVig: U(0), uGrain: U(0), uPx: U(1) };
@@ -57,6 +59,8 @@ export class Cine {
 
   // ---------- الكاميرا: كلها قيم بتفضل لحد ما تتغيّر، وبتتحط كل فريم من صاحبها ----------
   shake(x = 0, y = 0, rot = 0, punch = 0) { this.x = x; this.y = y; this.rot = rot; this.punch = punch; }             // بكسل ودرجات. التكبير اللي بيخبّي الحواف بيتحسب لوحده
+  // هزّة الطلقة على الصورة: الأرقام من RECOIL[id].cam وبس (بكسل من شاشة ارتفاعها 390)، والزنبرك في fx.lens. الجنب واللفّة بيعكسوا كل طلقة. وميض أقل: ربع الهزّة ومن غير زووم
+  kick(id) { const c = RECOIL[id]?.cam; if (!c || !this.nudge) return; const k = (this.calm ? .25 : 1) * PUSH, px = k * this.h / 390, s = this.way = -this.way; this.nudge(c.x * s * px, c.y * px, c.roll * s * k, this.calm ? 0 : c.zoom); }
   split(v = 0, { x = .7, y = .2, blur = 0 } = {}) { const B = this.B; B.uAmt.value = v; B.uBlur.value = blur; if (v) B.uDir.value.set(x, y); }   // انفصال الألوان بالبكسل
   warp(o) { const B = this.B; if (!o?.k) { B.uWarp.value.w = 0; return; } B.uWarp.value.set(o.x, o.y, o.r, o.k); B.uWide.value = o.wide || Math.max(12, o.r * .24); } // موجة انفجار: مركز ونص قطر وقوة بالبكسل
   mute(v = 0, dim = 1) { this.goal.mute = clamp(v); this.goal.dim = dim; }                                                // ألوان بتبهت (دم قليل، موت)

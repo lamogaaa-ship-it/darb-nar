@@ -46,7 +46,7 @@ const store = { get: (k, d) => { try { return localStorage.getItem('dn-' + k) ??
 const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), alpha: true, antialias: true, powerPreference: 'high-performance' });
 renderer.autoClear = false; renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.outputColorSpace = THREE.SRGBColorSpace;
 // الكاميرا والتلوين جوه #gl (js/cine)، وهو الوحيد اللي بيكتب على #cam. المؤثرات بتبعتله النفضة والموجة، وهو بياخد منها إذن أي نور كبير
-const cine = new Cine(renderer, { video, pose: t => worldAt(t), look: Q.get('look') || store.get('look'), permit: () => fx.lens?.light() }), looks = new LookGallery(cine); cine.onlook = id => store.set('look', id);
+const cine = new Cine(renderer, { video, pose: t => worldAt(t), look: Q.get('look') || store.get('look'), permit: () => fx.lens?.light(), nudge: (...k) => fx.lens?.kick(...k) }), looks = new LookGallery(cine); cine.onlook = id => store.set('look', id);
 const gun = new GunView(renderer), eye = new Detector(video), cam = new Camera(video, store), mo = new Motion(), quat = mo.quat, fx = new FX(renderer, { cine }), gallery = new Gallery(fx), held = new Held(renderer, gun.scene.environment), armor = new Armor(renderer, gun.scene.environment), closet = new Closet(armor, held); let drones = null, room = null;
 for (const o of [gun.flash, ...gun.shells]) o.material.visible = false; body.dataset.q = 2; installIcons(); // الألوان بتتطبّق من settings.palette (js/fx/colors.js). النار والفوارغ بقوا في fx.muzzle، والنور على السلاح زي ما هو
 eye.drift = (t, to) => mo.drift(t, to); const CUE = EYE2.cue; if (Q.get('cue') === '1') EYE2.cue = true; // الرابط بيفتح القصّات في «اختبار الكشف» بس. الماتش بياخد المفتاح اللي في الملف (CUE)، فمفيش لاعب بياخد ميزة من الرابط
@@ -121,7 +121,7 @@ const heading = () => { const h = eye.heading?.(); return h?.ok ? +h.deg.toFixed
 function shoot(now) {
   const w = W(); if (!S.live || !S.alive || S.reloading || now < S.next || S.overheated) return;
   if (S.ammo[w.id] <= 0) { sfx.dry(); S.next = now + 250; S.hold = false; reload(); return; }
-  S.next = now + 60000 / w.rpm; S.ammo[w.id]--; ammoUI(); gun.fire(); if (!body.classList.contains('scoped')) { const a = muzzleAt(); fx.muzzle({ ...a, w, size: innerHeight * (S.ads ? .17 : .32), port: gun.point('port') }); fx.tracer({ from: a, to: mid(), w }); } sfx.gun(w.id); buzz(RECOIL[w.id].buzz);
+  S.next = now + 60000 / w.rpm; S.ammo[w.id]--; ammoUI(); gun.fire(); cine.kick(w.id); if (!body.classList.contains('scoped')) { const a = muzzleAt(); fx.muzzle({ ...a, w, size: innerHeight * (S.ads ? .17 : .32), port: gun.point('port') }); fx.tracer({ from: a, to: mid(), w }); } sfx.gun(w.id); buzz(RECOIL[w.id].buzz);
   if (S.smoke > now) { unhide(); if (S.mode === 'duel') room.send({ t: 'unsmoke' }); }
   const spread = w.spread * (S.ads ? .45 : 1) * (1 + S.bloom); S.bloom = Math.min(w.bloom.max, S.bloom + w.bloom.add);
   if (w.heat) { S.heat += w.heat; if (S.heat >= 1) { S.overheated = true; toast(w.name + ' سخن، استنى يبرد'); setTimeout(() => { S.overheated = false; S.heat = 0; }, 2200); } }

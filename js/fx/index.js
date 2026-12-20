@@ -99,7 +99,6 @@ export class FX extends Nades {
     for (let i = this.count(id === 'dabbour' ? 3 : 5 * f.size); i--;) { const b = a + rnd(-.7, .7), v = rnd(260, 900) * s / 150; o = P.next(STREAK, x, y, rnd(16, 34), rnd(.09, .2), hot); o.h = o.h1 = 2.6; o.vx = Math.cos(b) * v; o.vy = Math.sin(b) * v; o.g = 500; o.align = 2; o.add = .5; o.layer = L; P.put(); }
     if (R() < f.smoke + .2) for (let i = this.count(f.smoke * 3); i--;) { o = P.next('wisp', x + rnd(-6, 6), y + rnd(-6, 6), s * .3, rnd(.4, .75), SMOKE); o.vx = cx * rnd(10, 46) + rnd(-14, 14); o.vy = cy * rnd(10, 46) - rnd(16, 44); o.rot = R() * 6; o.vr = rnd(-.8, .8); o.a = .34 * (own ? 1 : .8); o.add = 0; o.wait = .055; o.rise = .12; o.fall = 1; o.layer = L; P.grow(rnd(2.4, 3.6)); P.put(); }
     if (port) { o = P.next(SHELL, port.x, port.y, this.h * (id === 'hoga' ? .075 : id === 'saqr' ? .07 : .048), .62, id === 'hoga' ? [.85, .22, .12] : BRASS); o.h = o.h1 = o.w * .34; o.vx = rnd(200, 330); o.vy = rnd(-420, -300); o.g = 1500; o.vr = rnd(9, 20); o.rot = R() * 3; o.add = 0; o.fall = 9; o.layer = L; P.put(); }
-    if (own) { const k = (id === 'hoga' || id === 'saqr' ? 2.4 : id === 'gabbar' ? 1.2 : .85) * (this.calm ? .35 : 1); this.lens.kick(rnd(-22, 22) * k, 62 * k, rnd(-.5, .5) * k); }
   }
   tracer({ from, to, w = 'kaser' }) {
     if (!this.kit || !from || !to) return; const r = recipe(w?.id || w).trace, P = this.P, n = r.fan ? this.count(r.fan) : 1;
