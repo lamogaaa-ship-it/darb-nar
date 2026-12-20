@@ -1,5 +1,5 @@
 // الخط السينمائي (js/cine): مكان النقط في الوضعين، التبديل من غير سواد، خريطة المكان، معرض الأشكال، وزمن الفريم. محاكاة على الماك.
-//   node tests/cine.mjs http://127.0.0.1:8092      ONLY=match|switch|room|looks|game|perf (بفاصلة)   OUT=فولدر الصور   PANO=/src/صورة.jpg (بانوراما CC0 من غير ناس)
+//   node tests/cine.mjs http://127.0.0.1:8092      ONLY=match|switch|room|fx|gallery|looks|game|perf (بفاصلة)   OUT=فولدر الصور   PANO=/src/صورة.jpg (بانوراما CC0 من غير ناس)
 //   perf: BASE=رابط النسخة القديمة، بالتبادل وبإبطاء المعالج SLOW مرات. شغّله لوحده (slot.py timing)
 import { open } from './lib.mjs';
 import { mkdirSync, writeFileSync } from 'fs';
@@ -86,6 +86,24 @@ if (only.includes('looks')) { // معرض الأشكال: نفس الكادر ب
     rows.push([sc.title, row]); if (p.errs.length) check('من غير errors', false, p.errs); await b.close();
   }
   const s = await open('chromium', { w: 2400, h: 1200 }), p = await s.c.newPage(); await p.goto(url + '/tests/audio-blank.html'); await p.setContent(`<html lang="ar" dir="rtl"><link rel="stylesheet" href="/css/style.css"><style>html,body{position:static!important;height:auto!important;overflow:visible!important;background:#17120e!important;color:#ffe9cf}body{width:2400px;padding:36px;box-sizing:border-box}h1{font:400 58px/1.1 Lalezar;margin:0 0 6px}h2{font:400 34px/1.2 Lalezar;margin:26px 0 12px;color:#ffc42e}.g{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}figure{margin:0}img{width:100%;border-radius:14px;display:block}figcaption{font:400 32px/1.2 Lalezar;padding:8px 6px 0}p{font-size:24px;margin:0;opacity:.85}</style><h1>اختار شكل الصورة</h1><p>نفس الكادر بالظبط على كل شكل. المكان بانوراما حقيقية من غير ناس، والشخص مرسوم.</p>${rows.map(([t, r]) => `<h2>${t}</h2><div class="g">${r.map(([n, d]) => `<figure><img src="data:image/jpeg;base64,${d}"><figcaption>${n}</figcaption></figure>`).join('')}</div>`).join('')}`); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(400); await p.screenshot({ path: `${out}/looks-sheet.png`, fullPage: true }); await s.b.close(); check('معرض الأشكال اتكتب', true, `${out}/looks-sheet.png`);
+}
+
+if (only.includes('fx')) { // نفضة وانفصال وموجة وبهتان من fx الموجود، على كل جودة: بتبان، ومن غير CSS على الفيديو فوق الخفيف
+  const { b, p } = await game({ pano: PANO, w: 1280, h: 720, kind: 'pano', yaw: +(process.env.YAW || 0) * Math.PI / 180 }); await p.evaluate(() => { window.__fig = [{ cx: .42, s: .62 }]; __dn.drones.run = false; }); await p.waitForTimeout(800);
+  const at = (x, y, z) => `new __dn.THREE.Vector3(${x}, ${y}, ${z})`, acts = { boom: `__dn.fx.explosion({ pos: ${at(-.5, -1, -4)} })`, hurt: "__dn.fx.hurt({ dir: 0, zone: 'head', power: 1.2 })", low: '__dn.fx.low = .9', death: '__dn.fx.death(true)', kill: "__dn.fx.kill({ weapon: 'kaser', at: { x: 400, y: 200 } }); __dn.cine.pulse()" };
+  for (const q of [0, 1, 2]) { await quality(p, q); await frames(p, 3); for (const [k, fn] of Object.entries(acts)) {
+    const r = await p.evaluate(async ([fn, k]) => { const { cine, fx } = __dn, s = document.getElementById('cam').style, o = { shake: 0, split: 0, warp: 0, css: 0 }; fx.clear(); await new Promise(requestAnimationFrame); (0, eval)(fn); const t0 = performance.now(); while (performance.now() - t0 < 130) { await new Promise(requestAnimationFrame); o.shake = Math.max(o.shake, Math.abs(cine.x) + Math.abs(cine.y)); o.split = Math.max(o.split, cine.B.uAmt.value); o.warp = Math.max(o.warp, Math.abs(cine.B.uWarp.value.w)); if (s.transform || s.filter || s.translate) o.css++; } return { ...o, mute: +cine.goal.mute.toFixed(2) }; }, [fn, k]);
+    if (out) { if (k === 'low' || k === 'death') await p.waitForTimeout(900); await p.screenshot({ path: `${out}/fx-${k}-q${q}.png` }); } const ok = (q ? !r.css : r.css) && (k === 'boom' ? r.shake > 1 && (!q || r.warp > 1) : k === 'hurt' ? r.shake > 1 && (!q || r.split > 1) : k === 'low' || k === 'death' ? r.mute > .4 : true); check(`مؤثر ${k} على q=${q}`, ok, Object.fromEntries(Object.entries(r).map(([a, v]) => [a, +(+v).toFixed(1)])));
+    await p.evaluate(() => { __dn.fx.death(false); __dn.fx.low = 0; __dn.fx.clear(); }); await p.waitForTimeout(350);
+  } }
+  if (p.errs.length) check('من غير errors', false, p.errs); await b.close();
+}
+
+if (only.includes('gallery')) { // معرض الأشكال جوه اللعبة، وعروسة معرض المؤثرات لسه باينة فوق الكاميرا
+  const { b, p } = await game({ pano: PANO, w: 1280, h: 720, kind: 'pano', yaw: +(process.env.YAW || 0) * Math.PI / 180 }, { mode: 'lab' }); await p.evaluate(() => { document.body.dataset.q = 2; }); await p.tap('#looksbtn'); await p.waitForTimeout(1500); if (out) await p.screenshot({ path: `${out}/gallery.png` });
+  const n = await p.evaluate(() => __dn.looks.tiles.map(t => { const d = t.x.getImageData(0, 0, 192, 108).data; let s = 0; for (let i = 1; i < d.length; i += 4) s += d[i]; return Math.round(s / (192 * 108)); })); check('الخمس صور مختلفة', n.every(v => v > 20) && new Set(n).size > 3, n);
+  await p.tap('#looks button:nth-child(4)'); await frames(p, 3); check('الاختيار اتطبّق واتحفظ', await p.evaluate(() => __dn.cine.look === 'night' && localStorage.getItem('dn-look') === 'night')); await p.tap('#looks .x'); await p.evaluate(() => { __dn.cine.look = 'cinema'; __dn.gallery.open(); }); await p.waitForTimeout(900);
+  const doll = async () => { await frames(p, 3); const I = png(await p.screenshot()), at = (x, y) => [0, 1, 2].map(k => I.d[(y * I.w + x) * I.ch + k]); return at(458, 175); }, A = await doll(); if (out) await p.screenshot({ path: `${out}/doll-q2.png` }); check('العروسة باينة فوق الكاميرا', A[2] > A[0] + 30, A); if (p.errs.length) check('من غير errors', false, p.errs); await b.close();
 }
 
 if (only.includes('perf')) { // زمن الفريم على كل جودة، قبل وبعد بالتبادل. التدريب: سلاح وضرب مستمر ولفّة، والكشف شغال في اختبار الكشف

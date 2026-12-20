@@ -1,5 +1,5 @@
 diff --git a/js/main.js b/js/main.js
-index c115ce6..e1c1c43 100644
+index c115ce6..4ad53dc 100644
 --- a/js/main.js
 +++ b/js/main.js
 @@ -3,7 +3,8 @@ import { WEAPONS, byId, SIDEARM } from './weapons.js';
@@ -59,7 +59,7 @@ index c115ce6..e1c1c43 100644
  // لو الموبايل بيهنّج، نقلل دقة الرسم درجة درجة. لو التقليل مافرقش (30 فريم بسبب توفير الطاقة) نرجّعها ونبطّل.
  const PX = Math.min(devicePixelRatio, 2), pc = { n: 0, t: 0, px: PX, was: 0, off: false };
  function pace(now) {
-@@ -296,12 +299,16 @@ function frame(now) {
+@@ -296,20 +299,25 @@ function frame(now) {
      if (S.reloading) { S.reloading = Math.max(0, S.reloading - dt); if (!S.reloading) { S.ammo[S.cur] = W().mag; ammoUI(); } }
      if (S.hold && W()?.auto) shoot(now); S.bloom = Math.max(0, S.bloom - dt * 5); if (!S.hold) S.heat = Math.max(0, S.heat - dt * .35); dip(now);
      const w = W(), z = S.ads && w && S.mode !== 'lab' ? w.zoom : 1; S.zoom += (z - S.zoom) * Math.min(1, dt * 14); if (Math.abs(z - S.zoom) < .005) S.zoom = z; eye.zoom = S.zoom;
@@ -74,13 +74,15 @@ index c115ce6..e1c1c43 100644
 +  if (S.screen === 'hud') {
 +    const w = innerWidth, h = innerHeight, people = S.mode === 'duel' || S.mode === 'lab'; aimCam(fx.cam); if (people) { seenNow = anchors.visible(now, fx.cam, w, h, dt); cards.update(seenNow, cardOf, now); held.update(seenNow, gunOf, dt, fx.cam); }
 +    fx.frame({ now, dt, visible: gallery.people(seenNow, now, w, h), w, h, cam: fx.cam }); cine.follow(fx.lens); cine.plate(gallery.on && !gallery.real ? gallery.canvas : null, gallery.size);
-+    cine.begin({ now, dt, cam: fx.cam }); const a = cine.light; gun.light(a.level, a.tint); held.light(a.level, a.tint); cine.relight(gun.scene, gun.sun); cine.relight(held.scene, held.sun); if (people) held.render(); // الكاميرا أول حاجة بتترسم
++    cine.begin({ now, dt, cam: fx.cam }); const a = cine.light; gun.light(a.level, a.tint); held.light(a.level, a.tint); cine.relight(gun.scene, gun.sun); cine.relight(held.scene, held.sun); // الكاميرا أول حاجة بتترسم
 +  } else cine.begin({ now, dt, on: false });
    if (S.mode === 'solo' && drones && S.screen === 'hud') {
      aimCam(drones.cam); drones.update(dt); drones.render(); radar(); $('cross').className = $('cross').classList.contains('hit') ? 'hit' : '';
    }
-@@ -310,6 +317,7 @@ function frame(now) {
-   if (S.screen === 'hud') fx.back();
+   if (S.screen === 'hud' && fx.busy) { aimCam(fx.cam); fx.update(dt); fx.render(); }
+   if (S.smoke && S.smoke < now) unhide();
+-  if (S.screen === 'hud') fx.back();
++  if (S.screen === 'hud') { fx.back(); if (S.mode === 'duel' || S.mode === 'lab') held.render(); } // ورا سلاح الخصم
    if (S.screen === 'home' || S.screen === 'hud' && S.mode !== 'lab' && S.alive) { gun.update(now < S.stop ? 0 : dt); gun.render(); }
    if (S.screen === 'hud') fx.front();
 +  cine.end(); // آخر رسم في الفريم: التلوين
