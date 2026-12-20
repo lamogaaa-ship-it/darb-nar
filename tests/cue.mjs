@@ -1,5 +1,5 @@
 // القصّات الكسولة (خ3) من غير متصفح:  node tests/cue.mjs
-// 1) المفتاح مقفول = 0.6 بالظبط: نفس الكادرات والطلقات ونفس الأرقام العشوائية على js/detect.js بتاع 0.6 (من git) وبتاع دلوقتي، والنتيجة والحالة واحدة
+// 1) المفتاح مقفول = 0.6 بالظبط (ما عدا حساب حركة الشخص من 0.8، وده متقفل هنا ومقاس في tests/age.mjs): نفس الكادرات والطلقات ونفس الأرقام العشوائية على js/detect.js بتاع 0.6 (من git) وبتاع دلوقتي، والنتيجة والحالة واحدة
 // 2) المفتاح مفتوح: الترتيب على الـworker، الميزانية، المهلة، التتبّع، وقواعد «مين ده»
 import { execFileSync } from 'node:child_process'; import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path'; import { pathToFileURL } from 'node:url';
 const OLD = 'db3adae', root = new URL('..', import.meta.url).pathname; let bad = 0, T = 1e5; const ok = (n, c, v = '') => { console.log(c ? 'OK  ' : 'FAIL', n, v === '' ? '' : JSON.stringify(v)); if (!c) bad++; };
@@ -20,7 +20,7 @@ ok('المفتاح مقفول في المستودع', EYE2.cue === false);
 {
   const dir = mkdtempSync(join(tmpdir(), 'dn06-')); mkdirSync(dir + '/js'); writeFileSync(dir + '/package.json', '{"type":"module"}'); for (const f of ['detect', 'lens', 'look']) writeFileSync(`${dir}/js/${f}.js`, execFileSync('git', ['-C', root, 'show', `${OLD}:js/${f}.js`]));
   const { Detector: Old } = await import(pathToFileURL(dir + '/js/detect.js')), play = D => {
-    seed = 77; calls = 0; T = 1e5; const log = [], d = new D({ videoWidth: VW, videoHeight: VH }), pick = a => a[Math.floor(rnd() * a.length)], strip = h => h && { who: h.who?.id, status: h.status, zone: h.zone, hits: h.hits, dist: h.dist, ally: h.ally?.id };
+    seed = 77; calls = 0; T = 1e5; const log = [], d = new D({ videoWidth: VW, videoHeight: VH }); d.moved = () => ({ x: 0, y: 0 }); const pick = a => a[Math.floor(rnd() * a.length)], strip = h => h && { who: h.who?.id, status: h.status, zone: h.zone, hits: h.hits, dist: h.dist, ally: h.ally?.id };
     for (let g = 0; g < 400; g++) {
       if (g % 40 === 0) { d.roster = pick([[P('a', RED)], [P('a', RED), P('b', BLUE)], [P('a', RED, true), P('b', GREEN)]]); d.me = pick([null, { sig: BLUE }, { sig: GREEN }]); }
       T += pick([60, 60, 90, 350]); const yaw = rnd() * .05 - .025; d.drift = t => T - t > 2 ? { x: yaw, y: 0, z: -1 } : { x: 0, y: 0, z: -1 };
