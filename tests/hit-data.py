@@ -1,10 +1,14 @@
 # بيجهّز ناس حقيقيين بشكل جسمهم المرسوم بالإيد من COCO val2017 لـtests/hit.mjs.
 # الـannotations: CC BY 4.0 (COCO Consortium). الصور للقياس المحلي بس: بتفضل في tests/data/coco ومابتترفعش ومش في اللعبة.
 # tests/data/.venv/bin/python -I tests/hit-data.py tests/data/coco
+# الفئات الجديدة (باين منه جزء، قاعد، عفش لازق، ساتر مصنوع...): tests/data/.venv/bin/python -I tests/hit-data.py tests/data/coco --pixel   (بيكتب في tests/data/coco/pixel بس)
 # لازم قبلها: person_keypoints_val2017.json وinstances_val2017.json في نفس الفولدر (من annotations_trainval2017.zip).
 import json, sys, os, random, urllib.request, concurrent.futures as cf
 import numpy as np, cv2
-D = sys.argv[1]; N = int(sys.argv[2]) if len(sys.argv) > 2 else 360
+D = sys.argv[1]
+if '--pixel' in sys.argv:                                        # الميدان الجديد (HIT_PLAN 6): الفئات والطلقات بتتجهّز من cases.json الموجود، وبتتكتب في D/pixel بس
+    import runpy; runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'hit-pixel-data.py'), run_name='__main__'); sys.exit(0)
+N = int(sys.argv[2]) if len(sys.argv) > 2 else 360
 kp = json.load(open(D + '/person_keypoints_val2017.json')); ins = json.load(open(D + '/instances_val2017.json'))
 PHONE = next(c['id'] for c in ins['categories'] if c['name'] == 'cell phone')
 imgs = {i['id']: i for i in kp['images']}; by = {}; ph = {}

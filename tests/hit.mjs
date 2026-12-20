@@ -6,6 +6,7 @@
 // cue: «اختبار العرّاف» (EYE_PLAN 12.7 خ1): نفس الناس ونفس الطلقات ونفس الكادرات، بس الكشف بياخد قصّات متقادة.
 //   node tests/hit.mjs cue [url] tests/data/coco/cue-06 --from=0 --to=20 [--sides=1.7,2.3,3] [--rec=tests/data/coco/rec-04] [--set=tune] [--model=lite|full|det] [--good]
 //   truth: 3 قصّات على صندوق الشخص الحقيقي. aim: 3 قصّات على نقطة الطلقة كأن الشخص على 3 و6 و12 متر، من غير أي معرفة بالحقيقة
+// pixel / pixel-judge: ميدان الحكم بالبكسل (HIT_PLAN 6): الفئات الجديدة، وصف «0.8» (كود اللعبة) وصف «المقترح». التفاصيل في أول tests/hit-pixel.mjs. تجهيز الطلقات: tests/hit-data.py --pixel
 // judge (الافتراضي): بيعيد التسجيل على الـDetector بتاع أي نسخة كود من غير متصفح.
 //   node tests/hit.mjs [فولدر التسجيل] [--js=فولدر js لنسخة تانية] [--set=tune|test|all] [--gun=kaser] [--ads] [--auto] [--move=م/ث] [--mode=duel] [--name=0.4] [--out=ملف نتايج] [--gate]
 //   --cue=base|truth|aim [--cuedir=tests/data/coco/cue-06] [--only]: نفس الحكم، والناس اللي القصّات المتقادة لقتهم بيتضافوا على الكشف العادي (only: لوحدهم. --merge=new: اللي الكشف العادي ماشافهوش بس، swap: القصّة بتاخد مكانه. --lazy=1,2,0: القصّات لما العادي مايلاقيش حد تحت العلامة بس، واحدة ورا واحدة بالترتيب ده). base: الكشف العادي على نفس الطلقات المتسجّلة بالظبط، وده «قبل»
@@ -18,6 +19,8 @@ import { pathToFileURL } from 'url';
 import { resolve } from 'path';
 if (process.argv[2] === 'rec' || process.argv[2] === 'cue') { await record(process.argv[2] === 'cue'); process.exit(0); }
 if (process.argv[2] === 'rules') process.exit(await rules());
+if (process.argv[2] === 'pixel') { await (await import('./hit-pixel.mjs')).record(process.argv.slice(3)); process.exit(0); }
+if (process.argv[2] === 'pixel-judge') process.exit((await import('./hit-pixel.mjs')).judge(process.argv.slice(3)));
 const arg = (k, d) => process.argv.find(a => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d, flag = k => process.argv.includes('--' + k);
 const dir = resolve(arg('js', new URL('../js', import.meta.url).pathname)), file = process.argv.slice(2).find(a => !a.startsWith('--')) || new URL('./data/coco/rec-04', import.meta.url).pathname;
 const parts = f => !existsSync(f) ? [] : f.endsWith('.json') ? [f] : readdirSync(f).filter(x => x.endsWith('.json')).sort().map(x => f + '/' + x);
