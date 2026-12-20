@@ -1,0 +1,23 @@
+{
+  "appId": "com.darbnar.game",
+  "appName": "ضرب نار",
+  "webDir": "www",
+  "backgroundColor": "#ff5a1f",
+  "loggingBehavior": "debug",
+  "zoomEnabled": false,
+  "android": {
+    "minWebViewVersion": 100
+  },
+  "ios": {
+    "contentInset": "never",
+    "scrollEnabled": false,
+    "allowsLinkPreview": false
+  },
+  "plugins": {
+    "SystemBars": {
+      "initialViewportFitValueHint": "cover",
+      "style": "DARK",
+      "hidden": true
+    }
+  }
+}

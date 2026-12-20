@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="camera_blocked_title">الكاميرا مقفولة</string>
+    <string name="camera_blocked_text">اللعبة بتتلعب بالكاميرا: هي اللي بتوريك صحابك عشان تصوّب عليهم. الصور بتفضل على موبايلك ومابتتبعتش. افتح الإعدادات، وبعدها الأذونات، واسمح بالكاميرا.</string>
+    <string name="open_settings">افتح الإعدادات</string>
+    <string name="not_now">مش دلوقتي</string>
+</resources>

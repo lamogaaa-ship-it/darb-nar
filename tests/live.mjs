@@ -5,7 +5,7 @@ const { chromium } = await import('playwright');
 const url = process.argv[2] || 'http://127.0.0.1:8080/', out = process.env.OUT, errs = [];
 const b = await chromium.launch({ channel: 'chromium', args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--mute-audio', '--use-angle=metal', '--enable-gpu'] });
 try {
-  const c = await b.newContext({ viewport: { width: 915, height: 412 }, hasTouch: true, isMobile: true, permissions: ['camera'] }); await c.addInitScript(() => { localStorage.setItem('dn-ui', '{"level":"full"}'); localStorage.setItem('dn-hints', 'all'); }); const p = await c.newPage(); p.setDefaultTimeout(60000);
+  const c = await b.newContext({ viewport: { width: 915, height: 412 }, hasTouch: true, isMobile: true, permissions: ['camera'] }); await c.addInitScript(() => { localStorage.setItem('dn-ui', '{"level":"full"}'); localStorage.setItem('dn-hints', 'all'); }); const p = await c.newPage(); p.setDefaultTimeout(+(process.env.WAIT || 60000));
   p.on('pageerror', e => errs.push('page: ' + e.message)); p.on('requestfailed', r => errs.push('req: ' + r.url() + ' ' + r.failure()?.errorText));
   p.on('response', r => r.status() >= 400 && errs.push('http: ' + r.status() + ' ' + r.url()));
   const shot = n => out && p.screenshot({ path: `${out}/${n}.png` });

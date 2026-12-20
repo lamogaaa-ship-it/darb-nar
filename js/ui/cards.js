@@ -41,6 +41,7 @@ export class Cards {
     const K = this.keep; K.length = 0;
     for (const id of KEEP) { const e = document.getElementById(id); if (!e) continue; const r = e.getBoundingClientRect(); if (r.width && r.height && r.width < W * .45) K.push(r.left, r.top, r.width, r.height); }
     K.push(W / 2 - 30, H / 2 - 30, 60, 60);   // العلامة
+    this.kb ||= document.getElementById('kb'); if (this.kbOn = !!this.kb?.classList.contains('on')) for (const e of this.kb.children) { const r = e.getBoundingClientRect(); K.push(r.left, r.top, r.width, r.height); }   // بانر القتل: الشارة بتتنقل من تحته
   }
   make(id) {
     const el = document.createElement('div'); el.className = 'pc'; el.innerHTML = MARKUP; el.style.display = 'none'; const line = document.createElement('i'); line.className = 'pc-l'; line.style.display = 'none'; this.root.append(line, el);
@@ -126,7 +127,7 @@ export class Cards {
 
   update(visible, playerOf, now, opt) {
     if (!this.root) this.mount(); const dt = clamp((now - this.last) / 1000, .001, .1); this.last = now;
-    if (now - this.mt > 700 || this.W !== innerWidth || this.H !== innerHeight) this.measure(now);
+    if (now - this.mt > 700 || this.W !== innerWidth || this.H !== innerHeight || this.kb && this.kb.classList.contains('on') !== this.kbOn) this.measure(now);
     const aim = opt?.aim, near = NEAR_DEG * num(opt?.ppd, this.H / 40), L = this.list ||= [], V = visible || []; let n = 0;
     for (let i = 0; i < V.length; i++) {
       const e = V[i], p = playerOf ? playerOf(e.id) : null; if (!p) continue; const c = this.get(e.id); c.seenAt = now; c.e = e; this.fill(c, p, now);

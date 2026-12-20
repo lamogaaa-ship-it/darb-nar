@@ -124,7 +124,7 @@ function unhide() { S.smoke = 0; fx.smoke({ self: true, ms: 0 }); $('fog').class
 const anchors = new Anchors(); let seenNow = []; // اللاعبين الظاهرين بنقط منعّمة، للرسم بس
 // سلاح اللاعب اللي قدامنا. null = من غير سلاح (واقع أو جوه الدخان)
 const gunOf = id => { const p = playerOf(id); return !p || p.down ? null : id === 'lab' ? S.main : p.gun || 'kaser'; };
-function clearGear() { anchors.clear(); held.clear(); seenNow = []; cards.clear(); combat.reset(); unhide(); fx.clear(); sfx.heart(false); sfx.muffle(0); for (const o of [hidden, seen]) for (const k in o) delete o[k]; }
+function clearGear() { $('tag').textContent = ''; anchors.clear(); held.clear(); seenNow = []; cards.clear(); combat.reset(); unhide(); fx.clear(); sfx.heart(false); sfx.muffle(0); for (const o of [hidden, seen]) for (const k in o) delete o[k]; }
 // هزة الصورة جوه fx.explosion حسب البعد، وهنا الصوت والاهتزاز
 function shake(near = 1) { sfx.blast(Math.max(.35, near)); if (near > .25) buzz(near > .6 ? [120, 40, 80] : 60); }
 const ready = () => S.live && S.alive;
@@ -224,7 +224,7 @@ async function connect(make) {
   busy(false); $('enter').hidden = true; $('room').hidden = false; invite(r.code); show('lobby'); lobbyUI();
 }
 $('mk').onclick = () => connect((r, n) => r.host(n)); $('jf').onsubmit = e => { e.preventDefault(); const c = $('rc').value.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, ''); if (c.length !== 5) return toast('رقم الغرفة 5 أرقام'); document.activeElement.blur(); connect((r, n) => r.join(c, n)); };
-function invite(code) { const u = new URL(inviteURL(code, { loc: location, ps: Q.get('ps') || '', app: platform.app })); $('code').textContent = code; const q = qrcode(0, 'M'); q.addData(u.href); q.make(); $('qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); $('share').onclick = async () => { try { if (navigator.share) await navigator.share({ title: 'ضرب نار', text: 'تعالى نلعب ضرب نار', url: u.href }); else { await navigator.clipboard.writeText(u.href); toast('الرابط اتنسخ'); } } catch { } }; }
+function invite(code) { const u = new URL(inviteURL(code, { loc: location, ps: Q.get('ps') || '', app: platform.app })); $('code').textContent = code; const q = qrcode(0, 'M'); q.addData(u.href); q.make(); $('qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); $('share').onclick = async () => { try { if (!await platform.share({ title: 'ضرب نار', text: 'تعالى نلعب ضرب نار', url: u.href })) { await navigator.clipboard.writeText(u.href); toast('الرابط اتنسخ'); } } catch { } }; }
 const paint = s => { if (!s?.up) return '<span></span>'; const c = a => a ? `oklab(${+a[0]} ${+a[1]} ${+a[2]})` : '#999'; return `<i style="background:${c(s.up)}"></i><i style="background:${c(s.low)}"></i>`; };
 function lobbyUI() {
   if (!room?.list) return; const L = room.list, me = room.id, ul = $('plist'); const teams = room.mode === 'teams', full = !teams || new Set(L.map(p => p.team)).size === 2; ul.innerHTML = ''; for (const b of $('mode').children) { b.classList.toggle('on', b.dataset.m === room.mode); b.disabled = !room.isHost; } let todo = 0, close = null;
@@ -243,6 +243,7 @@ function playerOf(id) {
   const p = P(id); if (!p || id === room?.id || hidden[id] > now || S.smoke > now) return null;
   return { name: p.name, hp: p.alive === false ? 0 : p.hp, sh: p.sh, gun: theirGun[id] || p.gun, ally: room.mode === 'teams' && p.team === P(room.id)?.team, down: p.alive === false ? p.backAt || true : false, back: p.safeUntil };
 }
+const cardOf = id => S.alive ? playerOf(id) : null; // وإنت واقع: كارت الوقعة لوحده، وسلاح الخصم يفضل باين
 // الواقعين في قايمة لوحدهم للرسم بس (الشبح). حكم الضرب بيشوف الأحياء بس، زي 0.4 بالظبط
 let ghosts = [];
 function ghostOf(o) { let s = .8, g = null; if (o) for (const p of ghosts) { const v = score(o.sig, p.sig); if (v > s) { s = v; g = p; } } return g && { id: g.id, name: g.name, ally: g.ally, conf: 1 / (1 + Math.exp(-s)) }; }
@@ -300,7 +301,7 @@ function frame(now) {
   const watch = S.mode === 'duel' || S.mode === 'lab' || S.screen === 'scan';
   if (watch) eye.step(now); else if (!watch && over.canvas.dataset.c !== '0') { over.clearRect(0, 0, 9999, 9999); over.canvas.dataset.c = 0; } if (watch) over.canvas.dataset.c = 1;
   renderer.clear();
-  if (S.screen === 'hud') { const w = innerWidth, h = innerHeight; aimCam(fx.cam); if (S.mode === 'duel' || S.mode === 'lab') { seenNow = anchors.visible(now, fx.cam, w, h, dt); cards.update(seenNow, playerOf, now); held.update(seenNow, gunOf, dt, fx.cam); held.render(); } fx.frame({ now, dt, visible: gallery.people(seenNow, now, w, h), w, h, cam: fx.cam }); }
+  if (S.screen === 'hud') { const w = innerWidth, h = innerHeight; aimCam(fx.cam); if (S.mode === 'duel' || S.mode === 'lab') { seenNow = anchors.visible(now, fx.cam, w, h, dt); cards.update(seenNow, cardOf, now); held.update(seenNow, gunOf, dt, fx.cam); held.render(); } fx.frame({ now, dt, visible: gallery.people(seenNow, now, w, h), w, h, cam: fx.cam }); }
   if (S.mode === 'solo' && drones && S.screen === 'hud') {
     aimCam(drones.cam); drones.update(dt); drones.render(); radar(); $('cross').className = $('cross').classList.contains('hit') ? 'hit' : '';
   }
@@ -320,6 +321,8 @@ function radar() { const t = drones.threats().slice(0, 6), el = $('radar'), r = 
 const now2 = () => performance.now();
 function aimUI() { const a = eye.aim, c = $('cross'), hit = c.classList.contains('hit'); c.className = (a ? a.status === 'ally' ? 'ally' : a.status === 'enemy' || S.mode === 'lab' && !labSig ? 'enemy' : 'stranger' : '') + (hit ? ' hit' : ''); const down = S.mode === 'duel' && a && !a.who && !a.ally && ghostOf(a.o); $('tag').textContent = S.mode !== 'duel' || !a ? '' : down ? down.name + ' واقع' : a.ally ? a.ally.name + ' معاك' : a.who ? hidden[a.who.id] > now2() ? 'جوه الدخان' : `${a.who.name} ${Math.max(1, Math.round(a.dist))}م` : { stranger: 'مش معانا', mirror: 'دي صورتك', unsure: 'مش واضح' }[a.status] || ''; }
 
-size(); pick(); if (Q.get('r')) toast('صاحبك مستنيك في الغرفة. دوس «العب مع صحابك»', 5000);
+const invited = () => toast('صاحبك مستنيك في الغرفة. دوس «العب مع صحابك»', 5000);
+size(); pick(); if (Q.get('r')) invited();
+platform.onInvite(c => { if (S.mode || room) return; Q.set('r', c); $('rc').value = c; if (S.screen === 'home') invited(); });
 if (Q.has('debug')) window.__dn = { S, eye, gun, held, get drones() { return drones; }, get room() { return room; }, frame, scan, THREE, cam, mo, pc, size, fx, gallery, nades, sfx, hidden, seen, anchors, get seenNow() { return seenNow; } };
 requestAnimationFrame(frame);
