@@ -1,0 +1,61 @@
+// الأسلحة الستة بموديلاتها وحركاتها: صور واختبارات في Chromium بكاميرا وهمية. محاكاة، مش موبايل حقيقي.
+// node tests/guns.mjs [url]   (OUT=فولدر الصور، ONLY=kaser,saqr، WK=1 يشغّل WebKit كمان)
+import { mkdirSync } from 'node:fs';
+import { open } from './lib.mjs';
+const url = (process.argv[2] || 'http://127.0.0.1:8080').replace(/\/$/, ''), out = process.env.OUT, bad = [], ids = (process.env.ONLY || 'kaser,dabbour,hoga,saqr,gabbar,ladgha').split(','); if (out) mkdirSync(out, { recursive: true });
+const ok = (v, m) => { if (!v) bad.push(m); };
+async function play(c, name) {
+  const p = await c.newPage(); p.setDefaultTimeout(60000); p.on('pageerror', e => bad.push(`${name} page: ${e.message}`));
+  await p.goto(`${url}/?debug`); await p.waitForFunction(() => window.__dn?.gun.gun); return p;
+}
+const start = async p => { await p.tap('#go-solo'); if (await p.evaluate(() => document.body.dataset.screen === 'warn')) await p.tap('#okwarn'); await p.waitForFunction(() => __dn.S.live); };
+async function run(kind, name, w, h) {
+  const { b, c } = await open(kind, { w, h }), info = {};
+  try {
+    const p = await play(c, name);
+    ok(await p.evaluate(() => { const u = __dn.gun.gun.userData; return u.act && !u.hands.visible; }), name + ': شاشة العرض مش بالموديل الجديد أو الإيدين ظاهرة'); if (out) await p.screenshot({ path: `${out}/${name}_home.png` });
+    await start(p);
+    await p.evaluate(async () => {
+      const { byId } = await import('/js/weapons.js'), { GUNS } = await import('/js/viewmodel/manifest.js'), g = __dn.gun, up = Object.getPrototypeOf(g).update, T = __dn.THREE; g.update = () => up.call(g, 0); setInterval(() => { __dn.S.hp = 100; __dn.S.alive = true; }, 50);
+      const cap = () => { const m = g.gun.userData.hands, P = m.geometry.attributes.position, B = m.geometry.boundingBox || (m.geometry.computeBoundingBox(), m.geometry.boundingBox); return P; };
+      window.gx = {
+        byId, GUNS, log: [], step: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) up.call(g, dt); },
+        set: async id => { const S = __dn.S; S.cur = id; S.ammo[id] ??= byId[id].mag; S.ads = false; g.adsTo = g.ads = 0; await g.set(byId[id]); gx.step(90); },
+        ads: on => { __dn.S.ads = on; g.ads = g.adsTo = on ? 1 : 0; gx.step(40); },
+        // رؤوس الإيدين والسلاح على الشاشة بعد الحركة
+        pts: (m, k = 1) => { g.scene.updateMatrixWorld(true); m.skeleton.update(); const P = m.geometry.attributes.position, v = new T.Vector3(), o = []; for (let i = 0; i < P.count; i += k) { m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld); o.push([v.x, v.y, v.z]); } return o; },
+        ray: r => { g.scene.updateMatrixWorld(true); if (!g.hold.visible) return false; const R = new T.Raycaster(), L = []; g.gun.traverse(o => { if (o.isSkinnedMesh) { o.computeBoundingSphere(); o.computeBoundingBox(); L.push(o); } }); for (let i = 0; i < 9; i++) { const a = i * Math.PI / 4, k = i < 8 ? r : 0; R.setFromCamera(new T.Vector2(Math.cos(a) * k / innerWidth * 2, Math.sin(a) * k / innerHeight * 2), g.cam); if (R.intersectObjects(L, false).length) return true; } return false; },
+        // آخر الكُم المفتوح لازم مايبانش: الرؤوس اللي على حافة القصّة
+        rim: () => { if (gx._rim) return gx._rim; const G = g.gun.userData.hands.geometry, P = G.attributes.position, I = G.index.array, key = i => [P.getX(i), P.getY(i), P.getZ(i)].map(v => v.toFixed(4)).join(), E = {}; for (let i = 0; i < I.length; i += 3) for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) { const k = [key(I[i + a]), key(I[i + b])].sort().join('|'); E[k] = [(E[k]?.[0] || 0) + 1, I[i + a]]; } return gx._rim = Object.values(E).filter(e => e[0] === 1).map(e => e[1]); },
+      };
+      g.oncue = k => gx.log.push(k);
+    });
+    const shot = async n => out && (await p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))), await p.screenshot({ path: `${out}/${name}_${n}.png` }));
+    for (const id of ids) {
+      const r = await p.evaluate(async id => {
+        await gx.set(id); const g = __dn.gun, u = g.gun.userData, w = gx.byId[id], d = gx.GUNS[id], e = [], say = (v, t) => v || e.push(t), gl = g.r.info;
+        say(u.act && u.hands.visible, 'مش الموديل الجديد'); for (const k of ['idle', 'fire', 'reload', 'reloadFull', 'draw', 'hide']) say(u.act?.[k], 'حركة ناقصة: ' + k); for (const k of ['muzzle', 'port', 'sight', 'gripR', 'gripL']) say(d[k]?.length === 3 && d[k].every(Number.isFinite), 'نقطة ناقصة: ' + k);
+        gl.reset(); g.render(); const calls = gl.render.calls, tris = gl.render.triangles; say(calls <= 6, calls + ' draw calls');
+        const m = g.point('muzzle'), c0 = gx.pts(u.hands, 40).flat(); say(m.y > 0 && m.y < innerHeight && m.x > innerWidth * .4 && m.x < innerWidth, `الماسورة برة الشاشة ${m.x | 0},${m.y | 0}`); say(m.world[2] < -.8, 'الماسورة مش قدام');
+        // الضرب: ارتداد وحدث السحب لو يدوي، والرجوع للسكون
+        gx.log = []; g.fire(); say(g.now?.name === 'fire' && g.flash.visible | g.fl > 0, 'الضرب'); gx.step(150); say(!g.now, 'الضرب ماخلصش'); if (d.cues.fire) say(gx.log.join() === Object.keys(d.cues.fire).join(), 'حدث الضرب: ' + gx.log);
+        gx.ads(true); if (!w.scope) say(!gx.ray(14), 'السلاح مغطي العلامة في التصويب'); else say(!g.hold.visible, 'السكوب: السلاح ظاهر'); gx.ads(false);
+        for (const [full, want] of [[false, 'reload'], [true, 'reloadFull']]) { gx.log = []; g.reload(1, full); say(g.now.name === want, 'تعمير: ' + g.now.name); let far = 0; const s = new __dn.THREE.Vector3(), b = g.gun.getObjectByName('L_wrist'); b.getWorldPosition(s); const s0 = s.clone(); for (let i = 0; i < 60; i++) { gx.step(1); far = Math.max(far, b.getWorldPosition(s).distanceTo(s0)); } gx.step(30); say(far > .08, want + ': الإيد ماتحركتش'); say(!g.now && g.rel === 0, want + ': ماخلصش'); const n = Object.values(d.cues[want] || {}).flat().length; say(n && gx.log.length === n, `${want}: أحداث ${gx.log}`); }
+        g.shots[id] = w.mag; g.reload(.5); say(g.now.name === 'reloadFull', 'ماعرفش إن الخزنة فضيت'); gx.step(60);
+        // رمية في نص التعمير وضرب بعدها، ورجوع نضيف
+        g.reload(1); gx.step(20); const rel = g.rel; g.throwing(.5); say(g.rel === rel && g.relT === 1, 'الرمية غيّرت التعمير'); gx.step(100); say(!g.now && g.thr === 0 && !u.home, 'الحالة مش نضيفة بعد الرمية'); const c1 = gx.pts(u.hands, 40).flat(); say(c1.every((v, i) => Number.isFinite(v) && Math.abs(v - c0[i]) < .03), 'الإيد مارجعتش مكانها');
+        for (const k of ['idle', 'fire', 'reload', 'reloadFull', 'draw']) { if (k === 'idle') { gx.step(10); } else g.play(k, 1); for (let i = 0; i < 20; i++) { gx.step(3); const P = gx.pts(u.hands), hit = gx.rim().some(j => { const q = P[j]; if (q[2] > -g.cam.near) return false; const s = new __dn.THREE.Vector3(...q).project(g.cam); return Math.abs(s.x) < 1 && Math.abs(s.y) < 1; }); if (hit) { e.push(`آخر الكُم باين في ${k} عند ${(i / 20).toFixed(2)}`); break; } } gx.step(40); }
+        return { e, calls, tris, muzzle: [m.x | 0, m.y | 0] };
+      }, id);
+      r.e.forEach(x => bad.push(`${name} ${id}: ${x}`)); info[id] = `${r.calls} calls, ${r.tris} tris, muzzle ${r.muzzle}`;
+      if (out) for (const [k, t] of [['hip', 0], ['ads', 0], ['fire', .06], ['reload', .3], ['reload', .6], ['reloadFull', .8], ['draw', .35]]) { await p.evaluate(([k, t]) => { const g = __dn.gun; gx.ads(k === 'ads'); if (t) { g.play(k, 1); if (k.startsWith('reload')) g.relT = g.rel = 1; gx.step(Math.round(t * 60)); if (k === 'fire') { g.fl = 1; g.flash.visible = true; } } }, [k, t]); await shot(`${id}_${k}${t ? Math.round(t * 100) : ''}`); await p.evaluate(() => { __dn.gun.fl = 0; gx.step(80); }); }
+    }
+    // التبديل: القديم ينزل، الجديد يطلع، والضرب في النص مايضيعش
+    ok(await p.evaluate(async () => { const g = __dn.gun; await gx.set('kaser'); await g.set(gx.byId.ladgha); if (!g.next) return false; gx.step(2); g.fire(); return g.gun.userData.w.id === 'ladgha' && g.now.name === 'fire' && !g.next; }), name + ': التبديل');
+  } catch (e) { bad.push(`${name} test: ${e.message}`); } finally { await b.close(); }
+  return info;
+}
+// لو الموديلات الجديدة ماوصلتش: القديمة بإيديها تشتغل واللعب يبدأ
+async function fallback() { const { b, c } = await open('chromium', { w: 915, h: 412 }); try { await c.route('**/weapons/v2/**', r => r.abort()); const p = await play(c, 'fallback'); ok(await p.evaluate(() => !__dn.gun.gun.userData.act), 'الاحتياطي ماشتغلش'); await start(p); await p.waitForFunction(() => __dn.gun.gun.userData.hand && __dn.gun.gun.children.length > 1); await p.evaluate(() => { __dn.gun.fire(); __dn.gun.reload(1); __dn.gun.throwing(); }); await p.waitForTimeout(300); ok(await p.evaluate(() => __dn.gun.point('muzzle').x > 0), 'الاحتياطي: point'); if (out) await p.screenshot({ path: `${out}/fallback.png` }); } catch (e) { bad.push('fallback: ' + e.message); } finally { await b.close(); } return 'ok'; }
+const jobs = [run('chromium', 'landscape', 915, 412), run('chromium', 'portrait', 412, 915), fallback()]; if (process.env.WK) jobs.push(run('webkit', 'webkit', 915, 412));
+const [landscape, portrait] = await Promise.all(jobs); console.log(JSON.stringify({ landscape, portrait, bad }, null, 1)); process.exit(bad.length ? 1 : 0);

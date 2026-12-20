@@ -43,11 +43,19 @@
 |---|---|---|
 | أصوات الضرب (اتعدّلت: قطع ونغمة وفلاتر وطبقات) | [Vincent Sevedge](https://opengameart.org/content/gunshot-sounds) | CC BY 3.0 |
 | أصوات التعمير (اتعدّلت) | SpringySpringo وzer0_sol | CC0 |
-| موديلات الأسلحة الستة | Quaternius، Ultimate Guns Pack | CC0 1.0 |
+| كاسر (اتعدّل) | ["Rifle Animated" by DJMaesen](https://sketchfab.com/3d-models/rifle-animated-55e18a2851ba4a23a207015decdbe260) | CC BY 4.0 |
+| دبّور (اتعدّل) | ["smg animated" by DJMaesen](https://sketchfab.com/3d-models/smg-animated-d5309f6b1e364ff7a7dd2e266756e722) | CC BY 4.0 |
+| هوجة (اتعدّل) | ["shotgun animated" by DJMaesen](https://sketchfab.com/3d-models/shotgun-animated-c3d3cf425869463a84d650c15e3af0d2) | CC BY 4.0 |
+| صقر (اتعدّل) | ["FPS animations sniper rifle" by Cransh](https://sketchfab.com/3d-models/fps-animations-sniper-rifle-c15ae8393d824f5b929e3f69691cdd31)، السلاح Oleg Anufriev والإيدين DJMaesen | CC BY 4.0 |
+| جبّار (اتعدّل) | ["LMG animated" by DJMaesen](https://sketchfab.com/3d-models/lmg-animated-50d67a9e586148a49c086fe3127e7abb) | CC BY 4.0 |
+| لدغة (اتعدّل) | ["pistol animated" by DJMaesen](https://sketchfab.com/3d-models/pistol-animated-cbe1e14b09094a09b8b59deca84e2922) | CC BY 4.0 |
+| حركة رمي القنابل (اتعدّلت) | ["Fps Arms throwing" by DJMaesen](https://sketchfab.com/3d-models/fps-arms-throwing-99ff0b0e5b144cbfbf67cb34f8ce83bb) | CC BY 4.0 |
+| موديلات الأسلحة الاحتياطي (لو التحميل فشل) | Quaternius، Ultimate Guns Pack | CC0 1.0 |
+| meshoptimizer 1.3.0 (فك ضغط الموديلات) | Arseny Kapoulkine | MIT |
 | three.js 0.170 | three.js authors | MIT |
 | PeerJS 1.5.4 | PeerJS | MIT |
 | qrcode-generator 1.4.4 | Kazuhiko Arase | MIT |
 | MediaPipe Tasks Vision 0.10.21 وموديل Pose Landmarker Lite | Google | Apache 2.0 |
 | خط Lalezar وخط Readex Pro | Google Fonts | OFL 1.1 |
 
-النصوص في `licenses/`. لون الأسلحة وأساميها والخزنة الدايرية معمولين للعبة.
+النصوص في `licenses/`. كل الموديلات اتعدلت: الألوان والأسامي والكاتم والإيدين الموحّدة معمولين للعبة. أمر التجهيز: `node tools/assets/build.mjs`.
