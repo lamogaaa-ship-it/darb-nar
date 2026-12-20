@@ -1,5 +1,5 @@
 // أيقونات الواجهة من رسمنا: خيال الأسلحة الستة، ورسمة الجسم اللي بتنوّر مكان الإصابة، وأيقونات صغيرة.
-// الكل SVG بـcurrentColor (بيتلوّن من CSS). الحجم كله أقل من 6KB. مفيش صور خارجية ولا ماركات.
+// الكل SVG بـcurrentColor (بيتلوّن من CSS). الحجم كله أقل من 10KB. مفيش صور خارجية ولا ماركات.
 // الأسلحة بالماسورة ناحية الشمال والكعب ناحية اليمين، viewBox 64x24.
 
 export const GUN_SHAPES = {
@@ -34,11 +34,29 @@ export const ZONE_PARTS = { head: ['head'], body: ['chest', 'belly', 'phone'], l
 export const PART_NAMES = { head: 'الراس', chest: 'الصدر', belly: 'البطن', armL: 'الدراع الشمال', armR: 'الدراع اليمين', legL: 'الرجل الشمال', legR: 'الرجل اليمين', phone: 'الموبايل' };
 export const bodySVG = cls => `<svg class="${cls || 'fig'}" viewBox="0 0 40 80" aria-hidden="true" focusable="false">${Object.values(FIG).join('')}</svg>`;
 
+const L = 'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"';
 export const ICONS = {
   shield: '<path d="M12 2.5 20 5.5v6.2c0 5-3.3 8.6-8 10.3-4.7-1.7-8-5.3-8-10.3V5.5z"/>',
   target: '<circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="2.6"/><circle cx="12" cy="12" r="2.4"/>',
   pin: '<path d="M12 2.5 21.5 12 12 21.5 2.5 12z" fill="none" stroke="currentColor" stroke-width="2.8"/>',
   arrow: '<path d="M12 2 20 18l-8-3.6L4 18z"/>',
+  // التحكم
+  fire: '<path d="M8.5 20.5V11c0-3.6 1.5-6.3 3.5-8 2 1.7 3.5 4.4 3.5 8v9.5z"/><path d="M8 22h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
+  aim: `<g ${L}><circle cx="12" cy="12" r="6.5"/><path d="M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5"/></g>`,
+  reload: `<g ${L}><path d="M19.5 12a7.5 7.5 0 1 1-2.4-5.5"/><path d="M20 3v4.5h-4.5"/></g>`,
+  swap: `<g ${L}><path d="M4 8.5h14.5M15 5l3.5 3.5L15 12M20 15.5H5.5M9 12l-3.5 3.5L9 19"/></g>`,
+  frag: '<path d="M9.6 2.5h4.6v2.2h3.3a2 2 0 0 1 2 2v3.8h-1.9V6.8h-3.4v1.1h-4.6z"/><path d="M11.9 8.8c3.9 0 6.3 2.8 6.3 6.5s-2.5 6.6-6.3 6.6-6.3-2.9-6.3-6.6 2.4-6.5 6.3-6.5z"/>',
+  smoke: '<path d="M6.4 19.8a4.3 4.3 0 0 1-.6-8.5A5.1 5.1 0 0 1 15 8.6a4 4 0 0 1 4 6.2 2.9 2.9 0 0 1-1.4 5z"/><path d="M7 4.6c1.2-1.6 2.8-1.6 4 0s2.8 1.6 4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  flash: '<path d="M12 1.8l2 5.6 5.4-2.6-2.6 5.4 5.6 2-5.6 2 2.6 5.4-5.4-2.6-2 5.6-2-5.6-5.4 2.6 2.6-5.4-5.6-2 5.6-2-2.6-5.4L10 7.4z"/>',
+  med: '<path d="M9.2 3.5h5.6v5.7h5.7v5.6h-5.7v5.7H9.2v-5.7H3.5V9.2h5.7z"/>',
+  // الشاشات
+  pause: '<rect x="6" y="4.5" width="4.2" height="15" rx="1.5"/><rect x="13.8" y="4.5" width="4.2" height="15" rx="1.5"/>',
+  play: '<path d="M7.5 4.2c0-.8.9-1.3 1.6-.9l11 7.8c.6.4.6 1.3 0 1.7l-11 7.8c-.7.4-1.6-.1-1.6-.9z"/>',
+  sliders: `<g ${L}><path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="2.6"/><circle cx="9" cy="17" r="2.6"/></g>`,
+  exit: `<g ${L}><path d="M14 4.5H7a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h7M11 12h9M17 8.5l3.5 3.5-3.5 3.5"/></g>`,
+  close: `<path ${L} d="M6 6l12 12M18 6 6 18"/>`,
+  copy: `<g ${L}><rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 5.5a1.5 1.5 0 0 0-1.5-1.5H6A2 2 0 0 0 4 6v8a1.5 1.5 0 0 0 1.5 1.5"/></g>`,
+  move: `<path ${L} d="M12 3v18M3 12h18M9.5 5.5 12 3l2.5 2.5M9.5 18.5 12 21l2.5-2.5M5.5 9.5 3 12l2.5 2.5M18.5 9.5 21 12l-2.5 2.5"/>`,
 };
 export const icon = (name, cls) => `<svg class="${cls || 'ic'}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${ICONS[name]}</svg>`;
 export const gunSVG = (id, cls) => `<svg class="${cls || 'gi'}" viewBox="0 0 64 24" aria-hidden="true" focusable="false"><use href="#gi-${GUN_SHAPES[id] ? id : 'kaser'}"/></svg>`;

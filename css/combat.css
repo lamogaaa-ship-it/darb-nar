@@ -1,73 +1,55 @@
-/* واجهة الموجة 2: بطاقة الخصم، الدم والدرع ورسمة الجسم، بانر القتل، السلسلة، قايمة القتل، كارت الوقعة.
-   بالعرض بس. الحركة كلها transform وopacity، وبتخف مع «وميض أقل» (body.calm). */
-:root{--hot:#ff3d1c;--ice:#7fd0ff;--ally:#5dff9b;--panel:#17120ed9}
-.gi{width:30px;height:12px;flex:none;color:currentColor;fill:currentColor}
-.ic{width:14px;height:14px;flex:none;fill:currentColor}
+/* الشارة الزجاجية فوق الخصم، بانر القتل، السلسلة، قايمة القتل، كارت الوقعة.
+   الحركة كلها transform وopacity، وبتخف مع «وميض أقل» (body.calm). الألوان والزجاج من glass.css. */
+.gi{width:30px;height:12px}.ic{width:14px;height:14px}
 
-/* ===== بطاقة الخصم ===== */
+/* ===== الشارة ===== */
 #cards{position:absolute;inset:0;overflow:hidden;pointer-events:none}
-.pc,.pm{position:absolute;left:0;top:0;pointer-events:none;text-shadow:none}
-.pc{width:112px;height:52px;padding:4px 7px;border:2px solid var(--c,#ff5a1f);border-radius:10px;background:var(--panel);color:#fff;transform-origin:50% 100%;will-change:transform,opacity;display:grid;grid-template-rows:16px 20px;gap:4px;font:600 13px/1.1 Readex,system-ui,sans-serif;--c:#ff5a1f;--f:#ffe9cf;direction:rtl}
-.pc.ally{--c:var(--ally);--f:var(--ally)}
-.pc.lo{--f:var(--hot)}
-.pc-top{display:flex;align-items:center;gap:6px;min-width:0;color:var(--c)}
-.pc-gi{width:28px;height:11px;flex:none;fill:currentColor}
-.pc-n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fff;font-weight:600;unicode-bidi:plaintext}
-.pc-bk{display:none;position:absolute;top:-11px;left:-9px;width:22px;height:22px;padding:3px;border-radius:50%;background:var(--panel);fill:var(--ice);box-shadow:0 0 0 2px var(--ice),0 0 10px var(--ice)}
-.pc.bk{box-shadow:0 0 0 2px #7fd0ff66,0 0 14px #7fd0ff99}.pc.bk .pc-bk{display:block}
-.pc-bars{position:relative}
-.pc-sh,.pc-hp{position:absolute;left:0;right:0;overflow:hidden;border-radius:3px;background:#ffffff2e}
-.pc-sh{top:0;height:4px;opacity:0;transition:opacity .25s}.pc.hs .pc-sh{opacity:1}
-.pc-sh i{display:block;height:100%;background:var(--ice);transform-origin:100% 50%;transition:transform .2s}
-.pc-hp{top:7px;height:10px}
-.pc-hp i{position:absolute;inset:0}
-.pc-hp .f{background:var(--f);transform-origin:100% 50%;transition:transform .18s}
-.pc-hp .g{background:#fff;opacity:0;box-shadow:0 0 6px #fff}
-.pc-hp::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(25% - 1.5px),#17120ee6 calc(25% - 1.5px) 25%)}
-.pc.lo .pc-hp .f{animation:lo .8s infinite alternate}
-@keyframes lo{to{opacity:.55}}
-.pc-dn{position:absolute;inset:0;display:none;align-items:center;gap:7px;color:var(--sun,#ffc42e);font-size:14px}
-.pc.dn .pc-sh,.pc.dn .pc-hp{display:none}.pc.dn .pc-dn{display:flex}
-.pc-dn svg{width:20px;height:20px;flex:none;fill:none;stroke-width:3;transform:rotate(-90deg)}
-.pc-dn .t{stroke:#ffffff33}.pc-dn .a{stroke:var(--sun,#ffc42e);stroke-dasharray:100;stroke-dashoffset:0;stroke-linecap:round}
-.pc-dn .dnn{position:absolute;right:4px;width:20px;text-align:center;font-size:11px;line-height:20px;color:#fff}
-.pc-dn b{font-weight:600}
-.pc.dn .pc-n{opacity:.7}
-/* آخر مكان */
-.pm{display:flex;align-items:center;gap:4px;margin:-10px 0 0 -10px;color:var(--c,#ff5a1f);--c:#ff5a1f;font:600 11px/1 Readex,system-ui,sans-serif;background:var(--panel);border-radius:8px;padding:2px 7px 2px 5px;white-space:nowrap;will-change:transform,opacity}
-.pm.ally{--c:var(--ally)}.pm-i{width:13px;height:13px;stroke:currentColor;fill:none}.pm span{color:#fff}
-
-/* ===== الدم والدرع ورسمة الجسم (نص الشاشة تحت) ===== */
-#life{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(8px + var(--b));width:clamp(138px,27vw,214px);display:grid;grid-template-columns:auto 1fr;align-items:end;gap:8px;padding:5px 10px 7px;background:#17120ed9;border-radius:13px;box-shadow:0 0 0 1px #ffffff1a}
-#bodyfig{width:22px;height:44px;align-self:end}#bodyfig .fig{width:100%;height:100%;display:block;fill:#fff;fill-opacity:.28}
-#vit{display:flex;flex-direction:column;min-width:0}
-#hp{font-size:clamp(30px,calc(var(--vh1)*10),44px);display:block;margin-bottom:3px;text-align:center;line-height:1}
-#life .bars{display:flex;gap:5px}
-#life .hpw,#life .shw{height:12px;background:#ffffff26;border-radius:4px;overflow:hidden}
-#life .hpw{flex:2}#life .shw{flex:1;opacity:.45;transition:opacity .2s}#life .shw.on{opacity:1;box-shadow:0 0 0 1px #7fd0ff55}
-#hpbar{display:block;height:100%;width:100%;background:#fff;transition:width .18s}
-#shbar{display:block;height:100%;width:100%;background:var(--ice);transform-origin:100% 50%;transform:scaleX(0);transition:transform .2s}
+.pc,.pm,.pc-l{position:absolute;left:0;top:0;pointer-events:none;--c:var(--foe)}.pc.ally,.pm.ally,.pc-l.ally{--c:var(--ally)}
+.pc{width:0;height:0;transform-origin:0 0;will-change:transform;color:#fff;direction:rtl;--f:#fff}.pc.lo{--f:var(--hot)}
+.pc>div{position:absolute;left:0;top:0;opacity:0;visibility:hidden;transition:opacity .15s,transform .18s var(--ease),visibility 0s .18s;transform:scale(.7)}
+.pc[data-s=open]>.pc-cap,.pc[data-s=mini]>.pc-mini,.pc[data-s=far]>.pc-far,.pc[data-s=ring]>.pc-ring{opacity:1;visibility:visible;transform:none;transition-delay:0s}
+/* مفتوحة: نقطة، اسم، سلاح، والدم خط في الحافة اللي تحت */
+.pc-cap{width:92px;height:24px;display:flex;align-items:center;gap:5px;padding:0 8px 3px;border-radius:12px!important;overflow:hidden;transform-origin:50% 100%;text-shadow:0 1px 2px #0008}
+.pc-d{width:6px;height:6px;border-radius:50%;background:var(--c);flex:none;box-shadow:0 0 0 1px #0005}
+.pc-n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 11.5px/19px Readex,system-ui,sans-serif;unicode-bidi:plaintext}
+.pc-gi{width:21px;height:8px;flex:none;fill:#fff;opacity:.85}.pc-dn{display:none;font:600 10.5px/19px Readex,sans-serif;color:var(--sun)}
+.pc-bk{display:none;width:11px;height:11px;fill:var(--ice);flex:none}
+.pc-ln{position:absolute;overflow:hidden}.pc-ln i{position:absolute;left:0;right:0;transform-origin:100% 50%}
+.pc-cap .pc-ln{left:0;right:0;bottom:0;height:5.5px}.pc-ln .f,.pc-ln .g{bottom:0;height:2.5px}.pc-ln .f{background:var(--f);transition:transform .18s}.pc-ln .g{background:#fff;opacity:0;box-shadow:0 0 5px #fff}.pc-ln .s{bottom:3.5px;height:1.5px;background:var(--ice);opacity:0;transition:transform .2s,opacity .25s}.pc.hs .pc-ln .s{opacity:1}
+.pc-cap .pc-ln::before,.pc-mini .pc-ln::before{content:"";position:absolute;left:0;right:0;bottom:0;height:2.5px;background:#ffffff38}
+/* صغيرة: النقطة وخط الدم بس */
+.pc-mini{width:40px;height:10px;display:flex;align-items:center;padding:0 3px;border-radius:99px;background:#0f0c1180;box-shadow:0 0 0 1px #ffffff3b;transform-origin:50% 50%}.pc-mini .pc-ln{left:4px;right:13px;top:1.5px;height:7px;border-radius:2px}.pc-mini .pc-ln .f,.pc-mini .pc-ln .g,.pc-mini .pc-ln::before{bottom:1px}.pc-mini .pc-ln .s{bottom:4.5px}
+/* بعيد: معيّن بلون الفريق وقوس الدم حواليه */
+.pc-far{width:18px;height:18px}.pc-far svg,.pc-ring svg{display:block;width:100%;height:100%;fill:none;filter:drop-shadow(0 0 1px #000a)}.pc-far path{fill:var(--c)}.pc svg .t{stroke:#0f0c1180;stroke-width:4.5}.pc svg .a{stroke:var(--f);stroke-width:3.4;stroke-linecap:round;stroke-dasharray:100;transform:rotate(-90deg);transform-origin:50% 50%;transition:stroke-dashoffset .18s}
+/* وقع: دايرة العدّ. لو بصّيت عليه بتفتح باسمه */
+.pc-ring{width:26px;height:26px}.pc-ring .dnn{position:absolute;inset:0;font:600 11px/25px Readex,sans-serif;text-align:center}.pc .pc-ring .a{stroke:var(--sun);transition:none}
+.pc.dn .pc-cap .pc-ln,.pc.dn .pc-gi{display:none}.pc.dn .pc-dn{display:block}.pc.dn .pc-n{opacity:.75}
+/* راجع: حماية */
+.pc.bk .pc-cap{border-color:var(--ice);box-shadow:0 0 0 1px #7fd0ff66,0 0 9px #7fd0ff80}.pc.bk .pc-bk{display:block}.pc.bk .pc-gi{display:none}.pc.bk .pc-mini{box-shadow:0 0 0 1.5px var(--ice)}.pc.bk .pc-far path{fill:var(--ice)}
+.pc.lo .pc-ln .f{animation:lo .8s infinite alternate}@keyframes lo{to{opacity:.55}}
+.pc-l{width:1px;height:1.2px;transform-origin:0 50%;background:#ffffff94;box-shadow:0 0 1px #0008}
+.pm{display:flex;align-items:center;gap:4px;margin:-11px 0 0 -11px;font:600 11px/20px Readex,system-ui,sans-serif;padding:0 8px 0 6px;white-space:nowrap;will-change:transform,opacity}.pm-i{width:12px;height:12px;color:var(--c)}
 
 /* ===== بانر القتل والسلسلة ===== */
-#kb{position:absolute;left:0;right:0;top:calc(62px + var(--t));display:grid;justify-items:center;gap:3px;opacity:0;pointer-events:none;text-align:center}
-.kb-main{display:flex;align-items:center;gap:10px;background:var(--panel);border-radius:12px;padding:1px 14px 3px;color:var(--sun,#ffc42e);max-width:88vw}
-.kb-main .gi{width:38px;height:15px}
-.kb-t{font:400 clamp(20px,calc(var(--vh1)*7),32px)/1.1 Lalezar,Readex,sans-serif;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.kb-d{font-weight:600;font-size:14px}
-.kb-m{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
-.md{background:var(--fire,#ff5a1f);color:var(--ink,#17120e);font:400 clamp(14px,calc(var(--vh1)*4.6),20px)/1 Lalezar,Readex,sans-serif;border-radius:8px;padding:2px 11px 0;text-shadow:none;animation:md .32s backwards;box-shadow:0 2px 0 #17120e99}
+#kb{position:absolute;left:0;right:0;top:calc(46px + var(--t));display:grid;justify-items:center;gap:4px;opacity:0;pointer-events:none;text-align:center}
+.kb-main{display:flex;align-items:center;gap:9px;padding:2px 14px 0;color:var(--sun);max-width:56vw;height:28px}
+.kb-main .gi{width:34px;height:13px}
+.kb-t{font:400 clamp(18px,calc(var(--vh1)*5.6),24px)/1.1 Lalezar,Readex,sans-serif;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kb-d{font-weight:600;font-size:13px;white-space:nowrap}
+.kb-m{display:flex;flex-wrap:nowrap;justify-content:center;gap:6px}
+.md{background:var(--fire,#ff5a1f);color:var(--ink,#17120e);font:400 clamp(14px,calc(var(--vh1)*4.2),17px)/18px Lalezar,Readex,sans-serif;border-radius:99px;padding:1px 10px 0;text-shadow:none;animation:md .32s backwards;border:1px solid #ffffff73}
 .md-head{background:var(--hot);color:#fff}.md-far{background:var(--ice)}.md-revenge{background:var(--sun,#ffc42e)}.md-streak{background:#fff}
 @keyframes md{from{transform:scale(1.6);opacity:0}}
-#streak{position:absolute;top:calc(14px + var(--t));left:calc(var(--l) + 100px);display:flex;align-items:baseline;gap:6px;background:var(--panel);border-radius:10px;padding:2px 11px 3px;pointer-events:none}
-#streak b{font:400 24px/1 Lalezar,Readex,sans-serif;color:var(--sun,#ffc42e)}#streak small{font-weight:600;font-size:13px;color:#fff}#streak.rw{box-shadow:0 0 0 2px var(--fire,#ff5a1f)}#streak.rw b{color:#fff}
-#feed li.k{display:flex;align-items:center;gap:6px;padding:1px 9px}#feed li.k b{font-weight:600}#feed li.k .gi{width:26px;height:10px;color:#ffe9cf}
-#feed li.k.mine{background:var(--fire,#ff5a1f);color:var(--ink,#17120e)}#feed li.k.mine .gi{color:var(--ink,#17120e)}
-#feed li.k.died{box-shadow:0 0 0 2px var(--hot)}#feed li.k .hs{color:var(--hot);width:12px;height:12px}#feed li.k.mine .hs{color:#fff}
+#streak{display:flex;align-items:baseline;gap:6px;padding:2px 12px 1px}
+#streak b{font:400 22px/1 Lalezar,Readex,sans-serif;color:var(--sun,#ffc42e)}#streak small{font-weight:600;font-size:12px;color:#fff}#streak.rw{border-color:var(--accent)}#streak.rw b{color:#fff}
+#feed li.k{display:flex;align-items:center;gap:6px;padding:0 9px}#feed li.k b{min-width:0;overflow:hidden;text-overflow:ellipsis}#feed li.k b{font-weight:600}#feed li.k .gi{width:26px;height:10px;color:#ffe9cf}
+#feed li.k.mine{background:#ff5a1fd9;color:var(--ink);text-shadow:none}#feed li.k.mine .gi{color:var(--ink,#17120e)}
+#feed li.k.died{border-color:var(--hot)}#feed li.k .hs{color:var(--hot);width:12px;height:12px}#feed li.k.mine .hs{color:#fff}
 
-/* ===== كارت الوقعة: بين عمود زراير الشمال وقوس زراير اليمين، فوق لوحة الدم ===== */
-#dc{position:absolute;top:calc(60px + var(--t));bottom:calc(86px + var(--b));left:calc(var(--l) + 18px + var(--bs)*2 + 34px);right:calc(var(--r) + 22px + var(--fs)/2 + var(--d) + var(--bs)/2 + 8px);display:flex;align-items:center;justify-content:center;pointer-events:none}
+/* ===== كارت الوقعة: في النص، وكل الزراير مخفية لحد الرجوع ===== */
+#dc{position:absolute;inset:calc(50px + var(--t)) calc(12px + var(--r)) calc(12px + var(--b)) calc(12px + var(--l));display:flex;align-items:center;justify-content:center;pointer-events:none}
 #dc[hidden]{display:none}
-.dc-in{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"t f c" "w f c" "l f c" "r r r";align-items:center;column-gap:10px;row-gap:4px;width:100%;max-width:470px;max-height:100%;background:#17120ee8;border:2px solid var(--hot);border-radius:16px;padding:8px 12px 7px;color:#fff;text-align:start}
+.dc-in{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"t f c" "w f c" "l f c" "r r r";align-items:center;column-gap:14px;row-gap:4px;width:100%;max-width:440px;max-height:100%;border-color:#ff3d1c99;padding:10px 16px 9px;text-align:start}
 .dc-t{grid-area:t;display:grid;gap:0;min-width:0}.dc-t small{font-weight:600;font-size:12px;color:#ffffffb0}.dc-n{font:400 clamp(24px,calc(var(--vh1)*9),38px)/1.05 Lalezar,Readex,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dc-w{grid-area:w;display:flex;align-items:center;gap:6px;font-weight:600;font-size:14px;color:var(--sun,#ffc42e);min-width:0;flex-wrap:wrap}.dc-w .gi{width:34px;height:13px}.dc-d{background:#ffffff1f;border-radius:6px;padding:0 7px;color:#fff}
 .dc-l{grid-area:l;font-weight:600;font-size:14px}
@@ -75,7 +57,6 @@
 .dc-c{grid-area:c;display:grid;justify-items:center;gap:1px}.dc-c svg{width:clamp(44px,calc(var(--vh1)*14),64px);height:auto;display:block}.dc-c small{font-size:11px;font-weight:600;color:#ffffffb0}
 .dc-c .rg{fill:none;stroke:#ffffff44;stroke-width:2}.dc-c .tk{stroke:#ffffff88;stroke-width:2}.dc-c .nn{fill:#fff;font:600 11px Readex,sans-serif;text-anchor:middle}.dc-c .ar{fill:var(--hot)}
 .dc-r{grid-area:r;text-align:center;font-weight:600;font-size:14px;border-top:1px solid #ffffff2b;padding-top:4px;margin-top:2px}.dc-r b{font:400 22px/1 Lalezar,Readex,sans-serif;color:var(--sun,#ffc42e);margin-inline-start:4px}
-#hud.dead #feed{opacity:0}
 
 /* ===== وميض أقل ===== */
 .calm .md,.calm .pc.lo .pc-hp .f{animation:none}.calm .pc-hp .g{box-shadow:none}
