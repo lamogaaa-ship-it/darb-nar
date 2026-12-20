@@ -4,7 +4,7 @@
 import { settings } from './settings.js';
 
 const STEPS = [
-  ['fire', 'المس واضرب', 'fire'], ['aim', 'استمر هنا وصوّب', 'aim'], ['reload', 'اسحب لتحت: تعمير', 'fire'], ['swap', 'اسحب على الجنب: بدّل السلاح', 'fire'], ['wheel', 'استمر على الزرار: كل المعدّات', 'gear'],
+  ['fire', 'المس واضرب', 'fire'], ['aim', 'استمر هنا وصوّب', 'aim'], ['reload', 'اسحب لتحت: تعمير', 'fire'], ['swap', 'اسحب على الجنب: تبديل', 'fire'], ['wheel', 'استمر هنا: كل المعدّات', 'gear'],
 ];
 const WAIT = 900, SHOW = 7000, MAX = 3, $ = id => document.getElementById(id);
 const load = () => { try { const s = localStorage.getItem('dn-hints'); return s === 'all' ? { all: 1 } : JSON.parse(s) || {}; } catch { return {}; } };

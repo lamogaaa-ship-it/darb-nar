@@ -10,18 +10,18 @@ import { icon } from './icons.js';
 import { did } from './controls.js';
 
 export const KINDS = { frag: ['قنبلة', true], flash: ['فلاش', true], smoke: ['دخان', false], med: ['إسعاف', false] };   // [الاسم، بيترمي بتصويب]
-const ORDER = ['frag', 'flash', 'smoke', 'med'], HOLD = 230, MOVE = 14, R = 104, DEAD = 34;   // HOLD أقل من HOLD بتاع Throw (260) عشان العجلة تسبق المسار
+const ORDER = ['frag', 'flash', 'smoke', 'med'], HOLD = 230, MOVE = 14, R = 116, DEAD = 34;   // HOLD أقل من HOLD بتاع Throw (260) عشان العجلة تسبق المسار
 const $ = id => document.getElementById(id);
 
-let btn = null, box = null, h = {}, n = {}, kind = 'frag', g = null, items = [], hp = 100;
+let btn = null, box = null, h = {}, n = {}, want = 'frag', kind = 'frag', g = null, items = [], hp = 100;   // want: اختيارك. kind: اللي على الزرار (لو اختيارك خلص بيبقى أول حاجة موجودة، وبيرجع مع التموين)
 const has = k => (n[k] || 0) > 0, aimed = k => KINDS[k][1];
 
 function paint() {
-  if (!btn) return; if (!has(kind)) kind = ORDER.find(k => has(k) && k !== 'med') || (has('med') ? 'med' : kind);
+  if (!btn) return; kind = has(want) ? want : ORDER.find(k => has(k) && k !== 'med') || (has('med') ? 'med' : want);
   if (btn.dataset.kind !== kind) { btn.dataset.kind = kind; btn.querySelector('svg').outerHTML = icon(kind, 'ic'); btn.setAttribute('aria-label', 'المعدّات: ' + KINDS[kind][0]); }
   const c = String(n[kind] || 0); if (btn.lastElementChild.textContent !== c) btn.lastElementChild.textContent = c; btn.classList.toggle('no', !ORDER.some(has)); $('med')?.classList.toggle('show', hp > 0 && hp < 50 && has('med'));
 }
-const set = k => { if (kind === k) return; kind = k; h.pick?.(k); paint(); };
+const set = k => { want = k; if (kind === k) return; h.pick?.(k); paint(); };
 
 // ---------- العجلة: مروحة ناحية نص الشاشة ----------
 function open() {
@@ -56,7 +56,7 @@ export const wheel = {
     h.thrower?.bind(btn, () => kind, { can: () => aimed(kind) && has(kind) && (!h.can || h.can(kind)), throw: o => h.use?.(o.kind, o) });
   },
   counts(c) { n = { ...n, ...c }; paint(); },
-  set(k) { if (KINDS[k]) { kind = k; paint(); } },
+  set(k) { if (KINDS[k]) { want = k; paint(); } },
   hurt(v) { hp = v; paint(); },
   cancel() { end(false); },
 };
