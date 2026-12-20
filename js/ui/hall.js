@@ -1,0 +1,55 @@
+// «القاعة»: خلفيات القوايم، ومكان كل حاجة بتقف جواها. الصورة بتغطي الشاشة (cover) فبتتقص حسب المقاس،
+// وعشان كده مكان السلاح والدايرة والقاعدة محسوب من إحداثيات الصورة نفسها، مش من نص الشاشة.
+//   spotOf(room, W, H)   الدالة الوحيدة للمكان، من غير DOM (tests/stats.mjs). بترجّع:
+//       img {x,y,w,h}    مستطيل الصورة على الشاشة (بكسل CSS)
+//       cx, cy           نص السلاح        w, h   أكبر عرض وارتفاع ليه
+//       floor            خط الأرض أو سطح القاعدة اللي تحته، وعليه بيتعكس
+//       ring {x,y,r}     الدايرة المنوّرة (الرئيسية بس)        pod {x,y,a,b}   بيضاوي سطح القاعدة (اختيار السلاح بس)
+//   hall.go(room)        الخلفية اللي باينة (بتتزحلق وتتبدّل)، أو null
+//   hall.tilt(x, y)      إزاحة خفيفة مع ميل الموبايل
+export const IMG = { w: 2560, h: 1182 }, SLACK = 8;   // SLACK: هامش برّه الشاشة لحركة الميل
+
+// at: نقطة في الصورة (0..1). to: مكانها المطلوب على الشاشة (0..1). zoom: قد إيه الصورة أكبر من التغطية بالظبط
+const ROOMS = {
+  home: { floor: .802, wide: { at: [.62, .80], to: [.628, .80], zoom: 1.05 }, tall: { at: [.62, .80], to: [.5, .55], zoom: 2 } },
+  // القاعدة: نص سطحها [.4995, .583]، ونص عرضها ربع الصورة
+  loadout: { floor: .588, pod: [.4995, .5845, .2495, .0375], wide: { at: [.4995, .583], to: [.5, .50], zoom: 1.2 }, low: { at: [.4995, .583], to: [.5, .435], zoom: 1.36 }, tall: { at: [.4995, .583], to: [.5, .42], zoom: 1.7 } },
+};
+const mid = (x, a, b) => Math.max(a, Math.min(b, x));
+
+export function spotOf(room, W, H) {
+  const R = ROOMS[room], tall = H > W, v = tall ? R.tall : H < 345 && R.low || R.wide, s = Math.max((W + 2 * SLACK) / IMG.w, (H + 2 * SLACK) / IMG.h) * v.zoom, w = IMG.w * s, h = IMG.h * s;
+  const x = mid(v.to[0] * W - v.at[0] * w, W + SLACK - w, -SLACK), y = mid(v.to[1] * H - v.at[1] * h, H + SLACK - h, -SLACK), cx = x + v.at[0] * w, floor = y + R.floor * h;
+  const o = { img: { x, y, w, h }, cx, floor, ring: null, pod: null };
+  if (room === 'home') {
+    // الدايرة واقفة على الأرض دايمًا: على الموبايل بطول الشاشة تقريبًا، وعلى التابلت على قد العرض
+    const r = Math.min(floor * .505, (tall ? W * .44 : W * .25)), near = Math.min(W - cx, tall ? cx : cx - W * .28) * 2;
+    o.ring = { x: cx, y: floor - r * .992, r }; o.w = Math.min(near * .97, r * 3.35); o.h = r * 1.62; o.cy = o.ring.y + r * .06;
+  } else {
+    const [px, py, pa, pb] = R.pod; o.pod = { x: x + px * w, y: y + py * h, a: pa * w, b: pb * h }; const up = tall ? Math.min(floor - 132, W * .62) : floor - 4;
+    o.w = Math.min(o.pod.a * 1.7, W * (tall ? .92 : .56)); o.h = up * 1.16; o.cy = floor - up * .51;
+  }
+  return o;
+}
+
+// ---------- الصور ----------
+const doc = typeof document !== 'undefined', box = doc && document.getElementById('hall'), layers = {}, size = { w: 0, h: 0 };
+let on = null, open = false, tx = 0, ty = 0;
+function fit() {
+  if (!box || size.w === innerWidth && size.h === innerHeight) return; size.w = innerWidth; size.h = innerHeight;
+  for (const k in layers) { const { x, y, w, h } = spotOf(k, size.w, size.h).img; Object.assign(layers[k].style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px', right: 'auto', bottom: 'auto' }); }
+}
+// الصورة الكبيرة بعد ما اللعبة تبقى جاهزة بس، فمابتاخدش من سرعة الكود على النت البطيء. لحد ما توصل: المموّهة اللي جوه الـCSS
+function load(k) {
+  const l = layers[k]; if (!l || l.firstChild) return; const i = new Image(); i.alt = ''; i.decoding = 'async'; i.fetchPriority = 'low'; i.src = new URL(`../../assets/ui/${k}.webp`, import.meta.url).href; l.append(i);
+  i.decode().then(() => i.classList.add('in'), () => { i.remove(); setTimeout(load, 8000, k); });
+}
+export const hall = {
+  go(room) { if (!box || on === room) return; on = room; fit(); for (const k in layers) layers[k].classList.toggle('on', k === room); if (room && open) load(room); box.classList.toggle('on', !!room); },
+  // اللعبة بقت جاهزة: الصورة الكبيرة تبدأ تنزل (menu.ready). وrest: الباقيين بعد ما السلاح يبان
+  start() { if (open) return; open = true; if (on) load(on); },
+  rest() { if (open) for (const k in layers) load(k); },
+  tilt(x, y) { if (!box) return; const a = mid(x * 22, -SLACK, SLACK), b = mid(y * 22, -SLACK, SLACK); if (Math.abs(a - tx) < .15 && Math.abs(b - ty) < .15) return; tx = a; ty = b; box.style.transform = `translate3d(${a.toFixed(1)}px,${b.toFixed(1)}px,0)`; },
+  get shift() { return { x: tx, y: ty }; },
+};
+if (box) { for (const l of box.children) layers[l.dataset.room] = l; fit(); addEventListener('resize', fit); }

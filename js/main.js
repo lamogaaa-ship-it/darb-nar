@@ -36,6 +36,8 @@ import { reticle } from './ui/reticle.js';
 import { hints } from './ui/hints.js';
 import { shotReport } from './ui/shotreport.js';
 import { loadout } from './ui/loadout.js';
+import { Armory } from './ui/armory.js';
+import { hall } from './ui/hall.js';
 import { menu } from './ui/home.js';
 import { loading } from './ui/loading.js';
 import { eyeFiles } from './ui/eyefiles.js';
@@ -88,17 +90,12 @@ $('okwarn').onclick = async () => { const f = pending; if (!f) return; pending =
 // ---------- الرئيسية ----------
 // السلاح اللي بيتعرض في الرئيسية والتجهيز (js/ui/loadout.js). على WiFi مؤكدة بس: ملفات العين بتبدأ تنزل في الخلفية بعد ما يوصل، أو بعد 6 ثواني
 loadout.go = show; loadout.onpick = menu.onopen = () => { unlock(); sfx.swap(); };
-loadout.onshow = id => gun.set(byId[id], true).then(() => loadout.arrived(id)).catch(e => console.warn(e)).finally(() => eyeFiles.auto());
+const armory = new Armory(gun, () => menu.tilt); for (const i of ['show', 'ld-stage']) armory.bind($(i));
+loadout.onshow = (id, dir) => { armory.dir = dir; return armory.show(byId[id]).then(() => loadout.arrived(id)).catch(e => console.warn(e)).finally(() => { hall.rest(); eyeFiles.auto(); }); };
 // الأصوات تستنى طول ما ملفات العين بتنزل، عشان ماتاكلش من سرعة النت. لحد ما توصل فيه الصوت المتولّد
 const sounds = sfx.load; sfx.load = async ids => { await eyeFiles.idle; return sounds.call(sfx, ids); };
 // في الماتش السلاح والسترة من الحَكَم (suit)، والتغيير بيتبعت ويتلبس مع الرجوع الجاي
 const sendKit = () => room?.send({ t: 'kit', ...loadout.v }); loadout.on(v => { if (S.mode !== 'duel') S.main = v.main; sendKit(); }); setTimeout(() => eyeFiles.auto(), 6000);
-// السلاح جوه مكانه بالظبط: gun.js بيحطه في نص النص اليمين من الرسم، فالرسم بيتوسّع ناحية الشمال بعرض المكان
-let spotKey = null;
-function showcase(dt) {
-  const r = loadout.spot(); if (!r) return; if (spotKey !== r) { spotKey = r; gun.resize(r.w * 2, r.h); }
-  gun.update(dt); gun.hold.rotation.x += menu.tilt.x; gun.hold.rotation.y += menu.tilt.y; renderer.setViewport(r.x - r.w, innerHeight - r.y - r.h, r.w * 2, r.h); gun.render(); renderer.setViewport(0, 0, innerWidth, innerHeight);
-}
 // البصمات عمرها ماتش واحد (EYE_PLAN): العين مابيفضلش فيها لبس حد بعد end أو الخروج. net.js بيمسح اللي عنده لوحده
 const forget = () => { eye.people = []; eye.aim = null; eye.roster = []; eye.me = null; eye.tracks = []; ghosts = []; };
 function home() {
@@ -293,7 +290,7 @@ async function connect(make) {
   busy(false); $('room').hidden = false; invite(r.code); sendKit(); show('lobby'); lobbyUI();
 }
 const enter = make => { if (nick()) permit(() => connect(make)); };
-$('mk').onclick = () => enter((r, n) => r.host(n)); $('jf').onsubmit = e => { e.preventDefault(); const c = $('rc').value.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, ''); if (c.length !== 5) return toast('رقم الغرفة 5 أرقام'); document.activeElement.blur(); enter((r, n) => r.join(c, n)); };
+$('mk').onclick = () => enter(async (r, n) => { await r.host(n); if (menu.mode === 'teams') r.send({ t: 'mode', mode: 'teams' }); }); $('jf').onsubmit = e => { e.preventDefault(); const c = $('rc').value.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, ''); if (c.length !== 5) return toast('رقم الغرفة 5 أرقام'); document.activeElement.blur(); enter((r, n) => r.join(c, n)); };
 function invite(code) { const u = new URL(inviteURL(code, { loc: location, ps: Q.get('ps') || '', app: platform.app })); $('code').textContent = code; const q = qrcode(0, 'M'); q.addData(u.href); q.make(); $('qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); $('share').onclick = async () => { try { if (!await platform.share({ title: 'ضرب نار', text: 'تعالى نلعب ضرب نار', url: u.href })) { await navigator.clipboard.writeText(u.href); toast('الرابط اتنسخ'); } } catch { } }; }
 const paint = s => { if (!s?.up) return '<span></span>'; const c = a => a ? `oklab(${+a[0]} ${+a[1]} ${+a[2]})` : '#999'; return `<i style="background:${c(s.up)}"></i><i style="background:${c(s.low)}"></i>`; };
 function lobbyUI() {
@@ -383,7 +380,7 @@ function worldFov(w, h) { const vw = video.videoWidth || (w < h ? 720 : 1280), v
 function turn() { if (!mo.on) return null; if (yaw0 == null) { const f = v3().set(0, 0, -1).applyQuaternion(quat); yaw0 = Math.atan2(f.x, -f.z); } return yq.setFromAxisAngle(up, yaw0); }
 function aimCam(c) { const t = turn(); if (t) c.quaternion.copy(t).multiply(quat); else if (S.mode === 'solo') c.quaternion.setFromEuler(de.set(drag.y, drag.x, 0)); else c.quaternion.identity(); c.zoom = S.zoom; c.updateProjectionMatrix(); c.updateMatrixWorld(); }
 function worldAt(t) { const y = turn(), q = new THREE.Quaternion(); return y && mo.log.length ? q.copy(y).multiply(mo.at(t, new THREE.Quaternion())) : q; }
-function size() { spotKey = null; const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); cine.resize(w, h); gun.resize(w, h); drones?.resize(w, h, worldFov(w, h)); fx.resize(w, h, worldFov(w, h)); held?.resize(w, h); armor?.resize(w, h); } addEventListener('resize', size); video.addEventListener('resize', size); video.addEventListener('loadedmetadata', size);
+function size() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); cine.resize(w, h); gun.resize(w, h); drones?.resize(w, h, worldFov(w, h)); fx.resize(w, h, worldFov(w, h)); held?.resize(w, h); armor?.resize(w, h); } addEventListener('resize', size); video.addEventListener('resize', size); video.addEventListener('loadedmetadata', size);
 // لو الموبايل بيهنّج، نقلل دقة الرسم درجة درجة. لو التقليل مافرقش (30 فريم بسبب توفير الطاقة) نرجّعها ونبطّل.
 const PX = Math.min(devicePixelRatio, 2), pc = { n: 0, t: 0, px: PX, was: 0, off: false };
 function pace(now) {
@@ -403,7 +400,7 @@ function frame(now) {
   } else if (S.screen === 'home' || S.screen === 'loadout') { gun.light(); if (S.zoom !== 1) S.zoom = eye.zoom = 1; } else if (S.zoom !== 1) S.zoom = eye.zoom = 1;
   const watch = S.mode === 'duel' || S.mode === 'lab' || S.screen === 'scan';
   if (watch) eye.step(now); else if (!watch && over.canvas.dataset.c !== '0') { over.clearRect(0, 0, 9999, 9999); over.canvas.dataset.c = 0; } if (watch) over.canvas.dataset.c = 1;
-  renderer.clear();
+  const lounge = loadout.stage(), still = lounge && !armory.due(now); if (!still) renderer.clear(); // القوايم: الفريم اللي مش محتاج رسم بيسيب الصورة القديمة
   if (S.screen === 'hud') { const w = innerWidth, h = innerHeight; aimCam(fx.cam); if (S.mode === 'duel' || S.mode === 'lab') { anchors.fresh = eye.fresh > 400 ? eye.fresh : 0; seenNow = anchors.visible(now, fx.cam, w, h, dt); if (closet?.on) seenNow = closet.people(seenNow, fx.cam, w, h, dt); cardOpt.aim = !eye.aim ? null : S.mode === 'lab' ? 'lab' : eye.aim.who?.id ?? eye.aim.ally?.id ?? null; cardOpt.ppd = h / fx.cam.fov * S.zoom; cards.update(closet?.on ? [] : seenNow, cardOf, now, cardOpt); if (worn('armor')) armor.update(seenNow, kitOf, dt, fx.cam); if (worn('held')) held.update(seenNow, gunOf, dt, fx.cam, worn('armor') ? armor : null); } fx.frame({ now, dt, visible: gallery.people(seenNow, now, w, h), w, h, cam: fx.cam, playerOf }); cine.plate(gallery.on && !gallery.real ? gallery.canvas : null, gallery.size); cine.begin({ now, dt, cam: fx.cam }); } else cine.begin({ now, dt, on: false });
   if (S.mode === 'solo' && drones && S.screen === 'hud') {
     aimCam(drones.cam); if (!S.paused) drones.update(dt); drones.render(); radar();
@@ -412,8 +409,7 @@ function frame(now) {
   if (S.screen === 'hud' && fx.busy) { aimCam(fx.cam); fx.update(dt); fx.render(); }
   if (S.smoke && S.smoke < now) unhide();
   if (S.screen === 'hud') { fx.back(); if (foes && worn('held')) held.render(worn('armor') && armor.busy); }
-  if (S.screen === 'home' || S.screen === 'loadout') showcase(dt);
-  else if (spotKey) { spotKey = null; gun.resize(innerWidth, innerHeight); }
+  if (lounge) { if (!still) { hall.tilt(menu.tilt.y, menu.tilt.x); armory.frame(dt, now, lounge); } } else armory.rest();
   if (S.screen === 'hud' && S.mode !== 'lab' && S.alive) { gun.motion({ q: mo.on ? quat : null, dt, walk: steps.walk }); gun.update(now < S.stop ? 0 : dt); gun.render(); } else gun.stow();
   if (S.screen === 'hud') fx.front();
   cine.end(); // آخر رسمة في الفريم: التلوين على الصورة كلها، وCSS الـ<video>
@@ -441,5 +437,5 @@ function aimUI() { const a = eye.aim, d = S.mode === 'duel' && a && !a.who && !a
 
 size(); loadout.show(); if (Q.get('r')) menu.invite(Q.get('r')); menu.ready();
 platform.onInvite(c => { if (S.mode || room) return; Q.set('r', c); menu.invite(c); });
-if (Q.has('debug')) window.__dn = { S, eye, gun, LOOK, dress, get held() { return held; }, get armor() { return armor; }, get closet() { return closet; }, cine, looks, get drones() { return drones; }, get room() { return room; }, frame, scan, THREE, cam, mo, compass, pc, size, fx, gallery, nades, sfx, hidden, seen, anchors, get seenNow() { return seenNow; }, home, ui: { loadout, menu, loading, eyeFiles, settings, hud, wheel, reticle, hints, shotReport, cards, combat } };
+if (Q.has('debug')) window.__dn = { S, eye, gun, LOOK, dress, get held() { return held; }, get armor() { return armor; }, get closet() { return closet; }, cine, looks, get drones() { return drones; }, get room() { return room; }, frame, scan, THREE, cam, mo, compass, pc, size, fx, gallery, nades, sfx, hidden, seen, anchors, get seenNow() { return seenNow; }, home, ui: { loadout, menu, armory, hall, loading, eyeFiles, settings, hud, wheel, reticle, hints, shotReport, cards, combat } };
 requestAnimationFrame(frame);

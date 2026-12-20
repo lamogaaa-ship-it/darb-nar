@@ -10,7 +10,7 @@
   --vh1:1vh;--k:1;--bs:calc(clamp(50px,var(--vh1)*17,64px)*var(--k));--fs:calc(clamp(84px,var(--vh1)*29,116px)*var(--k));--gap:10px}
 @supports (height:1dvh){:root{--vh1:1dvh}}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
-html,body{height:100%;overflow:hidden;overscroll-behavior:none;background:var(--fire);color:var(--ink);font:400 16px/1.5 Readex,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none;background:var(--hall);color:var(--ink);font:400 16px/1.5 Readex,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{height:100vh;height:100dvh}
 button,input{font:inherit;color:inherit;border:0;background:none}button{cursor:pointer;touch-action:manipulation}
 :focus-visible{outline:3px solid var(--sun);outline-offset:2px}
@@ -42,6 +42,7 @@ input{width:100%;min-height:58px;padding:0 18px;font-size:20px;font-weight:600;u
 .rp-bar{display:flex;gap:2px;height:11px;border-radius:99px;overflow:hidden}.rp-bar i{min-width:5px}.p-head{background:#17120e}.p-body{background:#6b2106}.p-limb{background:#b8420f}.p-phone{background:#ffe36b}.p-near{background:#ffffffd9}.p-miss{background:#ffffff59}
 .rp-key{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:3px 13px;font-size:13px;font-weight:600}.rp-key i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:5px;box-shadow:0 0 0 1px #17120e33}.rp-why{list-style:none;padding:7px 0 0;border-top:1px solid #17120e2e;font-size:13px;line-height:1.55;display:grid}
 #warn>*{max-width:440px;width:100%}#warn h2{font-size:54px;margin-top:auto}#warn ul{padding-inline-start:20px;font-weight:600;font-size:19px;display:grid;gap:10px}#warn .big{margin-bottom:auto}
+#warn{background:radial-gradient(80% 90% at 70% 40%,#12323a 0,var(--hall) 72%);color:#fff}#warn .big{background:var(--go);color:var(--go-ink)}
 /* شكر */
 #credits{align-items:stretch;gap:10px}.crhead{display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:0;z-index:1;background:var(--fire);padding-block:2px 6px}.crhead h2{font-size:44px}
 #crnote{font-weight:600;font-size:15px}#crlist{list-style:none;padding:0;display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
