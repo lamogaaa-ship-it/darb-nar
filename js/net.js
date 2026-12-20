@@ -289,9 +289,9 @@ export class Room {
     for (const b of this.beams) if (!b.done && now - b.at > 2500) { b.done = true; const q = this.players[b.id]; if (q && b.seen.size) tally(q, [...b.seen.values()].some(Boolean)); }
     if (this.calls.length && now - this.beamAt >= BEAM.every) { const q = this.players[this.calls.shift()]; if (q) this.flare(q, now, true); if (!this.calls.length) this.lobby(); }
   }
-  // السلاسل: 3 رادار، 5 درع كامل، 7 غارة على آخر خصم شافه (لو مالوش حد: بتستنى)
+  // السلاسل: 3 رادار، 5 درع كامل، 7 غارة على آخر خصم شافه (لو مالوش حد: بتستنى). الرادار مالوش رسم من غير «مؤشر الاتجاه»، فمابيتدّاش
   reward(p, now) {
-    const kind = this.rules.streaks && p.alive && STREAKS[p.streak]; if (!kind) return;
+    const kind = this.rules.streaks && p.alive && STREAKS[p.streak]; if (!kind || kind === 'scout' && !this.rules.compass) return;
     if (kind === 'raid') { p.raid = { till: now + RAID.wait }; return this.raid(p, now); }
     if (kind === 'armor') { p.sh = VESTS[p.kit.vest].sh; this.cast({ t: 'hp', id: p.id, hp: p.hp, sh: p.sh, heal: true }); } else { p.scout = now + SCOUT_MS; p.ping = now; }
     this.cast({ t: 'streak', id: p.id, kind, ms: kind === 'scout' ? SCOUT_MS : 0 });
@@ -320,7 +320,7 @@ export class Room {
     this.shine(now); if (this.phase !== 'play') return; if (now > this.t1) return this.end();
     for (const p of Object.values(this.players)) if (!p.alive && !p.away && now > p.back) { fresh(p, now + SHIELD); this.cast({ t: 'spawn', id: p.id, hp: p.hp, sh: p.sh, shield: SHIELD, team: p.team, kit: p.kit }); }
     this.reseen(now);
-    for (const p of Object.values(this.players)) { if (p.raid) this.raid(p, now); if (this.phase !== 'play') return; if (p.scout > now && now >= p.ping) { p.ping = now + SCOUT_STEP; this.to(p.id, { t: 'radar', l: radar(p, Object.values(this.players), now, (a, b) => this.mates(a, b)) }); } }
+    for (const p of Object.values(this.players)) { if (p.raid) this.raid(p, now); if (this.phase !== 'play') return; if (p.scout > now && now >= p.ping && this.rules.compass) { p.ping = now + SCOUT_STEP; this.to(p.id, { t: 'radar', l: radar(p, Object.values(this.players), now, (a, b) => this.mates(a, b)) }); } }
     if (now >= this.t0 && this.rules.heal) for (const p of Object.values(this.players)) { const g = p.away ? 0 : regen(p, now, dt); if (g) { p.hp += g; this.cast({ t: 'hp', id: p.id, hp: p.hp, sh: p.sh, heal: true, regen: true }); } }
   }
   // نسخة اللعبة اللي على كل موبايل. القايمة بتتحدّث بالأرقام المطلقة بس، عشان main.js يكمّل زي ما هو.
