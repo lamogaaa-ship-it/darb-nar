@@ -1,5 +1,6 @@
 // شاشة «شكر»: كل مكتبة وخط وموديل وصوت اتستخدم، باسم صاحبه ورخصته.
 // الحقول: what الاسم والاستخدام، by صاحبه، url الرابط، license الرخصة، changed هل اتعدّل في اللعبة، label نص الرابط لو العنوان نفسه فيه اسم سلاح حقيقي.
+import { KIT } from '../viewmodel/manifest-kit.js';
 export const CREDITS = [
   // موديلات الأسلحة الجديدة (CC BY: الاسم والتعديل مطلوبين)
   { what: 'سلاح «كاسر» وإيدين كل الأسلحة: Animated FPS hands (rifle animation pack)', by: 'Cransh (السلاح: doomsentinel، الإيدين: bumstrum/DJMaesen)', url: 'https://sketchfab.com/3d-models/animated-fps-hands-rifle-animation-pack-5f2d0ed780a94724b36ab505f7564057', license: 'CC BY 4.0', changed: true },
@@ -27,6 +28,7 @@ export const CREDITS = [
   { what: 'خط Lalezar', by: 'The Lalezar Project Authors', url: 'https://github.com/BornaIz/Lalezar', license: 'OFL 1.1', changed: false },
   { what: 'خط Readex Pro', by: 'The Readex Pro Project Authors', url: 'https://github.com/ThomasJockin/readexpro', license: 'OFL 1.1', changed: false },
   { what: 'مؤثرات النار والدخان والشرر: Brackeys VFX Bundle', by: 'Picster وKenney وThomas Iche وCodeManu', url: 'https://brackeysgames.itch.io/brackeys-vfx-bundle', license: 'CC0 1.0', changed: true },
+  ...(KIT ? [{ license: 'رخصة الصانع', ...KIT.credit }] : []), // ملحقات التطبيق. في الرابط مش موجودة
 ];
 
 export const NOTE = 'الموديلات والأصوات اتعدّلت عشان تناسب اللعبة: اتقصّت واتقسّمت واتلوّنت واتجمّعت، وبعضها اتبدّلت أجزاؤه. التعديلات من عندنا، والحقوق الأصلية لأصحابها.';

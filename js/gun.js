@@ -6,7 +6,7 @@ import { WEAPONS, SIDEARM, byId } from './weapons.js';
 import { makeHands, poseHands } from './hands.js';
 import { loadRig, loadNade, loadNadeLow, fetchGlb } from './viewmodel/rig.js';
 import { GUNS } from './viewmodel/manifest.js';
-import { Scope, AXIS } from './viewmodel/scope.js';
+import { Scope, Holo, AXIS } from './viewmodel/scope.js';
 import { Shoulder, armsOf } from './viewmodel/shoulder.js';
 import { VIEW, GLOW } from './viewmodel/view.js';
 import { RECOIL, Recoil } from './viewmodel/recoil.js';
@@ -14,6 +14,7 @@ import { Sway } from './viewmodel/sway.js';
 import { stand, jolt, seat, tame, phase } from './viewmodel/pose.js';
 import { hotBarrel, heatable } from './viewmodel/barrel.js';
 import { Toss, leftArm } from './viewmodel/toss.js';
+import { dress, mods } from './viewmodel/kit.js';
 
 const cache = {}, AIM_Z = -.57;
 // ---------- الاحتياطي: الموديل القديم ----------
@@ -48,7 +49,7 @@ function loadNew(w) {
     const d = r.data, root = r.root; root.traverse(o => { if (o.isMesh && o !== r.hands) heatable(o.material); }); const mixer = new THREE.AnimationMixer(root), act = {}; for (const k in r.clips) { act[k] = mixer.clipAction(r.clips[k]); if (k !== 'idle') { act[k].setLoop(THREE.LoopOnce); act[k].clampWhenFinished = true; } }
     root.userData = { w, rig: r, mixer, act, len: d.len, muzzle: V(d.muzzle), port: V(d.port), sight: V(d.sight), center: new THREE.Vector3(0, .04, (d.muzzle[2] + d.back) / 2), joint: r.part('gun'), hands: r.hands, left: leftArm(root), bones: armsOf(root), aimY: d.tops.reduce((y, [z, top]) => under(y, z + (VIEW[w.id]?.aim || 0), top), 0) };
     root.userData.cues = Object.fromEntries(Object.keys(act).map(k => [k, Object.entries(d.cues[k] || {}).flatMap(([n, v]) => [v].flat().map(x => [x, n])).sort((x, y) => x[0] - y[0])]));
-    act.idle.timeScale = Math.min(1, r.clips.idle.duration / 3); act.idle.play(); mixer.update(0); root.updateMatrixWorld(true); root.userData.seat = seat(root, root.userData.joint); return root; // النفَس هادي: لفّة كل 3 ثواني
+    act.idle.timeScale = Math.min(1, r.clips.idle.duration / 3); act.idle.play(); mixer.update(0); root.updateMatrixWorld(true); root.userData.seat = seat(root, root.userData.joint); return dress(root.userData).then(() => root, () => root); // النفَس هادي: لفّة كل 3 ثواني
   }).catch(e => { delete cache[w.id]; throw e; });
 }
 const tried = {}; // السلاح اللي فشل مانجرّبوش تاني غير بعد 20 ثانية
@@ -72,25 +73,27 @@ function flashTexture() {
   for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, r = i % 2 ? 20 : 44 + (i * 7) % 20; x.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
   x.fill(); return new THREE.CanvasTexture(c);
 }
-const DRAW = .75, HIDE = .18;
+const DRAW = .75, HIDE = .18, EYE = .28; // EYE: بُعد العين عن منظار الهولو. أقرب من كده جسمه بيغطي الخصم
 const tier = () => +(document.body.dataset.q ?? 2), SHELLS = [4, 8, 14];
 
 export class GunView {
   constructor(renderer) {
     this.r = renderer; this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(60, 1, .01, 20); this.w = null; this.oncue = null; this.q = 2; this.adsK = 1; this.recoil = new Recoil(); this.lean = new Sway(); this.barrel = hotBarrel();
-    this.env = this.scene.environment = this.studio(); this.scene.environmentIntensity = .9; renderer.domElement.addEventListener('webglcontextrestored', () => this.relight());
-    const sun = this.sun = new THREE.DirectionalLight('#fff1dc', 2.6); sun.position.set(-1.5, 2.5, 1.5); this.scene.add(sun); this.scope = new Scope(); this.scene.add(this.scope.body); this.back = new Shoulder(this.scene);
+    this.env = this.scene.environment = this.studio().texture; this.scene.environmentIntensity = .9; renderer.domElement.addEventListener('webglcontextrestored', () => this.relight());
+    const sun = this.sun = new THREE.DirectionalLight('#fff1dc', 2.6); sun.position.set(-1.5, 2.5, 1.5); this.scene.add(sun); this.scope = new Scope(); this.scene.add(this.scope.body); this.holo = new Holo(); this.scene.add(this.holo.g); this.back = new Shoulder(this.scene);
     this.hold = new THREE.Group(); this.scene.add(this.hold);
     this.flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashTexture(), blending: THREE.AdditiveBlending, transparent: true, depthTest: false })); this.flash.visible = false;
     this.glow = new THREE.PointLight('#ff9a3c', 0, 1); this.scene.add(this.glow); this.lit = this.hot = 0;
     this.shells = Array.from({ length: 14 }, () => { const s = new THREE.Mesh(new THREE.CylinderGeometry(.006, .006, .026, 8), new THREE.MeshStandardMaterial({ color: '#d9a441', metalness: .9, roughness: .3 })); s.visible = false; s.userData = { v: new THREE.Vector3(), life: 0 }; this.scene.add(s); return s; });
+    if (mods.credit) import('./viewmodel/kit-ui.js').then(m => m.mount()).catch(() => { });
+    mods.on(id => { const g = this.gun; if (g?.userData.w.id === id) dress(g.userData).then(() => { this.level(this.q); if (this.gun === g) this.fit(g.userData); }); else cache[id]?.then(g => dress(g.userData)).catch(() => { }); });
     this.ads = 0; this.adsTo = 0; this.rel = 0; this.relT = 0; this.swap = 1; this.t = 0; this.fl = 0; this.show = null; this.si = 0; this.thr = this.thrT = 0;
     this.toss = new Toss(this.scene); this.thrower = null; this.onnade = this.onmodels = null; this.toss.onevent = (name, kind) => this.onnade?.(name, kind); preload.arm = () => this.arm(); this.next = null; this.hideT = 0; this.now = null; this.shots = {}; this.size = [1, 1];
   }
-  studio() { const pm = new THREE.PMREMGenerator(this.r), t = pm.fromScene(new RoomEnvironment(), .04).texture; pm.dispose(); return t; }
+  studio() { const pm = new THREE.PMREMGenerator(this.r), t = pm.fromScene(new RoomEnvironment(), .04); pm.dispose(); return t; }
   // الموبايل سحب كارت الشاشة ورجّعه: الصور بترجع لوحدها، بس الانعكاسات مرسومة على الكارت فبتضيع والمعدن بيسودّ. بنرسمها تاني جوه نفس الـtexture،
   // فكل المشاهد اللي واخداها (held وarmor) بترجع معاها
-  relight() { const P = this.r.properties; P.get(this.env).__webglTexture = P.get(this.studio()).__webglTexture; }
+  relight() { const P = this.r.properties, t = this.studio(), p = P.get(t.texture); P.get(this.env).__webglTexture = p.__webglTexture; p.__webglTexture = undefined; t.dispose(); } // الصورة اتنقلت، والـdispose بياخد الباقي
   // من التجهيز (السترة): ads مضروب في وقت رفع التصويب (1.2 = أبطأ)، وsway في قوة التمايل. 1 و1 = من غير تغيير
   kit({ ads = 1, sway = 1 } = {}) { const ok = x => Number.isFinite(x) && x > 0 ? Math.max(.25, Math.min(4, x)) : 1; this.adsK = 1 / ok(ads); this.lean.kit = ok(sway); }
   // سرعة رفع التصويب: تكبير الكاميرا بيمشي بنفس الرقم
@@ -121,10 +124,14 @@ export class GunView {
     if (!showcase && !this.show && this.gun && this.gun !== g && this.gun.userData.act) { this.next = g; this.hideT = HIDE; this.play('hide', HIDE); this.relT = this.rel = this.thrT = this.thr = 0; } else this.mount(g, showcase);
   }
   mount(g, showcase) {
-    const u = g.userData; this.recoil.use(u.w.id); this.next = null; this.hold.clear(); this.gun = g; this.hold.add(g); u.joint.add(this.flash); this.flash.position.copy(u.muzzle); this.swap = u.act && !showcase ? 1 : 0; this.show = showcase; this.relT = this.rel = this.thrT = this.thr = 0; this.now = null;
+    const u = g.userData; this.recoil.use(u.w.id); this.next = null; this.hold.clear(); this.gun = g; this.hold.add(g); u.joint.add(this.flash); this.fit(u); this.swap = u.act && !showcase ? 1 : 0; this.show = showcase; this.relT = this.rel = this.thrT = this.thr = 0; this.now = null;
     u.hands.visible = !showcase; this.level(tier()); if (u.hand && showcase) u.hands.removeFromParent(); else if (u.hand) g.add(u.hands);
     if (showcase) this.toss.reset(); else this.arm(); if (u.act) { this.toss.undo(u.left); u.mixer.stopAllAction(); u.act.fire.setEffectiveWeight(0); u.act.idle.reset().play(); if (!showcase) this.play('draw', Math.min(DRAW, u.act.draw.getClip().duration)); u.mixer.update(0); }
   }
+  // بعد تركيب الملحقات: النار من آخر الفوهة، والعدسة الكبيرة بجسم المنظار المتركّب
+  fit(u) { this.flash.position.copy(u.muzzle); this.scope.wear(u.w.scope ? u.sightKit : null); this.holo.wear(u.w.scope ? null : u.sightKit); }
+  // على السلاح كاتم من الملحقات؟ (للصوت ونار الشاشة)
+  get quiet() { return !!this.gun?.userData.quiet; }
   // حركة لمرة واحدة فوق السكون، ومعاها أحداثها (خزنة، أجزاء)
   play(name, sec, fade = .05) {
     const u = this.gun?.userData, a = u?.act?.[name]; if (!a) return; const c = a.getClip().duration, old = this.now?.a;
@@ -137,7 +144,7 @@ export class GunView {
     if (this.next) this.mount(this.next, false); // ضرب وهو بيبدّل: السلاح الجديد يبقى جاهز فورًا
     const w = this.w, g = this.gun; if (!g) return; const u = g.userData; this.shots[w.id] = (this.shots[w.id] || 0) + 1; this.recoil.fire(w.id); this.fl = .05; this.hot = GLOW.hold;
     if (u.act) this.play('fire', Math.min(u.act.fire.getClip().duration, Math.max(.2, 57 / w.rpm)), .03);
-    this.flash.material.rotation = Math.random() * 6.3; this.flash.scale.setScalar(.12 + .07 * w.kick + Math.random() * .06);
+    this.flash.material.rotation = Math.random() * 6.3; this.flash.scale.setScalar((.12 + .07 * w.kick + Math.random() * .06) * (u.quiet ? .4 : 1));
     const s = this.shells[this.si++ % (SHELLS[this.q] || 14)]; g.updateWorldMatrix(true, false); u.joint.updateWorldMatrix(true, false);
     s.position.copy(u.port).applyMatrix4(u.joint.matrixWorld); s.visible = true; s.userData.life = .7; s.userData.v.set(.7 + Math.random() * .4, 1 + Math.random() * .5, .1); s.rotation.set(Math.random() * 3, 0, Math.random() * 3);
   }
@@ -152,7 +159,7 @@ export class GunView {
   // شكل بس، مابتوقفش ضرب ولا تعمير: لو بيعمّر أو بيبدّل أو عينه في المنظار، الإيد بتكمّل اللي فيه والقنبلة بتطلع من غيرها
   throwing(sec = .6, kind = 'frag') { if (!this.gun || this.show) return; if (this.gun.userData.act) this.toss.go(sec, kind, this.busy); else this.thrT = this.thr = sec; }
   // مات أو خرج من اللعب واللي في إيده لسه فيها: كل حاجة ترجع مكانها فورًا، عشان مايرجعش بقنبلة في كفّه
-  stow() { if (!this.toss.on && !this.toss.fly.some(f => f.life > 0)) return; this.toss.undo(this.gun?.userData.left); this.toss.reset(); }
+  stow() { const [a, b] = this.toss.fly; if (!this.toss.on && a.life <= 0 && b.life <= 0) return; this.toss.undo(this.gun?.userData.left); this.toss.reset(); }
   get busy() { return this.rel > 0 || !!this.next || !!(this.w?.scope && this.ads > .4); }
   // مكان القنبلة اللي في إيده على الشاشة بالـCSS px، أو null لو مش في إيده (رمية سريعة مثلًا)
   hand() { const p = !this.show && this.gun && this.toss.held; if (!p) return null; const s = _s.copy(p).project(this.cam); return { x: (s.x + 1) / 2 * this.size[0], y: (1 - s.y) / 2 * this.size[1] }; }
@@ -176,7 +183,7 @@ export class GunView {
     this.ads += (this.adsTo - this.ads) * Math.min(1, dt * this.adsRate); this.swap = Math.min(1, this.swap + dt * 4);
     const q0 = tier(), R = this.recoil.step(dt), S = this.lean.update(dt, w.id, this.ads, w.scope), k = R.k; if (q0 !== this.q) this.level(q0);
     if (this.show) {
-      this.back.g.visible = false; this.scope.update(0, 0, 0, 1); this.hold.visible = true; const c = u.center, d = Math.max(u.act ? .6 : .75, u.len * .5 / (Math.tan(this.cam.fov * Math.PI / 360) * this.cam.aspect) * 1.12 * (this.cam.aspect > 1 ? 2 : 1));
+      this.back.g.visible = false; this.scope.update(0, 0, 0, 1); this.hold.visible = true; const c = (u.see || u).center, d = Math.max(u.act ? .6 : .75, (u.see || u).len * .5 / (Math.tan(this.cam.fov * Math.PI / 360) * this.cam.aspect) * 1.12 * (this.cam.aspect > 1 ? 2 : 1));
       const land = this.cam.aspect > 1.2; this.hold.position.set(land ? Math.tan(this.cam.fov * Math.PI / 360) * d * this.cam.aspect * .5 : 0, land ? -.02 : 0, -d); this.hold.rotation.set(.12, Math.PI / 2 + .42 + Math.sin(this.t * .7) * .22, 0); g.position.set(-c.x, -c.y, -c.z); g.quaternion.identity(); this.animate(0);
     } else {
       g.position.set(0, 0, 0);
@@ -192,10 +199,10 @@ export class GunView {
         }
         if (w.scope) { // العين على المنظار: محوره على نص الشاشة، والجسم الكبير (scope.js) حوالين العدسة
           const q = Math.max(0, Math.min(1, (a - .55) / .3)), tan = Math.tan(this.cam.fov * Math.PI / 360); this.scope.update(dt, q, k * f.scope, tan, S);
-          const sw = this.scope.sway, m = a * a * (3 - 2 * a); H.position.lerp(_p.set(-AXIS[0] + sw.x * q * .1, -AXIS[1] + sw.y * q * .1, -.3 - AXIS[2]), m);
-        }
+          const sw = this.scope.sway, m = a * a * (3 - 2 * a), X = u.axis || AXIS; H.position.lerp(_p.set(-X[0] + sw.x * q * .1, -X[1] + sw.y * q * .1, -.3 - X[2]), m);
+        } else if (u.axis) H.position.lerp(_p.set(-u.axis[0], -u.axis[1], -EYE - u.axis[2]), a * a * (3 - 2 * a) * (1 - (B.w || 0))); // منظار هولو: شباكه على نص الشاشة
         // الارتداد والتمايل فوق ده كله. الكتف بيفضل مكانه والكوع بيتني، فالدراع هو اللي بيمتص
-        H.updateMatrix(); _m0.copy(H.matrix); jolt(H, R, S, { a, muzzle: u.muzzle, center: u.center, arm: w.side ? .3 : .16, ads: f.ads, body: B.w || 0 }); H.updateMatrix(); _m0.multiply(_m1.copy(H.matrix).invert());
+        H.updateMatrix(); _m0.copy(H.matrix); jolt(H, R, S, { a, muzzle: (u.stock || u).muzzle, center: u.center, arm: w.side ? .3 : .16, ads: f.ads, body: B.w || 0 }); H.updateMatrix(); _m0.multiply(_m1.copy(H.matrix).invert());
         B.arms(g, _m0); const T = this.thrower?.a; this.toss.update(dt, T?.shown ? T.kind : null, this.busy, this.q > 0); this.toss.apply(g, u.left, S, B);
       } else {
         this.back.g.visible = false; 
@@ -205,6 +212,7 @@ export class GunView {
       }
       if (!w.scope || !u.act) this.scope.update(0, 0, 0, 1); this.hold.visible = !(w.scope && a > .6 && !u.act);
     }
+    this.holo.update(this.show ? 0 : this.ads * (1 - (this.back.w || 0)), this.cam); u.hang?.update(dt);
     this.fl -= dt; this.flash.visible = this.fl > 0 && !this.show; this.shine(u, dt); this.barrel.set(this.show || !this.q ? 0 : R.heat, u);
     for (const s of this.shells) if (s.visible) { const q = s.userData; q.life -= dt; q.v.y -= 5.5 * dt; s.position.addScaledVector(q.v, dt); s.rotation.x += 14 * dt; s.rotation.z += 9 * dt; if (q.life <= 0) s.visible = false; }
   }

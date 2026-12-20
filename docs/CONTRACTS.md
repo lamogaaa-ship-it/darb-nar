@@ -91,6 +91,8 @@ RECOIL[id] = { mass, back, up, roll, side, spring, damp, clip, ads, scope, heat,
 ### القنابل في الإيد
 `gun.throwing(sec, kind)` حيث kind = `'frag'|'smoke'|'flash'`: لحظة رفع الصباع (القنبلة نفسها بيطلّعها `fx.toss` في نفس اللحظة). `gun.hand()` → مكان القنبلة اللي في إيده على الشاشة `{x,y}`، أو null لو مش في إيده.
 `gun.thrower = nades` (الـ`Throw`): الإيد الشمال بتطلع بالقنبلة لوحدها طول ما `nades.a.shown`، وأي إلغاء بيرجّعها. `gun.onnade(name, kind)`: `pin` الحلقة اتشدّت، `throw` الرمية، `lever` الذراع طار. كل واحد مرة واحدة لكل رمية، والإلغاء بعد الحلقة مالوش `throw`. `gun.onmodels = make => fx.setNade(make)`: موديلات الطيران وإيد الخصم (`loadNadeLow` في `js/viewmodel/rig.js`). `gun.stow()`: مات أو خرج من اللعب (كل فريم من غير `update`).
+**ملحقات التطبيق** (`js/viewmodel/kit.js`): `mods.slots(id)`, `mods.list(id, slot)`, `mods.get(id)`, `mods.set(id, slot, name|null)`, `mods.on(fn)`. الخانات `sight, muzzle, side, charm`. شكل بس، من غير أي أثر في الأرقام. `gun.quiet` = على السلاح كاتم منهم.
+ملفاتها للتطبيق بس: `tools/assets/kit.mjs` بيطلّعها في `assets-private/kit` (متجاهل من git)، و`tools/app/sync.mjs` وحده بيحطها في `app/www`. في المستودع والرابط `manifest-kit.js` فيه `KIT = null`، فمفيش طلب ليها ولا لوحتها (`kit-ui.js`). ممنوع أي ملف أو صورة منها في commit.
 `gun.kit({ ads = 1, sway = 1 })` من السترة: `ads` مضروب في وقت رفع التصويب و`sway` في قوة التمايل. `gun.adsRate` سرعة الرفع، عشان تكبير الكاميرا يمشي معاها.
 ### سلاح الخصم: `js/viewmodel/held.js`
 `held.update(visible, gunOf, dt, cam, armor)` حيث `gunOf(id)` → معرّف السلاح، `held.fire(id)`, `held.point(id,'muzzle')` → شاشة أو null، `held.render()`.
