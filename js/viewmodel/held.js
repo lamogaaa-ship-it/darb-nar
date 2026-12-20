@@ -2,6 +2,7 @@
 // held.resize(w, h)؛ كل فريم: held.update(visible, gunOf, dt, cam, armor) وبعدها held.render(armor.busy). cam هي كاميرا المشهد (زاوية الفيديو والتكبير).
 // armor (js/viewmodel/armor.js) اختياري: منه اتجاه الجسم ومكان الراس، والعمق المشترك (السلاح قدام القطع، وورا الجذع لو ضهره لينا).
 // held.aim(id, { pitch, roll, yaw }) بالراديان من موبايله: pitch لفوق، roll مع عقارب الساعة من ناحيته، yaw من الخط اللي بينه وبيني (0 عليّ، + يمينه هو، null = من الكاميرا).
+// held.arm(id, fx.arming(id, kind, on)) : ماسك قنبلة بإيد والسلاح في التانية
 // held.act(id, 'reload', ثواني) ، held.act(id, 'swap') ، held.act(id, 'ads', true|false)
 import * as THREE from 'three';
 import { GUNS } from './manifest.js';
@@ -37,7 +38,7 @@ class Slot {
     this.fire = new THREE.Sprite(new THREE.SpriteMaterial({ map, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, depthTest: false })); this.fire.visible = false; this.in.add(this.fire);
     this.off = V(); this.grip = V(); this.both = 1; this.q = new THREE.Quaternion(); this.id = null;
   }
-  take(id) { this.id = id; this.gun = this.want = null; this.fresh = true; this.a = 0; this.sw = 0; this.kick = this.kv = this.fl = 0; this.side = 0; this.sign = 1; this.face = 1; this.ph = null; this.am = 0; this.bias = this.bt = 0; this.ap = this.ar = this.ay = 0; this.doing = null; this.ads = this.adsTo = 0; this.eff = 0; this.strip(); this.next = null; }
+  take(id) { this.id = id; this.gun = this.want = null; this.fresh = true; this.a = 0; this.sw = 0; this.kick = this.kv = this.fl = 0; this.side = 0; this.sign = 1; this.face = 1; this.ph = null; this.am = 0; this.bias = this.bt = 0; this.ap = this.ar = this.ay = 0; this.doing = null; this.low = 0; this.ads = this.adsTo = 0; this.eff = 0; this.nade = null; this.strip(); this.next = null; }
   strip() { for (const m of [this.mesh, this.hands]) { m?.removeFromParent(); m?.material.dispose(); } this.mesh = this.hands = this.push = null; }
   drop() { this.take(null); this.g.visible = false; }
 }
@@ -76,13 +77,15 @@ export class Held {
     if (b) s.face = b.facing; else s.face += (clamp((X(P.shL) - X(P.shR)) / .3, -1, 1) - s.face) * mixAt(.8, dt);
     // ws: وشه لينا 1، ضهره -1 (السلاح الناحية التانية من جسمه). من غير إطارات: زي الأول، ناحيتنا دايمًا
     const ws = b ? clamp(s.face * 1.5, -1, 1) : 1, z = Math.max(.45, d - AHEAD * ws); s.eff = d / this.cam.zoom; s.ads += (s.adsTo - s.ads) * mixAt(2.2, dt);
-    const both = (1 - step(.26, .4, Math.hypot(rx - lx, ry - ly))) * step(.25, .55, Math.min(vr, vl)), any = step(.12, .32, Math.max(vr, vl));
+    // ماسك قنبلة (held.arm): السلاح في الإيد التانية لوحدها، ونازل سنة
+    if (s.nade && !s.nade.on) s.nade = null; const busy = s.nade?.side || 0; if (busy) s.side = -busy;
+    const both = busy ? 0 : (1 - step(.26, .4, Math.hypot(rx - lx, ry - ly))) * step(.25, .55, Math.min(vr, vl)), any = step(.12, .32, busy ? busy > 0 ? vl : vr : Math.max(vr, vl));
     s.both += (both - s.both) * (s.fresh ? 1 : mixAt(1.2, dt));
     // إيد واحدة: الأعلى والأوضح، ومابتتبدّلش غير لو الفرق كبير
-    const score = (ry + vr * .5) - (ly + vl * .5); if (!s.side || score * s.side < -.14) s.side = score >= 0 ? 1 : -1; const R = s.side > 0, hx = R ? rx : lx, hy = R ? ry : ly, e = R ? P.elR : P.elL, fx = hx - X(e), fy = hy - Y(e), fl = Math.hypot(fx, fy) || 1, reach = Math.min(1, .12 / fl);
+    const score = (ry + vr * .5) - (ly + vl * .5); if (!busy && (!s.side || score * s.side < -.14)) s.side = score >= 0 ? 1 : -1; const R = s.side > 0, hx = R ? rx : lx, hy = R ? ry : ly, e = R ? P.elR : P.elL, fx = hx - X(e), fy = hy - Y(e), fl = Math.hypot(fx, fy) || 1, reach = Math.min(1, .12 / fl);
     // مكان السلاح: نص الكفّين لو الاتنين مع بعض، أو كف إيد واحدة (قدام الرسغ شوية)، أو الصدر لو مش باينين
     let ox = ((hx + fx * reach) * (1 - both) + (rx + lx) / 2 * both) * any, oy = ((hy + fy * reach) * (1 - both) + ((ry + ly) / 2 + .05) * both) * any - .06 * (1 - any);
-    if (s.ads > .01) { const e = s.ads * .75; ox += (X(P.head) - ox) * e * .6; oy += (Y(P.head) - .1 - oy) * e; } // بيصوّب: السلاح يترفع لخط عينه
+    s.low += ((busy ? 1 : 0) - s.low) * mixAt(1.6, dt); oy -= .07 * s.low; if (s.ads > .01) { const e = s.ads * .75; ox += (X(P.head) - ox) * e * .6; oy += (Y(P.head) - .1 - oy) * e; } // بيصوّب: السلاح يترفع لخط عينه
     // الاتجاه: الكعب عند كتفه والماسورة ناحيتنا، ومفتوحة على الجنب كفاية عشان السلاح يتقري مش يبقى نقطة
     const lat = ox - sx + .12 * s.face; if (lat * s.sign < -.14) s.sign = -s.sign; const yaw = s.sign * clamp(Math.abs(lat) * 2.1, w?.side ? .55 + .55 * s.both : .62, 1.35), pitch = clamp((oy - sy + .16) * .5, -.35, .3);
     const D = _d.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch) * ws), single = (1 - both) * any; _e.set(fx / fl, fy / fl, .7 * ws).normalize(); D.lerp(_e, single * step(-.1, .25, sy - hy - .15)).normalize(); const up = b ? _u.copy(b.up).applyQuaternion(_iq) : UP, aimed = this.phone(s, b, D, up, yaw, dt);
@@ -122,6 +125,8 @@ export class Held {
   fire(id) { const s = this.slot(id); if (!s?.mesh) return; const k = byId[s.gun]?.kick || 1; s.kv += 5 + 4 * k; s.fl = .06; s.fire.material.rotation = Math.random() * 6.283; s.fire.scale.setScalar((.2 + .1 * k) * (1 + Math.random() * .3)); }
   // اتجاه موبايله. الشبكة هتبعته 10 لـ15 مرة في الثانية، ولو وقف السلاح بيرجع لاتجاه الكاميرا
   aim(id, { pitch = 0, roll = 0, yaw = null } = {}) { const s = this.slot(id); if (!s || ![pitch, roll, yaw ?? 0].every(Number.isFinite)) return; const p = clamp(pitch, -1.2, 1.2), y = yaw == null ? null : turnTo(yaw); if (!s.ph) { s.ap = p; s.ar = roll; s.ay = y ?? 0; } s.ph = { pitch: p, roll: turnTo(roll), yaw: y, age: 0 }; }
+  // ماسك قنبلة. a من fx.arming(id, kind, on): { side: 1 يمين أو -1 شمال، on }. لما on تبقى false السلاح بيرجع لإيديه الاتنين لوحده
+  arm(id, a) { const s = this.slot(id); if (s) s.nade = a || null; }
   act(id, what, v) { const s = this.slot(id); if (!s) return; if (what === 'ads') s.adsTo = v === false ? 0 : 1; else if (what === 'reload') { s.adsTo = 0; s.doing = { k: 'reload', t: 0, len: clamp(v || byId[s.gun || s.want]?.reload || 1.8, .3, 8) }; } else if (what === 'swap') { s.adsTo = 0; s.doing = { k: 'swap', t: 0, len: .5 }; } }
   // مكان على سلاحه بالـCSS px، أو null لو مش باين
   point(id, name = 'muzzle') {

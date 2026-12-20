@@ -14,6 +14,8 @@ export class Shoulder {
   constructor(scene) { this.g = new THREE.Group(); this.g.visible = false; scene.add(this.g); this.k = 0; this.want = false; this.hold = []; this.n = this.w = 0; this.at = V(); this.gun = V(); this.t = 0; this.lean = 0; }
   // بيرجّع false لو الجسم مانزلش، فاللعب بيفضل بالمنظور الأول
   async use(on) { this.want = on; if (on && !this.body) try { this.body = await loadBody(); this.g.add(this.body); } catch { this.want = false; } return this.want === on; }
+  // مفصل كتفه الشمال قدام الكاميرا
+  left() { return this.g.localToWorld(_l.fromArray(JOINT.L)); }
   get on() { return this.k > .002; }
   update(dt, ads, land, kick, scoped) {
     const to = this.want && this.body ? 1 : 0; this.k += (to - this.k) * Math.min(1, dt * 9); if (Math.abs(to - this.k) < .002) this.k = to;
@@ -39,5 +41,5 @@ export class Shoulder {
   // قبل الحركة اللي بعدها: كل عضمة ترجع زي ما الحركة سابتها
   undo() { for (let i = 0; i < this.n; i++) { const [o, p, q] = this.hold[i]; o.position.copy(p); o.quaternion.copy(q); } this.n = 0; }
 }
-const _v = Array.from({ length: 8 }, () => V()), _qs = [0, 1, 2].map(() => new THREE.Quaternion()), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _pq = new THREE.Quaternion();
+const _l = V(), _v = Array.from({ length: 8 }, () => V()), _qs = [0, 1, 2].map(() => new THREE.Quaternion()), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _pq = new THREE.Quaternion();
 function put(o, p, q) { const P = o.parent; o.position.copy(p).applyMatrix4(_m.copy(P.matrixWorld).invert()); o.quaternion.copy(P.getWorldQuaternion(_pq).invert().multiply(q)); o.updateMatrixWorld(true); }
