@@ -63,11 +63,11 @@ function paint() {
     pick.replaceChildren(...(slot === 'main' ? MAINS : SIDES).map(x => pickBtn(x.id === w.id, gunSVG(x.id), x.name, () => loadout.set(slot, x.id))));
   } else if (slot === 'kit') {
     const s = v.kit === 'smoke', n = STOCK.duel[v.kit]; head(KIT[v.kit].name, 'معدّة', s ? 'سحابة حواليك: محدش يقدر يضربك وإنت جواها، ولو ضربت بتروح.' : 'بيعمي اللي قريب منه لحظة. ارميه وادخل.');
-    nums(cell('العدد', n === 1 ? 'واحدة' : n), s ? cell('المدة', sec(SMOKE.ms)) : cell('بيعمي', sec(FLASH.ms)), ...(s ? [] : [cell('المدى', FLASH.r + ' م')])); C.push(el('p', 'ld-also', `ومعاك دايمًا قنبلة انفجار: ${FRAG.dmg} ضرر في النص، لحد ${FRAG.r} متر.`)); if (!s) note('دلوقتي بيأثر في التدريب بس. في الماتش مع تحديث الغرف الجاي.');
+    nums(cell('العدد', n === 1 ? 'واحدة' : n), s ? cell('المدة', sec(SMOKE.ms)) : cell('بيعمي', sec(FLASH.ms)), ...(s ? [] : [cell('المدى', FLASH.r + ' م')])); C.push(el('p', 'ld-also', `ومعاك دايمًا قنبلة انفجار: ${FRAG.dmg} ضرر في النص، لحد ${FRAG.r} متر.`));
     big.innerHTML = icon(v.kit); pick.replaceChildren(...KITS.map(k => pickBtn(k === v.kit, icon(k), KIT[k].name, () => loadout.set('kit', k))));
   } else {
     const x = VESTS[v.vest], pc = (k, up, dn) => k === 1 ? 'عادي' : `${k < 1 ? up : dn} ${Math.round(Math.abs(k - 1) * 100)}%`; head('سترة ' + x.name, 'حماية', v.vest === 'light' ? 'خفيفة على إيدك، بس بتستحمل أقل.' : v.vest === 'mid' ? 'نص ونص: درع كويس من غير تمن.' : 'بتستحمل أكتر، وسلاحك بيبقى أبطأ.');
-    nums(cell('الدرع', x.sh, 'k'), cell('التصويب', pc(x.ads, 'أسرع', 'أبطأ')), cell('التمايل', pc(x.sway, 'أقل', 'أكتر')), cell('الخوذة', v.helmet ? 'لابسها' : 'من غير')); note('الحماية والخوذة هيشتغلوا في الماتش مع تحديث الغرف الجاي، والخوذة هتمتص أول ضربة راس. لحد ساعتها الكل درعه 50، واختيارك محفوظ.');
+    nums(cell('الدرع', x.sh, 'k'), cell('التصويب', pc(x.ads, 'أسرع', 'أبطأ')), cell('التمايل', pc(x.sway, 'أقل', 'أكتر')), cell('الخوذة', v.helmet ? 'لابسها' : 'من غير')); note('الخوذة بتمتص أول ضربة راس وبتطير. لو غيّرت في نص الماتش، الجديد بيتلبس لما ترجع.');
     big.innerHTML = bodySVG('fig v-' + v.vest + (v.helmet ? ' hm' : '')); pick.replaceChildren(...Object.entries(VESTS).map(([k, o]) => pickBtn(k === v.vest, icon('vest'), o.name, () => loadout.set('vest', k))), pickBtn(v.helmet, icon('helmet'), 'خوذة', () => loadout.set('helmet', !v.helmet), true));
   }
   card.replaceChildren(...C);

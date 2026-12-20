@@ -1,5 +1,6 @@
 // شاشة «شكر»: كل مكتبة وخط وموديل وصوت اتستخدم، باسم صاحبه ورخصته.
 // الحقول: what الاسم والاستخدام، by صاحبه، url الرابط، license الرخصة، changed هل اتعدّل في اللعبة، label نص الرابط لو العنوان نفسه فيه اسم سلاح حقيقي.
+import { KIT } from '../viewmodel/manifest-kit.js';
 export const CREDITS = [
   // موديلات الأسلحة الجديدة (CC BY: الاسم والتعديل مطلوبين)
   { what: 'سلاح «كاسر» وإيدين كل الأسلحة: Animated FPS hands (rifle animation pack)', by: 'Cransh (السلاح: doomsentinel، الإيدين: bumstrum/DJMaesen)', url: 'https://sketchfab.com/3d-models/animated-fps-hands-rifle-animation-pack-5f2d0ed780a94724b36ab505f7564057', license: 'CC BY 4.0', changed: true },
@@ -10,7 +11,8 @@ export const CREDITS = [
   { what: 'سلاح «جبّار»: LMG animated', by: 'DJMaesen', url: 'https://sketchfab.com/3d-models/lmg-animated-50d67a9e586148a49c086fe3127e7abb', license: 'CC BY 4.0', changed: true },
   { what: 'سلاح «سهم»: FPS weapon animations pack (لسه مش ظاهر في اللعبة)', by: 'BarcodeGames', url: 'https://sketchfab.com/3d-models/m4-fps-weapon-animations-pack-v1-662fc74dda2646cfb48fc610705768ef', label: 'sketchfab.com', license: 'CC BY 4.0', changed: true },
   { what: 'سلاح «زلزال»: animations (لسه مش ظاهر في اللعبة)', by: 'LokitoBlu (السلاح: FJH)', url: 'https://sketchfab.com/3d-models/ak-74m-animations-blender-effd52406532433eaac9454740572c57', label: 'sketchfab.com', license: 'CC BY 4.0', changed: true },
-  { what: 'إيدين الرمي: Fps Arms throwing', by: 'DJMaesen', url: 'https://sketchfab.com/3d-models/fps-arms-throwing-99ff0b0e5b144cbfbf67cb34f8ce83bb', license: 'CC BY 4.0', changed: true },
+  { what: 'القنبلة اليدوية', by: 'Firewarden', url: 'https://sketchfab.com/3d-models/m67-52dc34ff97984927b0322326e3171467', license: 'CC BY 4.0', changed: true },
+  { what: 'مسكة الصوابع على القنبلة: Fps Arms throwing', by: 'DJMaesen', url: 'https://sketchfab.com/3d-models/fps-arms-throwing-99ff0b0e5b144cbfbf67cb34f8ce83bb', license: 'CC BY 4.0', changed: true },
   { what: 'موديلات الأسلحة الحالية: Ultimate Guns Pack', by: 'Quaternius', url: 'https://quaternius.com', license: 'CC0 1.0', changed: true },
   // مؤثرات
   // أصوات
@@ -26,6 +28,7 @@ export const CREDITS = [
   { what: 'خط Lalezar', by: 'The Lalezar Project Authors', url: 'https://github.com/BornaIz/Lalezar', license: 'OFL 1.1', changed: false },
   { what: 'خط Readex Pro', by: 'The Readex Pro Project Authors', url: 'https://github.com/ThomasJockin/readexpro', license: 'OFL 1.1', changed: false },
   { what: 'مؤثرات النار والدخان والشرر: Brackeys VFX Bundle', by: 'Picster وKenney وThomas Iche وCodeManu', url: 'https://brackeysgames.itch.io/brackeys-vfx-bundle', license: 'CC0 1.0', changed: true },
+  ...(KIT ? [{ license: 'رخصة الصانع', ...KIT.credit }] : []), // ملحقات التطبيق. في الرابط مش موجودة
 ];
 
 export const NOTE = 'الموديلات والأصوات اتعدّلت عشان تناسب اللعبة: اتقصّت واتقسّمت واتلوّنت واتجمّعت، وبعضها اتبدّلت أجزاؤه. التعديلات من عندنا، والحقوق الأصلية لأصحابها.';

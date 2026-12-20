@@ -31,10 +31,10 @@ const parts = (f, id) => f?.querySelector(`[data-p="${id}"]`);
 function lit(root, part, zone) { const ids = part && PART_NAMES[part] ? [part] : ZONE_PARTS[zone] || ZONE_PARTS.body; return ids.map(i => parts(root, i)).filter(Boolean); }
 
 export const combat = {
-  // اللاعب نفسه: الدرع بعد كل تغيير في الدم أو الرجوع. sh من 0 لـ100 (50 عادي، 100 بعد سلسلة 5)
-  vitals({ sh } = {}) {
+  // اللاعب نفسه: الدرع بعد كل تغيير في الدم أو الرجوع. sh من 0 لـ100، وmax درع سترته (25 أو 50 أو 75)
+  vitals({ sh, max = 50 } = {}) {
     if (!mount()) return; const v = Math.max(0, Math.min(100, Math.round(num(sh, 0)))); if (v === last.sh) return; last.sh = v;
-    if (shbar) shbar.style.transform = `scaleX(${v / Math.max(50, v)})`; if (shield) { shield.classList.toggle('on', v > 0); shield.setAttribute('aria-label', 'الدرع ' + v); }
+    if (shbar) shbar.style.transform = `scaleX(${v / Math.max(num(max, 50), v)})`; if (shield) { shield.classList.toggle('on', v > 0); shield.setAttribute('aria-label', 'الدرع ' + v); }
   },
   // اتضربت: zone/part من hp، shield=true لو الدرع هو اللي اتخصم منه
   hit({ zone, part, shield: sh } = {}) {

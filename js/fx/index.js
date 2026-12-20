@@ -175,19 +175,25 @@ export class FX extends Nades {
 
   // ---------- القنابل ----------
   // «بيجهّز القنبلة»: في كفّه وعليها ضوء بينبض، من أول ما يمسكها لحد الرمية. on=false بينهيها. الموديل بيترسم مع القنابل الطايرة
-  arming(id, kind = 'frag', on = true) { this.hold(id, kind, on); }
+  // بترجّع { side: 1 يمين أو -1 شمال، on } لـheld.arm، فالسلاح يفضل في إيده التانية
+  arming(id, kind = 'frag', on = true) { return this.hold(id, kind, on); }
   // الكف الأعلى والأوضح، قدام الرسغ شوية. ومابيبدّلش إيد غير لو الفرق كبير
   palm(a, v) {
     const p = v.pts, u = Math.max(v.chest.r, 6), score = (p.wrL.y - p.wrR.y) / u + (p.wrR.v - p.wrL.v) * 2; if (!a.side || score * a.side < -.8) a.side = score >= 0 ? 1 : -1; const W = a.side > 0 ? p.wrR : p.wrL, E = a.side > 0 ? p.elR : p.elL; if (W.v < .3) return false;
-    const dx = W.x - E.x, dy = W.y - E.y, l = Math.hypot(dx, dy) || 1, k = Math.min(l * .35, u * .38) / l, d = Math.max(.7, v.dist - .2); this.ray(W.x + dx * k, W.y + dy * k, a.goal).multiplyScalar(d); return true;
+    const dx = W.x - E.x, dy = W.y - E.y, l = Math.hypot(dx, dy) || 1; if (a.dir) { a.dir[0] = dx / l; a.dir[1] = -dy / l; a.in = v.chest.x - W.x; } const k = Math.min(l * .35, u * .38) / l, z = Math.max(.7, v.dist - .2), d = Math.max(.6, z - .2); a.near = d / z; this.ray(W.x + dx * k, W.y + dy * k, a.goal).multiplyScalar(d); return true; // قدام كفّه ودرع دراعه في العمق، وnear بترجّع حجمها زي ما هو على الشاشة
   }
   drawArms(dt) {
     for (const [id, a] of this.arms) {
       const who = this.who?.(id); if (this.who && (who === undefined || who?.down)) { this.drop(id); continue; } // وقع أو خرج: خلاص. null (دخان): تستخبى وترجع
       const v = this.find(id), hide = this.who && !who; a.age += dt; a.left -= dt; if (a.left < 0) a.on = false; const seen = a.on && !hide && v && this.palm(a, v); a.a += ((seen ? 1 : 0) - a.a) * Math.min(1, dt * (seen ? 11 : hide ? 24 : 9)); if (!seen && a.a < .03) a.set = false; if (seen) if (a.set) a.p.lerp(a.goal, Math.min(1, dt * 16)); else { a.p.copy(a.goal); a.set = true; } if (!a.on && a.a < .03) { this.drop(id); continue; }
-      a.g.visible = a.a > .03; a.g.position.copy(a.p); a.g.scale.setScalar(1.5 * a.a); a.g.rotation.set(.35 + Math.sin(a.age * 2.1) * .12, a.age * .9, Math.sin(a.age * 1.7) * .14); if (!a.g.visible || !this.spot(a.p, this.hit3)) continue;
+      a.g.visible = a.a > .03; a.g.position.copy(a.p); a.g.scale.setScalar(a.g.userData.size[0] * a.a * a.near); if (a.g.userData.side) this.grip(a, dt); else a.g.rotation.set(.35 + Math.sin(a.age * 2.1) * .12, a.age * .9, Math.sin(a.age * 1.7) * .14); if (!a.g.visible || !this.spot(a.p, this.hit3)) continue;
       const c = TINT[a.kind], m = this.k / Math.max(.7, this.hit3.z), k = .5 - .5 * Math.cos(a.age * 6.2832 * (this.calm ? PULSE / 2 : PULSE)), z = Math.max(26, m * .62), { x, y } = this.hit3, B = this.B; B.put(x, y, z * (1.1 + .5 * k), z * (1.1 + .5 * k), 0, .45, GLOW, 0, 0, 0, 0, 0, c[0], c[1], c[2], a.a * (.22 + .5 * k)); B.put(x, y, z * .95, z * .95, 0, .1, RING, .09, 3, a.age * .25 % 1, .35, 0, c[0], c[1], c[2], a.a * (.55 + .45 * k)); B.put(x, y - m * .1, z * .3, z * .3, 0, .2, GLOW, 0, 0, 0, 0, 0, 1, .95, .85, a.a * k);
     }
+  }
+  // كفّه ماسكها: الصوابع في اتجاه ساعده ومايلة لورا زي اللي هيرمي، وبطن الكف ناحيتنا، فالقنبلة باينة بين الصباع الكبير والصوابع
+  grip(a, dt) {
+    const s = a.side > 0 ? 1 : -1, y = this.hy ||= new THREE.Vector3(), x = this.hx ||= new THREE.Vector3(), z = this.hz ||= new THREE.Vector3(), m = this.hm ||= new THREE.Matrix4(), q = this.hq ||= new THREE.Quaternion(); if (a.turned !== s) a.g.userData.side(a.turned = s);
+    y.set(a.dir[0], a.dir[1], -.55).normalize(); x.set(Math.sign(a.in || 1) * -.4, 0, .9); x.addScaledVector(y, -x.dot(y)).normalize().multiplyScalar(s); z.crossVectors(x, y); q.setFromRotationMatrix(m.makeBasis(x, y, z)).premultiply(this.cam.quaternion); if (a.held) a.q.slerp(q, Math.min(1, dt * 12)); else a.q.copy(q); a.held = true; a.g.quaternion.copy(a.q);
   }
   // قنبلة جاية ناحيتك من لاعب تاني: حلقة بتقفل عليها، ولو برّه الكادر سهم في اتجاهها
   get warns() { return this.nades.some(n => n.warn); }
@@ -214,7 +220,7 @@ export class FX extends Nades {
   // آخر مكان معروف للاعب في العالم، بيتستخدم لو نقطه مش ظاهرة
   place(id, p) { const c = this.clouds.get(id); if (c && !this.find(id)) this.clouds.put(c, p, 1, 1.15); }
   // ديل القنبلة الطايرة
-  streak(n, dt) { if (!this.kit || (n.trail -= dt) > 0 || !this.spot(n.g.position, this.hit3)) return; n.trail = this.q ? .016 : .04; const s = Math.max(5, .2 * this.k / Math.max(.8, this.hit3.z)), o = this.P.next(GLOW, this.hit3.x, this.hit3.y, s, .3, TINT[n.kind]); o.a = .8; o.add = .3; o.w1 = o.h1 = s * .25; this.P.put(); }
+  streak(n, dt) { if (!this.kit || (n.trail -= dt) > 0 || !this.spot(n.g.position, this.hit3)) return; n.trail = this.q ? .016 : .04; const s = Math.max(5, .2 * this.k / Math.max(.8, this.hit3.z) * (this.make ? Math.min(1, n.g.scale.x / n.s1) : 1)), o = this.P.next(GLOW, this.hit3.x, this.hit3.y, s, .3, TINT[n.kind]); o.a = .8; o.add = .3; o.w1 = o.h1 = s * .25; this.P.put(); }
 
   // ---------- الواجهة المرسومة ----------
   stamp(type, c) { const m = this.mark; if (m.t < .12 && RANK[type] < RANK[m.type]) return; m.n = m.type === type && m.t < .25 ? m.n + 1 : 0; m.type = type; m.t = 0; m.c = c; }

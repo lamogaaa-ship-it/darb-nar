@@ -1,0 +1,35 @@
+// الابتكارات: كل واحد بمفتاح من صاحب الغرفة. السلاسل، الإنعاش، الرادار، والإحصائيات. دوال صافية، وnet.js هو اللي بيبعت.
+import { flag, heading } from './limits.js';
+
+// near صفير الطلقة، revenge التار، heal الاستخبا بيداوي، streaks السلاسل، medals الميداليات، revive الإنعاش، sway اتجاه الموبايل.
+// compass وglint (مؤشر الاتجاه ولمعة السكوب) رسم عند اللاعب بس: الحَكَم بيوصّل المفتاح
+export const RULES = Object.freeze({ near: true, revenge: true, heal: true, streaks: true, medals: true, revive: true, sway: true, compass: true, glint: true, loot: false });
+export const LOCKED = ['loot'];                      // لسه مالوش منطق (المرحلة 7): المفتاح مابيتفتحش
+// مفاتيح جاية في رسالة: المعروف منها وبس، وtrue أو false وبس. can: المفاتيح المقفولة من اللعبة نفسها
+export function cleanRules(m, old, can = () => true) { const out = { ...old }; for (const k of Object.keys(old)) { const v = Object.hasOwn(m, k) ? flag(m[k]) : null; if (v !== null) out[k] = v && can(k); } return out; }
+
+export const STREAKS = { 3: 'scout', 5: 'armor', 7: 'raid' };
+export const SCOUT_MS = 5000, SCOUT_STEP = 1000;   // الرادار بيتحدّث كل ثانية لمدة 5
+export const RAID = { wait: 15000, warn: 2500, dmg: 90 };   // بتستنى خصم يبان لحد 15 ثانية، وبتنبّهه ثانيتين ونص. الدخان بينجّي
+// اتجاه الخصوم من مكان p: اللي شايفني وبوصلته شغّالة ييجي من عكس اتجاهه، واللي أنا شايفه في اتجاه موبايلي. الباقي مش معروف
+export function radar(p, list, now, mates) {
+  const l = []; for (const q of list) {
+    if (q === p || !q.alive || q.away || now < q.hidden || mates(p, q)) continue;
+    const d = q.sw?.hd != null && q.sees?.includes(p.id) ? q.sw.hd + 180 : p.sw?.hd != null && p.sees?.includes(q.id) ? p.sw.hd : null; if (d !== null) l.push([q.id, Math.round(heading(d)) % 360]);
+  } return l;
+}
+
+// الإنعاش: العلامة على الزميل الواقع 3 ثواني من غير ما تتشال. TEAM_WAIT: الرجوع العادي في الفرق بيطول، وإلا الإنعاش مالوش لازمة.
+// 2 ضد 2: زميل واحد قريب فخمس ثواني. أكبر فريق 3 أو أكتر: سبعة للناحيتين. الإنعاش مقفول: RESPAWN العادي
+export const REVIVE = { ms: 3000, gap: 900, hp: 50, safe: 1000 }, TEAM_WAIT = { two: 5000, big: 7000 };
+export const teamWait = list => Math.max(...[0, 1].map(t => list.filter(p => p.team === t).length)) > 2 ? TEAM_WAIT.big : TEAM_WAIT.two;
+// نداء كل نص ثانية. بترجع true لما المدة تكمل. الثانية الزيادة (slack) عشان رعشة الشبكة
+export function reviveStep(p, id, now, slack = 150) {
+  const r = p.rv; if (!r || r.id !== id || now - r.at > REVIVE.gap) { p.rv = { id, t0: now, at: now }; return false; }
+  r.at = now; if (now - r.t0 < REVIVE.ms - slack) return false; p.rv = null; return true;
+}
+
+export const newStats = () => ({ shots: 0, hits: 0, heads: 0, dmg: 0, far: 0, best: 0, revenge: 0, revives: 0 });
+export function countHit(st, h) { st.hits++; if (h.part === 'head' || (!h.part && h.zone === 'head')) st.heads++; st.far = Math.max(st.far, h.dist || 0); }
+// shots ممكن تنقص طلقة أو اتنين لو الماتش خلص وهي لسه في السكة، فماتبقاش أقل من اللي صاب
+export const statsOf = st => ({ ...st, shots: Math.max(st.shots, st.hits) });

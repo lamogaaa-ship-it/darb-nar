@@ -89,11 +89,15 @@ RECOIL[id] = { mass, back, up, roll, side, spring, damp, clip, ads, scope, heat,
 ```
 شكل بس: العلامة والضرب والعين مابيتأثروش. من غير إذن حركة (`q: null`): تنفّس هادي من غير قفزات. `cam` هي المصدر الوحيد لهزّة الصورة: `cine.kick(id)` بتقراها مع كل طلقة (القمة بالبكسل مظبوطة، و`ms` تقريبي لأن الزنبرك واحد في `js/fx/lens.js`)، و`buzz` لـ`buzz()`. الأرقام كلها: `node tests/feel.mjs table`.
 ### القنابل في الإيد
-`gun.throwing(sec, kind)` حيث kind = `'frag'|'smoke'|'flash'`: حركة الرمي من `THROW` بموديل القنبلة مربوط بعضمة الكف. `gun.hand()` → مكان القنبلة على الشاشة لحظة الرمي `{x,y}` أو null.
+`gun.throwing(sec, kind)` حيث kind = `'frag'|'smoke'|'flash'`: لحظة رفع الصباع (القنبلة نفسها بيطلّعها `fx.toss` في نفس اللحظة). `gun.hand()` → مكان القنبلة اللي في إيده على الشاشة `{x,y}`، أو null لو مش في إيده.
+`gun.thrower = nades` (الـ`Throw`): الإيد الشمال بتطلع بالقنبلة لوحدها طول ما `nades.a.shown`، وأي إلغاء بيرجّعها. `gun.onnade(name, kind)`: `pin` الحلقة اتشدّت، `throw` الرمية، `lever` الذراع طار. كل واحد مرة واحدة لكل رمية، والإلغاء بعد الحلقة مالوش `throw`. `gun.onmodels = make => fx.setNade(make)`: موديلات الطيران وإيد الخصم (`loadNadeLow` في `js/viewmodel/rig.js`). `gun.stow()`: مات أو خرج من اللعب (كل فريم من غير `update`).
+**ملحقات التطبيق** (`js/viewmodel/kit.js`): `mods.slots(id)`, `mods.list(id, slot)`, `mods.get(id)`, `mods.set(id, slot, name|null)`, `mods.on(fn)`. الخانات `sight, muzzle, side, charm`. شكل بس، من غير أي أثر في الأرقام. `gun.quiet` = على السلاح كاتم منهم.
+ملفاتها للتطبيق بس: `tools/assets/kit.mjs` بيطلّعها في `assets-private/kit` (متجاهل من git)، و`tools/app/sync.mjs` وحده بيحطها في `app/www`. في المستودع والرابط `manifest-kit.js` فيه `KIT = null`، فمفيش طلب ليها ولا لوحتها (`kit-ui.js`). ممنوع أي ملف أو صورة منها في commit.
+`gun.kit({ ads = 1, sway = 1 })` من السترة: `ads` مضروب في وقت رفع التصويب و`sway` في قوة التمايل. `gun.adsRate` سرعة الرفع، عشان تكبير الكاميرا يمشي معاها.
 ### سلاح الخصم: `js/viewmodel/held.js`
 `held.update(visible, gunOf, dt, cam, armor)` حيث `gunOf(id)` → معرّف السلاح، `held.fire(id)`, `held.point(id,'muzzle')` → شاشة أو null، `held.render()`.
 
-`held.aim(id, {pitch, roll, yaw})` بالراديان و`held.act(id, 'reload'|'swap'|'ads', v)`: جاهزين، ومحدش بيناديهم لحد ما الشبكة تبعت اتجاه الموبايل (المرحلة 6).
+`held.aim(id, {pitch, roll, yaw})` بالراديان و`held.act(id, 'reload'|'swap'|'ads', v)`: main.js بيناديهم من حدث `sway`. `held.arm(id, fx.arming(id, kind, on))`: ماسك قنبلة بإيد والسلاح في التانية، من حدث `arm`، وبيتجدد مع كل `sway` عشان الخانة بتتفضّى لما الخصم يستخبى.
 ### هيئة الخصم: `js/viewmodel/armor.js` و`frames.js`
 `armor.update(visible, kitOf, dt, cam)` حيث `kitOf(id)` → `{ vest: 0..3, helmet, face?, color }` أو null، و`armor.hit(id, part)`, `armor.drop(id, 'helmet')`, `armor.clear(id?)`. رسم بس، مالهاش دعوة بالحكم. لحد ما `kit` يوصل من الشبكة: الكل سترة متوسطة وخوذة.
 **ترتيب الرسم:** `armor.render()` ← القنابل الطايرة ← `fx.back()` ← `held.render(armor.busy)` (عمق مشترك).
@@ -125,7 +129,7 @@ fx.ghost(id, on) ; fx.respawn(id)
 fx.hurt({ dir, zone, low })                     // dir: زاوية على الشاشة بالراديان أو null. low: 0..1
 fx.death(on) ; fx.smoke({ id|pos, ms }) ; fx.explosion({ pos, near }) ; fx.flash(power) ; fx.nearMiss(dir)
 // نور الشاشة كلها (فلاش + انفجار) حد واحد مشترك: 3 في الثانية بالكتير. أي مؤثر جديد بينوّر الشاشة كلها لازم يعدّي عليه
-fx.arming(id, kind, on = true)                  // قنبلة في إيد الخصم. kind: frag|smoke|flash، والغلط يتتجاهل. التكرار بيمدّ 9 ثواني ومابيرجّعش النبض، وon=false بينهيها
+fx.arming(id, kind, on = true)                  // قنبلة في إيد الخصم. kind: frag|smoke|flash، والغلط يتتجاهل. التكرار بيمدّ 9 ثواني ومابيرجّعش النبض، وon=false بينهيها. بترجّع `{ side, on }` لـheld.arm
 fx.toss(to, kind, onland, from)                 // from: نقطة في العالم، أو id لاعب = من كفّه
 fx.colors = 'normal' | 'redgreen' | 'blueyellow'   // store: palette. بيكتب --foe --mate --shield. اللون علاقة (خصم/زميل) مش اسم الفريق
 ```
@@ -183,33 +187,70 @@ ids «نضيف» الجديدة: `dres ed-ok ed-reset editbar gear go-set hint l
 بطاقة الخصم: `cards.update(visible, playerOf, now, { aim, ppd, muzzle })` (aim: الـid اللي العلامة عليه، فالشارة تفتح. ppd: بكسل لكل درجة. muzzle(id): مكان ماسورة سلاحه عشان الشارة ماتركبش عليه) حيث `playerOf(id)` → `{ name, hp, sh, gun, ally, down, back }`.
 
 ## 7. الشبكة
-كل الرسائل أرقام ونصوص قصيرة. ممنوع أي صورة أو جزء من كادر الكاميرا. `PROTO` رقم البروتوكول (دلوقتي 5، في js/rules/proto.js، ويزيد مع أي تغيير بيكسر التوافق): `hello {name, v}`، والمختلف يترفض بـ`full {why:'version'}`. الاتجاهات `hd` درجات البوصلة (0..360) أو `null`.
+كل الرسائل أرقام ونصوص قصيرة. ممنوع أي صورة أو جزء من كادر الكاميرا. الحَكَم = موبايل صاحب الغرفة، وبيفحص النوع والمدى والمعدّل والحالة قبل أي حاجة. أرقام القواعد في `js/rules/` بس.
+
+**النسخة:** `PROTO` دلوقتي 6 (js/rules/proto.js)، ويزيد مع أي تغيير بيكسر التوافق. المختلف يترفض بـ`full {why:'version', v}`، وخطأ `join` عليه `v` عشان الرسالة تقول مين يحدّث.
+
+**النبضة (js/rules/pulse.js):** الرسايل بتتجمّع. من الحَكَم لكل لاعب `pulse {m:[...]}` كل 100 مللي، أو بعد 50 لو فيها حاجة تخصه (ضربة عليه أو منه، قتلة، رجوع). من اللاعب للحَكَم `up {m:[...]}` لحد 16 رسالة و4000 حرف. `room.on` والواجهة بيشوفوا الرسايل مفكوكة زي ما هي. لحد 8 لاعبين و2 مصوّرين.
+
+**البصمة عمرها ماتش واحد:** مع `end` بتتمسح من `p.sigs` و`room.book` و`room.list` عند الكل، و`forget()` في main.js بتفضّي العين. اللي كان مقطوع بتتمسح أول ما يرجع، وقفل الغرفة بيمسحها. الريماتش بيبدأ من التصوير.
+
+**الوقت:** مفيش ساعة جهاز على الشبكة. كل المواعيد مدد باقية بالمللي (`wait`, `shield`, `smoke`).
+
+**الرجوع بعد القطع (js/rules/link.js):** `welcome` فيها `key` سري لصاحبه بس. سكوت 4 ثواني = `away`: مابيضربش ومابيتضربش، ومكانه محفوظ 20 ثانية في الماتش (60 بالكتير في الماتش كله) و8 في اللوبي. العميل بيحاول لوحده بـ`hello {back:{id,key}}`، وبعد الرجوع ياخد البصمات كلها ثم `sync`، وحماية 1.5 ثانية. عند الضيف أحداث محلية: `cut` (قطع)، `sync` (رجع)، `lost` (خلاص). صاحب الغرفة نفسه لو قفل، الغرفة بتقفل.
 
 | من اللاعب للحَكَم | الحقول |
 |---|---|
-| hello / ping / sig / start / mode / team / heal / unsmoke | زي الموجود |
-| gun | `{ w }` السلاح اللي في الإيد دلوقتي |
-| hit | `{ target, w, zone, part, n, dist, hd, last, ads }` (last: آخر طلقة في الخزنة، ads: كان مصوّب. للميداليات بس) |
-| shot | `{ w, hd }` بحد أقصى 4 في الثانية، للصوت ونار سلاح الخصم |
+| hello | `{ name, v, role?:'cam', back?:{id,key} }` |
+| ping / start / heal / smoke / unsmoke / bye | من غير حقول. `bye` خروج بقصد: المكان بيفضى على طول |
+| sig | `{ target, sig }` |
+| kit | `{ main, side, kit, vest, helmet }` زي `loadout.v`. أي خانة غلط = كله مرفوض. في الماتش بيتلبس مع الرجوع الجاي |
+| ready | `{ on }` في اللوبي بس. للعرض: صاحب الغرفة يقدر يبدأ من غيره |
+| mode / team | زي الموجود |
+| rules | `{ heal, near, revenge, streaks, medals, revive, sway, compass, glint: bool }` أي جزء منهم. صاحب الغرفة وفي اللوبي بس. `loot` مقفول لسه |
+| gun | `{ w }` من التجهيز، أو السلاح النادر اللي الحَكَم ادّاهوله |
+| shot | `{ w, hd, n }` |
+| hit | `{ target, w, zone, part, n, dist, hd, last, ads }`. ومع النور: `lock:'beam', slot, age`. المباشرة والمعلّقة (`age`) بيتحسبوا من نفس معدّل ضرب السلاح |
 | near | `{ target, miss, hd, side }` |
-| see | `{ ids }` لما القايمة تتغير، أقصى مرتين في الثانية |
-| toss | `{ kind:'frag'|'smoke'|'flash', hd }` ثم `boom { kind, hits:[{target,d}] }` |
-| sway | `{ a:[...] }` طاقة حركة الموبايل، 10 قيم في الثانية |
-| revive | `{ target }` كل 500ms طول ما العلامة عليه |
+| see | `{ ids }` لحد 7، لما القايمة تتغير |
+| arm | `{ kind:'frag'|'flash'|'smoke', on }` القنبلة في الإيد قبل الرمي. الدخان أو الفلاش: اللي في `kit.kit` بتاع الحياة دي بس، وكذلك `smoke` و`toss` |
+| toss | `{ kind:'frag'|'flash', hd, d }` مكان الوقوع من الرامي: بوصلة (أو null) ومتر (0..40) |
+| boom | `{ kind, at:{hd,d}, hits:[{target,d}] }` بعد 0.6 لـ5 ثواني من الرمية. الهدف بيتقبل بس لو الرامي أو زميله كان في `see` بتاعته في آخر ثانيتين، وغير كده بيتشال من `ids` كمان |
+| revive | `{ target }` كل 500 مللي طول ما العلامة على زميل واقع. 3 ثواني = يقوم |
+| sway | `{ hd, pt, rl, a, s }` بوصلة أو null، ميل لفوق ولفّة بالدرجات، طاقة الحركة 0..99، `s`: 1 مصوّب + 2 بيعمّر. تتنده كل فريم، وnet.js بيبعت آخر قيمة 10 في الثانية |
+| rec / mark | `{ on }` بيسجّل · `{ hd, kind }` علامة للزمايل |
+| open | خانة اللوت: `{ id, steps, on }`. متفحوصة ومقفولة |
+| call / ask / saw | خانات النور، مقفولة ورا `EYE2.beam`: `{}` · `{ hd }` · `{ slot, ok, dx, dy, k, dt }` |
 
-| من الحَكَم للكل | الحقول |
+| من الحَكَم | الحقول |
 |---|---|
-| welcome / full / lobby / start / end / left / spawn / smoke | زي الموجود، واللاعب فيه `{id,name,hp,sh,kills,deaths,alive,team,gun,sigs}` |
-| gun | `{ id, w }` |
-| hp | `{ id, hp, sh, from, dmg, sdmg, zone, part, w, hd, dist, heal, regen }` (dmg اللي نزل من الدم بس، وsdmg اللي نزل من الدرع) |
-| shot / toss / boom | نفس الحقول + `id` اللي عمله |
-| near | نفس الحقول + `id`، للمستهدف بس |
-| kill | `{ from, to, w, zone, part, dist, hd, left, kills, streak, medals:[...], wait, hits:[{part,dmg}] }` |
-| seen | `{ id, n }` كام خصم شايف اللاعب، ليه هو بس |
-| streak | `{ id, kind:'scout'|'armor'|'raid', ms }` |
-| revived | `{ id, by }` |
+| welcome / full | `{ id, v, key }` · `{ why:'version'|'full'|'playing'|'gone', v }` |
+| sig | `{ of, by, sig }`. البصمات بتروح لوحدها مرة واحدة، مش جوه القوايم. اللي بيدخل أو بيرجع ياخدها كلها قبل أول `lobby` أو `sync` |
+| lobby | `{ phase, mode, rules, players, cams }` |
+| start | `{ wait, len, mode, rules, goal, players }`. goal: لوحده 10/12/15، وفرق 15/20/25 (لحد 4/6/8 لاعبين) |
+| sync | `{ phase, mode, rules, goal, wait, len, players, cams }`، وفي كل لاعب `wait/shield/smoke` الباقي |
+| end | زي `lobby` + `st:{ shots, hits, heads, dmg, far, best, revenge, revives }` لكل لاعب |
+| left / away | `{ id }` · `{ id, on, shield }` |
+| kit / ready / gun / rec | `{ id, kit }` · `{ id, on }` · `{ id, w }` · `{ id, on }` |
+| hp | `{ id, hp, sh, from, dmg, sdmg, zone, part, w, hd, dist, pop, heal, regen, via }`. pop: الخوذة امتصّت ضربة راس وطارت. dmg من الدم وsdmg من الدرع. via: `'raid'` |
+| shot / near | نفس الحقول + `id` (near للمستهدف بس) |
+| seen | `{ id, n }` كام خصم شايفه، ليه هو بس |
+| arm / toss / boom | `{ id, kind, on }` · `{ id, kind, hd, d }` · `{ id, kind, hd, d, ids }` (ids: اللي اتأذى) |
+| flash | `{ id, from, power, ms }` للي اتعمى وللي رماه. أقصى حاجة 2 في 3 ثواني على نفس اللاعب |
+| smoke / spawn | زي الموجود، و`spawn` فيها `kit` و`shield` |
+| kill | `{ from, to, w, zone, part, dist, hd, left, kills, streak, medals, wait, hits:[{part,dmg}], via }`. wait في الفرق مع الإنعاش: 5 ثواني لحد 2 ضد 2، و7 لو فريق فيه 3 أو أكتر. غير كده 4 |
+| revived | `{ id, by, hp, sh, shield }` |
+| streak | `{ id, kind:'scout'|'armor'|'raid', ms, target }` عند 3 و5 و7. الكشّاف 5 ثواني، الدرع بيتملي لحد سترته، الغارة بعد 2.5 ثانية والدخان بيمنعها |
+| radar | `{ l:[[id, deg]] }` لصاحب الكشّاف بس، وللي بوصلته شغّالة بس |
+| sway | `{ l:[[slot, hd, pt, rl, a, s]] }`. الواجهة تقرا `room.aim(id)` → `{ hd, pt, rl, a, ads, reload }` أو null |
+| mark | `{ id, hd, kind }` للزمايل بس |
+| beam / drop / taken | خانات مقفولة: ولا واحدة بتطلع دلوقتي |
 
-**الدرع:** `sh` من 0 لـ50، كل واحد بيرجع بـ50، والضرر بياخد من الدرع الأول. سلسلة 5 بتملاه لـ100.
+**اللاعب في القوايم:** `{ id, slot, name, hp, sh, kills, deaths, alive, team, gun, kit, helm, ready, away, rec }`. عند العميل `room.list` بتزوّد `sigs` من اللي وصله.
+
+**الدرع:** `sh` بيبدأ من `VESTS[kit.vest].sh` (25 أو 50 أو 75) مع كل رجوع، والضرر منه الأول. سلسلة 5 بتملاه للرقم ده من تاني. مفيش تجهيز من غير سترة.
+
+**السترة والسلاح:** `suit()` في main.js بتلبّس اللي الحَكَم بعته مع البداية وكل رجوع: `gun.kit({ ads, sway })` بأرقام `VESTS`، والزوم بيمشي بـ`gun.adsRate`. التدريب والمعمل 1 و1.
 
 ## 8. الرابط والتطبيق: كود واحد
 الأساس تطبيق موبايل للمتاجر (Capacitor)، ونفس ملفات الويب بالظبط بتشتغل من الرابط بنفس الجودة.
