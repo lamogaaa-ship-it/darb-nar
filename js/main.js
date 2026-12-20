@@ -40,7 +40,7 @@ const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), alpha: true, antiali
 renderer.autoClear = false; renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.outputColorSpace = THREE.SRGBColorSpace;
 const gun = new GunView(renderer), eye = new Detector(video), cam = new Camera(video, store), mo = new Motion(), quat = mo.quat, fx = new FX(renderer), gallery = new Gallery(fx), held = new Held(renderer, gun.scene.environment), armor = new Armor(renderer, gun.scene.environment), closet = new Closet(armor, held), ambient = new RoomLight(video); let drones = null, room = null;
 for (const o of [gun.flash, ...gun.shells]) o.material.visible = false; body.dataset.q = 2; installIcons(); // الألوان بتتطبّق من settings.palette (js/fx/colors.js). النار والفوارغ بقوا في fx.muzzle، والنور على السلاح زي ما هو
-eye.drift = t => mo.drift(t); if (Q.get('cue') === '1') EYE2.cue = true; // تجربة القصّات الكسولة من الرابط
+eye.drift = t => mo.drift(t); const CUE = EYE2.cue; if (Q.get('cue') === '1') EYE2.cue = true; // الرابط بيفتح القصّات في «اختبار الكشف» بس. الماتش بياخد المفتاح اللي في الملف (CUE)، فمفيش لاعب بياخد ميزة من الرابط
 const over = $('over').getContext('2d');
 
 // ---------- حالة اللاعب ----------
@@ -123,7 +123,7 @@ function shoot(now) {
       else if (!by && !ghostOf(eye.aim?.o)) reticle.why(h ? h.why || (h.status === 'none' ? 'unscanned' : h.status) : 'none');
     };
     // مالقاش حد والقصّات مفتوحة: الحكم بييجي بعد كشف أو اتنين على لقطة لحظة الضغط نفسها
-    if (first || !eye.cue?.fire(w, spread, h => { if (S.live && room && S.mode === 'duel') verdict(h); })) verdict(first);
+    if (first || !CUE || !eye.cue?.fire(w, spread, h => { if (S.live && S.alive && room && S.mode === 'duel') verdict(h); })) verdict(first);
   }
   if (!S.ammo[w.id]) setTimeout(reload, 220);
 }
