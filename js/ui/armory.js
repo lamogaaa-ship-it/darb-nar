@@ -7,7 +7,7 @@
 //   bounds()                           مستطيل السلاح على الشاشة (للاختبار)      drawn: كام فريم اترسم
 // الإضاءة عددها زي مشهد اللعب بالظبط (اتجاهي واحد ونقطة واحدة وبيئة)، فكارت الشاشة مابيجهّزش الخامات مرتين وأول طلقة مابتقطعش.
 import * as THREE from 'three';
-import { spotOf, hall } from './hall.js';
+import { spotOf, hall } from './hall.js'; import { Pace } from './pace.js';
 
 const FOV = 22, D = 10, VIEW = 2 * D * Math.tan(FOV * Math.PI / 360);
 const HERO = -Math.PI / 2 - .34, PITCH = .2, IDLE = 2600, IN = .32, OUT = .2, SLOW = 28;
@@ -60,7 +60,7 @@ export class Armory {
     // الأولى بتضرب اللي اترسم في k (المسح)، والتانية بترسم تحت اللي موجود. الألوان premultiplied زي ما المتصفح مستني
     const quad = (f, src, dst) => { const m = new THREE.Mesh(tri, new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: f, uniforms: U, depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: src, blendDst: dst, blendSrcAlpha: src, blendDstAlpha: dst })); m.frustumCulled = false; const s = new THREE.Scene(); s.add(m); return s; };
     this.fade = quad(FADE, THREE.ZeroFactor, THREE.SrcAlphaFactor); this.back = quad(BACK, THREE.OneMinusDstAlphaFactor, THREE.OneFactor);
-    this.cur = null; this.old = []; this.env = {}; this.yaw = HERO; this.pitch = PITCH; this.zoom = 1; this.vy = this.vx = 0; this.hands = new Map(); this.touched = -1e9; this.dir = 1; this.at = 0; this.seen = 0; this.drawn = 0; this.slow = 0; this.late = this.count = 0; this.dirty = true; this.room = null; this.mix = 0; this.vis = 1; this.spot = null; this.W = this.H = 0; this.want = null; this.moved = false;
+    this.cur = null; this.old = []; this.env = {}; this.yaw = HERO; this.pitch = PITCH; this.zoom = 1; this.vy = this.vx = 0; this.hands = new Map(); this.touched = -1e9; this.dir = 1; this.at = 0; this.drawn = 0; this.pace = new Pace(); this.drew = this.blank = false; this.dirty = true; this.room = null; this.mix = 0; this.vis = 1; this.spot = null; this.W = this.H = 0; this.want = null; this.moved = false;
     this.r.domElement.addEventListener('webglcontextrestored', () => { for (const k in this.env) delete this.env[k]; this.dirty = true; });
   }
   light(room) { return this.env[room] ||= (() => { const pm = new THREE.PMREMGenerator(this.r), s = hallScene(room), t = pm.fromScene(s, .025); pm.dispose(); s.traverse(o => o.material?.dispose()); s.children[0]?.geometry.dispose(); return t; })(); }
@@ -102,7 +102,9 @@ export class Armory {
       const k = 4.2 / Math.max(300, innerWidth), v = dx * k, dt = Math.max(.004, (e.timeStamp - st.last) / 1000); st.last = e.timeStamp; this.yaw += v; this.pitch = clamp(this.pitch + dy * k * .7, -.45, .75); this.vy = this.vy * .6 + clamp(v / dt, -9, 9) * .4;
     });
     const up = e => { if (!H.delete(e.pointerId)) return; st.span = 0; this.touched = performance.now(); if (e.type === 'pointerup' && !this.moved && e.timeStamp - st.start < 350) { if (st.start - this.tap < 320) this.home(); this.tap = e.timeStamp; } if (e.timeStamp - st.last > 80) this.vy = 0; };   // وقف قبل ما يرفع صباعه: مفيش قصور ذاتي
-    addEventListener('pointerup', up); addEventListener('pointercancel', up); return st;
+    addEventListener('pointerup', up); addEventListener('pointercancel', up); addEventListener('lostpointercapture', up);
+    // التاب اتبدّل والصباع نازل: الرفعة مابتوصلش، فمايفضلش صباع عالق
+    const drop = () => { if (!H.size) return; H.clear(); st.span = 0; this.vy = 0; this.dirty = true; this.touched = performance.now(); }; addEventListener('blur', drop); document.addEventListener('visibilitychange', () => { if (document.hidden) drop(); }); return st;
   }
   tap = -1e9;
   home() { const t = Math.PI * 2; this.yaw = HERO + Math.atan2(Math.sin(this.yaw - HERO), Math.cos(this.yaw - HERO)) % t; this.back0 = true; this.vy = 0; this.dirty = true; }
@@ -110,12 +112,14 @@ export class Armory {
   // ---------- الفريمات ----------
   // موبايل بطيء: نص الفريمات (30)، ولو لسه بطيء من غير انعكاس السلاح. «حركة أقل»: بيترسم لما حاجة تتغيّر بس
   due(now) {
-    const gap = now - this.seen; this.seen = now; if (gap < 200) { this.count++; if (gap > 23) this.late++; if (this.count >= 60) { if (this.late > 27 && this.slow < 2) { this.slow++; this.dirty = true; } this.count = this.late = 0; } }
-    if (innerWidth !== this.W || innerHeight !== this.H) this.dirty = true; if (!this.dirty && !this.live) return false; return !(this.slow && now - this.at < SLOW);
+    const c = this.cur, was = this.slow, go = this.pace.step(now, hall.busy || !c || c.t < 1 || this.moving || this.old.length > 0 || this.hands.size > 0, this.drew); this.drew = false; if (this.slow !== was) this.dirty = true;
+    if (innerWidth !== this.W || innerHeight !== this.H) this.dirty = true; if (this.blank) return true; if (!go || !this.dirty && !this.live) return false; return !(this.slow && now - this.at < SLOW);
   }
+  get slow() { return this.pace.level; }
+  wiped() { this.blank = true; }   // الكانفاس اتمسح من برّه (main.js size): الفريم الجاي لازم يترسم
   get live() { return !calm() || this.hands.size > 0 || Math.abs(this.vy) > .01 || this.old.length > 0 || !!this.cur && this.cur.t < 1 || this.moving; }
   frame(dt, now, { room, gun = true }) {
-    const W = innerWidth, H = innerHeight, fresh = this.room == null; dt = Math.min(.06, this.at && now - this.at < 200 ? (now - this.at) / 1000 : dt); this.at = now; this.dirty = false; this.drawn++;
+    const W = innerWidth, H = innerHeight, fresh = this.room == null; dt = Math.min(.06, this.at && now - this.at < 200 ? (now - this.at) / 1000 : dt); this.at = now; this.dirty = this.blank = false; this.drew = true; this.drawn++;
     if (this.room !== room || W !== this.W || H !== this.H) { this.cut = fresh || W !== this.W || H !== this.H; this.room = room; this.W = W; this.H = H; this.to = spotOf(room, W, H); this.cam.aspect = W / H; this.cam.updateProjectionMatrix(); }
     const still = calm(), snap = this.cut || still, e = snap ? 1 : 1 - Math.exp(-dt * 9), T = this.to, S = this.spot ||= { cx: T.cx, cy: T.cy, w: T.w, h: T.h, floor: T.floor }; this.cut = false; let far = 0; for (const k in S) { S[k] += (T[k] - S[k]) * e; far = Math.max(far, Math.abs(T[k] - S[k])); }
     this.mix += ((room === 'loadout' ? 1 : 0) - this.mix) * e; this.vis += ((gun ? 1 : 0) - this.vis) * (still ? 1 : 1 - Math.exp(-dt * 12)); this.moving = far > .4 || Math.abs(this.vis - (gun ? 1 : 0)) > .01;

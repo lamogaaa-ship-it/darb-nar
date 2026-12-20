@@ -1,6 +1,6 @@
 // شاشة السلاح والقاعة في Node (من غير متصفح): الأعمدة وسطر «أحسن في إيه» من js/weapons.js، ومكان السلاح من إحداثيات الصورة، وملفات القوايم. node tests/stats.mjs
 import { createHash } from 'crypto'; import { existsSync, readFileSync, statSync } from 'fs';
-import { WEAPONS, bars, damage } from '../js/weapons.js'; import { stats, kill, best, line, rank, CLAIMS, BAND } from '../js/ui/gunstats.js'; import { spotOf, SLACK, IMG } from '../js/ui/hall.js'; import { RARE } from '../js/viewmodel/manifest-rare.js'; import { GUNS } from '../js/viewmodel/manifest.js'; import { absorb } from '../js/rules/referee.js';
+import { WEAPONS, bars, damage } from '../js/weapons.js'; import { stats, kill, best, line, rank, CLAIMS, BAND } from '../js/ui/gunstats.js'; import { spotOf, SLACK, IMG } from '../js/ui/hall.js'; import { Pace } from '../js/ui/pace.js'; import { RARE } from '../js/viewmodel/manifest-rare.js'; import { GUNS } from '../js/viewmodel/manifest.js'; import { absorb } from '../js/rules/referee.js';
 let bad = 0; const ok = (c, m) => { if (!c) bad++; console.log(c ? 'OK  ' : 'FAIL', m); }, R = new URL('../', import.meta.url).pathname, by = k => w => stats(w).find(s => s.key === k).v;
 // ---------- الأعمدة ----------
 ok(WEAPONS.every(w => { const s = stats(w); return s.length === 6 && s.every(x => Number.isInteger(x.v) && x.v >= 5 && x.v <= 100 && x.label && x.raw); }), '6 أعمدة لكل سلاح، من 5 لـ100');
@@ -28,4 +28,13 @@ const kb = f => statSync(R + 'assets/ui/' + f).size / 1024, css = readFileSync(R
 ok(['home', 'loadout'].every(k => kb(k + '.webp') < 350 && new RegExp(`\\[data-room=${k}\\]\\{background-image:url\\(data:image/webp`).test(css)), `الخلفيات أقل من 350KB والمموّهة جوه الـCSS: ${['home', 'loadout'].map(k => Math.round(kb(k + '.webp')) + 'KB').join('، ')}`);
 const T = JSON.parse(readFileSync(R + 'assets/ui/thumbs.json')), all = { ...GUNS, ...RARE }, old = Object.keys(T).filter(k => sha(R + (all[k]?.url || `assets/weapons/v2/${k}.glb`)) !== T[k]), need = [...WEAPONS.map(w => w.id), ...Object.keys(RARE)].filter(id => !T[id] || !existsSync(`${R}assets/ui/gun-${id}.webp`));
 ok(!old.length && !need.length, 'الصور المصغّرة من الموديلات الحالية (لو وقعت: node tools/ui/thumbs.mjs) ' + [...old, ...need]);
+// ---------- حكم السرعة (js/ui/pace.js): شاشة بتتحاكى فريم بفريم. cost(t, level) = تمن الرسم بالمللي ----------
+{
+  const sim = (hz, cost, sec, busy = () => false) => { const p = new Pace(), T = 1000 / hz, log = [0]; let t = 1000, at = 0, drew = false, off = 0; const end = t + sec * 1000; while (t < end) { const go = p.step(t, busy(t - 1000), drew); drew = go && !(p.level && t - at < 28); if (!go) off++; if (drew) at = t; if (p.level !== log.at(-1)) log.push(p.level); t += Math.max(1, Math.ceil((drew ? cost(t - 1000, p.level) : 1) / T - .01)) * T; } return { level: p.level, log, off }; };
+  const heavy = (t, l) => l < 2 ? 25 : 12, a = sim(60, () => 5, 30), b = sim(30, () => 5, 60), c = sim(60, heavy, 6), d = sim(60, t => t < 4000 ? 60 : 5, 20, t => t < 4000), e = sim(60, (t, l) => t < 10000 ? heavy(t, l) : 5, 40), f = sim(60, heavy, 120), g = sim(30, (t, l) => l < 2 ? 50 : 12, 8), h = sim(120, () => 5, 20);
+  ok(a.level === 0 && a.log.length === 1 && h.log.length === 1, 'السرعة: شاشة 60 و120 عادية بتفضل كاملة');
+  ok(b.log.length === 1 && b.off <= 6, `السرعة: توفير الطاقة (30 ثابتة) مابيشيلش حاجة، وبيقيس مرة واحدة بس (${b.off} فريمات في دقيقة)`);
+  ok(c.level === 2 && g.level === 2, 'السرعة: رسم تقيل فعلًا بيخفّ، على شاشة 60 وعلى 30'); ok(d.log.length === 1, 'السرعة: زحمة التحميل مابتتحسبش');
+  ok(e.log.includes(2) && e.level === 0, 'السرعة: لما التقل يروح الانعكاس بيرجع ' + e.log); ok(f.log.length <= 14, `السرعة: موبايل تقيل دايمًا مابيتقلّبش كتير (${f.log.length - 1} تغيير في دقيقتين)`);
+}
 console.log(bad ? `\n${bad} وقعوا` : '\nكله تمام'); process.exit(bad ? 1 : 0);

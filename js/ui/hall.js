@@ -35,7 +35,7 @@ export function spotOf(room, W, H) {
 
 // ---------- الصور ----------
 const doc = typeof document !== 'undefined', box = doc && document.getElementById('hall'), layers = {}, size = { w: 0, h: 0 };
-let on = null, open = false, tx = 0, ty = 0;
+let on = null, open = false, tx = 0, ty = 0, loads = 0;
 function fit() {
   if (!box || size.w === innerWidth && size.h === innerHeight) return; size.w = innerWidth; size.h = innerHeight;
   for (const k in layers) { const { x, y, w, h } = spotOf(k, size.w, size.h).img; Object.assign(layers[k].style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px', right: 'auto', bottom: 'auto' }); }
@@ -43,13 +43,14 @@ function fit() {
 // الصورة الكبيرة بعد الكود والسلاح، فمابتاخدش من سرعتهم على النت البطيء. لحد ما توصل: المموّهة اللي جوه الـCSS
 function load(k) {
   const l = layers[k]; if (!l || l.firstChild) return; const i = new Image(); i.alt = ''; i.decoding = 'async'; i.fetchPriority = 'low'; i.src = new URL(`../../assets/ui/${k}.webp`, import.meta.url).href; l.append(i);
-  return i.decode().then(() => i.classList.add('in'), () => { i.remove(); setTimeout(load, 8000, k); });
+  loads++; return i.decode().then(() => i.classList.add('in'), () => { i.remove(); setTimeout(load, 8000, k); }).finally(() => { loads--; });
 }
 export const hall = {
   go(room) { if (!box || on === room) return; on = room; fit(); for (const k in layers) layers[k].classList.toggle('on', k === room); if (room && open) load(room); box.classList.toggle('on', !!room); },
   // السلاح بان (أو ماوصلش): صورة الشاشة المفتوحة تنزل، وبعدها الباقيين
   async start() { if (open) return; open = true; if (on) await load(on); for (const k in layers) load(k); },
   tilt(x, y) { if (!box) return; const a = mid(x * 22, -SLACK, SLACK), b = mid(y * 22, -SLACK, SLACK); if (Math.abs(a - tx) < .15 && Math.abs(b - ty) < .15) return; tx = a; ty = b; box.style.transform = `translate3d(${a.toFixed(1)}px,${b.toFixed(1)}px,0)`; },
+  get busy() { return loads > 0; },   // صورة بتنزل أو بتتفك: مش وقت حكم على السرعة
   get shift() { return { x: tx, y: ty }; },
 };
 if (box) { for (const l of box.children) layers[l.dataset.room] = l; fit(); addEventListener('resize', fit); }
