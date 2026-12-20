@@ -5,7 +5,7 @@ import { FRAG, FLASH } from '../gear.js';
 
 export const FUSE = { frag: FRAG.fuse, flash: FLASH.fuse, smoke: .55 };
 export const TINT = { frag: [1, .353, .122], flash: [1, .77, .18], smoke: [.62, .93, .90] };
-const LIFT = .22; // ارتفاع القوس بالنسبة للمسافة
+const LIFT = .1; // ارتفاع القوس بالنسبة للمسافة. واطي عشان المسار كله يفضل جوه زاوية الكاميرا (حوالي 32 درجة بالعرض)
 // نقطة على مسار الرمية: t من 0 لـ1
 export const arc = (from, to, t, out) => { out.lerpVectors(from, to, t); out.y += 4 * LIFT * from.distanceTo(to) * t * (1 - t); return out; };
 
@@ -31,7 +31,7 @@ export class Nades {
   hand(at, left) { const c = this.cam, h = this.handAt; if (at) { const k = this.h / 2 / Math.tan(c.fov * Math.PI / 360) * c.zoom; h.set((at.x - this.w / 2) / k, (this.h / 2 - at.y) / k, -1).multiplyScalar(.6); } else h.set(left === false ? .2 : -.2, -.26, -.5); return h.applyQuaternion(c.quaternion); }
   // بترمي من الإيد لحد to، وتنادي onland(to) لما توصل. kind: 'frag'|'smoke'|'flash' (وtrue القديمة = دخان)
   toss(to, kind, onland, from) {
-    kind = kind === true ? 'smoke' : kind || 'frag'; const g = new THREE.Group(); g.add((this.models[kind] ||= shape(kind)).clone()); g.scale.setScalar(1.5); const n = { g, kind, from: (from || this.hand()).clone(), to: to.clone(), t: 0, land: onland, spin: 7 + Math.random() * 5, trail: 0 }; g.position.copy(n.from); this.scene.add(g); this.nades.push(n);
+    kind = kind === true ? 'smoke' : kind || 'frag'; const g = new THREE.Group(); g.add((this.models[kind] ||= shape(kind)).clone()); g.scale.setScalar(1.2); const n = { g, kind, from: (from || this.hand()).clone(), to: to.clone(), t: 0, land: onland, spin: 7 + Math.random() * 5, trail: 0 }; g.position.copy(n.from); this.scene.add(g); this.nades.push(n);
   }
   update(dt) {
     for (let i = this.nades.length; i--;) { const n = this.nades[i]; n.t += dt / (FUSE[n.kind] || 1); const t = Math.min(1, n.t); arc(n.from, n.to, t, n.g.position); n.g.rotation.x += n.spin * dt; n.g.rotation.z += n.spin * .6 * dt; this.streak?.(n, dt); if (t >= 1) { this.scene.remove(n.g); this.nades.splice(i, 1); n.land?.(n.to); } }

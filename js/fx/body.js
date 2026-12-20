@@ -53,7 +53,7 @@ export class Bodies {
     const c = this.cuts.find(c => c.t < 0) || this.cuts.reduce((a, b) => a.t > b.t ? a : b), u = c.u, h = c.h; if (!pose(v, h)) return null;
     const max = (q > 1 ? 1300 : q ? 620 : 150) * (calm ? .4 : 1), cell = Math.max(5, Math.sqrt(h.w * h.h * 2 / max)), nx = Math.max(4, Math.round(h.w / cell)), ny = Math.max(6, Math.round(h.h / cell)); c.geo.instanceCount = nx * ny * 2; u.uGrid.value.set(nx, ny);
     u.uRect.value.set(h.x, h.y, h.w, h.h); u.uN.value = h.n; u.uSoft.value = h.u * .32; u.uS.value = h.s; u.uHit.value.set(at.x, at.y); u.uDir.value.set(dir.x, dir.y); u.uShift.value.set(0, 0); u.uCol.value.fromArray(st.col); u.uHot.value.fromArray(st.hot);
-    const lite = calm || !q;     for (const k of ['Along', 'Speed', 'Spread', 'Drag', 'Grav', 'Swirl', 'Implode', 'Stretch', 'Size', 'Wave', 'Life', 'Top']) u['u' + k].value = st[k.toLowerCase()] || 0; if (lite) { u.uSpeed.value *= .6; u.uSize.value *= .8; u.uLife.value *= .7; } c.t = c.real = 0; c.end = st.wave * 1.6 + st.life * 1.2 + .35; return h;
+    const lite = calm || !q;     for (const k of ['Along', 'Speed', 'Spread', 'Drag', 'Grav', 'Swirl', 'Implode', 'Stretch', 'Size', 'Wave', 'Life', 'Top']) u['u' + k].value = st[k.toLowerCase()] || 0; if (lite) { u.uSpeed.value *= .6; u.uSize.value *= .42; u.uLife.value *= .6; } c.t = c.real = 0; c.end = st.wave * 1.6 + st.life * 1.2 + .35; return h;
   }
   step(now, dt, kdt, sx, sy, find, calm, q) {
     for (const [id, g] of this.ghosts) { if (g.off && now - g.off > 400) { this.ghosts.delete(id); continue; } if (!g.off && find(id)) { this.slot(id); } }

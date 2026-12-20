@@ -3,9 +3,9 @@
 import * as THREE from 'three';
 import { FRAG, FLASH } from '../gear.js';
 import { arc, TINT } from './nades.js';
-import { BAR, GLOW, RING } from './quads.js';
+import { BAR, GLOW, RING, TOOTH } from './quads.js';
 
-const START = 16, HOLD = 260, FLOOR = -1.35, MIN = 2.2, MAX = 13, TURN = .62; // بكسل، مللي، متر، متر، متر، راديان
+const START = 16, HOLD = 260, FLOOR = -1.2, MIN = 2.2, MAX = 13, TURN = .62; // بكسل، مللي، متر، متر، متر، راديان
 const FAR = { frag: FRAG.far, flash: FLASH.far, smoke: 4 }, RAD = { frag: FRAG.r, flash: FLASH.r, smoke: 1.8 }, GREY = [.72, .70, .67], WHITE = [1, 1, 1];
 
 export class Throw {
@@ -53,6 +53,8 @@ export class Throw {
     for (let i = 0; i <= N; i++) { const t = Math.min(1, Math.max(0, (i + flow) / N)); arc(this.from, this.to, t, p); const ok = fx.spot(p, s); if (ok && i) { if (has) { const dx = s.x - px, dy = s.y - py; this.bar(F, px + dx * .14, py + dy * .14, px + dx * .74, py + dy * .74, (9.5 - 5 * t) * u, c, al * Math.min(1, (1 - t) * 14 + .25) * Math.min(1, i * .35)); } } px = s.x; py = s.y; has = ok; }
     // الدايرة على الأرض بمنظورها الحقيقي: علامة الوقوع، وحدود التأثير الفعلي
     this.ring(F, RAD[a.kind] || 2, 44, 3.4 * u, c, al * .62, 2, 0); this.ring(F, .62, 20, 5.5 * u, c, al, 1, 0); if (fx.spot(this.to, s)) { const m = fx.k / Math.max(1, this.dist), e = -FLOOR / this.dist, z = m * 1.5 * (1 + .08 * Math.sin(now / 130)); F.put(s.x, s.y, z * 1.5, z * 1.5 * e * 1.5, 0, .35, GLOW, 0, 0, 0, 0, 0, c[0], c[1], c[2], al * .6); this.bar(F, s.x, s.y - 1, s.x, s.y - 26 * u, 4.5 * u, c, al); }
+    // المسافة بالمتر جنب العلامة. لو الوقوع تحت الكادر: سهم على الحرف في اتجاهه
+    if (!a.back) { const on = fx.spot(this.to, s), m = 34 * u, x = Math.max(fx.w * .12, Math.min(fx.w * .88, on ? s.x : fx.w / 2)), off = !on || s.y > fx.h - 12, y = off ? fx.h - 30 * u : Math.min(fx.h - 22 * u, s.y); if (off) { F.put(x, y + 4 * u, 30 * u, 24 * u, Math.PI / 2, 0, TOOTH, 0, 0, 0, 0, 0, .09, .07, .055, 1); F.put(x, y + 3 * u, 22 * u, 16 * u, Math.PI / 2, 0, TOOTH, 0, 0, 0, 0, 0, c[0], c[1], c[2], 1); } fx.digit(F, x + m, off ? y : y - 14 * u, Math.round(this.dist), 30 * u, WHITE, 1); }
     // حوالين الزرار: طول ما الصباع بعيد، حلقة بتقول «ارجع هنا عشان تلغي»
     if (a.out) { const r = (a.br + 9) * 2 * (a.back ? 1.12 : 1), C = a.back ? WHITE : GREY; F.put(a.bx, a.by, r, r, 0, 0, RING, .1, a.back ? 0 : 10, now / 5000 % 1, .3, 0, C[0], C[1], C[2], a.back ? 1 : .7); if (a.back) { const k = a.br + 26, X = a.bx + k * .72, Y = a.by - k * .72, z = 8 * u; this.bar(F, X - z, Y - z, X + z, Y + z, 5.5 * u, WHITE, 1); this.bar(F, X - z, Y + z, X + z, Y - z, 5.5 * u, WHITE, 1); } }
   }
