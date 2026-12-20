@@ -138,3 +138,20 @@ bindControls({ fire:{down,up}, aim:{down,up}, reload, swap, frag, smoke, med, vi
 | revived | `{ id, by }` |
 
 **الدرع:** `sh` من 0 لـ50، كل واحد بيرجع بـ50، والضرر بياخد من الدرع الأول. سلسلة 5 بتملاه لـ100.
+
+## 8. الرابط والتطبيق: كود واحد
+الأساس تطبيق موبايل للمتاجر (Capacitor)، ونفس ملفات الويب بالظبط بتشتغل من الرابط بنفس الجودة.
+- **مفيش نسختين.** أي فرق بين المتصفح والتطبيق يعدّي من `js/platform.js` بس (ملف المدير). ممنوع `window.Capacitor` في أي ملف تاني.
+- أي ميزة لازم تشتغل في الاتنين. حاجة في التطبيق بس = إضافة فوق الأساس، والرابط يفضل كامل من غيرها.
+- التطبيق بيفتح الملفات من جوه الموبايل: كل حاجة جوه المستودع، مسارات نسبية، ومفيش اعتماد على `location.origin` ولا على سيرفر بتاعنا. روابط الدعوة تستخدم عنوان الموقع المنشور مش `location.href`.
+- عناوين الصفحة جوه التطبيق: `https://localhost` على Android و`capacitor://localhost` على iPhone.
+```js
+import { platform } from './platform.js';
+platform.app              // true جوه التطبيق
+platform.os               // 'ios' | 'android' | 'web'
+platform.lockLandscape()  // Promise<bool>
+platform.unlockOrientation()
+platform.buzz(ms | [ms, سكوت, ms])
+platform.keepAwake(bool)
+```
+كلها مابترميش error، وبترجع `false` لو مش متاحة.
