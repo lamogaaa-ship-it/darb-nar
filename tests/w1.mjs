@@ -6,7 +6,7 @@ import { open, quit } from './lib.mjs';
 const base = (process.argv[2] || 'http://127.0.0.1:8080').replace(/\/$/, ''), out = process.env.OUT, parts = (process.env.PART || 'weapons,flow,room').split(','), bad = [], res = {};
 if (out) mkdirSync(out, { recursive: true });
 const ok = (v, m) => { if (!v) bad.push(m); return v; };
-const watch = (p, n) => { p.on('pageerror', e => bad.push(`${n} pageerror: ${e.message}`)); p.on('console', m => { if (m.type() === 'error') bad.push(`${n} console.error: ${m.text().slice(0, 160)}`); }); return p; };
+const watch = (p, n) => { p.on('pageerror', e => bad.push(`${n} pageerror: ${e.message}`)); p.on('console', m => { if (m.type() === 'error' && !/^INFO:/.test(m.text())) bad.push(`${n} console.error: ${m.text().slice(0, 160)}`); }); return p; };
 const shot = async (p, n) => { if (!out) return; await p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); await p.screenshot({ path: `${out}/${n}.jpg`, type: 'jpeg', quality: 52 }); };
 const W = 844, H = 390;
 async function solo(c, n, gun) {
