@@ -7,7 +7,7 @@
 //   loot.on('open',  { id, by, on, mine, ms, why })     حد بدأ يفتح أو وقف. why لما on:false: stop, hit, shot, away, taken, gone, far, fast
 //   loot.on('taken', { id, by, what, mine, ms })        اتاخد. ms مدة القوة المؤقتة (double, scout, mask) أو 0
 // الحالة كل فريم: loot.view() → { id, hd, tier, steps, left, walked, state:'walk'|'here'|'open'|'taken', open:0..1, run, dir } أو null
-// اللي بيوصّل (main.js): loot.hear(m) لكل رسالة من الغرفة، loot.listen() بعد إذن الحركة، loot.hold(true/false) لما العلامة تثبت على الصندوق أو تسيبه، loot.frame(now) كل فريم
+// اللي بيوصّل (main.js): loot.hear(m) لكل رسالة من الغرفة، loot.listen() بعد إذن الحركة، loot.hold(true/false) لما العلامة تثبت على الصندوق أو تسيبه، loot.view() كل فريم
 // الاتجاه والخطوات تقريبيين: جوه البيت البوصلة بتغلط جنب الحديد. من غير بوصلة الخطوة بتتعد في أي اتجاه (dir:null) والواجهة تقول كده.
 import { DROPS, POWERS } from '../gear.js';
 import { Steps } from './steps.js';
@@ -27,7 +27,7 @@ export class Loot {
     if (m.t === 'start' || m.t === 'end' || m.t === 'lost') return this.reset();
     if (m.t === 'drop') {
       if (d && d.id === m.id) { d.steps = m.steps; if (d.state === 'open' || d.state === 'here' || d.state === 'walk') { d.state = d.walked >= d.steps ? 'here' : 'walk'; d.holding = false; } return; }   // نفس الصندوق بعد الرجوع: الخطوات محفوظة، والفتح اتقطع وهو بعيد
-      this.d = { id: m.id, hd: m.hd, tier: m.tier, steps: m.steps, walked: 0, state: 'walk', at: 0, ms: 0, holding: false, sent: 0 };
+      this.d = { id: m.id, hd: m.hd, tier: m.tier, steps: m.steps, walked: 0, state: 'walk', at: 0, ms: 0, holding: false };
       this.emit('drop', { id: m.id, hd: m.hd, steps: m.steps, tier: m.tier, first: this.first }); this.first = false; return;
     }
     if (!d || m.id !== d.id) { if (m.t === 'hp' && m.id === me && !m.heal && d?.state === 'open') this.cut('hit'); return; }
@@ -57,7 +57,6 @@ export class Loot {
   cut(why) { const d = this.d; if (!d || d.state !== 'open') return; d.state = 'here'; d.holding = false; d.wait = this.clock() + 1000; this.emit('open', { id: d.id, by: this.me(), on: false, mine: true, ms: 0, why }); }
   // العلامة على الصندوق؟ اتجاه موبايلي في حدود aim من اتجاه الصندوق. من غير بوصلة: لأ (الواجهة تدّي زرار بدالها)
   facing() { const d = this.d, h = this.heading?.(); return !!(d && h?.ok && Math.abs(turn(h.deg, d.hd)) <= DROPS.aim); }
-  frame() { return this.view(); }
   view() {
     const d = this.d; if (!d) return null; const h = this.heading?.();
     return { id: d.id, hd: d.hd, tier: d.tier, steps: d.steps, left: d.steps - d.walked, walked: d.walked, state: d.state, run: this.running, dir: h?.ok ? Math.round(turn(d.hd, h.deg)) : null,
