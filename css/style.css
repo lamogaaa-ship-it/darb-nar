@@ -75,8 +75,7 @@ input{width:100%;min-height:58px;background:var(--pale);border-radius:14px;paddi
 #radar{position:absolute;left:50%;top:50%}#radar i{position:absolute;width:0;height:0;border:11px solid transparent;border-bottom:17px solid var(--sun);border-top:0;margin:-8px -11px;filter:drop-shadow(0 0 2px #000)}#radar i.hot{border-bottom-color:#ff3d1c}
 #banner{position:absolute;left:0;right:0;top:22%;text-align:center;font-size:clamp(34px,calc(var(--vh1)*17),76px);opacity:0;white-space:pre-line}#banner.on{animation:pop 1.6s}#banner.stay{opacity:1}@keyframes pop{0%{opacity:0;transform:scale(1.5)}12%{opacity:1;transform:none}75%{opacity:1}to{opacity:0}}
 #hurt{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at center,transparent 45%,#d0160cdd 115%)}#hurt.on{animation:hurt .5s}#hurt.low{opacity:.55}@keyframes hurt{0%{opacity:1}to{opacity:0}}
-/* الدم: نص الشاشة تحت */
-#life{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(10px + var(--b));width:clamp(104px,22vw,170px);display:flex;flex-direction:column-reverse}#life>div{height:12px;background:#17120eb3;border-radius:4px;overflow:hidden}#hpbar{display:block;height:100%;width:100%;background:#fff;transition:width .18s}#hp{font-size:clamp(30px,calc(var(--vh1)*10),44px);display:block;margin-bottom:3px;text-align:center}
+/* الدم: نص الشاشة تحت، على خلفية غامقة عشان الرقم يتقري فوق السلاح والكُم (التفاصيل في combat.css) */
 /* شمال: إسعاف وقنبلة ودخان على قوس حوالين صباع الشمال */
 #hud #med,#hud #frag,#hud #smk,#hud #rel,#hud #swp,#hud #aim,#hud #view{width:var(--bs);height:var(--bs);border-radius:50%;background:#17120e99;border:2px solid #ffffffb0;font-size:clamp(12px,calc(var(--vh1)*4.4),15px);line-height:1.1;padding:0}
 #hud #med{left:calc(var(--pl) + var(--rho) - var(--bs)/2);bottom:calc(var(--pb) - var(--bs)/2)}
