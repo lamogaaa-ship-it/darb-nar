@@ -34,7 +34,7 @@ let SV; async function duel(url, { gunA = 'kaser', gunB = 'hoga', third = false,
   else {
     // كل واحد يصوّر التانيين (لبس مختلف لكل واحد)، زي gear.mjs
     const own = { a: 'a', b: 'b', c: 'c' }; void own;
-    const P = { a, b, c }; await Promise.all(['a', 'b', 'c'].map(async me => { for (const o of ['a', 'b', 'c']) if (o !== me) { await see(P[me], o); await P[me].waitForTimeout(500); const nth = await P[me].evaluate(id => [...document.querySelectorAll('#plist li')].findIndex((_, i) => __dn.room.list[i].id === id), ids[o]); await P[me].tap(`#plist li:nth-child(${nth + 1}) button:last-child`); await P[me].waitForFunction(([id, m]) => __dn.S.screen === 'lobby' && __dn.room.list.find(x => x.id === id)?.sigs[m], [ids[o], ids[me]]); } }));
+    const P = { a, b, c }; await Promise.all(['a', 'b', 'c'].map(async me => { for (const o of ['a', 'b', 'c']) if (o !== me) { await see(P[me], o); await P[me].waitForTimeout(500); await P[me].tap(`#plist [data-pid="${ids[o]}"] .scan`); await P[me].waitForFunction(([id, m]) => __dn.S.screen === 'lobby' && __dn.room.list.find(x => x.id === id)?.sigs[m], [ids[o], ids[me]]); } }));
   }
   if (mode) { await a.tap('#mode'); await a.tap(`#lb-opts [data-m=${mode}]`); await b.waitForFunction(m => __dn.room.mode === m, mode); }
   if (place) { await a.tap('#place'); await a.tap(`#lb-opts [data-p=${place}]`); await b.waitForFunction(w => __dn.room.place === w, place); }

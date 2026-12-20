@@ -14,6 +14,8 @@ import { cleanMark, cleanOpen } from './rules/slots.js';
 import { LOCKED, PLACES, RAID, REVIVE, RULES, SCOUT_MS, SCOUT_STEP, STREAKS, cleanRules, countHit, newStats, placeOf, radar, reviveStep, statsOf, teamWait } from './rules/extras.js';
 import { AIR, ARMS, BLIND, FLOOD, LATEST, LIMITS, MAX, MAX_CAMS, MAX_TEAM, NADES, RESPAWN_MS, SAFE_MS, UPS, absorb, cleanHit, cleanSees, cleanSway, fireGate, fresh, goalOf, helmet, hitsOf, hostLimit, logHit, look, medals, regen, seenCounts, spotOf, spotted, weaponOf } from './rules/referee.js';
 export { PROTO };
+// لاعب جاي من صاحب الغرفة: الفريق 0 أو 1، والتجهيز والسلاح من القوايم بتاعتنا بس. الشاشات بتبني منهم class ومسار صورة
+const seenAs = p => ({ ...p, name: nameOf(p.name) || 'لاعب', team: p.team === 1 ? 1 : 0, kit: cleanKit(p.kit || {}) || undefined });
 export const LEN = 180;   // مدة الماتش بالثواني
 const PREFIX = 'darb-nar-v2-', RESPAWN = RESPAWN_MS, SHIELD = SAFE_MS, HELLO_MS = 5000;
 const opts = () => { const q = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('ps'); if (!q) return { debug: 1 }; const [host, port] = q.split(':'); return { host, port: +port, path: '/', debug: 1, config: { iceServers: [] } }; };
@@ -327,9 +329,9 @@ export class Room {
     if (m.t === 'end') this.book = Object.create(null);
     if (m.t === 'left') { delete this.book[m.id]; delete this.aims[m.id]; for (const k in this.book) delete this.book[k][m.id]; }
     if (m.t === 'sway') { const now = performance.now(); for (const [slot, hd, pt, rl, a, s] of m.l) { const q = this.list?.find(p => p.slot === slot); if (q) this.aims[q.id] = { hd, pt, rl, a, ads: !!(s & 1), reload: !!(s & 2), at: now }; } }
-    if (m.players) this.list = m.players.map(p => ({ ...p, sigs: this.book[p.id] ||= Object.create(null) })); if (m.mode) this.mode = m.mode; if (!this.isHost) { if (typeof m.duel === 'boolean') this.duel = m.duel; if (m.phase || m.t === 'start' || m.t === 'end') this.phase = m.phase || (m.t === 'start' ? 'play' : 'lobby'); } if (PLACES.includes(m.place)) this.place = m.place; if (m.rules && !this.isHost) this.rules = m.rules; if (m.players) this.beam = m.beam === true; if (m.cams) this.crew = m.cams;
+    if (m.players) this.list = m.players.map(p => ({ ...seenAs(p), sigs: this.book[p.id] ||= Object.create(null) })); if (m.mode) this.mode = m.mode; if (!this.isHost) { if (typeof m.duel === 'boolean') this.duel = m.duel; if (m.phase || m.t === 'start' || m.t === 'end') this.phase = m.phase || (m.t === 'start' ? 'play' : 'lobby'); } if (PLACES.includes(m.place)) this.place = m.place; if (m.rules && !this.isHost) this.rules = m.rules; if (m.players) this.beam = m.beam === true; if (m.cams) this.crew = m.cams;
     const q = this.list?.find(p => p.id === m.id);
-    if (q) { if (m.t === 'away') q.away = m.on; else if (m.t === 'rec') q.rec = m.on; else if (m.t === 'hp') { q.hp = m.hp; q.sh = m.sh ?? q.sh; if (m.pop) q.helm = false; } else if (m.t === 'gun') q.gun = m.w; else if (m.t === 'kit') q.kit = m.kit; else if (m.t === 'ready') q.ready = m.on; else if (m.t === 'revived') Object.assign(q, { alive: true, hp: m.hp, sh: m.sh }); else if (m.t === 'spawn') { q.alive = true; q.hp = m.hp ?? 100; q.sh = m.sh ?? q.sh; q.kit = m.kit; q.helm = m.kit.helmet; q.gun = m.kit.main; } }
+    if (q) { if (m.t === 'away') q.away = m.on; else if (m.t === 'rec') q.rec = m.on; else if (m.t === 'hp') { q.hp = m.hp; q.sh = m.sh ?? q.sh; if (m.pop) q.helm = false; } else if (m.t === 'gun') q.gun = m.w; else if (m.t === 'kit') q.kit = cleanKit(m.kit || {}) || q.kit; else if (m.t === 'ready') q.ready = m.on; else if (m.t === 'revived') Object.assign(q, { alive: true, hp: m.hp, sh: m.sh }); else if (m.t === 'spawn') { q.alive = true; q.hp = m.hp ?? 100; q.sh = m.sh ?? q.sh; q.kit = cleanKit(m.kit || {}) || q.kit || DEF_KIT; q.helm = q.kit.helmet; q.gun = q.kit.main; } }
     const k = m.t === 'kill' && this.list?.find(p => p.id === m.from); if (k) k.streak = m.streak;
     this.on(m);
   }
