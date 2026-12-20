@@ -1,0 +1,57 @@
+// شاشة «شكر»: كل مكتبة وخط وموديل وصوت اتستخدم، باسم صاحبه ورخصته.
+// الحقول: what الاسم والاستخدام، by صاحبه، url الرابط، license الرخصة، changed هل اتعدّل في اللعبة.
+export const CREDITS = [
+  // موديلات الأسلحة الجديدة (CC BY: الاسم والتعديل مطلوبين)
+  { what: 'سلاح «كاسر»: Rifle Animated', by: 'DJMaesen', url: 'https://sketchfab.com/3d-models/rifle-animated-55e18a2851ba4a23a207015decdbe260', license: 'CC BY 4.0', changed: true },
+  { what: 'سلاح «صقر»: FPS animations sniper rifle', by: 'Cransh (السلاح: Oleg Anufriev، الإيدين: DJMaesen)', url: 'https://sketchfab.com/3d-models/fps-animations-sniper-rifle-c15ae8393d824f5b929e3f69691cdd31', license: 'CC BY 4.0', changed: true },
+  { what: 'سلاح «لدغة»: pistol animated', by: 'DJMaesen', url: 'https://sketchfab.com/3d-models/pistol-animated-cbe1e14b09094a09b8b59deca84e2922', license: 'CC BY 4.0', changed: true },
+  { what: 'سلاح «دبّور»: smg animated', by: 'DJMaesen', url: 'https://sketchfab.com/3d-models/smg-animated-d5309f6b1e364ff7a7dd2e266756e722', license: 'CC BY 4.0', changed: true },
+  { what: 'سلاح «هوجة»: shotgun animated', by: 'DJMaesen', url: 'https://sketchfab.com/3d-models/shotgun-animated-c3d3cf425869463a84d650c15e3af0d2', license: 'CC BY 4.0', changed: true },
+  { what: 'سلاح «جبّار»: LMG animated', by: 'DJMaesen', url: 'https://sketchfab.com/3d-models/lmg-animated-50d67a9e586148a49c086fe3127e7abb', license: 'CC BY 4.0', changed: true },
+  { what: 'إيدين الرمي: Fps Arms throwing', by: 'DJMaesen', url: 'https://sketchfab.com/3d-models/fps-arms-throwing-99ff0b0e5b144cbfbf67cb34f8ce83bb', license: 'CC BY 4.0', changed: true },
+  { what: 'موديلات الأسلحة الحالية: Ultimate Guns Pack', by: 'Quaternius', url: 'https://quaternius.com', license: 'CC0 1.0', changed: true },
+  { what: 'قنابل الانفجار والدخان والفلاش', by: 'Kenney', url: 'https://www.kenney.nl', license: 'CC0 1.0', changed: true },
+  // مؤثرات
+  { what: 'مؤثرات النار والانفجار والدخان والشرر: Brackeys VFX Bundle', by: 'Picster وKenney وThomas Iche وCodeManu', url: 'https://brackeysgames.itch.io/brackeys-vfx-bundle', license: 'CC0 1.0', changed: true },
+  // أصوات
+  { what: 'أصوات الضرب: Gunshot Sounds', by: 'Vincent Sevedge', url: 'https://opengameart.org/content/gunshot-sounds', license: 'CC BY 3.0', changed: true },
+  { what: 'أصوات التعمير وسحب أجزاء السلاح', by: 'SpringySpringo وzer0_sol', url: 'https://opengameart.org', license: 'CC0 1.0', changed: true },
+  // مكتبات
+  { what: 'three.js 0.170', by: 'three.js authors', url: 'https://threejs.org', license: 'MIT', changed: false },
+  { what: 'PeerJS 1.5.4', by: 'PeerJS', url: 'https://peerjs.com', license: 'MIT', changed: false },
+  { what: 'qrcode-generator 1.4.4', by: 'Kazuhiko Arase', url: 'https://github.com/kazuhikoarase/qrcode-generator', license: 'MIT', changed: false },
+  { what: 'MediaPipe Tasks Vision 0.10.21 وموديل Pose Landmarker Lite', by: 'Google', url: 'https://ai.google.dev/edge/mediapipe', license: 'Apache 2.0', changed: false },
+  // خطوط
+  { what: 'خط Lalezar', by: 'The Lalezar Project Authors', url: 'https://github.com/BornaIz/Lalezar', license: 'OFL 1.1', changed: false },
+  { what: 'خط Readex Pro', by: 'The Readex Pro Project Authors', url: 'https://github.com/ThomasJockin/readexpro', license: 'OFL 1.1', changed: false },
+];
+
+export const NOTE = 'الموديلات والأصوات اتعدّلت عشان تناسب اللعبة: اتقصّت واتقسّمت واتلوّنت واتجمّعت، وبعضها اتبدّلت أجزاؤه. التعديلات من عندنا، والحقوق الأصلية لأصحابها.';
+
+const LICENSE_URL = {
+  'CC BY 4.0': 'https://creativecommons.org/licenses/by/4.0/', 'CC BY 3.0': 'https://creativecommons.org/licenses/by/3.0/',
+  'CC0 1.0': 'https://creativecommons.org/publicdomain/zero/1.0/', 'MIT': 'https://opensource.org/license/mit',
+  'Apache 2.0': 'https://www.apache.org/licenses/LICENSE-2.0', 'OFL 1.1': 'https://openfontlicense.org',
+};
+
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const link = (href, text) => { const a = el('a', null, text || href); a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.dir = 'ltr'; return a; };
+
+export function renderCredits(list = document.getElementById('crlist'), note = document.getElementById('crnote')) {
+  if (note) note.textContent = NOTE;
+  if (!list) return;
+  list.replaceChildren(...CREDITS.map(c => {
+    const li = el('li'), top = el('div', 'crtop');
+    const lic = LICENSE_URL[c.license] ? link(LICENSE_URL[c.license], c.license) : el('span', null, c.license); lic.className = 'crlic';
+    top.append(el('b', null, c.what), lic);
+    const by = el('div', 'crby', 'من: ' + c.by + (c.changed ? ' · اتعدّل في اللعبة' : ''));
+    li.append(top, by, link(c.url, c.url.replace(/^https?:\/\/(www\.)?/, '')));
+    return li;
+  }));
+}
+
+// الزرار في الرئيسية. بيشتغل من غير ما main.js يعرف عنه حاجة (الشاشة بتتغيّر من data-screen).
+const go = n => { document.body.dataset.screen = n; if (n === 'credits') document.getElementById('credits')?.scrollTo?.(0, 0); };
+renderCredits();
+document.getElementById('go-credits')?.addEventListener('click', () => go('credits'));
+document.getElementById('crback')?.addEventListener('click', () => go('home'));
