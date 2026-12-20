@@ -1,4 +1,4 @@
-// واجهة الإصابة والقتل والوقعة: رسمة الجسم في الـHUD، شريط الدرع، بانر القتل والميداليات، عدّاد السلسلة،
+// واجهة الإصابة والقتل والوقعة: رسمة الجسم لحظة الإصابة، شريط الدرع، بانر القتل والميداليات، عدّاد السلسلة،
 // قايمة القتل، وكارت الوقعة. للعرض بس: الأرقام كلها جاية من الحَكَم، والمؤثرات (شروخ، وميض، قوس) بتاعة js/fx.
 // أي حقل ناقص (undefined) بيتعامل معاه بقيمة معقولة.
 import { byId } from '../weapons.js';
@@ -20,7 +20,7 @@ function mount() {
   if (mounted) return true; hud = $('hud'); if (!hud) return false; installIcons(); mounted = true;
   const f = $('bodyfig'); if (f) { f.innerHTML = bodySVG('fig'); fig = f; } shield = $('shield'); shbar = $('shbar');
   kb = el('div'); kb.id = 'kb'; kb.setAttribute('aria-live', 'polite'); hud.append(kb);
-  sk = el('div'); sk.id = 'streak'; sk.hidden = true; hud.append(sk);
+  sk = el('div', 'glass round'); sk.id = 'streak'; sk.hidden = true; ($('tl') || hud).append(sk);
   dc = el('section'); dc.id = 'dc'; dc.hidden = true; hud.append(dc);
   return true;
 }
@@ -38,7 +38,7 @@ export const combat = {
   },
   // اتضربت: zone/part من hp، shield=true لو الدرع هو اللي اتخصم منه
   hit({ zone, part, shield: sh } = {}) {
-    if (!mount() || !fig) return; const c = sh ? ICE : HOT;
+    if (!mount() || !fig) return; const c = sh ? ICE : HOT, L = $('life'); if (L) { L.classList.add('struck'); clearTimeout(this._bt); this._bt = setTimeout(() => L.classList.remove('struck'), calm() ? 900 : 1700); }  // الرسمة بتبان مع الإصابة بس
     for (const p of lit(fig, part, zone)) p.animate?.([{ fill: c, fillOpacity: 1 }, { fill: c, fillOpacity: 1, offset: .3 }, { fill: '#ffffff', fillOpacity: .28 }], { duration: calm() ? 700 : 1500, easing: 'ease-out' });
     if (sh && shield?.animate) shield.animate([{ boxShadow: `0 0 0 3px ${ICE}` }, { boxShadow: '0 0 0 0 transparent' }], { duration: 600 });
   },
@@ -47,7 +47,7 @@ export const combat = {
   // { w, name, dist, zone, medals:[...], streak }
   kill({ w, name, dist, zone, medals, streak } = {}) {
     if (!mount()) return; kb.textContent = '';
-    const row = el('div', 'kb-main'); row.insertAdjacentHTML('beforeend', gunSVG(byId[w] ? w : 'kaser', 'gi'));
+    const row = el('div', 'kb-main glass strong round'); row.insertAdjacentHTML('beforeend', gunSVG(byId[w] ? w : 'kaser', 'gi'));
     row.append(el('b', 'kb-t', 'وقّعت ' + (name || 'خصمك')), el('small', 'kb-d', Number.isFinite(dist) ? Math.round(dist) + ' م' : '')); kb.append(row);
     const list = (Array.isArray(medals) ? medals : []).slice(0, 4); if (!list.length && zone === 'head') list.push('head');
     if (list.length) { const m = el('div', 'kb-m'); list.forEach((k, i) => { const t = k === 'streak' && streak ? 'سلسلة ' + streak : MEDALS[k] || String(k); const s = el('span', 'md md-' + k, t); s.style.animationDelay = i * 90 + 'ms'; m.append(s); }); kb.append(m); }
@@ -63,9 +63,9 @@ export const combat = {
   },
   // قايمة القتل (فوق ناحية اليمين). me: رقمي، عشان أميّز اللي وقّعته واللي وقّعني
   feed({ from, to, w, zone, fromName, toName, me } = {}) {
-    const ul = $('feed'); if (!ul) return; installIcons(); const li = el('li', 'k' + (from === me ? ' mine' : '') + (to === me ? ' died' : ''));
+    const ul = $('feed'); if (!ul) return; installIcons(); const li = el('li', 'glass k' + (from === me ? ' mine' : '') + (to === me ? ' died' : ''));
     li.append(el('b', '', fromName || 'لاعب')); li.insertAdjacentHTML('beforeend', gunSVG(byId[w] ? w : 'kaser', 'gi') + (zone === 'head' ? icon('target', 'ic hs') : '')); li.append(el('b', '', toName || 'لاعب'));
-    ul.append(li); while (ul.children.length > 4) ul.firstChild.remove();
+    ul.append(li); while (ul.children.length > 3) ul.firstChild.remove();
   },
 
   // ---------- وقعت ----------
@@ -73,7 +73,7 @@ export const combat = {
   // hd: اتجاه القاتل على البوصلة (درجات) أو null. facing: اتجاه موبايلك وقتها لو معروف، فالسهم بيبقى بالنسبة لقدّامك.
   death({ by, w, dist, left, hits, hd, facing, wait, zone } = {}) {
     if (!mount()) return; hud.classList.add('dead'); clearInterval(tick); dc.textContent = ''; kbAnim?.cancel(); kb.classList.remove('on'); this.streak(0);
-    const card = el('div', 'dc-in'), t = el('div', 'dc-t'); t.append(el('small', '', 'وقّعك'), el('b', 'dc-n', by || 'خصمك')); card.append(t);
+    const card = el('div', 'dc-in glass strong'), t = el('div', 'dc-t'); t.append(el('small', '', 'وقّعك'), el('b', 'dc-n', by || 'خصمك')); card.append(t);
     const wr = el('div', 'dc-w'); wr.insertAdjacentHTML('beforeend', gunSVG(byId[w] ? w : 'kaser', 'gi')); wr.append(el('span', '', gunName(w) || 'سلاح')); if (Number.isFinite(dist)) wr.append(el('span', 'dc-d', Math.round(dist) + ' م')); card.append(wr);
     if (Number.isFinite(left)) card.append(el('div', 'dc-l', left > 0 ? `كان فاضله ${Math.round(left)} دم` : 'كان آخر طلقة فيه'));
     // رسمة الجسم بأماكن الإصابات، وكل مكان بقد الضرر اللي نزل منه
@@ -93,7 +93,7 @@ export const combat = {
   },
   // رجعت: بيقفل كارت الوقعة وبيرجّع رسمة الجسم والسلسلة
   alive() { if (!mounted) return; clearInterval(tick); dc.hidden = true; dc.textContent = ''; hud.classList.remove('dead'); this.streak(0); },
-  reset() { if (!mounted) return; this.alive(); kb.textContent = ''; kb.classList.remove('on'); kbAnim?.cancel(); last.sh = -1; this.vitals({ sh: 0 }); if (fig) for (const a of fig.getAnimations?.({ subtree: true }) || []) a.cancel(); },
+  reset() { if (!mounted) return; this.alive(); kb.textContent = ''; kb.classList.remove('on'); kbAnim?.cancel(); last.sh = -1; this.vitals({ sh: 0 }); clearTimeout(this._bt); $('life')?.classList.remove('struck'); if (fig) for (const a of fig.getAnimations?.({ subtree: true }) || []) a.cancel(); },
 };
 
 if (typeof document !== 'undefined') { if (document.readyState === 'loading') addEventListener('DOMContentLoaded', mount, { once: true }); else mount(); }
