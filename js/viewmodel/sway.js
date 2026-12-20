@@ -29,7 +29,7 @@ export class Sway {
   }
   // a تصويب من 0 لـ1، scope = السلاح بمنظار
   update(dt, id, a = 0, scope = false) {
-    const m = RECOIL[id]?.mass || 1, f = 2.3 / Math.sqrt(m), calm = typeof document !== 'undefined' && document.body.classList.contains('calm'), lv = Math.min(LEVEL[this.level] ?? 1, calm ? LEVEL.light : 1), k = lv * (1 - a * (scope ? .93 : .8));
+    const m = RECOIL[id]?.mass || 1, f = 2.3 / Math.sqrt(m), want = LEVEL[this.level] ?? 1, lv = want > LEVEL.light && typeof document !== 'undefined' && document.body.classList.contains('calm') ? LEVEL.light : want, k = lv * (1 - a * (scope ? .93 : .8));
     if (dt > 0) { spring(this.p, 0, f, .72, dt); spring(this.yw, 0, f, .72, dt); spring(this.r, this.to[2], f, .72, dt); spring(this.dp, this.to[0], f, .85, dt); spring(this.dy, this.to[1], f, .85, dt); this.t += dt; this.gait += (this.walk - this.gait) * (1 - Math.exp(-dt / .35)); this.ph += dt * 5.8 / m ** .2; }
     const G1 = G.lag * m ** .3, most = G.most * m ** .25, s = this.gait * k, b = m ** .5;
     const p = this.p.x * G1, y = this.yw.x * G1; this.lag[0] = soft(p, most * (p > 0 ? G.near : .8)) * k; this.lag[1] = soft(y, most * (y > 0 ? G.near : 1)) * k; this.roll = soft(this.r.x, G.lean * 1.3) * k + Math.sin(this.ph) * .013 * s; this.deep[0] = this.dp.x * k * (this.dp.x > 0 ? G.near : 1); this.deep[1] = this.dy.x * k * (this.dy.x > 0 ? G.near : 1);
