@@ -56,8 +56,8 @@
 #hud #rel{left:70.5%;right:auto;top:40%;width:46px;height:44px;margin-top:-22px;display:grid;place-content:center;justify-items:center;border-radius:12px;direction:ltr}#rel svg{display:none}
 #ammo{font-size:25px;line-height:22px;padding-top:4px;font-variant-numeric:tabular-nums}#magz{font-size:10px;line-height:12px;font-weight:600;color:var(--glass-dim)}#fire.low~#rel #ammo{color:var(--sun)}
 #hud #gear,#hud #med{inset-inline-end:calc(var(--se) + 12px);bottom:calc(var(--b) + 12px);width:var(--g);height:var(--g);display:grid;place-items:center}
-#hud #gear svg,#hud #med svg{width:48%;height:48%}:is(#gear,#med,#frag,#smk)>b{position:absolute;top:-3px;inset-inline-start:-3px;min-width:19px;height:19px;padding:0 5px;border-radius:99px;background:#fff;color:var(--accent-ink);font-size:12px;line-height:19px;text-align:center;text-shadow:none}:is(#gear,#med,#frag,#smk).no{opacity:.38}
-#hud #med{bottom:calc(var(--b) + 12px + var(--g) + 12px);font-size:0;line-height:0;color:#5dff9b}#med>b{display:none}:is([data-ui=clean],[data-ui=cine]) #hud #med:not(.show){display:none}[data-ui=clean] #med.show{animation:ring .25s var(--ease)}
+#hud #gear svg{width:56%;height:56%}#hud #med svg{width:calc(var(--g)*.5);height:calc(var(--g)*.5)}:is(#gear,#med,#frag,#smk)>b{position:absolute;top:-3px;inset-inline-start:-3px;min-width:19px;height:19px;padding:0 5px;border-radius:99px;background:#fff;color:var(--accent-ink);font-size:12px;line-height:19px;text-align:center;text-shadow:none}:is(#gear,#med,#frag,#smk).no{opacity:.38}
+#hud #med{bottom:calc(var(--b) + 12px + var(--g) + 12px);font-size:0;line-height:0;place-content:center;color:#5dff9b}#med>b{display:none}:is([data-ui=clean],[data-ui=cine]) #hud #med:not(.show){display:none}[data-ui=clean] #med.show{animation:ring .25s var(--ease)}
 [data-hand=left] #hud #gear{bottom:calc(var(--b) + var(--vh1)*26)}[data-hand=left] #hud #med{bottom:calc(var(--b) + var(--vh1)*26 + var(--g) + 12px)}                    /* السلاح تحت على اليمين، فالمعدّات فوقه */
 #hud :is(#swp,#frag,#smk){display:none}
 #wheel{position:absolute;width:0;height:0;pointer-events:none;z-index:4}
@@ -72,7 +72,7 @@
 #bodyfig{position:absolute;left:0;bottom:16px;width:24px;height:48px;opacity:0;transition:opacity .25s}#life.struck #bodyfig{opacity:1}#bodyfig .fig{width:100%;height:100%;display:block;fill:#fff;fill-opacity:.28;filter:drop-shadow(0 0 1.5px #000b)}
 /* وقت التصويب: الواجهة تشف وتسيبلك العلامة */
 .ads :is(#pill,#gear,#rel,#med,#tl,#feed,#swp,#frag,#smk){opacity:.2}.ads #life{opacity:.45}.wheel :is(#life,#med){opacity:0}
-.dead :is(#gear,#rel,#med,#life,#swp,#frag,#smk,#feed,#sub,#hint){opacity:0!important;pointer-events:none!important}.dead :is(#fire,#aim){pointer-events:none!important}
+.dead :is(#gear,#rel,#med,#life,#swp,#frag,#smk,#feed,#sub,#hint){opacity:0!important;pointer-events:none!important}.dead :is(#fire,#aim){pointer-events:none!important;opacity:0}
 
 /* ---------- سينمائي: العلامة بس. أول 5 ثواني بيبان مكان الزراير، واللمس شغّال بعدها ---------- */
 [data-ui=cine] #hud:not(.fresh) :is(#pill,#gear:not(.down),#rel,#life:not(.low):not(.struck),#tl,#sub,#feed){opacity:0}[data-ui=cine] #hud #rel{pointer-events:none}[data-ui=cine] .ring::before{border-color:#ffffff4d}
