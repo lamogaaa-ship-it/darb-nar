@@ -40,7 +40,7 @@ const V = a => new THREE.Vector3().fromArray(a);
 function loadNew(w) {
   return cache[w.id] ||= loadRig(w.id).then(r => {
     const d = r.data, root = r.root, mixer = new THREE.AnimationMixer(root), act = {}; for (const k in r.clips) { act[k] = mixer.clipAction(r.clips[k]); if (k !== 'idle') { act[k].setLoop(THREE.LoopOnce); act[k].clampWhenFinished = true; } }
-    root.userData = { w, rig: r, mixer, act, len: d.len, muzzle: V(d.muzzle), port: V(d.port), center: new THREE.Vector3(0, .04, (d.muzzle[2] + d.back) / 2), joint: r.part('gun'), hands: r.hands, arm: r.part('L_arm'), aimY: d.tops.reduce((y, [z, top]) => under(y, z, top), 0) };
+    root.userData = { w, rig: r, mixer, act, len: d.len, muzzle: V(d.muzzle), port: V(d.port), sight: V(d.sight), center: new THREE.Vector3(0, .04, (d.muzzle[2] + d.back) / 2), joint: r.part('gun'), hands: r.hands, arm: r.part('L_arm'), aimY: d.tops.reduce((y, [z, top]) => under(y, z, top), 0) };
     root.userData.cues = Object.fromEntries(Object.keys(act).map(k => [k, Object.entries(d.cues[k] || {}).flatMap(([n, v]) => [v].flat().map(x => [x, n])).sort((x, y) => x[0] - y[0])]));
     act.idle.timeScale = Math.min(1, r.clips.idle.duration / 3); act.idle.play(); mixer.update(0); return root; // النفَس هادي: لفّة كل 3 ثواني
   }).catch(e => { delete cache[w.id]; throw e; });
@@ -65,8 +65,8 @@ function flashTexture() {
   for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, r = i % 2 ? 20 : 44 + (i * 7) % 20; x.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
   x.fill(); return new THREE.CanvasTexture(c);
 }
-// مكان كل سلاح على الشاشة: إزاحة عن المكان العام (متر) ولفّة بسيطة لجوه
-const VIEW = { kaser: [0, 0, 0], dabbour: [0, 0, 0], hoga: [0, 0, 0], saqr: [0, .01, 0], gabbar: [.02, -.045, 0], ladgha: [0, 0, 0] };
+// مكان المسكة واحد لكل الأسلحة، فالتبديل مابيتنططش. الإزاحة (متر) واللفّة (راديان) للي جسمه عالي بس، عشان مايقربش من العلامة
+const VIEW = { gabbar: [.01, -.035, 0, -.028] }, SAME = [0, 0, 0, 0];
 // الإيد الساندة وهي بترمي: [وقت، x، y، z]. الحركة الكاملة (THROW في الـmanifest) ربطها موجة 3
 const TOSS = [[0, 0, 0, 0], [.3, -.06, -.3, .2], [.54, -.1, .12, .04], [.7, -.06, .06, -.12], [1, 0, 0, 0]], smooth = t => t * t * (3 - 2 * t);
 const DRAW = .75, HIDE = .18;
@@ -137,7 +137,7 @@ export class GunView {
   get cued() { return !!this.gun?.userData.act; }
   // حركة رمي القنبلة بالإيد الساندة. شكل بس، مابتوقفش ضرب ولا تعمير.
   throwing(sec = .6) { if (this.gun && !this.show) this.thrT = this.thr = sec; }
-  // مكان الماسورة أو منفذ الفوارغ: x,y على الشاشة بالـCSS px، وworld قدام الكاميرا. لو cam (كاميرا aimCam) اتبعتت، world بيبقى في عالم اللعبة
+  // مكان الماسورة أو منفذ الفوارغ أو المنظار ('muzzle' | 'port' | 'sight'): x,y على الشاشة بالـCSS px، وworld قدام الكاميرا. لو cam (كاميرا aimCam) اتبعتت، world بيبقى في عالم اللعبة
   point(name = 'muzzle', cam = null) {
     const g = this.gun; if (!g) return null; const u = g.userData, p = _p.copy(u[name] || u.muzzle); this.hold.updateWorldMatrix(true, true); p.applyMatrix4(u.joint.matrixWorld); const s = _s.copy(p).project(this.cam);
     if (cam) p.applyQuaternion(cam.quaternion); return { x: (s.x + 1) / 2 * this.size[0], y: (1 - s.y) / 2 * this.size[1], world: [p.x, p.y, p.z] };
@@ -159,11 +159,11 @@ export class GunView {
       g.position.set(0, 0, 0);
       const z = -.62, hw = Math.tan(this.cam.fov * Math.PI / 360) * -z * this.cam.aspect, a = this.ads, k = this.kick, e = 1 - this.swap;
       this.rel = Math.max(0, this.rel - dt); this.thr = Math.max(0, this.thr - dt); const r = this.relT ? Math.sin(Math.PI * Math.min(1, this.rel / this.relT)) : 0, rr = Math.min(1, r * 1.8);
-      const bob = Math.sin(this.t * 1.7) * .003 * f.bob * (1 - a), land = this.cam.aspect > 1, hip = land ? .12 : Math.min(.19, hw * .62), low = w.side ? -.17 : -.25, up = land ? .06 : 0; // بالعرض: أقرب للنص عشان الزراير اليمين ماتغطيهوش
+      const bob = Math.sin(this.t * 1.7) * .003 * f.bob * (1 - a), land = this.cam.aspect > 1, hip = land ? .108 : Math.min(.19, hw * .62), low = w.side && !u.act ? -.17 : w.side ? -.225 : -.25, up = land ? .06 : 0; // بالعرض: أقرب للنص عشان الزراير اليمين ماتغطيهوش
       if (u.act) {
-        const [vx, vy, vz] = VIEW[w.id], y = low + up + vy, aim = u.aimY;
+        const [vx, vy, vz, vt] = VIEW[w.id] || SAME, y = low + up + vy, aim = u.aimY;
         this.hold.position.set((hip + vx) * (1 - a) * (1 - rr * .25) + this.sway.x, y + (aim - y) * a + bob + rr * .02, z + vz * (1 - a) + k * f.back + a * .05);
-        const calm = 1 - a * .65, B = this.back; this.hold.rotation.set(k * f.up + (1 - a) * .03, (1 - a) * .07 + this.side * f.yaw * calm, this.side * f.roll * calm); this.animate(dt);
+        const calm = 1 - a * .65, B = this.back; this.hold.rotation.set(k * f.up + (1 - a) * .03, (1 - a) * (.07 + vt) + this.side * f.yaw * calm, this.side * f.roll * calm); this.animate(dt);
         B.update(dt, a, land, k, w.scope); if (B.w > .002) { // ورا الكتف: السلاح قدام كتفه اليمين وماسورته رايحة لنص الشاشة
           const p = _p.copy(B.gun); p.z += k * f.back * .8; p.y += rr * .02 + (w.side ? .05 * (1 - a) : 0); const aim = _s.set(0, 0, -9).sub(p), yaw = Math.atan2(-aim.x, -aim.z), pitch = Math.atan2(aim.y, -aim.z); this.hold.position.lerp(p, B.w);
           const R = this.hold.rotation; R.x += (pitch + k * f.up * .7 - (1 - a) * .02 - R.x) * B.w; R.y += (yaw + this.side * f.yaw - R.y) * B.w;
