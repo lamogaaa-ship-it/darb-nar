@@ -78,6 +78,12 @@ export const GUNS = { kaser: {
 ### `GunView`
 الموجود يفضل: `set(w, showcase)`, `fire()`, `reload(sec)`, `throwing(sec)`, `adsTo`, `ads`, `resize`, `update(dt)`, `render()`.
 يتضاف: `view: 'shoulder'|'first'`، `point('muzzle'|'port')` → `{ x, y, world:[x,y,z] }`، `oncue(name)` بيتنده وقت `magOut/magIn/bolt/pump`.
+### التمايل والارتداد (الترسانة ت3، لسه مش متنفّذ)
+```js
+gun.sway = 'off' | 'light' | 'normal'   // من الإعدادات. «وميض أقل» = light بالكتير
+gun.motion({ q, dt, walk })              // كل فريم قبل update(). q لفّة الموبايل من motion.js، وwalk من 0 لـ1 لو الحساس متاح
+```
+شكل بس: العلامة والضرب والعين مابيتأثروش. من غير إذن حركة: تنفّس هادي من غير قفزات. أرقام الارتداد لكل سلاح في ملف السلاح، مش في `weapons.js`.
 ### القنابل في الإيد
 `gun.throwing(sec, kind)` حيث kind = `'frag'|'smoke'|'flash'`: حركة الرمي من `THROW` بموديل القنبلة مربوط بعضمة الكف. `gun.hand()` → مكان القنبلة على الشاشة لحظة الرمي `{x,y}` أو null.
 ### سلاح الخصم: `js/viewmodel/held.js`
