@@ -27,7 +27,7 @@ index 932f1c6..6932085 100644
  fx.colors = 'normal' | 'redgreen' | 'blueyellow'   // store: palette. بيكتب --foe --mate --shield. اللون علاقة (خصم/زميل) مش اسم الفريق
  ```
 diff --git a/js/fx/index.js b/js/fx/index.js
-index 6a6bb7f..c54b88b 100644
+index 6a6bb7f..a501c0c 100644
 --- a/js/fx/index.js
 +++ b/js/fx/index.js
 @@ -176,20 +176,26 @@ export class FX extends Nades {
@@ -52,16 +52,25 @@ index 6a6bb7f..c54b88b 100644
        const c = TINT[a.kind], m = this.k / Math.max(.7, this.hit3.z), k = .5 - .5 * Math.cos(a.age * 6.2832 * (this.calm ? PULSE / 2 : PULSE)), z = Math.max(26, m * .62), { x, y } = this.hit3, B = this.B; B.put(x, y, z * (1.1 + .5 * k), z * (1.1 + .5 * k), 0, .45, GLOW, 0, 0, 0, 0, 0, c[0], c[1], c[2], a.a * (.22 + .5 * k)); B.put(x, y, z * .95, z * .95, 0, .1, RING, .09, 3, a.age * .25 % 1, .35, 0, c[0], c[1], c[2], a.a * (.55 + .45 * k)); B.put(x, y - m * .1, z * .3, z * .3, 0, .2, GLOW, 0, 0, 0, 0, 0, 1, .95, .85, a.a * k);
      }
    }
-+  // كفّه ماسكها: الصوابع في اتجاه ساعده ومايلة ناحيتنا، وبطن الكف ناحية صدره
++  // كفّه ماسكها: الصوابع في اتجاه ساعده ومايلة لورا زي اللي هيرمي، وبطن الكف ناحيتنا، فالقنبلة باينة بين الصباع الكبير والصوابع
 +  grip(a, dt) {
 +    const s = a.side > 0 ? 1 : -1, y = this.hy ||= new THREE.Vector3(), x = this.hx ||= new THREE.Vector3(), z = this.hz ||= new THREE.Vector3(), m = this.hm ||= new THREE.Matrix4(), q = this.hq ||= new THREE.Quaternion(); if (a.turned !== s) a.g.userData.side(a.turned = s);
-+    y.set(a.dir[0], a.dir[1], .45).normalize(); x.set(Math.sign(a.in || 1) * .75, 0, .66); x.addScaledVector(y, -x.dot(y)).normalize().multiplyScalar(s); z.crossVectors(x, y); q.setFromRotationMatrix(m.makeBasis(x, y, z)).premultiply(this.cam.quaternion); if (a.held) a.q.slerp(q, Math.min(1, dt * 12)); else a.q.copy(q); a.held = true; a.g.quaternion.copy(a.q);
++    y.set(a.dir[0], a.dir[1], -.55).normalize(); x.set(Math.sign(a.in || 1) * -.4, 0, .9); x.addScaledVector(y, -x.dot(y)).normalize().multiplyScalar(s); z.crossVectors(x, y); q.setFromRotationMatrix(m.makeBasis(x, y, z)).premultiply(this.cam.quaternion); if (a.held) a.q.slerp(q, Math.min(1, dt * 12)); else a.q.copy(q); a.held = true; a.g.quaternion.copy(a.q);
 +  }
    // قنبلة جاية ناحيتك من لاعب تاني: حلقة بتقفل عليها، ولو برّه الكادر سهم في اتجاهها
    get warns() { return this.nades.some(n => n.warn); }
    drawWarns() {
+@@ -215,7 +221,7 @@ export class FX extends Nades {
+   // آخر مكان معروف للاعب في العالم، بيتستخدم لو نقطه مش ظاهرة
+   place(id, p) { const c = this.clouds.get(id); if (c && !this.find(id)) this.clouds.put(c, p, 1, 1.15); }
+   // ديل القنبلة الطايرة
+-  streak(n, dt) { if (!this.kit || (n.trail -= dt) > 0 || !this.spot(n.g.position, this.hit3)) return; n.trail = this.q ? .016 : .04; const s = Math.max(5, .2 * this.k / Math.max(.8, this.hit3.z)), o = this.P.next(GLOW, this.hit3.x, this.hit3.y, s, .3, TINT[n.kind]); o.a = .8; o.add = .3; o.w1 = o.h1 = s * .25; this.P.put(); }
++  streak(n, dt) { if (!this.kit || (n.trail -= dt) > 0 || !this.spot(n.g.position, this.hit3)) return; n.trail = this.q ? .016 : .04; const s = Math.max(5, .2 * this.k / Math.max(.8, this.hit3.z) * (this.make ? Math.min(1, n.g.scale.x / n.s1) : 1)), o = this.P.next(GLOW, this.hit3.x, this.hit3.y, s, .3, TINT[n.kind]); o.a = .8; o.add = .3; o.w1 = o.h1 = s * .25; this.P.put(); }
+ 
+   // ---------- الواجهة المرسومة ----------
+   stamp(type, c) { const m = this.mark; if (m.t < .12 && RANK[type] < RANK[m.type]) return; m.n = m.type === type && m.t < .25 ? m.n + 1 : 0; m.type = type; m.t = 0; m.c = c; }
 diff --git a/js/fx/nades.js b/js/fx/nades.js
-index c2d33a6..4e9738a 100644
+index c2d33a6..773cbc4 100644
 --- a/js/fx/nades.js
 +++ b/js/fx/nades.js
 @@ -1,5 +1,5 @@
@@ -83,8 +92,8 @@ index c2d33a6..4e9738a 100644
    get busy() { return this.nades.length > 0 || this.arms.size > 0; }
    clear() { for (const n of this.nades) this.scene.remove(n.g); this.nades.length = 0; for (const id of [...this.arms.keys()]) this.drop(id); }
 -  model(kind) { const g = new THREE.Group(); g.add((this.models[kind] ||= shape(kind)).clone()); return g; }
-+  // held = لسه في إيد الخصم. userData.size = حجمها [في إيده، أول الرمية، في الهوا] عشان تتشاف من بعيد، وأول الرمية قد اللي كانت في الإيد
-+  model(kind, held = false) { if (this.make && !this.models[kind]) { const g = this.make(kind, { held, q: this.q ?? 2 }); g.userData.size = [1.25, 1.35, 2.5]; return g; } const g = new THREE.Group(); g.add((this.models[kind] || (this.plain ||= {})[kind] || (this.plain[kind] = shape(kind))).clone()); g.userData.size = [1.5, 1.2, 1.2]; return g; }
++  // held = لسه في إيد الخصم. userData.size = حجمها [في إيد الخصم، طالعة من إيدي، في الهوا]: بتطلع من الكف بنفس مقاسها على الشاشة، وبتكبر سنة عشان تتشاف من بعيد
++  model(kind, held = false) { if (this.make && !this.models[kind]) { const g = this.make(kind, { held, q: this.q ?? 2 }); g.userData.size = [1.25, Math.min(1.35, this.w * .78 / (this.k || 1)), 2.5]; return g; } const g = new THREE.Group(); g.add((this.models[kind] || (this.plain ||= {})[kind] || (this.plain[kind] = shape(kind))).clone()); g.userData.size = [1.5, 1.2, 1.2]; return g; }
    // قنبلة في إيد لاعب تاني (fx.arming). المكان بيتحسب في fx من نقط إيده.
    // النداء المتكرر بيمدّ left بس. age (طور النبض) مابيرجعش من الأول أبدًا، ولا لما النوع يتغيّر، عشان الضوء مايومضش مع الشبكة
    hold(id, kind, on) {
