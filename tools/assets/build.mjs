@@ -7,6 +7,9 @@ import { Document, NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions';
 import { quantize, reorder } from '@gltf-transform/functions';
 import { MeshoptEncoder, MeshoptDecoder } from 'meshoptimizer';
+import sharp from 'sharp';
+import { MeshoptSimplifier } from 'meshoptimizer';
+import { bodyMesh } from './body.mjs';
 import { Raw, boneMap, THREE, FPS, M } from './rig.mjs';
 import { GUNS, THROW, ARMS, SRC, HAND } from './config.mjs';
 import { merge, compact, simplify, islands, silencer, empty } from './geo.mjs';
@@ -146,15 +149,15 @@ async function buildGun(id) {
   scene.addChild(doc.createNode('mesh').setMesh(mesh).setSkin(sk));
   const keys = animate(doc, buf, 'strip', F, nodes, keep), file = path.join(out, id + '.glb'), bytes = await save(doc, file, true);
 
-  // الخفيف: قطعة واحدة ثابتة من غير إيدين، خامة واحدة
+  // الخفيف: السلاح قطعة واحدة ثابتة بخامة واحدة، ومعاه كفوف ماسكاه (بيتخفوا في الجودة الخفيفة)
   const lowTex = await lowSkin(skin, Object.keys(geo)), mats = Object.keys(geo); let LG = merge(mats.map((m, q) => { const G = merge(geo[m].filter(g => !C.brass.some(b => g.part?.startsWith(b) && !g.part.startsWith('bulletholder'))).map(g => C.small && g.part?.startsWith(C.small[0]) ? simplify(g, 60, .2) : g)); G.uv = G.uv.map((x, i) => i % 2 ? x - Math.floor(x) : (x - Math.floor(x) + q) / mats.length); return G; }));
   for (const [t, e] of [[3600, .01], [3600, .03], [3600, .08]]) { LG = simplify(LG, t, e, ['Prune']); if (LG.idx.length / 3 <= 3950) break; } LG = compact(LG);
-  const ld = new Document(), lb = ld.createBuffer(); ld.createScene(id).addChild(ld.createNode('gun').setMesh(ld.createMesh(id).addPrimitive(primitive(ld, lb, LG, material(ld, id + '_low', lowTex), false)))); const lowBytes = await save(ld, path.join(out, id + '-low.glb'), false);
+  const ld = new Document(), lb = ld.createBuffer(); ld.createScene(id).addChild(ld.createNode('gun').setMesh(ld.createMesh(id).addPrimitive(primitive(ld, lb, LG, material(ld, id + '_low', lowTex), false)))); const gl = await gloves(handsAt(W0, map, A, N).w, id === 'ladgha' ? 'R' : 'LR'); ld.getRoot().listScenes()[0].addChild(ld.createNode('gloves').setMesh(ld.createMesh('gloves').addPrimitive(primitive(ld, lb, gl.G, material(ld, 'gloves', { base: gl.base }), false)))); const lowBytes = await save(ld, path.join(out, id + '-low.glb'), false);
   // أعلى نقطة كل 5سم على طول السلاح، عشان وقت التصويب مايغطيش العلامة
   const bins = {}; for (const g of all) for (let i = 0; i < g.pos.length; i += 3) { const b = Math.floor(g.pos[i + 2] / .05); bins[b] = Math.max(bins[b] ?? -9, g.pos[i + 1]); } const tops = Object.entries(bins).map(([b, y]) => r5([b * .05, y])).sort((a, b) => a[0] - b[0]);
   const onGun = id !== 'ladgha', gL = onGun ? palmAt(R0, 'L') : new V3(-.02, -.02, -.01), gR = palmAt(R0, 'R');
   const man = { url: `assets/weapons/v2/${id}.glb`, low: `assets/weapons/v2/${id}-low.glb`, len: +(bb.max.z - muzzle[2]).toFixed(3), muzzle: r5(muzzle), port: r5(PO), sight: r5(sight), gripR: r5(gR.toArray()), gripL: r5(gL.toArray()), tops, back: +bb.max.z.toFixed(4), clips: Object.fromEntries(Object.entries(clips).map(([k, c]) => [k, r5(c)])), cues: Object.fromEntries(Object.entries(cues).filter(([, c]) => Object.keys(c).length)) };
-  console.log(JSON.stringify({ id, scale: +s.toFixed(5), mb: +(bytes / 1e6).toFixed(2), tri, lowKB: Math.round(lowBytes / 1e3), lowTri: LG.idx.length / 3, frames: F.length, keys, len: man.len, muzzle: man.muzzle, port: man.port, sight: man.sight, gripL: man.gripL, cues: man.cues }));
+  console.log(JSON.stringify({ id, scale: +s.toFixed(5), mb: +(bytes / 1e6).toFixed(2), tri, lowKB: Math.round(lowBytes / 1e3), lowTri: LG.idx.length / 3, gloveTri: gl.G.idx.length / 3, frames: F.length, keys, len: man.len, muzzle: man.muzzle, port: man.port, sight: man.sight, gripL: man.gripL, cues: man.cues }));
   return man;
 }
 // وقت خروج الخزنة ودخولها وسحب الأجزاء، من حركة القطع نفسها
@@ -164,10 +167,23 @@ function cue(G, C, k) {
   if (/reload/.test(k) && !C.pump) { const m = []; for (let i = 0; i <= n; i++) if (d(C.mag, i) > .012) m.push(i); if (m.length) { o.magOut = fr(m[0]); o.magIn = fr(Math.min(n, m.at(-1) + 1)); } }
   const b = peaks(C.bolt).filter(i => !o.magIn || i / n > o.magIn || C.skinned); if (b.length && !(k === 'fire' && !C.pump && b[0] < 6)) o[C.pump ? 'pump' : 'bolt'] = fr(b.at(-1)); return Object.assign(o, C.cue?.[k]);
 }
-async function buildHands() {
+let handRaw = null;
+const handMesh = () => handRaw ||= (async () => {
   const { raw, map, bind, k } = master, node = raw.nodes.find(n => n.getSkin() && n.getMesh()), J = node.getSkin().listJoints(), to = new Map(); for (const [n, x] of Object.entries(map)) to.set(x, HJ.indexOf(/4$/.test(n) ? n.slice(0, -1) + 3 : n));
   const g = merge(prims(node)); g.pos = g.pos.map(x => x * k); const un = new Set(); g.j = g.j.map((j, i) => { let x = J[j], r = to.get(x); while (r === undefined && x) { x = raw.parent.get(x); r = to.get(x); } if (g.w[i] > 0 && r === undefined) un.add(J[j].getName()); return r ?? 0; }); if (un.size) console.warn('عضم مش متخطّط:', [...un]);
-  const tri = triangles(g, i => HJ[g.j[i * 4]]), skin = await handSkin(raw, tri, HJ, bind), G = simplify(g, ARMS.tris, .006), doc = new Document(), buf = doc.createBuffer(), scene = doc.createScene('hands'), nodes = {};
+  return { g, skin: await handSkin(raw, triangles(g, i => HJ[g.j[i * 4]]), HJ, bind) };
+})();
+// كفوف ثابتة على السلاح في وضع السكون، مقصوصة بعد الرسغ بشوية. w: عضم الإيدين في مساحة السلاح
+async function gloves(w, sides) {
+  const { g, skin } = await handMesh(), { bind } = master, mats = HJ.map(n => new M4().compose(w[n].p, w[n].q, new V3(1, 1, 1)).multiply(new M4().compose(bind[n].p, bind[n].q, new V3(1, 1, 1)).invert())), nm = mats.map(m => new THREE.Matrix3().setFromMatrix4(m)), o = empty(), v = new V3(), t = new V3(), n = g.pos.length / 3, keep = [];
+  for (let i = 0; i < n; i++) { const p = new V3(), q = new V3(); for (let k = 0; k < 4; k++) { const x = g.w[i * 4 + k]; if (!x) continue; p.addScaledVector(t.copy(v.fromArray(g.pos, i * 3)).applyMatrix4(mats[g.j[i * 4 + k]]), x); q.addScaledVector(t.fromArray(g.nrm, i * 3).applyMatrix3(nm[g.j[i * 4 + k]]), x); } q.normalize(); o.pos.push(p.x, p.y, p.z); o.nrm.push(q.x, q.y, q.z); let b = 0; for (let k = 1; k < 4; k++) if (g.w[i * 4 + k] > g.w[i * 4 + b]) b = k;
+    const j = HJ[g.j[i * 4 + b]], side = j[0], wr = w[side + '_wrist'].p, el = w[side + '_elbow'].p; keep.push(sides.includes(side) && !/arm/.test(j) && t.copy(p).sub(wr).dot(v.copy(el).sub(wr).normalize()) < .05); }
+  o.uv = [...g.uv]; o.j = new Array(n * 4).fill(0); o.w = [...o.j]; for (let i = 0; i < g.idx.length; i += 3) if ([0, 1, 2].every(k => keep[g.idx[i + k]])) o.idx.push(g.idx[i], g.idx[i + 1], g.idx[i + 2]);
+  return { G: compact(simplify(compact(o), 750 * sides.length, .02)), base: await sharp(skin.base).resize(256, 256).webp({ quality: 80 }).toBuffer() };
+}
+async function buildHands() {
+  const { bind } = master, { g, skin } = await handMesh();
+  const G = simplify(g, ARMS.tris, .006), doc = new Document(), buf = doc.createBuffer(), scene = doc.createScene('hands'), nodes = {};
   const wm = n => new M4().compose(bind[n].p, bind[n].q, new V3(1, 1, 1)); for (const n of HJ) { const m = up(n) ? wm(up(n)).invert().multiply(wm(n)) : wm(n), t = new V3(), q = new Q4(), s = new V3(); m.decompose(t, q, s); nodes[n] = doc.createNode(n).setTranslation(t.toArray()).setRotation(q.toArray()); } for (const n of HJ) up(n) ? nodes[up(n)].addChild(nodes[n]) : scene.addChild(nodes[n]);
   const sk = doc.createSkin('hands').setInverseBindMatrices(doc.createAccessor().setType('MAT4').setArray(new Float32Array(HJ.flatMap(n => wm(n).invert().toArray()))).setBuffer(buf)); HJ.forEach(n => sk.addJoint(nodes[n])); scene.addChild(doc.createNode('hands').setMesh(doc.createMesh('hands').addPrimitive(primitive(doc, buf, G, material(doc, 'hands', skin), true))).setSkin(sk));
   const b = await save(doc, path.join(out, 'hands.glb'), true); console.log(JSON.stringify({ id: 'hands', mb: +(b / 1e6).toFixed(2), tri: G.idx.length / 3 }));
@@ -181,8 +197,14 @@ async function buildThrow() { // إيدين بس: الأصل نص المسافة
   const R = handsAt(W0, map, A, N).w, q = R.R_wrist.q.clone().invert(), held = palmAt(R, 'R').sub(R.R_wrist.p).applyQuaternion(q); console.log(JSON.stringify({ id: 'throw', kb: Math.round(b / 1e3), rel }));
   return { url: 'assets/weapons/v2/throw.glb', hand: 'R', bone: 'R_wrist', hold: r5(held.toArray()), clips: { throw: r5([0, (F.length - 1) / FPS]) }, cues: { throw: { release: +(rel / 30).toFixed(3) } } };
 }
+async function buildBody() { // جسم اللاعب لمنظور ورا الكتف
+  await MeshoptSimplifier.ready; const g = bodyMesh(), pos = new Float32Array(g.pos), at = new Float32Array(g.pos.length * 2); for (let i = 0; i < pos.length / 3; i++) for (let k = 0; k < 3; k++) { at[i * 6 + k] = g.nrm[i * 3 + k]; at[i * 6 + 3 + k] = g.col[i * 3 + k]; }
+  const [idx] = MeshoptSimplifier.simplifyWithAttributes(new Uint32Array(g.idx), pos, 3, at, 6, [.25, .25, .25, 1.6, 1.6, 1.6], null, 5200 * 3, .05), m = new Map(), o = { p: [], n: [], c: [], i: [] }; for (const i of idx) { let k = m.get(i); if (k === undefined) { m.set(i, k = m.size); o.p.push(...g.pos.slice(i * 3, i * 3 + 3)); o.n.push(...g.nrm.slice(i * 3, i * 3 + 3)); o.c.push(...g.col.slice(i * 3, i * 3 + 3)); } o.i.push(k); }
+  const doc = new Document(), buf = doc.createBuffer(), A = (a, t) => doc.createAccessor().setType(t).setArray(a).setBuffer(buf), c = A(Uint8Array.from(o.c, x => Math.round(x * 255)), 'VEC3').setNormalized(true), mat = doc.createMaterial('body').setRoughnessFactor(.88).setMetallicFactor(0);
+  doc.createScene('body').addChild(doc.createNode('body').setMesh(doc.createMesh('body').addPrimitive(doc.createPrimitive().setMaterial(mat).setIndices(A(new Uint16Array(o.i), 'SCALAR')).setAttribute('POSITION', A(new Float32Array(o.p), 'VEC3')).setAttribute('NORMAL', A(new Float32Array(o.n), 'VEC3')).setAttribute('COLOR_0', c)))); const b = await save(doc, path.join(out, 'body.glb'), false); console.log(JSON.stringify({ id: 'body', kb: Math.round(b / 1e3), raw: g.idx.length / 3, tri: o.i.length / 3 }));
+}
 const only = process.argv.slice(2), file = path.join(root, 'js/viewmodel/manifest.js'), old = only.length && existsSync(file) ? await import(file) : null, want = k => !only.length || only.includes(k);
-if (want('hands')) await buildHands();
+if (want('hands')) await buildHands(); if (want('body')) await buildBody();
 const G = {}; for (const id of Object.keys(GUNS)) G[id] = want(id) ? await buildGun(id) : old.GUNS[id];
 const T = want('throw') ? await buildThrow() : old.THROW;
 const js = o => JSON.stringify(o, null, 1).replace(/"(\w+)":/g, '$1:').replace(/\[\s+([^\[\]{}]*?)\s+\]/g, (_, a) => `[${a.replace(/\s+/g, ' ')}]`).replace(/\{\s+((?:magOut|magIn|bolt|pump|release)[^{}]*?)\s+\}/g, (_, a) => `{ ${a.replace(/\s+/g, ' ')} }`);

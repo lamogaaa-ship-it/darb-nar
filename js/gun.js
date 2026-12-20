@@ -6,6 +6,8 @@ import { WEAPONS, SIDEARM, byId } from './weapons.js';
 import { makeHands, poseHands } from './hands.js';
 import { loadRig, fetchGlb } from './viewmodel/rig.js';
 import { GUNS } from './viewmodel/manifest.js';
+import { Scope, AXIS } from './viewmodel/scope.js';
+import { Shoulder } from './viewmodel/shoulder.js';
 
 const cache = {}, AIM_Z = -.57;
 // ---------- الاحتياطي: الموديل القديم ----------
@@ -64,16 +66,23 @@ function flashTexture() {
   x.fill(); return new THREE.CanvasTexture(c);
 }
 // مكان كل سلاح على الشاشة: إزاحة عن المكان العام (متر) ولفّة بسيطة لجوه
-const VIEW = { kaser: [0, 0, 0], dabbour: [0, 0, 0], hoga: [0, 0, 0], saqr: [0, .01, 0], gabbar: [0, -.02, 0], ladgha: [0, 0, 0] };
+const VIEW = { kaser: [0, 0, 0], dabbour: [0, 0, 0], hoga: [0, 0, 0], saqr: [0, .01, 0], gabbar: [.02, -.045, 0], ladgha: [0, 0, 0] };
 // الإيد الساندة وهي بترمي: [وقت، x، y، z]. الحركة الكاملة (THROW في الـmanifest) ربطها موجة 3
 const TOSS = [[0, 0, 0, 0], [.3, -.06, -.3, .2], [.54, -.1, .12, .04], [.7, -.06, .06, -.12], [1, 0, 0, 0]], smooth = t => t * t * (3 - 2 * t);
 const DRAW = .75, HIDE = .18;
+// إحساس كل سلاح (شكل بس، التوازن في weapons.js): back رجوع، up رفعة، yaw وroll هزة جنب، spring/damp سرعة الرجوع، bob ميل المشي
+const FEEL = {
+  kaser: { back: .07, up: .1, yaw: .016, roll: .03, spring: 190, damp: 17, bob: 1 }, dabbour: { back: .05, up: .055, yaw: .026, roll: .05, spring: 290, damp: 21, bob: .8 },
+  hoga: { back: .1, up: .15, yaw: .012, roll: .03, spring: 105, damp: 13, bob: 1.1 }, saqr: { back: .12, up: .11, yaw: .008, roll: .02, spring: 80, damp: 13, bob: 1.2 },
+  gabbar: { back: .06, up: .06, yaw: .032, roll: .06, spring: 220, damp: 14, bob: 1.6 }, ladgha: { back: .05, up: .17, yaw: .012, roll: .02, spring: 230, damp: 19, bob: .7 },
+};
+const tier = () => +(document.body.dataset.q ?? 2), SHELLS = [4, 8, 14];
 
 export class GunView {
   constructor(renderer) {
-    this.r = renderer; this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(60, 1, .01, 20); this.w = null; this.view = 'first'; this.oncue = null;
+    this.r = renderer; this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(60, 1, .01, 20); this.w = null; this.oncue = null; this.side = this.sv = 0; this.q = 2;
     const pm = new THREE.PMREMGenerator(renderer); this.scene.environment = pm.fromScene(new RoomEnvironment(), .04).texture; this.scene.environmentIntensity = .9;
-    const sun = new THREE.DirectionalLight('#fff1dc', 2.6); sun.position.set(-1.5, 2.5, 1.5); this.scene.add(sun);
+    const sun = this.sun = new THREE.DirectionalLight('#fff1dc', 2.6); sun.position.set(-1.5, 2.5, 1.5); this.scene.add(sun); this.scope = new Scope(); this.scene.add(this.scope.body); this.back = new Shoulder(this.scene);
     this.hold = new THREE.Group(); this.scene.add(this.hold);
     this.flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashTexture(), blending: THREE.AdditiveBlending, transparent: true, depthTest: false })); this.flash.visible = false;
     this.glow = new THREE.PointLight('#ff9a3c', 0, 3); this.scene.add(this.glow);
@@ -81,7 +90,18 @@ export class GunView {
     this.kick = 0; this.kv = 0; this.ads = 0; this.adsTo = 0; this.rel = 0; this.relT = 0; this.swap = 1; this.t = 0; this.fl = 0; this.show = null; this.si = 0; this.sway = { x: 0, y: 0 }; this.thr = this.thrT = 0;
     this.next = null; this.hideT = 0; this.now = null; this.shots = {}; this.size = [1, 1];
   }
-  resize(w, h) { this.size = [w, h]; this.cam.aspect = w / h; this.cam.fov = w < h ? 62 : 46; this.cam.updateProjectionMatrix(); }
+  // 'first' أو 'shoulder' (ورا الكتف)
+  get view() { return this.back.want ? 'shoulder' : 'first'; }
+  set view(v) { this.back.use(v === 'shoulder'); }
+  // الجودة (body.dataset.q): الخفيف من غير نور ماسورة ولا خرايط تفاصيل، وفوارغ أقل
+  level(q) {
+    this.q = q; for (const k in cache) cache[k].then?.(g => g.userData.rig?.root.traverse(o => { const m = o.isMesh && o.material; if (!m || !(m.userData.nrm ||= m.normalMap)) return; const n = q ? m.userData.nrm : null; if (m.normalMap !== n) { m.normalMap = n; m.needsUpdate = true; } })).catch(() => { });
+  }
+  // إضاءة المكان من الكاميرا (js/viewmodel/light.js)
+  light(level = 1, tint = null) { this.scene.environmentIntensity = .9 * level; this.sun.intensity = 2.6 * level; if (tint) this.sun.color.setRGB(1 * tint.r, .88 * tint.g, .72 * tint.b); else this.sun.color.set('#fff1dc'); }
+  // العدسة بتاعتنا شغالة؟ (الاحتياطي لأ، فالواجهة بترسم السكوب القديم)
+  get lens() { return !!(this.w?.scope && this.cued); }
+  resize(w, h) { this.size = [w, h]; this.scope.resize(w, h); this.cam.aspect = w / h; this.cam.fov = w < h ? 62 : 46; this.cam.updateProjectionMatrix(); }
   async set(w, showcase = false) {
     this.w = w; if (!w.side) last = w.id; const g = await loadGun(w); if (this.w !== w) return;
     // تبديل في وسط اللعب: القديم ينزل الأول وبعدين الجديد يطلع
@@ -89,7 +109,7 @@ export class GunView {
   }
   mount(g, showcase) {
     const u = g.userData; this.next = null; this.hold.clear(); this.gun = g; this.hold.add(g); u.joint.add(this.flash); this.flash.position.copy(u.muzzle); this.swap = u.act && !showcase ? 1 : 0; this.show = showcase; this.relT = this.rel = this.thrT = this.thr = 0; this.now = null;
-    u.hands.visible = !showcase; if (u.hand && showcase) u.hands.removeFromParent(); else if (u.hand) g.add(u.hands);
+    u.hands.visible = !showcase; this.level(tier()); if (u.hand && showcase) u.hands.removeFromParent(); else if (u.hand) g.add(u.hands);
     if (u.act) { this.untoss(); u.mixer.stopAllAction(); u.act.idle.reset().play(); if (!showcase) this.play('draw', Math.min(DRAW, u.act.draw.getClip().duration)); u.mixer.update(0); }
   }
   // حركة لمرة واحدة فوق السكون، ومعاها أحداثها (خزنة، أجزاء)
@@ -102,10 +122,10 @@ export class GunView {
   rest(fade = .14) { const u = this.gun?.userData, n = this.now; this.now = null; if (n) { u.act.idle.reset().setEffectiveWeight(1).play(); n.a.crossFadeTo(u.act.idle, fade, false); } }
   fire() {
     if (this.next) this.mount(this.next, false); // ضرب وهو بيبدّل: السلاح الجديد يبقى جاهز فورًا
-    const w = this.w, g = this.gun; if (!g) return; const u = g.userData; this.shots[w.id] = (this.shots[w.id] || 0) + 1; this.kv += w.kick * (u.act ? 1 : 1.5); this.fl = .05;
+    const w = this.w, g = this.gun; if (!g) return; const u = g.userData; this.shots[w.id] = (this.shots[w.id] || 0) + 1; this.kv += w.kick * (u.act ? 1 : 1.5); this.fl = .05; this.sv += (Math.random() < .5 ? -1 : 1) * (6 + Math.random() * 6) * Math.min(1.4, w.kick);
     if (u.act) this.play('fire', Math.min(u.act.fire.getClip().duration, Math.max(.2, 57 / w.rpm)), .03);
     this.flash.material.rotation = Math.random() * 6.3; this.flash.scale.setScalar(.12 + .07 * w.kick + Math.random() * .06);
-    const s = this.shells[this.si++ % this.shells.length]; g.updateWorldMatrix(true, false); u.joint.updateWorldMatrix(true, false);
+    const s = this.shells[this.si++ % (SHELLS[this.q] || 14)]; g.updateWorldMatrix(true, false); u.joint.updateWorldMatrix(true, false);
     s.position.copy(u.port).applyMatrix4(u.joint.matrixWorld); s.visible = true; s.userData.life = .7; s.userData.v.set(.7 + Math.random() * .4, 1 + Math.random() * .5, .1); s.rotation.set(Math.random() * 3, 0, Math.random() * 3);
   }
   // full: الخزنة فضيت خالص (سحب أجزاء). لو مابتتبعتش بنعرفها من عدد الطلقات
@@ -124,36 +144,46 @@ export class GunView {
   }
   untoss() { const u = this.gun?.userData; if (u?.home) { u.arm.position.copy(u.home); u.home = null; } }
   animate(dt) {
-    const u = this.gun.userData; if (!u.act) return; this.untoss(); if (this.ads > .02 && !this.show) u.act.idle.time *= 1 - this.ads; u.mixer.update(dt); const n = this.now;
+    const u = this.gun.userData; if (!u.act) return; this.back.undo(); this.untoss(); if (this.ads > .02 && !this.show) u.act.idle.time *= 1 - this.ads; u.mixer.update(dt); const n = this.now;
     if (n && !this.show) { n.t += dt; const q = n.t / n.len; while (n.i < n.ev.length && q >= n.ev[n.i][0]) this.oncue?.(n.ev[n.i++][1], u.w.id); if (n.t >= n.len && n.name !== 'hide') this.rest(); }
     if (this.thr > 0) { const q = 1 - this.thr / this.thrT; let i = 0; while (i < TOSS.length - 2 && q > TOSS[i + 1][0]) i++; const a = TOSS[i], b = TOSS[i + 1], k = smooth(Math.min(1, (q - a[0]) / (b[0] - a[0]))); u.home = (u.keep ||= new THREE.Vector3()).copy(u.arm.position); u.arm.position.add(_p.set(a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k)); }
   }
   update(dt) {
     this.t += dt; if (this.next && (this.hideT -= dt) <= 0) this.mount(this.next, false); const g = this.gun; if (!g) return; const u = g.userData, w = u.w;
     this.ads += (this.adsTo - this.ads) * Math.min(1, dt * 14); this.swap = Math.min(1, this.swap + dt * 4);
-    this.kv += (-this.kick * 190 - this.kv * 17) * dt; this.kick += this.kv * dt;
+    const f = FEEL[w.id] || FEEL.kaser, q0 = tier(); if (q0 !== this.q) this.level(q0); this.kv += (-this.kick * f.spring - this.kv * f.damp) * dt; this.kick += this.kv * dt; this.sv += (-this.side * 260 - this.sv * 20) * dt; this.side += this.sv * dt;
     if (this.show) {
-      const c = u.center, d = Math.max(u.act ? .6 : .75, u.len * .5 / (Math.tan(this.cam.fov * Math.PI / 360) * this.cam.aspect) * 1.12 * (this.cam.aspect > 1 ? 2 : 1));
+      this.back.g.visible = false; this.scope.update(0, 0, 0, 1); this.hold.visible = true; const c = u.center, d = Math.max(u.act ? .6 : .75, u.len * .5 / (Math.tan(this.cam.fov * Math.PI / 360) * this.cam.aspect) * 1.12 * (this.cam.aspect > 1 ? 2 : 1));
       const land = this.cam.aspect > 1.2; this.hold.position.set(land ? Math.tan(this.cam.fov * Math.PI / 360) * d * this.cam.aspect * .5 : 0, land ? -.02 : 0, -d); this.hold.rotation.set(.12, Math.PI / 2 + .42 + Math.sin(this.t * .7) * .22, 0); g.position.set(-c.x, -c.y, -c.z); this.animate(0);
     } else {
       g.position.set(0, 0, 0);
       const z = -.62, hw = Math.tan(this.cam.fov * Math.PI / 360) * -z * this.cam.aspect, a = this.ads, k = this.kick, e = 1 - this.swap;
       this.rel = Math.max(0, this.rel - dt); this.thr = Math.max(0, this.thr - dt); const r = this.relT ? Math.sin(Math.PI * Math.min(1, this.rel / this.relT)) : 0, rr = Math.min(1, r * 1.8);
-      const bob = Math.sin(this.t * 1.7) * .003 * (1 - a), land = this.cam.aspect > 1, hip = land ? .12 : Math.min(.19, hw * .62), low = w.side ? -.17 : -.25, up = land ? .06 : 0; // بالعرض: أقرب للنص عشان الزراير اليمين ماتغطيهوش
+      const bob = Math.sin(this.t * 1.7) * .003 * f.bob * (1 - a), land = this.cam.aspect > 1, hip = land ? .12 : Math.min(.19, hw * .62), low = w.side ? -.17 : -.25, up = land ? .06 : 0; // بالعرض: أقرب للنص عشان الزراير اليمين ماتغطيهوش
       if (u.act) {
         const [vx, vy, vz] = VIEW[w.id], y = low + up + vy, aim = u.aimY;
-        this.hold.position.set((hip + vx) * (1 - a) * (1 - rr * .25) + this.sway.x, y + (aim - y) * a + bob + rr * .02, z + vz * (1 - a) + k * .07 + a * .05);
-        this.hold.rotation.set(k * .1 + (1 - a) * .03, (1 - a) * .07, 0); this.animate(dt);
+        this.hold.position.set((hip + vx) * (1 - a) * (1 - rr * .25) + this.sway.x, y + (aim - y) * a + bob + rr * .02, z + vz * (1 - a) + k * f.back + a * .05);
+        const calm = 1 - a * .65, B = this.back; this.hold.rotation.set(k * f.up + (1 - a) * .03, (1 - a) * .07 + this.side * f.yaw * calm, this.side * f.roll * calm); this.animate(dt);
+        B.update(dt, a, land, k, w.scope); if (B.w > .002) { // ورا الكتف: السلاح قدام كتفه اليمين وماسورته رايحة لنص الشاشة
+          const p = _p.copy(B.gun); p.z += k * f.back * .8; p.y += rr * .02 + (w.side ? .05 * (1 - a) : 0); const aim = _s.set(0, 0, -9).sub(p), yaw = Math.atan2(-aim.x, -aim.z), pitch = Math.atan2(aim.y, -aim.z); this.hold.position.lerp(p, B.w);
+          const R = this.hold.rotation; R.x += (pitch + k * f.up * .7 - (1 - a) * .02 - R.x) * B.w; R.y += (yaw + this.side * f.yaw - R.y) * B.w;
+        }
+        if (w.scope) { // العين على المنظار: محوره على نص الشاشة، والجسم الكبير (scope.js) حوالين العدسة
+          const q = Math.max(0, Math.min(1, (a - .55) / .3)), tan = Math.tan(this.cam.fov * Math.PI / 360); this.scope.update(dt, q, k, tan);
+          const sw = this.scope.sway, m = a * a * (3 - 2 * a), P = this.hold.position; P.lerp(_p.set(-AXIS[0] + sw.x * q * .1, -AXIS[1] + sw.y * q * .1, -.3 - AXIS[2] + k * .04), m);
+        }
+        B.arms(g);
       } else {
+        this.back.g.visible = false; 
         this.hold.position.set(hip * (1 - a) + this.sway.x, low + (Math.min(low + (w.side ? .045 : .07), u.aimY) - low) * a + bob - rr * .09 - e * e * .35, z + k * .07 + a * .05);
         this.hold.rotation.set(k * .14 + (1 - a) * .05 - rr * .35 - e * .7, (1 - a) * .13 + rr * .25, rr * .55);
         poseHands(u.hands, w, this.rel > 0 ? 1 - this.rel / this.relT : -1, this.thr > 0 ? 1 - this.thr / this.thrT : -1);
       }
-      this.hold.visible = !(w.scope && a > .6);
+      if (!w.scope || !u.act) this.scope.update(0, 0, 0, 1); this.hold.visible = !(w.scope && a > .6 && !u.act);
     }
-    this.fl -= dt; this.flash.visible = this.fl > 0 && !this.show; this.glow.intensity = this.flash.visible ? 2.5 : 0; this.glow.position.set(0, 0, -.8);
+    this.fl -= dt; this.flash.visible = this.fl > 0 && !this.show; this.glow.intensity = this.flash.visible && this.q ? 2.5 : 0; this.glow.position.set(0, 0, -.8);
     for (const s of this.shells) if (s.visible) { const q = s.userData; q.life -= dt; q.v.y -= 5.5 * dt; s.position.addScaledVector(q.v, dt); s.rotation.x += 14 * dt; s.rotation.z += 9 * dt; if (q.life <= 0) s.visible = false; }
   }
-  render() { this.r.clearDepth(); this.r.render(this.scene, this.cam); }
+  render() { this.r.clearDepth(); if (!this.show) this.scope.render(this.r, this.cam); this.r.render(this.scene, this.cam); }
 }
 const _p = new THREE.Vector3(), _s = new THREE.Vector3();

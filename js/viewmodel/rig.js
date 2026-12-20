@@ -35,5 +35,7 @@ export const loadThrow = () => once('throw', async () => {
   const [g, H] = await Promise.all([fetchGlb(THROW.url), handsFile()]), root = g.scene, hands = wear(H, root), hold = new THREE.Group(); root.add(hands); hold.position.fromArray(THROW.hold); root.getObjectByName(THROW.bone).add(hold);
   return { data: THROW, root, hands, hold, clips: { throw: cut(g.animations[0], 'throw', THROW.clips.throw) } };
 });
-// نسخة الخصم: ثابتة، من غير إيدين
+// جسم اللاعب لمنظور ورا الكتف (tools/assets/body.mjs)
+export const loadBody = () => once('body', async () => { const s = (await fetchGlb('assets/weapons/v2/body.glb')).scene; s.traverse(o => { if (o.isMesh) o.frustumCulled = false; }); return s; });
+// نسخة الخصم: ثابتة، بكفوف ماسكاها (mesh لوحدها)
 export const loadLow = id => once(id + '-low', async () => (await fetchGlb(GUNS[id].low)).scene);
