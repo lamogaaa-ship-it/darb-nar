@@ -1,8 +1,8 @@
 // هيئة الخصم: الخوذة والسترة والكتّافات مع السلاح. محاكاة في Chromium على عروسة ثلاثية الأبعاد مرسومة، مش موبايل حقيقي.
-// node tests/armor.mjs [url]     (OUT=فولدر الصور، WK=1 على WebKit، TIME=1 قياس الزمن بس: لازم من slot.py timing، SLOW=إبطاء المعالج، MAIN=1 اللوحة جوه اللعبة: محتاجة ربط docs/patches/armor-p3.patch)
+// node tests/armor.mjs [url]     (OUT=فولدر الصور، WK=1 على WebKit، TIME=1 قياس الزمن بس: لازم من slot.py timing، SLOW=إبطاء المعالج)
 import { mkdirSync, writeFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { open, lab } from './lib.mjs';
+import { open, lab, onBody, BODYFILES } from './lib.mjs';
 const url = (process.argv[2] || 'http://127.0.0.1:8080').replace(/\/$/, ''), out = process.env.OUT, bad = [], info = {}, kind = process.env.WK ? 'webkit' : 'chromium'; if (out) mkdirSync(out, { recursive: true });
 const kb = statSync(fileURLToPath(new URL('../assets/weapons/v2/armor.glb', import.meta.url))).size / 1024; info.kb = +kb.toFixed(1); if (kb > 150) bad.push('القطع أكبر من 150KB: ' + kb.toFixed(0));
 
@@ -93,11 +93,13 @@ async function time() {
     }); info.slow = slow; const w = info.time['q1 ×7']; if (w.all_p50 > 4) bad.push(`7 لاعبين على q=1: ${w.all_p50}ms أكتر من 4`);
   } catch (e) { bad.push('time: ' + e.message); } finally { await b.close(); }
 }
-// اللوحة جوه اللعبة (بعد الربط): بتفتح، كل الزراير بتتداس، وبتقفل من غير أخطاء
+// اللوحة جوه اللعبة: قبلها مفيش ملف ولا بكسل على الجسم، وبتفتح وبتحمّل ملفاتها ساعتها، كل الزراير بتتداس، وبتقفل ومايفضلش حاجة مرسومة
 async function panel() {
   const { b, c } = await open(kind, { w: 844, h: 390 }); try {
-    const p = await lab(c, url); if (!await p.evaluate(() => !!__dn.closet)) { bad.push('main.js مش مربوط'); return; } await p.evaluate(() => document.getElementById('labkit').click()); await p.waitForFunction(() => __dn.armor.geo && __dn.held.slots[0]?.mesh); const r = await p.evaluate(async () => { const e = [], B = [...document.querySelectorAll('#closet .row button')], raf = () => new Promise(requestAnimationFrame); let n = 0; for (const b of B) { b.click(); await raf(); await raf(); const r = b.getBoundingClientRect(); if (r.height < 43.5) e.push('زرار صغير: ' + b.textContent); n++; } return { e, n }; }); bad.push(...r.e); info.panel = r.n + ' زرار'; for (const t of ['العروسة', 'وش', 'قريب', '1', 'تقيلة', 'كاسر']) await p.evaluate(t => [...document.querySelectorAll('#closet .row button')].find(b => b.textContent === t).click(), t); await p.evaluate(() => [...document.querySelectorAll('#closet .row button')].find(b => b.textContent === 'رجّع الكل').click()); await p.waitForFunction(() => __dn.armor.b.vest3?.count === 1 && __dn.held.slots.some(s => s.gun === 'kaser' && s.sw === 1)); if (out) await p.screenshot({ path: out + '/armor_panel.png' });
-    await p.evaluate(() => document.querySelector('#closet .x').click()); await p.waitForFunction(() => !document.body.classList.contains('closet') && !__dn.armor.doll); if (p.errs.length) bad.push('panel: ' + p.errs);
+    const files = []; c.on('request', r => BODYFILES.test(r.url()) && files.push(r.url())); const p = await lab(c, url), clean = async n => { await p.waitForFunction(() => __dn.seenNow[0]?.fade > .9 && !__dn.fx.active); const r = await onBody(p); if (r.px || r.calls) bad.push(`${n}: بكسل ${r.px} وأوامر رسم ${r.calls} على الجسم`); };
+    await clean('قبل اللوحة'); if (files.length || await p.evaluate(() => !!(__dn.armor || __dn.closet || __dn.held))) bad.push('ملفات الهيئة اتحمّلت قبل ما اللوحة تتفتح ' + files);
+    await p.evaluate(() => document.getElementById('labkit').click()); await p.waitForFunction(() => __dn.armor?.geo && __dn.held.slots[0]?.mesh); const r = await p.evaluate(async () => { const e = [], B = [...document.querySelectorAll('#closet .row button')], raf = () => new Promise(requestAnimationFrame); let n = 0; for (const b of B) { b.click(); await raf(); await raf(); const r = b.getBoundingClientRect(); if (r.height < 43.5) e.push('زرار صغير: ' + b.textContent); n++; } return { e, n }; }); bad.push(...r.e); info.panel = r.n + ' زرار'; for (const t of ['وش', 'قريب', '1', 'تقيلة', 'كاسر']) await p.evaluate(t => [...document.querySelectorAll('#closet .row button')].find(b => b.textContent === t).click(), t); await p.evaluate(() => [...document.querySelectorAll('#closet .row button')].find(b => b.textContent === 'رجّع الكل').click()); await p.waitForFunction(() => __dn.armor.b.vest3?.count === 1 && __dn.held.slots.some(s => s.gun === 'kaser' && s.sw === 1)); if (out) await p.screenshot({ path: out + '/armor_panel.png' });
+    await p.evaluate(() => document.querySelector('#closet .x').click()); await p.waitForFunction(() => !document.body.classList.contains('closet') && !__dn.armor.doll); if (!files.some(f => /armor\.glb/.test(f))) bad.push('اللوحة ماحمّلتش القطع'); await clean('بعد ما اللوحة اتقفلت'); if (await p.evaluate(() => [...document.querySelectorAll('#closet button')].some(b => b.textContent === 'شخص حقيقي'))) bad.push('زرار «شخص حقيقي» باين والمفاتيح مقفولة'); if (p.errs.length) bad.push('panel: ' + p.errs);
   } catch (e) { bad.push('panel: ' + e.message); } finally { await b.close(); }
 }
-if (process.env.TIME) await time(); else await Promise.all([unit(), process.env.MAIN ? panel() : null]); console.log(JSON.stringify({ info, bad }, null, 1)); process.exit(bad.length ? 1 : 0);
+if (process.env.TIME) await time(); else await Promise.all([unit(), panel()]); console.log(JSON.stringify({ info, bad }, null, 1)); process.exit(bad.length ? 1 : 0);

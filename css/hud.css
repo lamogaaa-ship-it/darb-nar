@@ -66,7 +66,7 @@
 /* الدم والدرع: خطين رفيعين جنب السلاح مش فوقه. الرقم ورسمة الجسم بيبانوا مع التغيير */
 #life{position:absolute;bottom:calc(var(--b) + 14px);left:calc(var(--l) + 12px + var(--g) + 16px);width:min(190px,calc(35.5vw - var(--l) - 28px - var(--g)));display:block}
 [data-view=shoulder] #life{left:56%;width:min(190px,27vw)}
-#vit{position:relative}.bars{display:grid;gap:2.5px}.hpw,.shw{border-radius:9px;overflow:hidden;background:#0000005c;box-shadow:0 0 0 1px #ffffff3d}.hpw{height:5px}.shw{height:3px;opacity:0;transition:opacity .25s}.shw.on{opacity:1}
+#vit{position:relative;display:flex;align-items:flex-end;gap:6px;direction:ltr}#wear{display:flex;gap:3px;margin-bottom:-2px}#wear:not(:has(.k)){display:none}#wear .gm[data-r]{margin-right:3px}.bars{display:grid;gap:2.5px;flex:1}.hpw,.shw{border-radius:9px;overflow:hidden;background:#0000005c;box-shadow:0 0 0 1px #ffffff3d}.hpw{height:5px}.shw{height:3px;opacity:0;transition:opacity .25s}.shw.on{opacity:1}
 #hpbar,#shbar{display:block;height:100%;border-radius:9px;width:100%}#hpbar{background:#fff;transition:width .18s}#shbar{background:var(--shield,var(--ice));transform-origin:100% 50%;transform:scaleX(0);transition:transform .2s}
 #hp{position:absolute;bottom:12px;right:0;font-size:27px;line-height:1;opacity:0;transition:opacity .25s}#life:is(.num,.low) #hp{opacity:1}#life.low #hp{color:#ff8a70}
 #bodyfig{position:absolute;left:0;bottom:16px;width:24px;height:48px;opacity:0;transition:opacity .25s}#life.struck #bodyfig{opacity:1}#bodyfig .fig{width:100%;height:100%;display:block;fill:#fff;fill-opacity:.28;filter:drop-shadow(0 0 1.5px #000b)}
@@ -109,7 +109,7 @@
 
 /* ---------- اختبار الكشف ---------- */
 #labui{display:none;position:absolute;right:calc(var(--r) + 12px);bottom:calc(var(--b) + 12px);width:min(310px,42vw);pointer-events:auto;padding:12px;text-shadow:none}#labui>div:last-child{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:8px;margin-top:8px}
-#hud #labui button{position:static;min-height:44px;font-size:13px;padding:0 6px;border-radius:12px;direction:rtl}#hud #labscan{background:var(--accent);color:var(--accent-ink);text-shadow:none}
+#hud #labui button{position:static;min-height:44px;font-size:13px;padding:0 6px;border-radius:12px;direction:rtl}#hud #labscan{background:var(--accent);color:var(--accent-ink);text-shadow:none}#hud #labkit{background:#ffc42e}
 #labtxt{display:grid;grid-template-columns:1fr 1fr;gap:2px 14px;font-size:12.5px;line-height:1.45}#labtxt b{float:left;font-weight:600}
 [data-mode=lab] #labui{display:block}[data-mode=lab] :is(#fire,#aim,#rel,#swp,#med,#frag,#smk,#life,#score,#radar,#gear,#hint){display:none!important}[data-mode=solo] #feed{display:none}
 

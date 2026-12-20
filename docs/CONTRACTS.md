@@ -90,6 +90,8 @@ RECOIL[id] = { mass, back, up, roll, side, spring, damp, clip, ads, scope, heat,
 شكل بس: العلامة والضرب والعين مابيتأثروش. من غير إذن حركة (`q: null`): تنفّس هادي من غير قفزات. `cam` جاهزة لـ`cine.kick`، و`buzz` لـ`buzz()`. الأرقام كلها: `node tests/feel.mjs table`.
 ### القنابل في الإيد
 `gun.throwing(sec, kind)` حيث kind = `'frag'|'smoke'|'flash'`: حركة الرمي من `THROW` بموديل القنبلة مربوط بعضمة الكف. `gun.hand()` → مكان القنبلة على الشاشة لحظة الرمي `{x,y}` أو null.
+### شكل الخصم رقمي: `js/viewmodel/look.js` (0.8.2، HIT_PLAN 1)
+`LOOK = { held, armor, shield }` وكله `false`: مفيش أي حاجة بتترسم على جسم الخصم. `held`: سلاحه و`fx.arming`. `armor`: الخوذة والسترة. `shield`: حافة الفريق ودرع الطاقة على الجسم. وهو مقفول مفيش تحميل ولا شغل كل فريم، و`held`/`armor`/`closet` في `main.js` بـ`null` لحد ما «هيئة الخصم» تتفتح (`dress()`، بـ`import()`)، فأي نداء جديد ليهم لازم يبقى `held?.` أو ورا `worn('held')`.
 ### سلاح الخصم: `js/viewmodel/held.js`
 `held.update(visible, gunOf, dt, cam, armor)` حيث `gunOf(id)` → معرّف السلاح، `held.fire(id)`, `held.point(id,'muzzle')` → شاشة أو null، `held.render()`.
 
@@ -180,7 +182,8 @@ bindControls({ fire:{down,up}, aim(on), reload, swap, frag, smoke, med, look }) 
 
 ids «نضيف» الجديدة: `dres ed-ok ed-reset editbar gear go-set hint lock mag magarc mark pause pill pts rep resume ring-a ring-f set settings sh-n sh-t sheet st-close tl wheel why`. `mid` اتشال، `view` بقى صف في الإعدادات، و`quit` جوه ورقة الإيقاف.
 
-بطاقة الخصم: `cards.update(visible, playerOf, now, { aim, ppd, muzzle })` (aim: الـid اللي العلامة عليه، فالشارة تفتح. ppd: بكسل لكل درجة. muzzle(id): مكان ماسورة سلاحه عشان الشارة ماتركبش عليه) حيث `playerOf(id)` → `{ name, hp, sh, gun, ally, down, back }`.
+بطاقة الخصم: `cards.update(visible, playerOf, now, { aim, ppd, muzzle })` (aim: الـid اللي العلامة عليه، فالشارة تفتح. ppd: بكسل لكل درجة. muzzle(id): مكان ماسورة سلاحه عشان الشارة ماتركبش عليه) حيث `playerOf(id)` → `{ name, hp, sh, gun, ally, down, back, vest, helm }`. `vest`: درجة السترة 1..3 أو 0 مش معروفة. `helm`: true عليه، false طارت، null مش معروفة (بروتوكول 5): من غير علامة. `cards.fire(id)`: ضرب طلقة.
+اللاعب نفسه: `combat.vitals({ sh, vest, helm })` بنفس المعنى، وعلاماته في `#wear` جوه `#vit`.
 
 ## 7. الشبكة
 كل الرسائل أرقام ونصوص قصيرة. ممنوع أي صورة أو جزء من كادر الكاميرا. `PROTO` رقم البروتوكول (دلوقتي 5، في js/rules/proto.js، ويزيد مع أي تغيير بيكسر التوافق): `hello {name, v}`، والمختلف يترفض بـ`full {why:'version'}`. الاتجاهات `hd` درجات البوصلة (0..360) أو `null`.

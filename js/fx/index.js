@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { Nades } from './nades.js';
 import { ATLAS } from './atlas.js';
 import { Batch, Particles, RING, STREAK, SHARD, ARC, SHELL, HEX, GLYPH, GLOW, TOOTH } from './quads.js';
-import { Bodies } from './body.js';
+import { Bodies, partly } from './body.js';
 import { Lens } from './lens.js';
 import { Cracks } from './cracks.js';
 import { Clouds } from './smoke.js';
@@ -14,6 +14,7 @@ import { recipe, ZONES } from './recipes.js';
 import { TINT, PULSE } from './nades.js';
 import { setColors, COLORS } from './colors.js';
 import { FLASH, SMOKE as GAS } from '../gear.js';
+import { LOOK } from '../viewmodel/look.js';
 
 const R = Math.random, rnd = (a, b) => a + R() * (b - a), NONE = [], PALE = [1, .95, .86], WHITE = [1, 1, 1], INK = [.06, .05, .04], SMOKE = [1.35, 1.32, 1.28], DUST = [1.75, 1.6, 1.4], BRASS = [.86, .62, .24], EMBER = [1, .55, .16], TURQ = ZONES.shield;
 const QK = [.4, .7, 1];                       // نصيب الجسيمات في كل مستوى جودة
@@ -74,13 +75,13 @@ export class FX extends Nades {
   // ---------- كل فريم ----------
   // playerOf: نفس دالة الشارة (cards). بتدّي الدرع والزميل والواقع، والباقي على fx. null = مستخبي (دخان)، undefined = خرج من الغرفة
   frame({ now, dt, visible, w, h, cam, playerOf }) {
-    if (!this.kit) this.load(); const t0 = performance.now(); this.now = now; this.visible = visible || NONE; this.who = this.player || playerOf; this.lens.now = now; this.w = w; this.h = h; this.res.value.set(w, h); const b = document.body, q = b.dataset.q; this.q = q === '0' ? 0 : q === '1' ? 1 : 2; this.calm = b.classList.contains('calm') || !!this.motion?.matches; this.stats.calls = 0; if (cam) this.focal(cam); if (this.late && this.lens.light()) { const l = this.late, v = this.find(l.id); this.late = null; if (v) l.run(v); } this.bodies.look(this.visible, this.who, w, h);
+    if (!this.kit) this.load(); const t0 = performance.now(); this.now = now; this.visible = visible || NONE; this.who = this.player || playerOf; this.lens.now = now; this.w = w; this.h = h; this.res.value.set(w, h); const b = document.body, q = b.dataset.q; this.q = q === '0' ? 0 : q === '1' ? 1 : 2; this.calm = b.classList.contains('calm') || !!this.motion?.matches; this.stats.calls = 0; if (cam) this.focal(cam); if (this.late && this.lens.light()) { const l = this.late, v = this.find(l.id); this.late = null; if (v) l.run(v); } if (LOOK.shield) this.bodies.look(this.visible, this.who, w, h);
     let sx = 0, sy = 0; const zoom = cam?.zoom || 1; // لفّة الموبايل من الفريم اللي فات: الشرر بيفضل على الحيطة مش على الشاشة
     if (cam) { const k = this.k; if (this.hasQ) { const v = this.tv.set(0, 0, -1).applyQuaternion(this.pq).applyQuaternion(this.tq.copy(cam.quaternion).invert()); if (v.z < -.5) { sx = k * v.x / -v.z; sy = -k * v.y / -v.z; } } this.pq.copy(cam.quaternion); this.hasQ = true; const f = this.tv.set(0, 0, -1).applyQuaternion(cam.quaternion); if (Math.abs(f.x) + Math.abs(f.z) > .05) this.yaw = Math.atan2(f.x, -f.z); }
     if (!this.active) { if (this.was) { this.B.begin(); this.B.end(); this.F.begin(); this.F.end(); this.lens.step(now, dt, w, h, zoom, this.calm, this.q); this.was = false; } this.stats.live = 0; this.stats.ms = 0; return; } this.was = true;
     this.stop = Math.max(0, this.stop - dt); const kdt = this.stop > 0 ? dt * .12 : dt; // الوقفة بتبطّأ المؤثرات بس
     this.B.begin(); this.F.begin(); this.bodies.step(now, dt, kdt, sx, sy, this.find, this.calm, this.q); this.lens.step(now, dt, w, h, zoom, this.calm, this.q);
-    this.cracks.step(dt, this.F, this.calm ? .45 : 1); this.clouds.step(dt, this); this.P.step(kdt, sx, sy, this.B, this.F); this.drawArms(dt); this.drawWarns(); this.drawArcs(dt); for (const o of this.overlays) o.draw(this.F, now); this.drawNums(dt, sx, sy); this.drawMark(dt); this.B.end(); this.F.end(); this.stats.live = this.P.live;
+    this.cracks.step(dt, this.F, this.calm ? .45 : 1); this.clouds.step(dt, this); this.P.step(kdt, sx, sy, this.B, this.F); this.drawArms(dt); this.motes(dt); this.drawWarns(); this.drawArcs(dt); for (const o of this.overlays) o.draw(this.F, now); this.drawNums(dt, sx, sy); this.drawMark(dt); this.B.end(); this.F.end(); this.stats.live = this.P.live;
     if (this.lens.under.visible) this.pass(0); this.stats.ms = performance.now() - t0;
   }
   pass(i) { this.r.render(this.scenes[i], this.ortho); this.stats.calls += this.r.info.render.calls; }
@@ -113,7 +114,7 @@ export class FX extends Nades {
   hit({ zone = 'body', at, key, w = 'kaser', shield = false, dmg, size } = {}) {
     if (!this.kit) return; const type = shield ? 'shield' : zone, v = this.find(key), c = ZONES[type] || ZONES.body; this.stamp(type, c); const p = v ? at || (zone === 'head' ? v.pts.head : v.chest) : key == null && at ? at : null;
     if (dmg > 0) this.number(p || { x: this.w / 2 + this.h * .13, y: this.h / 2 - this.h * .07 }, dmg, key ?? 'x', c, zone === 'head'); if (!p) return;
-    const s = v ? Math.max(.45, Math.min(1.9, v.chest.r / 34)) : size || 1; let lit = true; if (v) { const b = this.bodies.slot(v.id), m = b.u.uHitC.value; if (b.hit >= GAP && (!this.wide(v) || this.lens.light())) { this.bodies.touch(b, v, p); b.hit = 0; m.fromArray(c); if (shield) b.brk = Math.min(b.brk, BREAK_SOFT); } else lit = !this.wide(v); } this.impact(p.x, p.y, s, type, w?.id || w, lit);
+    const s = v ? Math.max(.45, Math.min(1.9, v.chest.r / 34)) : size || 1; let lit = true; if (v) { const b = this.bodies.slot(v.id), m = b.u.uHitC.value; if (b.hit >= GAP && (!this.wide(v) || this.lens.light())) { this.bodies.touch(b, v, p); b.hit = 0; m.fromArray(c); if (shield && LOOK.shield) b.brk = Math.min(b.brk, BREAK_SOFT); } else lit = !this.wide(v); } this.impact(p.x, p.y, s, type, w?.id || w, lit);
   }
   // الخصم واخد جزء كبير من الشاشة، فأي نور على جسمه كله بياخد إذن من lens.light()
   wide(v, k = .15) { const b = v.box, { w, h } = this; return Math.max(0, Math.min(w, b.x + b.w) - Math.max(0, b.x)) * Math.max(0, Math.min(h, b.y + b.h) - Math.max(0, b.y)) > w * h * k; }
@@ -126,7 +127,7 @@ export class FX extends Nades {
   }
   shieldBreak({ key, at } = {}) {
     if (!this.kit) return; this.stamp('broke', TURQ); const v = this.find(key), p = v ? at || v.chest : key == null ? at : null; if (!p) return; const s = v ? Math.max(.45, Math.min(this.wide(v) ? 1.1 : 1.9, v.chest.r / 34)) : 1, P = this.P; let o;
-    const lit = !v || !this.wide(v) || this.lens.light(); if (v) { if (lit) this.shed(v, p); else if (!this.late?.kill) { const dx = p.x - v.chest.x, dy = p.y - v.chest.y; this.late = { id: v.id, run: v => this.shed(v, { x: v.chest.x + dx, y: v.chest.y + dy }) }; } }
+    const lit = !v || !this.wide(v) || this.lens.light(); if (v && LOOK.shield) { if (lit) this.shed(v, p); else if (!this.late?.kill) { const dx = p.x - v.chest.x, dy = p.y - v.chest.y; this.late = { id: v.id, run: v => this.shed(v, { x: v.chest.x + dx, y: v.chest.y + dy }) }; } }
     if (lit) { o = P.next(HEX, p.x, p.y, 60 * s, .34, TURQ); o.p = .1; o.w1 = o.h1 = 330 * s; o.add = .35; P.put(); o = P.next('arcs', p.x, p.y, 190 * s, .2, TURQ); o.rot = R() * 6; o.add = .5; P.put(); o = P.next(GLOW, p.x, p.y, 260 * s, .16, TURQ); o.a = .7; P.put(); }
     this.few = lit ? 1 : .35; for (let i = this.count(30); i--;) { const a = R() * 6.283, d = rnd(10, 60) * s, u = rnd(130, 560) * s; o = P.next(SHARD, p.x + Math.cos(a) * d * .7, p.y + Math.sin(a) * d * 1.3, rnd(10, 27) * s, rnd(.4, .85), R() < .3 ? WHITE : TURQ); o.vx = Math.cos(a) * u; o.vy = Math.sin(a) * u - 90 * s; o.g = 900 * s; o.drag = 1.8; o.vr = rnd(-12, 12); o.p = .5; o.u0 = rnd(-.3, .3); o.u1 = rnd(-.2, .2); o.add = .3; P.put(); } this.few = 1;
   }
@@ -154,7 +155,13 @@ export class FX extends Nades {
     else { ring(380, .36, .15, c, 0, 5); ring(250, .4, .07, st.hot, .05); spray(34, 260, 1100, .8, c, .65); for (let i = this.count(3); i--;) { o = P.next('dust', p.x, p.y, 70 * s, .7, DUST); o.vx = d.x * rnd(60, 200) * s; o.vy = d.y * rnd(60, 200) * s; o.rot = R() * 6; o.a = .45; o.add = 0; o.wait = w; P.grow(2.4); P.put(); } }
   }
   ghost(id, on = true) { if (!this.kit) return; const g = this.bodies.ghosts, e = g.get(id); if (on) { if (!e || e.off) g.set(id, { at: this.now + 260, off: 0 }); } else if (e && !e.off) e.off = this.now || 1; }
-  respawn(id, ms = 2000) { if (!this.kit) return; this.ghost(id, false); const v = this.find(id); if (!v) return; const b = this.bodies.slot(v.id), P = this.P, s = Math.max(.4, Math.min(1.9, v.chest.r / 34)); if (!this.wide(v) || this.lens.light()) b.sweep = 0; b.shell = ms / 1000; let o; for (let i = this.count(18); i--;) { o = P.next(GLOW, v.box.x + R() * v.box.w, v.box.y + v.box.h * rnd(.5, 1), rnd(6, 13) * s, rnd(.5, .95), [1, .8, .32]); o.vy = -rnd(140, 420) * s; o.wait = R() * .35; o.add = .35; P.put(); } o = P.next(RING, v.chest.x, v.box.y + v.box.h, 40 * s, .6, [1, .8, .32]); o.w1 = 250 * s; o.h = 12 * s; o.h1 = 62 * s; o.p = .16; o.add = .35; P.put(); }
+  // واقع وباين منه جزء بس: مفيش خيال شبح (partly في body.js)، نقط نور هادية طالعة من مكانه
+  motes(dt) {
+    for (const [id, g] of this.bodies.ghosts) {
+      const v = !g.off && this.now >= g.at && this.find(id); if (!v || !partly(v)) continue; const gap = this.q && !this.calm ? .09 : .16; g.t = (g.t ?? gap) + dt; if (g.t < gap) continue; g.t %= gap; const u = Math.max(8, v.chest.r), o = this.P.next(GLOW, v.chest.x + rnd(-.9, .9) * u, v.chest.y + rnd(-.6, 1.2) * u, rnd(.24, .44) * u, rnd(.8, 1.3), [.72, .86, 1]); o.vy = -rnd(.9, 1.8) * u; o.vx = rnd(-.2, .2) * u; o.a = .9; o.add = .35; o.rise = .25; o.fall = 1.2; this.P.put();
+    }
+  }
+  respawn(id, ms = 2000) { if (!this.kit) return; this.ghost(id, false); const v = this.find(id); if (!v) return; const b = this.bodies.slot(v.id), P = this.P, s = Math.max(.4, Math.min(1.9, v.chest.r / 34)); if (!this.wide(v) || this.lens.light()) b.sweep = 0; if (LOOK.shield) b.shell = ms / 1000; let o; for (let i = this.count(18); i--;) { o = P.next(GLOW, v.box.x + R() * v.box.w, v.box.y + v.box.h * rnd(.5, 1), rnd(6, 13) * s, rnd(.5, .95), [1, .8, .32]); o.vy = -rnd(140, 420) * s; o.wait = R() * .35; o.add = .35; P.put(); } o = P.next(RING, v.chest.x, v.box.y + v.box.h, 40 * s, .6, [1, .8, .32]); o.w1 = 250 * s; o.h = 12 * s; o.h1 = 62 * s; o.p = .16; o.add = .35; P.put(); }
 
   // ---------- عند المضروب ----------
   hurt({ dir = null, zone = 'body', low, shield = false, power = 1 } = {}) {
@@ -176,7 +183,8 @@ export class FX extends Nades {
 
   // ---------- القنابل ----------
   // «بيجهّز القنبلة»: في كفّه وعليها ضوء بينبض، من أول ما يمسكها لحد الرمية. on=false بينهيها. الموديل بيترسم مع القنابل الطايرة
-  arming(id, kind = 'frag', on = true) { this.hold(id, kind, on); }
+  // شكل الخصم رقمي: مفيش قنبلة في إيده غير لو LOOK.held مفتوح (js/viewmodel/look.js)
+  arming(id, kind = 'frag', on = true) { if (LOOK.held) this.hold(id, kind, on); }
   // الكف الأعلى والأوضح، قدام الرسغ شوية. ومابيبدّلش إيد غير لو الفرق كبير
   palm(a, v) {
     const p = v.pts, u = Math.max(v.chest.r, 6), score = (p.wrL.y - p.wrR.y) / u + (p.wrR.v - p.wrL.v) * 2; if (!a.side || score * a.side < -.8) a.side = score >= 0 ? 1 : -1; const W = a.side > 0 ? p.wrR : p.wrL, E = a.side > 0 ? p.elR : p.elL; if (W.v < .3) return false;

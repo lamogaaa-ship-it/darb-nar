@@ -75,7 +75,20 @@ export const MARKS = {
 };
 export const markSVG = (id, cls) => `<svg class="${cls || 'ic'}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${MARKS[id] || MARKS.flame}</svg>`;
 export const icon = (name, cls) => `<svg class="${cls || 'ic'}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${ICONS[name]}</svg>`;
+// علامة تجهيز (خوذة، سترة): نصين فوق بعض مقسومين بخط متعرّج، عشان تتشرخ وتتكسر من غير رسمة تانية. الشكل في css/combat.css (.gm)
+export const gearMark = (name, cls) => `<span class="gm ${cls || ''}" aria-hidden="true">${icon(name, 'h1')}${icon(name, 'h2')}<i></i></span>`;
+// on: true لسه عليه، false راحت (بتتكسر وتختفي لو كانت باينة)، null مش معروفة: من غير علامة ولا مكان. cut: اتشرخت. rank: الدرجة 1..3، و0 مش معروفة
+export function setMark(e, on, cut = false, rank = 0) {
+  const was = e.dn; if (was === on && e.cut === cut && e.rank === rank) return; e.dn = on; e.cut = cut; e.rank = rank;
+  if (on) e.classList.add('k'); else if (on == null) e.classList.remove('k'); e.classList.toggle('on', !!on); e.classList.toggle('cut', !!on && cut); if (rank) e.dataset.r = rank; else delete e.dataset.r;
+  if (was && on === false && e.animate) {
+    const t = 700, d = [-1, 1], k = document.body.classList.contains('calm') ? .4 : 1; e.animate([{ opacity: 1 }, { opacity: 1, offset: .55 }, { opacity: 0 }], t);
+    [e.children[0], e.children[1]].forEach((h, i) => h.animate([{ transform: 'none' }, { transform: `translate(${d[i] * 8 * k}%,2%) rotate(${d[i] * 7 * k}deg)`, offset: .28, easing: 'ease-in' }, { transform: `translate(${d[i] * 42 * k}%,${70 * k}%) rotate(${d[i] * 48 * k}deg)` }], { duration: t, easing: 'ease-out' }));
+  }
+}
 export const gunSVG = (id, cls) => `<svg class="${cls || 'gi'}" viewBox="0 0 64 24" aria-hidden="true" focusable="false"><use href="#gi-${GUN_SHAPES[id] ? id : 'kaser'}"/></svg>`;
+// اللي قتل: سلاح أو قنبلة
+export const weaponSVG = id => id === 'frag' ? icon('frag', 'gi sq') : gunSVG(id, 'gi');
 
 // السبرايت بيتحط في الصفحة مرة واحدة، وكل أيقونة بعد كده <use>
 export function installIcons() {
