@@ -1,7 +1,7 @@
 // أدوات مشتركة: متصفح مكتوم الصوت، وكاميرا وهمية بترسم على canvas (بتشتغل في WebKit كمان).
 process.env.PLAYWRIGHT_BROWSERS_PATH = '0';
 const pw = await import('playwright');
-export async function open(kind = 'chromium', { w = 412, h = 915, ua } = {}) {
+export async function open(kind = 'chromium', { w = 915, h = 412, ua } = {}) {
   const b = await (kind === 'webkit' ? pw.webkit.launch() : pw.chromium.launch({ channel: 'chromium', args: ['--mute-audio', '--disable-features=WebRtcHideLocalIpsWithMdns', '--use-angle=metal', '--enable-gpu', '--autoplay-policy=no-user-gesture-required'] }));
   const c = await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true, userAgent: ua }); await c.addInitScript(fakeCam); return { b, c };
 }

@@ -22,6 +22,7 @@ export async function enterPlay() {
     platform.keepAwake(true);
     if (fsOk && !document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => { });
     locked = await platform.lockLandscape();
+    if (!wantFs) { leavePlay(); return false; } // خرج للرئيسية والطلب لسه معلّق
   } catch { locked = false; }
   html.classList.toggle('locked', locked); check();
   return locked;
