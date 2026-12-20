@@ -11,7 +11,8 @@ import { Cracks } from './cracks.js';
 import { Clouds } from './smoke.js';
 import { explosion } from './blast.js';
 import { recipe, ZONES } from './recipes.js';
-import { TINT } from './nades.js';
+import { TINT, PULSE } from './nades.js';
+import { setColors, COLORS } from './colors.js';
 import { FLASH, SMOKE as GAS } from '../gear.js';
 
 const R = Math.random, rnd = (a, b) => a + R() * (b - a), NONE = [], PALE = [1, .95, .86], WHITE = [1, 1, 1], INK = [.06, .05, .04], SMOKE = [1.35, 1.32, 1.28], DUST = [1.75, 1.6, 1.4], BRASS = [.86, .62, .24], EMBER = [1, .55, .16], TURQ = ZONES.shield;
@@ -62,19 +63,23 @@ export class FX extends Nades {
   // الحواف والألوان الباهتة مع الدم القليل: 0 مفيش، 1 على الآخر
   set low(v) { this.lowHp = Math.max(0, Math.min(1, v || 0)); if (this.kit) this.lens.low = this.lowHp; }
   get low() { return this.lowHp; }
-  get active() { return !!this.kit && (this.P.live > 0 || this.clouds.live || this.aiming || this.bodies.live || this.cracks.live || this.lens.busy || this.mark.t < 1 || this.arcs.some(a => a.t < 2) || this.nums.some(n => n.t < 1.2)); }
+  // ألوان الخصم والزميل والدرع من الإعدادات: normal | redgreen | blueyellow
+  set colors(name) { setColors(name); }
+  get colors() { return COLORS.name; }
+  get active() { return !!this.kit && (this.P.live > 0 || this.clouds.live || this.aiming || this.bodies.live || this.cracks.live || this.lens.busy || this.mark.t < 1 || this.arms.size > 0 || this.warns || this.arcs.some(a => a.t < 2) || this.nums.some(n => n.t < 1.2)); }
   get aiming() { for (const o of this.overlays) if (o.a) return true; return false; }
   count(n) { return Math.max(1, Math.round(n * QK[this.q])); }
 
   // ---------- كل فريم ----------
-  frame({ now, dt, visible, w, h, cam }) {
-    if (!this.kit) this.load(); const t0 = performance.now(); this.now = now; this.visible = visible || NONE; this.w = w; this.h = h; this.res.value.set(w, h); const b = document.body, q = b.dataset.q; this.q = q === '0' ? 0 : q === '1' ? 1 : 2; this.calm = b.classList.contains('calm') || !!this.motion?.matches; this.stats.calls = 0; if (cam) this.focal(cam);
+  // playerOf: نفس دالة الشارة (cards). بتدّي الدرع والزميل والواقع، والباقي على fx
+  frame({ now, dt, visible, w, h, cam, playerOf }) {
+    if (!this.kit) this.load(); const t0 = performance.now(); this.now = now; this.visible = visible || NONE; this.w = w; this.h = h; this.res.value.set(w, h); const b = document.body, q = b.dataset.q; this.q = q === '0' ? 0 : q === '1' ? 1 : 2; this.calm = b.classList.contains('calm') || !!this.motion?.matches; this.stats.calls = 0; if (cam) this.focal(cam); this.bodies.look(this.visible, this.player || playerOf, w, h);
     let sx = 0, sy = 0; const zoom = cam?.zoom || 1; // لفّة الموبايل من الفريم اللي فات: الشرر بيفضل على الحيطة مش على الشاشة
     if (cam) { const k = this.k; if (this.hasQ) { const v = this.tv.set(0, 0, -1).applyQuaternion(this.pq).applyQuaternion(this.tq.copy(cam.quaternion).invert()); if (v.z < -.5) { sx = k * v.x / -v.z; sy = -k * v.y / -v.z; } } this.pq.copy(cam.quaternion); this.hasQ = true; const f = this.tv.set(0, 0, -1).applyQuaternion(cam.quaternion); if (Math.abs(f.x) + Math.abs(f.z) > .05) this.yaw = Math.atan2(f.x, -f.z); }
     if (!this.active) { if (this.was) { this.B.begin(); this.B.end(); this.F.begin(); this.F.end(); this.lens.step(now, dt, w, h, zoom, this.calm, this.q); this.was = false; } this.stats.live = 0; this.stats.ms = 0; return; } this.was = true;
     this.stop = Math.max(0, this.stop - dt); const kdt = this.stop > 0 ? dt * .12 : dt; // الوقفة بتبطّأ المؤثرات بس
     this.B.begin(); this.F.begin(); this.bodies.step(now, dt, kdt, sx, sy, this.find, this.calm, this.q); this.lens.step(now, dt, w, h, zoom, this.calm, this.q);
-    this.cracks.step(dt, this.F, this.calm ? .45 : 1); this.clouds.step(dt, this); this.P.step(kdt, sx, sy, this.B, this.F); this.drawArcs(dt); for (const o of this.overlays) o.draw(this.F, now); this.drawNums(dt, sx, sy); this.drawMark(dt); this.B.end(); this.F.end(); this.stats.live = this.P.live;
+    this.cracks.step(dt, this.F, this.calm ? .45 : 1); this.clouds.step(dt, this); this.P.step(kdt, sx, sy, this.B, this.F); this.drawArms(dt); this.drawWarns(); this.drawArcs(dt); for (const o of this.overlays) o.draw(this.F, now); this.drawNums(dt, sx, sy); this.drawMark(dt); this.B.end(); this.F.end(); this.stats.live = this.P.live;
     if (this.lens.under.visible) this.pass(0); this.stats.ms = performance.now() - t0;
   }
   pass(i) { this.r.render(this.scenes[i], this.ortho); this.stats.calls += this.r.info.render.calls; }
@@ -159,6 +164,29 @@ export class FX extends Nades {
   }
 
   // ---------- القنابل ----------
+  // «بيجهّز القنبلة»: في كفّه وعليها ضوء بينبض، من أول ما يمسكها لحد الرمية. on=false بينهيها. الموديل بيترسم مع القنابل الطايرة
+  arming(id, kind = 'frag', on = true) { this.hold(id, kind, on); }
+  // الكف الأعلى والأوضح، قدام الرسغ شوية. ومابيبدّلش إيد غير لو الفرق كبير
+  palm(a, v) {
+    const p = v.pts, u = Math.max(v.chest.r, 6), score = (p.wrL.y - p.wrR.y) / u + (p.wrR.v - p.wrL.v) * 2; if (!a.side || score * a.side < -.8) a.side = score >= 0 ? 1 : -1; const W = a.side > 0 ? p.wrR : p.wrL, E = a.side > 0 ? p.elR : p.elL; if (W.v < .3) return false;
+    const dx = W.x - E.x, dy = W.y - E.y, l = Math.hypot(dx, dy) || 1, k = Math.min(l * .35, u * .38) / l, d = Math.max(.7, v.dist - .2); this.ray(W.x + dx * k, W.y + dy * k, a.goal).multiplyScalar(d); return true;
+  }
+  drawArms(dt) {
+    for (const [id, a] of this.arms) {
+      const v = this.find(id); a.age += dt; if (a.age > 9) a.on = false; const seen = a.on && v && this.palm(a, v); a.a += ((seen ? 1 : 0) - a.a) * Math.min(1, dt * (seen ? 11 : 9)); if (seen) if (a.set) a.p.lerp(a.goal, Math.min(1, dt * 16)); else { a.p.copy(a.goal); a.set = true; } if (!a.on && a.a < .03) { this.drop(id); continue; }
+      a.g.visible = a.a > .03; a.g.position.copy(a.p); a.g.scale.setScalar(1.5 * a.a); a.g.rotation.set(.35 + Math.sin(a.age * 2.1) * .12, a.age * .9, Math.sin(a.age * 1.7) * .14); if (!a.g.visible || !this.spot(a.p, this.hit3)) continue;
+      const c = TINT[a.kind], m = this.k / Math.max(.7, this.hit3.z), k = .5 - .5 * Math.cos(a.age * 6.2832 * (this.calm ? PULSE / 2 : PULSE)), z = Math.max(26, m * .62), { x, y } = this.hit3, B = this.B; B.put(x, y, z * (1.1 + .5 * k), z * (1.1 + .5 * k), 0, .45, GLOW, 0, 0, 0, 0, 0, c[0], c[1], c[2], a.a * (.22 + .5 * k)); B.put(x, y, z * .95, z * .95, 0, .1, RING, .09, 3, a.age * .25 % 1, .35, 0, c[0], c[1], c[2], a.a * (.55 + .45 * k)); B.put(x, y - m * .1, z * .3, z * .3, 0, .2, GLOW, 0, 0, 0, 0, 0, 1, .95, .85, a.a * k);
+    }
+  }
+  // قنبلة جاية ناحيتك من لاعب تاني: حلقة بتقفل عليها، ولو برّه الكادر سهم في اتجاهها
+  get warns() { return this.nades.some(n => n.warn); }
+  drawWarns() {
+    const { F, w, h } = this, u = Math.max(.8, Math.min(1.4, h / 412)); for (const n of this.nades) {
+      if (!n.warn) continue; const c = TINT[n.kind], t = Math.min(1, n.t), on = this.spot(n.g.position, this.hit3) && this.hit3.x > 0 && this.hit3.x < w && this.hit3.y > 0 && this.hit3.y < h, a = on ? Math.atan2(this.hit3.y - h / 2, this.hit3.x - w / 2) : this.side(n.g.position), al = Math.min(1, n.t * 6);
+      if (on) { const z = (150 - 96 * t) * u, { x, y } = this.hit3; F.put(x, y, z + 3, z + 3, 0, 0, RING, .1, 4, t * .3, .4, 0, INK[0], INK[1], INK[2], al * .5); F.put(x, y, z, z, 0, .1, RING, .08, 4, t * .3, .4, 0, c[0], c[1], c[2], al); continue; }
+      const r = h * .31, x = w / 2 + Math.cos(a) * r, y = h / 2 + Math.sin(a) * r; F.put(x, y, 40 * u, 34 * u, a, 0, TOOTH, 0, 0, 0, 0, 0, INK[0], INK[1], INK[2], al); F.put(x, y, 31 * u, 25 * u, a, 0, TOOTH, 0, 0, 0, 0, 0, c[0], c[1], c[2], al);
+    }
+  }
   // pos: متر في العالم. near: قوة الهزة 0..1 (لو مش موجودة بتتحسب من البعد). بترجّع القوة للصوت والاهتزاز
   explosion(o) { return explosion(this, o); }
   explode(pos) { return explosion(this, { pos }); }
