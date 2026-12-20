@@ -56,8 +56,24 @@ export const ICONS = {
   exit: `<g ${L}><path d="M14 4.5H7a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h7M11 12h9M17 8.5l3.5 3.5-3.5 3.5"/></g>`,
   close: `<path ${L} d="M6 6l12 12M18 6 6 18"/>`,
   copy: `<g ${L}><rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 5.5a1.5 1.5 0 0 0-1.5-1.5H6A2 2 0 0 0 4 6v8a1.5 1.5 0 0 0 1.5 1.5"/></g>`,
+  // الرئيسية والتجهيز
+  vest: '<path fill-rule="evenodd" d="M7.4 2.6 4.8 5.2v5.2c0 1.1-.5 2-1.4 2.5v6.3c0 1.2.9 2.1 2.1 2.1h13c1.2 0 2.1-.9 2.1-2.1v-6.3c-.9-.5-1.4-1.4-1.4-2.5V5.2l-2.6-2.6C16.3 5.4 14.5 7.2 12 7.2S7.7 5.4 7.4 2.6zM3.4 11.6h17.2v1.3H3.4zm0 4.1h17.2V17H3.4z"/>',
+  helmet: '<path d="M12 3.4c-5.2 0-8.9 3.7-8.9 8.9v2.9h5.3l1.5-2.7h8.6l2.5 1.2v-1.4c0-5.2-3.8-8.9-9-8.9z"/><path d="M3.3 16.7h6l-1.1 3.6c-2.8.2-4.7-1.2-4.9-3.6z"/>',
+  check: `<path ${L} d="M5 12.5l4.5 4.5L19 7.5"/>`,
   move: `<path ${L} d="M12 3v18M3 12h18M9.5 5.5 12 3l2.5 2.5M9.5 18.5 12 21l2.5-2.5M5.5 9.5 3 12l2.5 2.5M18.5 9.5 21 12l-2.5 2.5"/>`,
 };
+// شعارات اللاعب (بيختار واحد لكارته). رسمنا، من غير أي شبه بشعار حقيقي
+export const MARKS = {
+  flame: '<path d="M12.6 2c.6 3.4 5.9 5.6 5.9 11.4A6.5 6.5 0 0 1 12 21.5a6.5 6.5 0 0 1-6.5-7.3c0-3.3 1.7-5 2.8-7.1.5 1.4 1 2.2 1.9 2.7C10 7 10.7 4.2 12.6 2z"/>',
+  bolt: '<path d="M13.5 1.8 4.6 13.6h5.9L9.4 22.2 19 9.6h-6.2z"/>',
+  claw: '<path d="M5 3c3 4.5 3.6 11 1.6 18C4.4 15.6 4 8.6 5 3zM11.3 2.4c3 5 3.6 12 1.6 19.4-2.2-5.6-2.6-13.4-1.6-19.4zM17.6 3c3 4.5 3.6 11 1.6 18-2.2-5.4-2.6-12.4-1.6-18z"/>',
+  moon: '<path d="M15.8 2.6a9.6 9.6 0 1 0 5.4 13.6A8.4 8.4 0 0 1 15.8 2.6z"/>',
+  crown: '<path d="M3 7.5l4.6 3.6L12 4l4.4 7.1L21 7.5 19 19H5z"/>',
+  eye: '<path fill-rule="evenodd" d="M12 5.2c4.8 0 8.4 3.5 10 6.8-1.6 3.3-5.2 6.8-10 6.8S3.6 15.3 2 12c1.6-3.3 5.2-6.8 10-6.8zM12 8.4a3.6 3.6 0 1 0 0 7.2 3.6 3.6 0 0 0 0-7.2z"/>',
+  star: '<path d="M12 2l2.9 6.6 7.1.7-5.4 4.7 1.6 7L12 17.3 5.8 21l1.6-7L2 9.3l7.1-.7z"/>',
+  rank: '<path d="M12 3l8.5 8v4.6L12 8l-8.5 7.6V11z"/><path d="M12 11l8.5 8v2.6L12 14.4l-8.5 7.2V19z"/>',
+};
+export const markSVG = (id, cls) => `<svg class="${cls || 'ic'}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${MARKS[id] || MARKS.flame}</svg>`;
 export const icon = (name, cls) => `<svg class="${cls || 'ic'}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${ICONS[name]}</svg>`;
 export const gunSVG = (id, cls) => `<svg class="${cls || 'gi'}" viewBox="0 0 64 24" aria-hidden="true" focusable="false"><use href="#gi-${GUN_SHAPES[id] ? id : 'kaser'}"/></svg>`;
 

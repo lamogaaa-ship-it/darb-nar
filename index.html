@@ -13,6 +13,7 @@
 <link rel="preload" href="assets/fonts/lalezar-arabic-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/glass.css">
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/home.css">
 <link rel="stylesheet" href="css/hud.css">
 <link rel="stylesheet" href="css/combat.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
@@ -21,34 +22,36 @@
 <div id="stage"><video id="cam" playsinline muted autoplay></video><canvas id="gl"></canvas><canvas id="over"></canvas></div>
 
 <section id="home" class="screen">
-  <header><h1>ضرب نار</h1><p>موبايلك هو السلاح <small id="ver"></small></p></header>
-  <button id="go-set" class="glass light round" aria-label="الإعدادات"></button>
-  <div id="pick">
-    <button id="prev" aria-label="السلاح اللي قبله"><i></i></button>
-    <button id="next" aria-label="السلاح اللي بعده"><i></i></button>
-    <div id="card" class="glass light"><div><h2 id="wname"></h2><span id="wkind"></span></div><dl id="bars"></dl></div>
-  </div>
+  <header><h1>ضرب نار</h1><p>موبايلك هو السلاح</p></header>
+  <div class="h-me"><button id="me-card" class="glass light" aria-label="كارت اللاعب"><i id="me-badge"></i><span><b id="me-name">اكتب اسمك</b><small id="me-best"></small></span></button><button id="go-set" class="glass light round" aria-label="الإعدادات"></button></div>
+  <button id="show" aria-label="غيّر السلاح"><svg class="gi" viewBox="0 0 64 24" aria-hidden="true"><use href="#gi-kaser"/></svg></button>
   <nav>
-    <button id="go-duel" class="big">العب مع صحابك</button>
-    <div><button id="go-solo" class="glass light">تدريب لوحدك</button><button id="go-lab" class="glass light">اختبار الكشف</button></div>
-    <button id="go-credits" class="link">شكر وحقوق</button>
+    <button id="go-duel" class="big"><span>العب</span><small id="go-inv"></small></button><button id="go-solo" class="glass light">تدريب</button>
+    <!-- بيفضلوا مخفيين لحد ما يبقى فيهم حاجة -->
+    <div id="last" class="glass light" hidden><b id="last-n"></b><span><small>آخر ماتش · <i id="last-at"></i></small><b id="last-t"></b></span></div><button id="reels" class="glass light" hidden>لقطاتك</button>
   </nav>
+  <div id="strip" class="slots glass strong" role="group" aria-label="التجهيز"><button data-slot="main"><i></i><span><small>أساسي</small><b></b></span></button><button data-slot="side"><i></i><span><small>جانبي</small><b></b></span></button><button data-slot="kit"><i></i><span><small>معدّة</small><b></b></span></button><button data-slot="vest"><i></i><span><small>حماية</small><b></b></span></button></div>
+</section>
+
+<section id="loadout" class="screen" data-slot="main">
+  <h2>التجهيز</h2><button id="ld-ok" class="big">تمام</button>
+  <div id="ld-tabs" class="slots glass strong" role="tablist" aria-label="الخانات"><button data-slot="main" role="tab"><i></i><span><small>أساسي</small><b></b></span></button><button data-slot="side" role="tab"><i></i><span><small>جانبي</small><b></b></span></button><button data-slot="kit" role="tab"><i></i><span><small>معدّة</small><b></b></span></button><button data-slot="vest" role="tab"><i></i><span><small>حماية</small><b></b></span></button></div>
+  <div id="ld-stage" aria-hidden="true"><svg class="gi" viewBox="0 0 64 24"><use href="#gi-kaser"/></svg><div id="ld-big"></div></div>
+  <div id="ld-pick" role="group" aria-label="اختار"></div>
+  <div id="ld-card" class="glass light" aria-live="polite"></div>
 </section>
 
 <section id="lobby" class="screen">
   <button class="back glass strong" data-home>رجوع</button>
-  <div id="enter">
-    <div class="el"><h2>اسمك إيه؟</h2><input id="nick" class="glass light" maxlength="14" placeholder="اسمك" autocomplete="off"><button id="mk" class="big">اعمل غرفة</button></div>
-    <div class="er"><div class="or">أو ادخل برقم غرفة صاحبك</div>
-    <form id="jf"><input id="rc" class="glass light" inputmode="numeric" maxlength="5" placeholder="12345" autocomplete="off" dir="ltr"><button class="glass strong">ادخل</button></form></div>
-  </div>
   <div id="room" hidden>
     <div class="rl">
       <div id="inv" class="glass light"><div id="qr"></div><div><span>رقم الغرفة</span><b id="code" dir="ltr"></b><button id="share" class="glass strong">ابعت الرابط</button></div></div>
       <div id="mode" class="glass light" role="group" aria-label="نوع اللعب"><button data-m="ffa">كل واحد لنفسه</button><button data-m="teams">فرق</button></div>
+      <div id="lb-kit" class="slots glass strong" role="group" aria-label="تجهيزك"><button data-slot="main"><i></i><span><b></b></span></button><button data-slot="side"><i></i><span><b></b></span></button><button data-slot="kit"><i></i><span><b></b></span></button><button data-slot="vest"><i></i><span><b></b></span></button></div>
       <p id="tip"></p>
     </div>
-    <div class="rr"><ul id="plist"></ul><button id="start" class="big" hidden>ابدأ الحرب</button></div>
+    <!-- «جاهز»: الشكل بس. بيظهر مع المرحلة 6 لما التجهيز يتبعت للغرفة -->
+    <div class="rr"><ul id="plist"></ul><button id="ready" class="glass light" aria-pressed="false" hidden>جاهز</button><button id="start" class="big" hidden>ابدأ الحرب</button></div>
   </div>
 </section>
 
@@ -75,7 +78,15 @@
 </section>
 <!-- ورقة الإيقاف والإعدادات فوق أي شاشة -->
 <div id="sheet" hidden><div class="glass strong"><b id="sh-t"></b><p id="sh-n"></p><button id="resume" class="big">كمّل</button><div><button id="set" class="glass">الإعدادات</button><button id="quit" class="glass">خروج</button></div></div></div>
-<div id="settings" role="dialog" aria-label="الإعدادات" hidden><div class="glass strong"><div class="st-head"><h2>الإعدادات</h2><button id="st-close" class="glass round" aria-label="اقفل"></button></div><div class="st-list"></div></div></div>
+<div id="settings" role="dialog" aria-label="الإعدادات" hidden><div class="glass strong"><div class="st-head"><h2>الإعدادات</h2><button id="st-close" class="glass round" aria-label="اقفل"></button></div><div class="st-list"><div id="st-more"><button id="go-lab" class="glass">اختبار الكشف</button><button id="go-credits" class="glass">شكر وحقوق</button><small id="ver"></small></div></div></div></div>
+<!-- ورق الرئيسية -->
+<div id="play" class="paper" role="dialog" aria-modal="true" aria-labelledby="play-t" hidden><div class="glass strong">
+  <div class="st-head"><h2 id="play-t">العب مع صحابك</h2><button id="play-x" class="glass round" aria-label="اقفل"></button></div>
+  <label>اسمك<input id="nick" class="glass light" maxlength="14" placeholder="اكتب اسمك" autocomplete="off" enterkeyhint="done"></label>
+  <div class="pl-2"><div class="pl-mk"><button id="mk" class="big">اعمل غرفة</button><small>وابعت الرابط لصحابك</small></div>
+  <form id="jf"><input id="rc" class="glass light" inputmode="numeric" maxlength="5" placeholder="رقم الغرفة" aria-label="رقم الغرفة" autocomplete="off" enterkeyhint="go"><button>ادخل</button><small>أو صوّر المربع اللي عند صاحبك بكاميرا موبايلك</small></form></div>
+</div></div>
+<div id="me-sheet" class="paper" role="dialog" aria-modal="true" aria-label="كارتك" hidden><form id="me-form" class="glass strong"><div class="st-head"><h2>كارتك</h2><button type="button" id="me-x" class="glass round" aria-label="اقفل"></button></div><label>اسمك<input id="me-in" class="glass light" maxlength="14" placeholder="اكتب اسمك" autocomplete="off" enterkeyhint="done"></label><div id="me-marks" role="group" aria-label="شعارك"></div><button class="big">تمام</button></form></div>
 
 <section id="scan" class="screen"><p>وقّف <b id="scname"></b> قدامك، وخلّي جسمه كله جوه الإطار</p><div id="frame"><i id="scbar"></i></div><button class="back glass strong" id="sccancel">إلغاء</button></section>
 <section id="done" class="screen"><h2 id="dtitle"></h2><div id="dbig"></div><div id="dres"><ol id="dlist"></ol><div id="rep" class="glass light" hidden></div></div><button id="again" class="big">تاني</button><button id="dhome" class="glass light">الرئيسية</button></section>
@@ -83,9 +94,10 @@
 <section id="credits" class="screen"><div class="crhead"><h2>شكر وحقوق</h2><button class="back glass strong" id="crback">رجوع</button></div><p id="crnote"></p><ul id="crlist"></ul></section>
 <div id="turn" role="alert" aria-live="assertive"><i aria-hidden="true"></i><b>لف الموبايل بالعرض</b><p>اللعبة بتتلعب بالعرض، والماتش مكمّل. لف وكمّل.</p><small id="turnhint" hidden></small></div>
 <div id="toast" class="glass strong" role="status"></div>
-<div id="load"><b>بنجهّز السلاح</b><i></i></div>
+<div id="load" role="status"><b id="lo-t">بنجهّز السلاح</b><span id="lo-pct" dir="ltr"></span><div id="lo-bar" class="any" role="progressbar" aria-label="التحميل" aria-valuemin="0" aria-valuemax="100"><i></i></div><p id="lo-note"></p><div class="lo-b"><button id="lo-again" class="big" hidden>جرّب تاني</button><button id="lo-back" class="glass light" hidden>رجوع</button></div></div>
+<div id="noboot" role="alert"><b>اللعبة ماحملتش</b><p>شوف النت وجرّب تاني</p><button class="big" onclick="location.reload()">جرّب تاني</button></div>
 <script src="vendor/peerjs.min.js"></script><script src="vendor/qrcode.js"></script>
 <script type="module" src="js/ui/settings.js"></script><script type="module" src="js/ui/screen.js"></script><script type="module" src="js/ui/credits.js"></script>
-<script type="module" src="js/main.js"></script>
+<script type="module" src="js/main.js" onerror="document.documentElement.classList.add('noboot')"></script>
 </body>
 </html>

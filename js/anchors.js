@@ -48,7 +48,7 @@ export class Anchors {
     const q = cam.quaternion, inv = this.inv, F = h / 2 / Math.tan(cam.fov * Math.PI / 360) * (cam.zoom || 1), L = this.list; L.length = 0; inv.x = -q.x; inv.y = -q.y; inv.z = -q.z; inv.w = q.w;
     for (const e of this.map.values()) {
       e.age = now - e.at; if (e.age > KEEP + 400) { this.map.delete(e.id); continue; }
-      e.lost = e.age > HOLD; const goal = e.lost || e.n < 2 ? 0 : Math.max(.35, Math.min(1, e.conf * 1.25)); e.fade += (goal - e.fade) * Math.min(1, dt * (goal > e.fade ? 12 : 7)); if (e.fade < .01 && !goal) e.fade = 0;
+      e.lost = e.age > Math.max(HOLD, this.fresh || 0); const goal = e.lost || e.n < 2 ? 0 : Math.max(.35, Math.min(1, e.conf * 1.25)); e.fade += (goal - e.fade) * Math.min(1, dt * (goal > e.fade ? 12 : 7)); if (e.fade < .01 && !goal) e.fade = 0;
       const lead = Math.min(LEAD, Math.max(0, e.age)) / 1000; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, back = false;
       for (const k of KEYS) {
         const a = e.raw[k], o = a.out; if (a.d[0].x === null) { o.v = 0; continue; }

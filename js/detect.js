@@ -5,7 +5,8 @@ import { EYE2 } from './eye/flags.js';
 export { average, similar } from './look.js';
 
 const CROPS = [1, .55, .3];          // الكادر كله، ثم تقريب على النص عشان البعيد
-const FRESH = 400;                   // أقصى عمر للقطة ينفع نضرب عليها (مللي)
+const FRESH = 400, OLDEST = 1200;    // أقصى عمر للقطة ينفع نضرب عليها (مللي)، وآخر حد لموبايل كشفه بطيء
+const STILL = { x: 0, y: 0 };
 const wait = (p, ms, m) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(m)), ms))]);
 
 export class Detector {
@@ -36,6 +37,8 @@ export class Detector {
     if (!ok) { this.w?.terminate(); this.w = this.core = null; this.loading = null; try { await this.load(); } catch (e) { console.warn(e); } }
     this.busy = this.checking = false;
   }
+  // اللقطة بتكبر لحد ما اللي بعدها تخلص: زمن الكشف مرتين وشوية. حد ثابت 400 كان بيرفض نص طلقات موبايل كشفه 250 مللي، وكل طلقات موبايل كشفه 400. الموبايل السريع زي ما هو
+  get fresh() { return Math.min(OLDEST, Math.max(FRESH, this.ms * (this.w ? 2.4 : 2.9) + 60)); }
   // مكان القصّة في كادر الكاميرا
   crop() {
     const vw = this.v.videoWidth, vh = this.v.videoHeight; let ci = this.ci; const need = 1 / this.zoom; while (ci < CROPS.length - 1 && CROPS[ci] > need * 1.3) ci++;
@@ -56,7 +59,8 @@ export class Detector {
     this.busy = false; this.take(res.people, m, shot, performance.now() - t0); this.onresult?.(performance.now()); this.cue?.pump();
   }
   take(people, m, shot, ms) {
-    this.ms = this.ms ? this.ms * .8 + ms * .2 : ms; this.fps = this.fps * .8 + 200 / Math.max(1, shot - this.at); this.at = shot;
+    // الوسط من آخر 5، مش المتوسط: أول لقطة فيها تسخين الموديل وممكن تاخد ثانية، ومش لازم تخلّي اللعبة فاكرة الموبايل بطيء
+    const T = this.times = [...(this.times || []), ms].slice(-5); this.ms = T.length < 2 ? Math.min(ms, 300) : [...T].sort((a, b) => a - b)[T.length - 1 >> 1]; this.fps = this.fps * .8 + 200 / Math.max(1, shot - this.at); this.at = shot;
     this.people = people; this.map = m; this.c.height = m.H;
     const t = people[0]; // اختيار القصّة الجاية
     if (!t) { this.miss++; if (this.miss >= 2) { this.ci = (this.ci + 1) % CROPS.length; this.miss = 0; } }
@@ -65,13 +69,23 @@ export class Detector {
   }
   // كل شخص بيتتبع لوحده عبر اللقطات، ودرجات الشبه بتتجمع عليه هو. لقطة واحدة وحشة ماتقلبش الحكم.
   follow() {
-    const m = this.map, all = this.known(), old = this.tracks, used = new Set(), f = focalOf(m.vw, m.vh), at = this.at;
+    const m = this.map, all = this.known(), old = this.tracks, used = new Set(), f = focalOf(m.vw, m.vh), at = this.at, reach = 1.1 + Math.max(0, this.ms * (this.w ? 1.2 : 1.7) - 300) / 250; // موبايل بطيء: الماشي بيبعد أكتر بين لقطتين (2 متر في الثانية)
     this.tracks = this.people.map(o => {
-      const x = m.sx + (o.sh.x + o.hip.x) / 2 * m.k, y = m.sy + (o.sh.y + o.hip.y) / 2 * m.k, size = o.torso * m.k; let t = null, best = 1.1;
-      for (const q of old) { if (used.has(q) || at - q.at > 700) continue; const d = this.drift?.(q.at), ox = d && d.z < -.5 ? f * d.x / -d.z : 0, oy = d && d.z < -.5 ? -f * d.y / -d.z : 0, r = size / q.size, e = Math.hypot(x - (q.x - ox), y - (q.y - oy)) / Math.max(size, q.size) + Math.abs(Math.log(r)); if (e < best) { best = e; t = q; } }
-      if (t) used.add(t); t = { x, y, size, at, o, sum: t ? t.sum : {}, w: t ? t.w : 0 };
+      const x = m.sx + (o.sh.x + o.hip.x) / 2 * m.k, y = m.sy + (o.sh.y + o.hip.y) / 2 * m.k, size = o.torso * m.k; let t = null, best = reach, mx = 0, my = 0;
+      for (const q of old) { if (used.has(q) || at - q.at > Math.max(700, this.fresh)) continue; const d = this.drift?.(q.at), ox = d && d.z < -.5 ? f * d.x / -d.z : 0, oy = d && d.z < -.5 ? -f * d.y / -d.z : 0, r = size / q.size, e = Math.hypot(x - (q.x - ox), y - (q.y - oy)) / Math.max(size, q.size) + Math.abs(Math.log(r)); if (e < best) { best = e; t = q; mx = x - (q.x - ox); my = y - (q.y - oy); } }
+      if (t) used.add(t); t = { x, y, size, at, o, ...this.pace(t, mx, my, at, size), sum: t ? t.sum : {}, w: t ? t.w : 0 };
       const sum = {}; t.w = t.w * .8 + 1; for (const r of all) sum[r.id] = (t.sum[r.id]?.sig === r.sig ? t.sum[r.id].s * (1 - 1 / t.w) + score(o.sig, r.sig) / t.w : score(o.sig, r.sig)), sum[r.id] = { s: sum[r.id], sig: r.sig }; t.sum = sum; return t;
     });
+  }
+  // سرعة الشخص في الكادر (بكسل في المللي) من غير لفّة الموبايل. تحت ربع متر في الثانية رعشة كشف، وفوق 5 غلطة تتبّع. الطول من الجذع: حوالي نص متر
+  pace(t, mx, my, at, size) {
+    if (!t || at - t.at < 10) return { vx: t?.vx || 0, vy: t?.vy || 0 }; const dt = at - t.at, k = t.w > 1 ? 1 - Math.exp(-dt / 150) : 1, vx = t.vx + (mx / dt - t.vx) * k, vy = t.vy + (my / dt - t.vy) * k, v = Math.hypot(vx, vy) / size * 500;
+    return v > 5 ? { vx: vx * 5 / v, vy: vy * 5 / v } : { vx, vy };
+  }
+  // الشخص اتحرك قد إيه من ساعة اللقطة لحد دلوقتي، ببكسل صورة الكشف. من غيرها الضرب بيتحسب على المكان اللي كان فيه
+  moved(o) {
+    const t = this.tracks.find(t => t.o === o); if (!t) return STILL; const v = Math.hypot(t.vx, t.vy) / t.size * 500, k = Math.max(0, Math.min(1, (v - .2) / .2)) * Math.min(this.fresh, performance.now() - this.at) / this.map.k;
+    return k ? { x: t.vx * k, y: t.vy * k } : STILL;
   }
   known() { return [...this.roster, ...(this.me?.sig ? [{ id: 'me', sig: this.me.sig, self: true }] : [])].filter(r => r.sig); }
   // العلامة واقفة فين في اللقطة دي، بعد حساب لفّة الموبايل من ساعة ما اتاخدت
@@ -89,14 +103,14 @@ export class Detector {
   // مين تحت العلامة دلوقتي
   look() {
     const { x, y } = this.cross(); let best = null;
-    for (const o of this.people) { const z = this.zoneAt(o, x, y, o.torso * .03); if (z && (!best || o.dist < best.o.dist)) best = { o, zone: z }; }
+    for (const o of this.people) { const d = this.moved(o), z = this.zoneAt(o, x - d.x, y - d.y, o.torso * .03); if (z && (!best || o.dist < best.o.dist)) best = { o, zone: z }; }
     if (!best) return null;
     best.dist = best.o.dist; best.sig = best.o.sig; Object.assign(best, this.identify(best.o)); return best;
   }
   // كام رشّة لمست الهدف (للشوتجن)، والباقي طلقة واحدة
   shoot(w, spread) {
-    if (!this.map || performance.now() - this.at > FRESH) return null; const a = this.look(); if (!a) return null;
-    const { x, y, f } = this.cross(), h = this.pellets(a.o, x, y, f, w, spread); if (!h) return null;
+    if (!this.map || performance.now() - this.at > this.fresh) return null; const a = this.look(); if (!a) return null;
+    const { x, y, f } = this.cross(), d = this.moved(a.o), h = this.pellets(a.o, x - d.x, y - d.y, f, w, spread); if (!h) return null;
     return { who: a.who, status: a.status, zone: h.zone, hits: h.hits, dist: a.dist };
   }
   pellets(o, x, y, f, w, spread) {

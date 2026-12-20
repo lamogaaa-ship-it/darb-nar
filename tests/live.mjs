@@ -12,7 +12,7 @@ try {
   await p.goto(url + '?debug'); await p.waitForFunction(() => window.__dn?.gun.gun); await shot('home');
   await p.tap('#go-solo'); await p.tap('#okwarn'); await p.waitForFunction(() => __dn.S.live && __dn.drones.list.length > 0); await shot('solo');
   const solo = await p.evaluate(() => ({ video: document.getElementById('cam').videoWidth, drones: __dn.drones.list.length }));
-  await p.tap('#pause'); await p.tap('#quit'); await p.tap('#go-lab'); await p.waitForFunction(() => __dn.S.mode === 'lab' && __dn.eye.map && __dn.eye.ms > 0); await shot('lab');
+  await p.tap('#pause'); await p.tap('#quit'); await p.tap('#go-set'); await p.tap('#go-lab'); await p.waitForFunction(() => __dn.S.mode === 'lab' && __dn.eye.map && __dn.eye.ms > 0); await shot('lab');
   console.log(JSON.stringify({ url, solo, lab: await p.evaluate(() => ({ mode: __dn.S.mode, detector: __dn.eye.info, map: !!__dn.eye.map })), errs }, null, 1));
 } catch (e) { errs.push('test: ' + e.message); console.log(JSON.stringify(errs, null, 1)); } finally { await b.close(); }
 process.exit(errs.length ? 1 : 0);
