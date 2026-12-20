@@ -68,7 +68,7 @@ export class Cards {
       c.hp = hp; for (const f of c.f) f.style.transform = `scaleX(${hp / 100})`; c.arc.style.strokeDashoffset = 100 - hp;
       const lo = hp < 30 && hp > 0; if (lo !== c.lo) { c.lo = lo; cl.toggle('lo', lo); }
     }
-    if (sh !== c.sh) { c.sh = sh; for (const s of c.shb) s.style.transform = `scaleX(${sh / Math.max(50, sh)})`; }
+    if (sh !== c.sh) { c.sh = sh; for (const s of c.shb) s.style.transform = `scaleX(${sh / Math.max(num(p.shMax, 50), sh)})`; }
     const hs = sh > 0; if (hs !== c.hs) { c.hs = hs; cl.toggle('hs', hs); }
     // وقع: دايرة عدّ. لو وقت الرجوع عدّى ومفيش رسالة، الشارة تختفي بدل ما تقف على صفر
     const du = untilOf(p.down), down = !!du; if (down && du !== c.dnT) { c.dnT = du; c.dnAt = now; c.late = false; c.ring = c.cnt = -1; }

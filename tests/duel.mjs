@@ -12,7 +12,7 @@ try {
   await a.goto(`${base}/${q}`); await a.tap('#go-duel'); await a.tap('#mk'); await a.waitForFunction(() => __dn.room?.code && document.getElementById('code').textContent); const rc = await a.evaluate(() => __dn.room.code);
   await b.goto(`${base}/${q}&r=${rc}`); await b.tap('#go-duel'); await b.tap('#jf button'); await b.waitForFunction(() => __dn.room?.list?.length === 2); await a.waitForFunction(() => __dn.room.list.length === 2);
   for (const p of [a, b]) { await p.tap('#plist button'); await p.waitForFunction(() => Object.keys(__dn.room.list.find(x => x.id !== __dn.room.id).sigs).length > 0); }
-  await a.waitForFunction(() => !document.getElementById('start').disabled); await a.tap('#start'); for (const p of [a, b]) await p.waitForFunction(() => __dn.S.live);
+  await b.tap('#ready'); await a.waitForFunction(() => !document.getElementById('start').disabled); await a.tap('#start'); for (const p of [a, b]) await p.waitForFunction(() => __dn.S.live);
   await a.waitForFunction(() => __dn.eye.aim?.who); out && await a.screenshot({ path: out + '/duel.png' });
   const press = p => p.evaluate(() => { __dn.S.hold = true; window.__tap = setInterval(() => { __dn.S.hold = true; }, 200); }), lift = p => p.evaluate(() => { clearInterval(window.__tap); __dn.S.hold = false; }); // زي لاعب حقيقي: بيدوس تاني بعد التعمير
   const t0 = Date.now(); await press(a); await a.waitForFunction(() => __dn.room.list.find(p => p.id === __dn.room.id).kills > 0); await lift(a); console.log('OK   قتلة بعد', Date.now() - t0, 'مللي');

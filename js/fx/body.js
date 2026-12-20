@@ -56,7 +56,7 @@ export class Bodies {
   look(visible, player, w, h) {
     for (const s of this.slots) s.alive = s.aim = false; if (!player) return; let best = null, near = 1;
     for (const v of visible) {
-      if (v.lost || v.fade <= .05) continue; const p = player(v.id); if (!p || p.down) continue; const s = this.slot(v.id); s.alive = true; s.ally = !!p.ally; s.full = Math.max(0, p.sh || 0);
+      if (v.lost || v.fade <= .05) continue; const p = player(v.id); if (!p || p.down) continue; const s = this.slot(v.id); s.alive = true; s.ally = !!p.ally; s.full = Math.max(0, p.sh || 0) * SHMAX / (p.shMax || SHMAX);   // الشروخ بنسبة الدرع من سترته
       const b = v.box, m = h * .05, dx = Math.max(b.x - m - w / 2, 0, w / 2 - b.x - b.w - m), dy = Math.max(b.y - m - h / 2, 0, h / 2 - b.y - b.h - m), k = dx || dy ? 2 : Math.abs(b.x + b.w / 2 - w / 2) / (b.w + m * 2); if (k < near) { near = k; best = s; }
     }
     if (best) best.aim = true;
