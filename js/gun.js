@@ -158,7 +158,7 @@ export class GunView {
     const q0 = tier(), R = this.recoil.step(dt), S = this.lean.update(dt, w.id, this.ads, w.scope), k = R.k; if (q0 !== this.q) this.level(q0);
     if (this.show) {
       this.back.g.visible = false; this.scope.update(0, 0, 0, 1); this.hold.visible = true; const c = u.center, d = Math.max(u.act ? .6 : .75, u.len * .5 / (Math.tan(this.cam.fov * Math.PI / 360) * this.cam.aspect) * 1.12 * (this.cam.aspect > 1 ? 2 : 1));
-      const land = this.cam.aspect > 1.2; this.hold.position.set(land ? Math.tan(this.cam.fov * Math.PI / 360) * d * this.cam.aspect * .5 : 0, land ? -.02 : 0, -d); this.hold.rotation.set(.12, Math.PI / 2 + .42 + Math.sin(this.t * .7) * .22, 0); g.position.set(-c.x, -c.y, -c.z); this.animate(0);
+      const land = this.cam.aspect > 1.2; this.hold.position.set(land ? Math.tan(this.cam.fov * Math.PI / 360) * d * this.cam.aspect * .5 : 0, land ? -.02 : 0, -d); this.hold.rotation.set(.12, Math.PI / 2 + .42 + Math.sin(this.t * .7) * .22, 0); g.position.set(-c.x, -c.y, -c.z); g.quaternion.identity(); this.animate(0);
     } else {
       g.position.set(0, 0, 0);
       const z = -.62, hw = Math.tan(this.cam.fov * Math.PI / 360) * -z * this.cam.aspect, a = this.ads, e = 1 - this.swap;
