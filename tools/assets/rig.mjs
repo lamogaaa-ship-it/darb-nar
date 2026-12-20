@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
+import { metalRough } from '@gltf-transform/functions';
 import * as THREE from '../../vendor/three.module.min.js';
 export { THREE };
 export const FPS = 30;
@@ -11,7 +12,7 @@ export const M = a => new THREE.Matrix4().fromArray(a);
 export class Raw {
   static async open(file) { const r = new Raw(); let b = new Uint8Array(readFileSync(file)); const want = new DataView(b.buffer).getUint32(8, true);
     if (want > b.length) { console.warn(`تنبيه: ${file.split('/').pop()} ناقص ${want - b.length} بايت من آخره`); const x = new Uint8Array(want); x.set(b); b = x; } // ملف الرمي نازل ناقص، والناقص صورة مش بنستخدمها
-    r.doc = await io.readBinary(b); r.init(); return r; }
+    r.doc = await io.readBinary(b); if (r.doc.getRoot().listExtensionsUsed().some(e => /SpecularGlossiness/.test(e.extensionName))) await r.doc.transform(metalRough()); r.init(); return r; } // three مابيقراش specular/glossiness
   init() {
     const R = this.doc.getRoot(); this.nodes = R.listNodes(); this.by = {}; for (const n of this.nodes) this.by[n.getName()] = n;
     this.parent = new Map(); for (const n of this.nodes) for (const c of n.listChildren()) this.parent.set(c, n);
@@ -42,7 +43,7 @@ const strip = s => s.replace(/_0\d+$|_00$/, '');
 export function boneMap(raw) {
   const out = {}, names = raw.nodes.map(n => [strip(n.getName()), n]), find = k => names.find(([s]) => s === k)?.[1];
   if (find('Hand_L')) { // صقر: هيكل مختلف بأسامي مرقّمة
-    for (const S of ['L', 'R']) { out[S + '_arm'] = find('UpArm_' + S); out[S + '_elbow'] = find('BoneTwist_03.' + S); out[S + '_wrist'] = find('Hand_' + S); out[S + '_order'] = raw.nodes.filter(n => strip(n.getName()).startsWith('Bone_' + S + '.') && !/_end/.test(n.getName())); }
+    for (const S of ['L', 'R']) { out[S + '_arm'] = find('UpArm_' + S); out[S + '_elbow'] = find('BoneTwist_03.' + S); out[S + '_wrist'] = find('Hand_' + S); out[S + '_twista'] = find('BoneTwist_02.' + S); out[S + '_twistb'] = find('BoneTwist_01.' + S); out[S + '_clav'] = find('Arm_' + S); out[S + '_order'] = raw.nodes.filter(n => strip(n.getName()).startsWith('Bone_' + S + '.') && !/_end/.test(n.getName())); }
     return out;
   }
   for (const S of ['L', 'R']) {

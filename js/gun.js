@@ -40,7 +40,7 @@ const V = a => new THREE.Vector3().fromArray(a);
 function loadNew(w) {
   return cache[w.id] ||= loadRig(w.id).then(r => {
     const d = r.data, root = r.root, mixer = new THREE.AnimationMixer(root), act = {}; for (const k in r.clips) { act[k] = mixer.clipAction(r.clips[k]); if (k !== 'idle') { act[k].setLoop(THREE.LoopOnce); act[k].clampWhenFinished = true; } }
-    root.userData = { w, rig: r, mixer, act, len: d.len, muzzle: V(d.muzzle), port: V(d.port), center: new THREE.Vector3(0, .04, (d.muzzle[2] + d.back) / 2), joint: r.part('gun'), hands: r.hands, arm: r.part('L_arm'), aimY: d.tops.reduce((y, [z, top]) => under(y, z, top), 0) };
+    root.userData = { w, rig: r, mixer, act, len: d.len, muzzle: V(d.muzzle), port: V(d.port), sight: V(d.sight), center: new THREE.Vector3(0, .04, (d.muzzle[2] + d.back) / 2), joint: r.part('gun'), hands: r.hands, arm: r.part('L_arm'), aimY: d.tops.reduce((y, [z, top]) => under(y, z, top), 0) };
     root.userData.cues = Object.fromEntries(Object.keys(act).map(k => [k, Object.entries(d.cues[k] || {}).flatMap(([n, v]) => [v].flat().map(x => [x, n])).sort((x, y) => x[0] - y[0])]));
     act.idle.timeScale = Math.min(1, r.clips.idle.duration / 3); act.idle.play(); mixer.update(0); return root; // النفَس هادي: لفّة كل 3 ثواني
   }).catch(e => { delete cache[w.id]; throw e; });
@@ -137,7 +137,7 @@ export class GunView {
   get cued() { return !!this.gun?.userData.act; }
   // حركة رمي القنبلة بالإيد الساندة. شكل بس، مابتوقفش ضرب ولا تعمير.
   throwing(sec = .6) { if (this.gun && !this.show) this.thrT = this.thr = sec; }
-  // مكان الماسورة أو منفذ الفوارغ: x,y على الشاشة بالـCSS px، وworld قدام الكاميرا. لو cam (كاميرا aimCam) اتبعتت، world بيبقى في عالم اللعبة
+  // مكان الماسورة أو منفذ الفوارغ أو المنظار ('muzzle' | 'port' | 'sight'): x,y على الشاشة بالـCSS px، وworld قدام الكاميرا. لو cam (كاميرا aimCam) اتبعتت، world بيبقى في عالم اللعبة
   point(name = 'muzzle', cam = null) {
     const g = this.gun; if (!g) return null; const u = g.userData, p = _p.copy(u[name] || u.muzzle); this.hold.updateWorldMatrix(true, true); p.applyMatrix4(u.joint.matrixWorld); const s = _s.copy(p).project(this.cam);
     if (cam) p.applyQuaternion(cam.quaternion); return { x: (s.x + 1) / 2 * this.size[0], y: (1 - s.y) / 2 * this.size[1], world: [p.x, p.y, p.z] };

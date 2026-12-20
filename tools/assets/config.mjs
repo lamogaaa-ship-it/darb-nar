@@ -3,10 +3,13 @@
 const hot = '#ff5a1f';
 export const SRC = process.env.DN_ASSETS || `${process.env.HOME}/Projects/darb-nar-assets`;
 export const GUNS = {
+  // بندقية Cransh. skip = الكاتم اتشال. furn وdrop = قطع بعدد مثلثاتها في الأصل (الرملي: الكعب والجسم التحتاني والدرع الأمامي. المتشال: إزاز المنظار). portRaw وsightRaw بإحداثيات الأصل
   kaser: {
-    src: 'rifle_kaser_source.glb', root: 'rifle', mat: 'rifle', mag: 'clip', bolt: 'bolt', brass: ['shell', 'bullet'],
-    clips: { idle: [[0, 0]], fire: [[0, 9]], reload: [[9, 58], [88, 100]], reloadFull: [[9, 100]], draw: [[111, 149]], hide: [[101, 111]] }, x: { reload: 7 },
-    metal: { to: '#3c4147', k: 1 }, wood: { to: '#8f774e', k: .7 },
+    src: 'new/rifle_kaser_cransh.glb', skinned: true, auto: true, root: 'ACRRifle_058', parts: { Body: 'ACRRifle_058', Bolt: 'Rif_059', Trigger: 'Trigger_060', Mag: 'Pmag_061' }, mag: 'Mag', bolt: 'Bolt', brass: [], skip: ['Silencer'],
+    furn: { Rifle: [1410, 1114, 866] }, drop: { Scope: [4, 2] }, atlas: { size: [1536, 1024], at: { Rifle: [0, 0, 1024], Scope: [1024, 0, 512], Pmag: [1024, 512, 512] } }, portRaw: [-.085, .147, .325], sightRaw: [-.0525, .2315, .286],
+    anim: { idle: 'Armature|Arms_FPS_Anim_Idle', fire: 'Armature|Arms_FPS_Anim_Shoot', reload: 'Armature|Arms_FPS_Anim_Reload_Fast', reloadFull: 'Armature|Arms_FPS_Anim_Reload_Fast', draw: 'Armature|Arms_FPS_Anim_Draw', inspect: 'Armature|Arms_FPS_Anim_rifle_inspect', run: 'Armature|Arms_FPS_Anim_Run' },
+    clips: { idle: [[0, 39]], fire: [[0, 9]], reload: [[0, 49]], reloadFull: { seg: [[0, 41]], rack: { fade: 5, open: 1.2, rot: [.6, -.4, 0], hook: [-.004, 0, -.02], pull: .085, tilt: -.16 } }, draw: [[0, 17]], hide: 'drop', inspect: [[0, 79]], run: [[0, 19]] }, rate: { fire: 60 },
+    metal: { to: '#33373c', k: 1 }, wood: { to: '#8f774e', k: .7 },
   },
   dabbour: {
     src: 'smg_dabbour_source.glb', root: 'smg', mat: 'material', mag: 'mag', bolt: 'bolt', brass: ['bullet'],
