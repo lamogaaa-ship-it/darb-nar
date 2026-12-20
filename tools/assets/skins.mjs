@@ -5,7 +5,7 @@ import { N, load, webp, raster, hsv, blur, maskOf, tint, put, rgb, clamp, flat, 
 import { HOT } from './config.mjs';
 import { scrubText } from './scrub.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url)), hot = rgb(HOT), cream = rgb('#e9e2d0');
-const BOX = [.39, .2, .55, .52];   // مكان ملصق العلبة الزرقا القديم في خامة صقر، بنرسم فيه الكاتم
+const BOX = [.39, .2, .55, .52];   // مكان ملصق العلبة الزرقا القديم في خامة Bolt-Action، بنرسم فيه الكاتم
 const bar = (s, w) => ((s % w) + w) % w < w / 2;
 
 // استنسل الاسم: مستطيل في مساحة السلاح على جنب واحد أو الاتنين. z0 = أوله من ناحية الماسورة، y0 = تحت
@@ -28,7 +28,7 @@ export const gunSkin = {
     // أي حاجة قدام آخر العلبة (قواعدها) تتشال، والماسورة هي اللي تفضل
     const used = new Set(); let zMin = 9; for (const L of Object.values(out)) for (const g of L) for (const i of g.idx) zMin = Math.min(zMin, g.pos[i * 3 + 2]);
     const f = []; for (const L of Object.values(out)) for (const g of L) for (const i of g.idx) if (g.pos[i * 3 + 2] < zMin + .02) f.push([g.pos[i * 3], g.pos[i * 3 + 1]]);
-    const mid = c => (Math.min(...f.map(p => p[c])) + Math.max(...f.map(p => p[c]))) / 2; console.log('صقر: آخر العلبة', cutZ.toFixed(3), 'الماسورة', zMin.toFixed(3), 'نص قطر', ((Math.max(...f.map(p => p[0])) - Math.min(...f.map(p => p[0]))) / 2).toFixed(4));
+    const mid = c => (Math.min(...f.map(p => p[c])) + Math.max(...f.map(p => p[c]))) / 2; console.log('Bolt-Action: آخر العلبة', cutZ.toFixed(3), 'الماسورة', zMin.toFixed(3), 'نص قطر', ((Math.max(...f.map(p => p[0])) - Math.min(...f.map(p => p[0]))) / 2).toFixed(4));
     return { geo: out, barrel: { x: mid(0), y: mid(1), z: zMin } };
   },
   async paint(tex, tris, names, C, id, { bb, muzzle }) {

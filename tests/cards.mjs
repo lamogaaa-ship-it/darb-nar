@@ -173,13 +173,15 @@ for (const [w, h] of SIZES) {
   // كارت الوقعة
   await page(() => __combat.death({ by: 'كريم', w: 'saqr', dist: 41.3, left: 34, hits: [{ part: 'chest', dmg: 75 }, { part: 'legR', dmg: 23 }], hd: 140, facing: 90, wait: 3600, zone: 'body' }));
   const d = await page(() => { const q = s => document.querySelector(s); const r = q('.dc-in').getBoundingClientRect(), cs = getComputedStyle(document.documentElement); return { n: q('.dc-n').textContent, w: q('.dc-w').textContent, l: q('.dc-l').textContent, cnt: q('.dc-r b').textContent, ar: q('.dc-c .ar').getAttribute('style'), chest: +q('.dc-f [data-p=chest]').style.fillOpacity, leg: +q('.dc-f [data-p=legR]').style.fillOpacity, head: q('.dc-f [data-p=head]').style.fill, r: { x: r.left, y: r.top, w: r.width, h: r.height }, vw: innerWidth, vh: innerHeight, hid: q('#dc').hidden, feedOp: getComputedStyle(q('#feed')).opacity }; });
-  ok(!d.hid && d.n === 'كريم' && /صقر/.test(d.w) && /41 م/.test(d.w) && d.l === 'كان فاضله 34 دم', `كارت الوقعة: ${d.n} · ${d.w} · ${d.l}`);
+  ok(!d.hid && d.n === 'كريم' && /Bolt-Action/.test(d.w) && /41 م/.test(d.w) && d.l === 'كان فاضله 34 دم', `كارت الوقعة: ${d.n} · ${d.w} · ${d.l}`);
   ok(d.chest > d.leg && d.chest <= 1 && d.head === '', `أماكن الإصابات بقد الضرر (صدر ${d.chest.toFixed(2)} > رجل ${d.leg.toFixed(2)}، الراس ساده)`);
   ok(/rotate\(50deg\)/.test(d.ar), `سهم الاتجاه بالنسبة لقدّامك (140−90 = 50°): ${d.ar}`); ok(d.cnt === '4' || d.cnt === '3', `عدّاد الرجوع ${d.cnt}`);
   ok(d.r.x >= 0 && d.r.y >= 0 && d.r.x + d.r.w <= d.vw && d.r.y + d.r.h <= d.vh, `الكارت جوه الشاشة (${Math.round(d.r.w)}x${Math.round(d.r.h)})`);
+  // الاسم إنجليزي والمسافة عربي: الاسم على اليمين والمسافة على شماله، وكل واحد مقروء لوحده
+  const bd = await page(() => { const n = document.querySelector('.dc-w bdi'), m = document.querySelector('.dc-d'), a = n.getBoundingClientRect(), b = m.getBoundingClientRect(); return { tag: !!n, a: a.left, b: b.right, t: n.textContent }; }); ok(bd.tag && bd.a >= bd.b - 1, `اتجاه الاسم الإنجليزي في كارت الوقعة: ${bd.t} يمين المسافة`);
   await shot('death');
   await page(() => __combat.death({ by: 'منى', w: 'frag', dist: 3, hits: [], wait: 0 }));
-  ok(await page(() => !document.querySelector('.dc-c') && document.querySelector('.dc-r').hidden && /قنبلة/.test(document.querySelector('.dc-w').textContent)), 'من غير hd: مفيش سهم. ومن غير wait: مفيش عدّاد. والقنبلة بتتسمّى');
+  ok(await page(() => !document.querySelector('.dc-c') && document.querySelector('.dc-r').hidden && /M67/.test(document.querySelector('.dc-w').textContent)), 'من غير hd: مفيش سهم. ومن غير wait: مفيش عدّاد. والقنبلة بتتسمّى');
   await page(() => __combat.alive()); ok(await page(() => document.getElementById('dc').hidden && !document.getElementById('hud').classList.contains('dead')), 'الرجوع بيقفل كارت الوقعة');
   await page(() => { __combat.reset(); });
 }

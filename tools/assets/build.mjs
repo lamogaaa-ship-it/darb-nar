@@ -172,7 +172,7 @@ async function buildGun(id) {
   geo = load(N); { const xs = []; for (const g of Object.values(geo).flat()) if (!g.part || /^(base|Body)$/.test(g.part)) for (let i = 0; i < g.pos.length; i += 3) xs.push(g.pos[i]); xs.sort((a, b) => a - b); g0.x = C.skinned ? xs[xs.length >> 1] : (xs[0] + xs.at(-1)) / 2 * 0 + xs[xs.length >> 1]; }
   N.premultiply(new M4().makeTranslation(-g0.x, -g0.y, -g0.z)); geo = load(N);
 
-  // صقر: العلبة الزرقا والحزام يتشالوا، والكاتم بتاعنا مكانهم
+  // Bolt-Action: العلبة الزرقا والحزام يتشالوا، والكاتم بتاعنا مكانهم
   let muzzleZ = null; const tex = await gunSkin.open(geo, C, id);
   if (id === 'saqr') { const cut = gunSkin.saqrCut(geo, tex, islands); geo = cut.geo; const bar = cut.barrel; geo.Rifle.push(silencer({ x: bar.x, y: bar.y, z: bar.z + .012, len: .235, r: .0215, box: gunSkin.BOX, joint: 1 })); muzzleZ = [bar.x, bar.y, bar.z + .012 - .235]; }
   const all = Object.values(geo).flat(), bb = new THREE.Box3(), v = new V3(); for (const g of all) if (!C.brass.some(b => g.part?.startsWith(b))) for (let i = 0; i < g.pos.length; i += 3) bb.expandByPoint(v.fromArray(g.pos, i));

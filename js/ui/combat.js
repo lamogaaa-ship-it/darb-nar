@@ -75,7 +75,7 @@ export const combat = {
   death({ by, w, dist, left, hits, hd, facing, wait, zone } = {}) {
     if (!mount()) return; hud.classList.add('dead'); clearInterval(tick); dc.textContent = ''; kbAnim?.cancel(); kb.classList.remove('on'); this.streak(0);
     const card = el('div', 'dc-in glass strong'), t = el('div', 'dc-t'); t.append(el('small', '', 'وقّعك'), el('b', 'dc-n', by || 'خصمك')); card.append(t);
-    const wr = el('div', 'dc-w'); wr.insertAdjacentHTML('beforeend', weaponSVG(w)); wr.append(el('span', '', gunName(w) || 'سلاح')); if (Number.isFinite(dist)) wr.append(el('span', 'dc-d', Math.round(dist) + ' م')); card.append(wr);
+    const wr = el('div', 'dc-w'); wr.insertAdjacentHTML('beforeend', weaponSVG(w)); wr.append(el('bdi', '', gunName(w) || 'سلاح')); if (Number.isFinite(dist)) wr.append(el('span', 'dc-d', Math.round(dist) + ' م')); card.append(wr);
     if (Number.isFinite(left)) card.append(el('div', 'dc-l', left > 0 ? `كان فاضله ${Math.round(left)} دم` : 'كان آخر طلقة فيه'));
     // رسمة الجسم بأماكن الإصابات، وكل مكان بقد الضرر اللي نزل منه
     const fg = el('div', 'dc-f'); fg.innerHTML = bodySVG('fig'); const L = (Array.isArray(hits) ? hits : []).filter(h => h && PART_NAMES[h.part]);

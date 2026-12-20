@@ -26,7 +26,7 @@ const now = r => { const p = r.up1.push.bind(r.up1); r.up1.push = m => { p(m); r
 const spy = (P, id, ...ids) => { P[id].sees = ids; }, flashy = (P, ...ids) => { for (const id of ids) P[id].kit = { ...P[id].kit, kit: 'flash' }; };
 const hit = (target, o = {}) => ({ t: 'hit', target, w: 'kaser', zone: 'body', n: 1, dist: 3, ...o });
 
-// ضرر كاسر على 3 متر من نفس الدالة: جسم وراس وطرف. كده تغيير التوازن مابيكسرش اختبارات القواعد
+// ضرر ACR على 3 متر من نفس الدالة: جسم وراس وطرف. كده تغيير التوازن مابيكسرش اختبارات القواعد
 const K = damage(byId.kaser, 'body', 3), KH = damage(byId.kaser, 'head', 3), KL = damage(byId.kaser, 'limb', 3);
 { check('سقوط الضرر: كامل، وبينزل، وبيثبت', WEAPONS.every(w => { const [a, b, k] = w.fall; let last = 2; for (let d = 0; d < 200; d += .5) { const f = falloff(w, d); if (f > last + 1e-9) return false; last = f; } return falloff(w, a) === 1 && falloff(w, b) === k && falloff(w, 199) === k && k > 0 && b > a; }));
   check('كل سلاح: الراس أعلى من الجسم والطرف أقل', WEAPONS.every(w => damage(w, 'head', 2) > damage(w, 'body', 2) && damage(w, 'limb', 2) < damage(w, 'body', 2)));

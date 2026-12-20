@@ -48,15 +48,15 @@
 |---|---|---|
 | أصوات الضرب (اتعدّلت: قطع ونغمة وفلاتر وطبقات) | [Vincent Sevedge](https://opengameart.org/content/gunshot-sounds) | CC BY 3.0 |
 | أصوات التعمير (اتعدّلت) | SpringySpringo وzer0_sol | CC0 |
-| كاسر وإيدين كل الأسلحة (اتعدّلوا) | ["Animated FPS hands (rifle animation pack)" by Cransh](https://sketchfab.com/3d-models/animated-fps-hands-rifle-animation-pack-5f2d0ed780a94724b36ab505f7564057)، السلاح doomsentinel والإيدين bumstrum/DJMaesen | CC BY 4.0 |
-| دبّور (اتعدّل) | ["smg animated" by DJMaesen](https://sketchfab.com/3d-models/smg-animated-d5309f6b1e364ff7a7dd2e266756e722) | CC BY 4.0 |
-| هوجة (اتعدّل) | ["shotgun animated" by DJMaesen](https://sketchfab.com/3d-models/shotgun-animated-c3d3cf425869463a84d650c15e3af0d2) | CC BY 4.0 |
-| صقر (اتعدّل) | ["FPS animations sniper rifle" by Cransh](https://sketchfab.com/3d-models/fps-animations-sniper-rifle-c15ae8393d824f5b929e3f69691cdd31)، السلاح Oleg Anufriev والإيدين DJMaesen | CC BY 4.0 |
-| جبّار (اتعدّل) | ["LMG animated" by DJMaesen](https://sketchfab.com/3d-models/lmg-animated-50d67a9e586148a49c086fe3127e7abb) | CC BY 4.0 |
-| لدغة (اتعدّل) | ["FPS pistol animations" by Cransh](https://sketchfab.com/3d-models/fps-pistol-animations-0d7a343dcb6f401197a73c91aee93f6d)، السلاح raimeiyonke والإيدين bumstrum/DJMaesen | CC BY 4.0 |
-| سهم (اتعدّل، لسه مش ظاهر في اللعبة) | [BarcodeGames على Sketchfab](https://sketchfab.com/3d-models/m4-fps-weapon-animations-pack-v1-662fc74dda2646cfb48fc610705768ef) | CC BY 4.0 |
-| زلزال (اتعدّل، لسه مش ظاهر في اللعبة) | [LokitoBlu على Sketchfab](https://sketchfab.com/3d-models/ak-74m-animations-blender-effd52406532433eaac9454740572c57)، السلاح FJH | CC BY 4.0 |
-| القنبلة اليدوية (اتعدّلت) | [Firewarden على Sketchfab](https://sketchfab.com/3d-models/m67-52dc34ff97984927b0322326e3171467) | CC BY 4.0 |
+| ACR وإيدين كل الأسلحة (اتعدّلوا) | ["Animated FPS hands (rifle animation pack)" by Cransh](https://sketchfab.com/3d-models/animated-fps-hands-rifle-animation-pack-5f2d0ed780a94724b36ab505f7564057)، السلاح doomsentinel والإيدين bumstrum/DJMaesen | CC BY 4.0 |
+| SMG (اتعدّل) | ["smg animated" by DJMaesen](https://sketchfab.com/3d-models/smg-animated-d5309f6b1e364ff7a7dd2e266756e722) | CC BY 4.0 |
+| Pump Shotgun (اتعدّل) | ["shotgun animated" by DJMaesen](https://sketchfab.com/3d-models/shotgun-animated-c3d3cf425869463a84d650c15e3af0d2) | CC BY 4.0 |
+| Bolt-Action (اتعدّل) | ["FPS animations sniper rifle" by Cransh](https://sketchfab.com/3d-models/fps-animations-sniper-rifle-c15ae8393d824f5b929e3f69691cdd31)، السلاح Oleg Anufriev والإيدين DJMaesen | CC BY 4.0 |
+| LMG (اتعدّل) | ["LMG animated" by DJMaesen](https://sketchfab.com/3d-models/lmg-animated-50d67a9e586148a49c086fe3127e7abb) | CC BY 4.0 |
+| XD Mod.2 (اتعدّل) | ["FPS pistol animations" by Cransh](https://sketchfab.com/3d-models/fps-pistol-animations-0d7a343dcb6f401197a73c91aee93f6d)، السلاح raimeiyonke والإيدين bumstrum/DJMaesen | CC BY 4.0 |
+| M4 (اتعدّل، لسه مش ظاهر في اللعبة) | ["M4 - FPS Weapon Animations Pack (v.1)" by BarcodeGames](https://sketchfab.com/3d-models/m4-fps-weapon-animations-pack-v1-662fc74dda2646cfb48fc610705768ef) | CC BY 4.0 |
+| AK-74M (اتعدّل، لسه مش ظاهر في اللعبة) | ["AK-74M Animations (BLENDER)" by LokitoBlu](https://sketchfab.com/3d-models/ak-74m-animations-blender-effd52406532433eaac9454740572c57)، السلاح FJH | CC BY 4.0 |
+| القنبلة M67 (اتعدّلت) | ["M67" by Firewarden](https://sketchfab.com/3d-models/m67-52dc34ff97984927b0322326e3171467) | CC BY 4.0 |
 | ملحقات الأسلحة، في التطبيق بس (اتعدّلت، وملفاتها مش في المستودع ولا الرابط) | [CuiGames](https://cuigames.itch.io/accessory-kit) | رخصة الصانع: للاستخدام جوه الألعاب، ومن غير إعادة نشر |
 | مسكة الصوابع على القنبلة (اتعدّلت) | ["Fps Arms throwing" by DJMaesen](https://sketchfab.com/3d-models/fps-arms-throwing-99ff0b0e5b144cbfbf67cb34f8ce83bb) | CC BY 4.0 |
 | موديلات الأسلحة الاحتياطي (لو التحميل فشل) | Quaternius، Ultimate Guns Pack | CC0 1.0 |

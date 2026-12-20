@@ -61,7 +61,7 @@ async function match() {
       lastSh = s.sh; if (tot <= 0) break;
     }
     ok(seenShield && seenBreak, 'match: ماشفتش كسر الدرع على الكارت: ' + JSON.stringify({ seenShield, seenBreak }));
-    // أول قتلة (كاسر)
+    // أول قتلة (ACR)
     ok(await until(a, () => /وقّعت/.test(document.getElementById('kb')?.textContent || ''), null, 8000), 'match: بانر القتل ماظهرش عند القاتل');
     r.kb1 = await kb(a); await shot(a, 'm05_kill_banner_a');
     ok(await until(b, () => !document.getElementById('dc').hidden), 'match: كارت الوقعة ماظهرش عند الميت'); await sleep(250); r.dc1 = await dc(b); await shot(b, 'm06_death_card_b'); await shot(a, 'm06_down_a');
@@ -71,13 +71,13 @@ async function match() {
     ok(await until(b, () => __dn.S.alive && __dn.S.hp > 0, null, 12000), 'match: الميت مارجعش'); await shot(b, 'm08_respawn_b'); await shot(a, 'm08_respawn_a'); r.afterRespawn = await vis(a); r.dcAfter = await dc(b);
     ok(!r.dcAfter.shown && !r.dcAfter.dead, 'match: كارت الوقعة فاضل بعد الرجوع ' + JSON.stringify(r.dcAfter));
     await tap(a); await sleep(500); const safe = await pl(a, ids.b); r.safe = safe; ok(safe.hp === 100 && safe.sh === 50, 'match: الحماية بعد الرجوع ماشتغلتش ' + JSON.stringify(safe));
-    // القتلة التانية: نور بهوجة تقتل سلمى (سلاح مختلف)
+    // القتلة التانية: نور بـPump Shotgun تقتل سلمى (سلاح مختلف)
     await see(b, 'a'); await b.waitForFunction(() => __dn.eye.aim?.who); await sleep(2200);
     r.hogaLog = []; for (let i = 0; i < 10; i++) { await tap(b, 100); await sleep(950); const s = await pl(a, ids.a); r.hogaLog.push([s.sh, s.hp, await b.evaluate(() => [__dn.S.ammo.hoga, __dn.S.cur, !!__dn.eye.aim?.who, __dn.eye.aim?.who?.id].join('/'))]); if (!s.alive) break; }
     ok(await until(b, () => /وقّعت/.test(document.getElementById('kb')?.textContent || ''), null, 8000), 'match: بانر القتل التاني ماظهرش'); r.kb2 = await kb(b); await shot(b, 'm09_kill_banner_hoga_b');
     ok(await until(a, () => !document.getElementById('dc').hidden), 'match: كارت وقعة التاني ماظهرش'); await sleep(250); r.dc2 = await dc(a); await shot(a, 'm10_death_card_a');
     ok(await until(a, () => __dn.S.alive && __dn.S.hp > 0, null, 12000), 'match: سلمى مارجعتش'); await sleep(2300);
-    // قتلة تالتة: سلمى بلدغة
+    // قتلة تالتة: سلمى بـXD Mod.2
     await a.tap('#swp'); await until(a, () => __dn.S.cur === 'ladgha', null, 3000); await sleep(500);
     await a.waitForFunction(() => __dn.eye.aim?.who); for (let i = 0; i < 25; i++) { await tap(a); await sleep(420); const s = await pl(a, ids.b); if (!s.alive) break; }
     ok(await until(a, () => /وقّعت/.test(document.getElementById('kb')?.textContent || ''), null, 8000), 'match: بانر القتل التالت ماظهرش'); r.kb3 = await kb(a); await shot(a, 'm11_kill_banner_ladgha_a');
@@ -178,7 +178,7 @@ async function flow() {
     } catch (e) { bad.push('flow B: ' + e.message.split('\n')[0]); await shot(a, 'x_failB'); } finally { await M.close(); } }
 }
 
-// ---------- 6) زمن الفريم في أسوأ لحظة: قتلة هوجة + كارت + ضرب مستمر. معالج أبطأ 4 مرات ----------
+// ---------- 6) زمن الفريم في أسوأ لحظة: قتلة Pump Shotgun + كارت + ضرب مستمر. معالج أبطأ 4 مرات ----------
 async function frame() {
   const urls = (process.env.FRAME_URLS || base).split(','), g = {}, q = (a, p) => +a[Math.min(a.length - 1, Math.floor(a.length * p))].toFixed(1);
   for (let rnd = 0; rnd < 2; rnd++) for (const u of urls) {

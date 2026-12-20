@@ -2,7 +2,7 @@
 // نص الشبكة ثابت على نص الشاشة دايمًا (مكان الضربة). النفَس بيحرّك الحافة والظل والسلاح بس.
 import * as THREE from 'three';
 const R = .8;                                   // نص قطر العدسة من نص ارتفاع الشاشة (أو عرضها بالطول)
-export const AXIS = [-.005, .123, .02];         // محور منظار «صقر» وآخره من ناحية العين، في مساحة السلاح
+export const AXIS = [-.005, .123, .02];         // محور منظار Bolt-Action وآخره من ناحية العين، في مساحة السلاح
 const FRAG = `
 precision highp float; uniform vec2 res, sway; uniform float k, r, calm; varying vec2 p;
 float line(float d, float w){ float a = 1.5 / res.y; return 1. - smoothstep(w, w + a, abs(d)); }

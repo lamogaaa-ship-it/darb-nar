@@ -106,7 +106,7 @@ if (parts.includes('room')) {
   finally { await A.b.close(); await B.b.close(); sv.close?.(); }
 }
 
-// 4) زمن الفريم والسلاح ظاهر: كاتم المعالج 4 مرات. FRAME_URLS=رابط1,رابط2 بالتبادل. جبّار أسوأ حالة (طبلة + حرارة)
+// 4) زمن الفريم والسلاح ظاهر: كاتم المعالج 4 مرات. FRAME_URLS=رابط1,رابط2 بالتبادل. LMG أسوأ حالة (طبلة + حرارة)
 if (parts.includes('frame')) {
   const urls = (process.env.FRAME_URLS || base).split(','), slow = +(process.env.SLOW || 4), g = {}, q = (a, p) => +a[Math.min(a.length - 1, Math.floor(a.length * p))].toFixed(1);
   for (let rnd = 0; rnd < 3; rnd++) for (const u of urls) for (const gun of ['kaser', 'gabbar']) for (const mode of ['idle', 'fire']) {
