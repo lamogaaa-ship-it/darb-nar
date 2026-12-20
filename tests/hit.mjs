@@ -8,7 +8,7 @@
 //   truth: 3 قصّات على صندوق الشخص الحقيقي. aim: 3 قصّات على نقطة الطلقة كأن الشخص على 3 و6 و12 متر، من غير أي معرفة بالحقيقة
 // judge (الافتراضي): بيعيد التسجيل على الـDetector بتاع أي نسخة كود من غير متصفح.
 //   node tests/hit.mjs [فولدر التسجيل] [--js=فولدر js لنسخة تانية] [--set=tune|test|all] [--gun=kaser] [--ads] [--auto] [--move=م/ث] [--mode=duel] [--name=0.4] [--out=ملف نتايج] [--gate]
-//   --cue=base|truth|aim [--cuedir=tests/data/coco/cue-06] [--only]: نفس الحكم، والناس اللي القصّات المتقادة لقتهم بيتضافوا على الكشف العادي (only: لوحدهم). base: الكشف العادي على نفس الطلقات المتسجّلة بالظبط، وده «قبل»
+//   --cue=base|truth|aim [--cuedir=tests/data/coco/cue-06] [--only]: نفس الحكم، والناس اللي القصّات المتقادة لقتهم بيتضافوا على الكشف العادي (only: لوحدهم. --merge=new: اللي الكشف العادي ماشافهوش بس، swap: القصّة بتاخد مكانه. --lazy=1,2,0: القصّات لما العادي مايلاقيش حد تحت العلامة بس، واحدة ورا واحدة بالترتيب ده). base: الكشف العادي على نفس الطلقات المتسجّلة بالظبط، وده «قبل»
 // صح: مركز الطلقة جوه الجسم أو الموبايل اللي في الإيد واتحسبت. غلط: المركز برّه بأكتر من نصف قطر السلاح واتحسبت. اللي بينهم سماح.
 // حدود: صور ثابتة على الماك مش موبايل، والبصمة والضرب من نفس الصورة (بكاميرا ونور مختلفين بالكود)، فالهوية هنا أسهل من الحقيقة.
 import { readFileSync, writeFileSync, existsSync, readdirSync, renameSync, mkdirSync } from 'fs';
@@ -25,7 +25,7 @@ const { away } = flag('diag') ? await import(pathToFileURL(dir + '/eye/body.js')
 const gun = WEAPONS.find(w => w.id === arg('gun', 'kaser')), ads = flag('ads'), RAD = (ads && gun.magnetAds) || gun.magnet || +arg('rad', .45), VW = 1280, VH = 720, F = focalOf(VW, VH), FR = 60, MODE = arg('mode', 'duel'), AUTO = flag('auto'), MOVE = +arg('move', 0);
 // --k='{"rx":.3}': تجربة أرقام من غير تعديل الكود (على tune بس)
 if (arg('k')) { const K = JSON.parse(arg('k')), L = [(await import(pathToFileURL(dir + '/eye/body.js'))).SHAPE, (await import(pathToFileURL(dir + '/eye/judge.js'))).RULES, (await import(pathToFileURL(dir + '/eye/who.js')).catch(() => ({}))).WHO || {}]; for (const k in K) { const o = L.find(o => k in o); if (!o) throw new Error('مفيش رقم اسمه ' + k); o[k] = K[k]; } }
-const CUE = arg('cue'), ONLY = flag('only'), SIDE = +arg('side', 0), USE = arg('crops', '0,1,2').split(',').map(Number), cues = {}; if (CUE) for (const f of parts(arg('cuedir', new URL('./data/coco/cue-06', import.meta.url).pathname))) for (const r of JSON.parse(readFileSync(f))) cues[r.id + '/' + r.n] = r.conds;
+const CUE = arg('cue'), ONLY = flag('only'), SIDE = +arg('side', 0), MERGE = arg('merge', 'all'), LAZY = arg('lazy')?.split(',').map(Number), USE = arg('crops', '0,1,2').split(',').map(Number), cues = {}; if (CUE) for (const f of parts(arg('cuedir', new URL('./data/coco/cue-06', import.meta.url).pathname))) for (const r of JSON.parse(readFileSync(f))) cues[r.id + '/' + r.n] = r.conds;
 const all = parts(file).flatMap(f => JSON.parse(readFileSync(f))), R = all.filter(r => (set === 'all' || r.set === set) && (!CUE || cues[r.id + '/' + r.n]));
 let T = 1e5; Object.defineProperty(globalThis, 'performance', { value: { now: () => T }, configurable: true });
 let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647; Math.random = rnd;
@@ -55,12 +55,17 @@ function run(r, c, ci) {
     c.shots.forEach((s, n) => {
       if (n % 3 !== i % 3 || CUE && !cue.aim[n]) return; aim = [s[1], s[2]];
       // 0.4: إزاحة عشوائية حتى في أول طلقة. الجديد بيصفّرها لوحده لما first تبقى true
-      const base = [det.people, det.tracks], extra = CUE && CUE !== 'base' ? led(CUE === 'truth' ? cue.truth[i - c.rec.length + 3] : cue.aim[n][SIDE], det.map, V * i * FR) : [], led1 = extra.some(o => same(o, f, r.truth, V * i * FR));
-      if (CUE) { det.people = ONLY ? extra : [...base[0], ...extra]; det.tracks = [...base[1], ...extra.flatMap(o => { const t = base[1].find(t => twin(t.o, o)); return t ? [{ ...t, o }] : []; })]; }
-      const h = det.shoot(gun, gun.spread * (ads ? .45 : 1), { first: !AUTO, ads }); let o; [det.people, det.tracks] = base;
+      const base = [det.people, det.tracks], sides = CUE === 'truth' ? cue.truth[i - c.rec.length + 3] : CUE === 'aim' ? cue.aim[n][SIDE] : null; let o, h, led1 = false, used = 0;
+      const shot = extra => {
+        if (CUE) { const uniq = MERGE === 'all' ? extra : extra.filter((o, i) => !extra.slice(0, i).some(q => twin(q, o))); det.people = ONLY ? uniq : MERGE === 'new' ? [...base[0], ...uniq.filter(o => !base[0].some(q => twin(q, o)))] : MERGE === 'swap' ? [...base[0].filter(q => !uniq.some(o => twin(q, o))), ...uniq] : [...base[0], ...uniq]; det.tracks = [...base[1], ...extra.flatMap(o => { const t = base[1].find(t => twin(t.o, o)); return t ? [{ ...t, o }] : []; })]; }
+        const h = det.shoot(gun, gun.spread * (ads ? .45 : 1), { first: !AUTO, ads }); [det.people, det.tracks] = base; return h;
+      }, mine = L => L.some(o => same(o, f, r.truth, V * i * FR)), geo = h => h && (h.result ? h.result === 'hit' : true);
+      // lazy: الكشف العادي الأول. مالقاش حد تحت العلامة؟ قصّة ورا قصّة بالترتيب المكتوب لحد ما واحدة تلاقي. used = كام كشف زيادة
+      if (LAZY && sides) { h = shot([]); const got = []; for (const k of LAZY) { if (geo(h)) break; used++; got.push(...led(sides.map((q, j) => j === k ? q : []), det.map, V * i * FR)); h = shot(got); } led1 = mine(got); }
+      else { const extra = sides ? led(sides, det.map, V * i * FR) : []; led1 = mine(extra); h = shot(extra); used = sides ? USE.length : 0; }
       if (h && h.result) o = { hit: h.result === 'hit' && !!h.who, id: h.who?.id, geo: h.result === 'hit', near: h.result === 'near', zone: h.zone, part: h.part, why: h.why || h.status }; else o = { hit: !!h?.who, id: h?.who?.id, geo: !!h, near: false, zone: h?.zone, why: h ? h.status : 'none' };
       if (flag('diag') && found) { const q = det.people.find(o => same(o, f, r.truth, V * i * FR)); if (q?.ev) { const [x, y] = px(f, s[1], s[2]), X = (x - f.m.sx) / f.m.k, Y = (y - f.m.sy) / f.m.k, d = q.ev.map(e => [away(e, X, Y), e]).sort((a, b) => a[0] - b[0])[0]; o.gapU = d[0] / q.u; o.gapDeg = Math.atan(d[0] * f.m.k / F) * 57.3; o.by = d[1].zone + ':' + d[1].part; } }
-      res.push({ k: s[0], dist: c.dist, light: c.light, phone: c.phone, front: r.front, held: r.held, want: s[4], deg: s[3], found: (!ONLY && found) || led1, ally, id0: r.id + '/' + r.n, ...o });
+      res.push({ k: s[0], dist: c.dist, light: c.light, phone: c.phone, front: r.front, held: r.held, want: s[4], deg: s[3], found: (!ONLY && found) || led1, used, ally, id0: r.id + '/' + r.n, ...o });
     });
   });
   return res;
@@ -84,6 +89,7 @@ const out = {}; for (const k in rows) out[k] = sum(all2.filter(rows[k]));
 const p = (v, n = 6) => String(v ?? '-').padStart(n); console.log(`${arg('name', 'الكود الحالي')} · ${set} · ${MODE} · ${gun.name}${ads ? ' بالسكوب' : ''}${AUTO ? ' ضرب مستمر' : ''}${MOVE ? ` هدف ${MOVE}م/ث` : ''} ${RAD}° · أشخاص ${R.length} · طلقات ${all2.length}`);
 console.log('حالة'.padEnd(20), ['صح', 'شكل', 'راس', 'جسم', 'طرف', 'أي', 'موبايل', 'غلط', 'حلقة', 'قريبة', 'منطقة', 'راس=راس', 'راس غلط', 'غريب', '|كشف', 'حكم', 'هوية', 'شايفه', 'لغيره', 'زميل', '|ضايع كشف'].map(s => s.padStart(7)).join(''));
 for (const k in out) { const o = out[k]; console.log(k.padEnd(20), [o.right, o.geo, o.head, o.body, o.limb, o.any, o.phone, o.wrong, o.ring, o.ringNear, o.zone, o.headZone, o.headFalse, o.bystander, o.lostDetect, o.lostShape, o.lostWho, o.seen, o.swap, o.mate, o.miss].map(v => p(v, 7)).join('')); }
+if (CUE) { const m = L => +(L.reduce((s, q) => s + q.used, 0) / (L.length || 1)).toFixed(2), g = all2.filter(s => on.has(s.k)), w = all2.filter(s => !on.has(s.k)); console.log(`كشوف زيادة لكل طلقة: على حد ${m(g)} · في الهوا أو على غيره ${m(w)}`); }
 if (arg('out')) { const f = arg('out'), db = existsSync(f) ? JSON.parse(readFileSync(f)) : {}; db[`${arg('name', 'now')} ${set} ${gun.id}${ads ? ' ads' : ''}${AUTO ? ' auto' : ''}${MOVE ? ' move' + MOVE : ''}${MODE === 'duel' ? '' : ' ' + MODE}`] = out; writeFileSync(f, JSON.stringify(db, null, 1) + '\n'); }
 if (arg('dump')) writeFileSync(arg('dump'), JSON.stringify(all2.map(s => [s.id0, s.k, s.dist, s.light, s.phone, +!!s.found, +!!s.geo, +!!s.hit, +s.deg || 0]))); // كل طلقة لوحدها، لتحليل الأسباب
 // بوابة الرجوع لورا: أقل من آخر رقم متسجّل بهامش بسيط = فشل
