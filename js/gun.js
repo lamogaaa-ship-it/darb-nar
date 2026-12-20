@@ -79,7 +79,7 @@ const tier = () => +(document.body.dataset.q ?? 2), SHELLS = [4, 8, 14];
 export class GunView {
   constructor(renderer) {
     this.r = renderer; this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(60, 1, .01, 20); this.w = null; this.oncue = null; this.q = 2; this.adsK = 1; this.recoil = new Recoil(); this.lean = new Sway(); this.barrel = hotBarrel();
-    this.env = this.scene.environment = this.studio(); this.scene.environmentIntensity = .9; renderer.domElement.addEventListener('webglcontextrestored', () => this.relight());
+    this.env = this.scene.environment = this.studio().texture; this.scene.environmentIntensity = .9; renderer.domElement.addEventListener('webglcontextrestored', () => this.relight());
     const sun = this.sun = new THREE.DirectionalLight('#fff1dc', 2.6); sun.position.set(-1.5, 2.5, 1.5); this.scene.add(sun); this.scope = new Scope(); this.scene.add(this.scope.body); this.holo = new Holo(); this.scene.add(this.holo.g); this.back = new Shoulder(this.scene);
     this.hold = new THREE.Group(); this.scene.add(this.hold);
     this.flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashTexture(), blending: THREE.AdditiveBlending, transparent: true, depthTest: false })); this.flash.visible = false;
@@ -90,10 +90,10 @@ export class GunView {
     this.ads = 0; this.adsTo = 0; this.rel = 0; this.relT = 0; this.swap = 1; this.t = 0; this.fl = 0; this.show = null; this.si = 0; this.thr = this.thrT = 0;
     this.toss = new Toss(this.scene); this.thrower = null; this.onnade = this.onmodels = null; this.toss.onevent = (name, kind) => this.onnade?.(name, kind); preload.arm = () => this.arm(); this.next = null; this.hideT = 0; this.now = null; this.shots = {}; this.size = [1, 1];
   }
-  studio() { const pm = new THREE.PMREMGenerator(this.r), t = pm.fromScene(new RoomEnvironment(), .04).texture; pm.dispose(); return t; }
+  studio() { const pm = new THREE.PMREMGenerator(this.r), t = pm.fromScene(new RoomEnvironment(), .04); pm.dispose(); return t; }
   // الموبايل سحب كارت الشاشة ورجّعه: الصور بترجع لوحدها، بس الانعكاسات مرسومة على الكارت فبتضيع والمعدن بيسودّ. بنرسمها تاني جوه نفس الـtexture،
   // فكل المشاهد اللي واخداها (held وarmor) بترجع معاها
-  relight() { const P = this.r.properties; P.get(this.env).__webglTexture = P.get(this.studio()).__webglTexture; }
+  relight() { const P = this.r.properties, t = this.studio(), p = P.get(t.texture); P.get(this.env).__webglTexture = p.__webglTexture; p.__webglTexture = undefined; t.dispose(); } // الصورة اتنقلت، والـdispose بياخد الباقي
   // من التجهيز (السترة): ads مضروب في وقت رفع التصويب (1.2 = أبطأ)، وsway في قوة التمايل. 1 و1 = من غير تغيير
   kit({ ads = 1, sway = 1 } = {}) { const ok = x => Number.isFinite(x) && x > 0 ? Math.max(.25, Math.min(4, x)) : 1; this.adsK = 1 / ok(ads); this.lean.kit = ok(sway); }
   // سرعة رفع التصويب: تكبير الكاميرا بيمشي بنفس الرقم
@@ -159,7 +159,7 @@ export class GunView {
   // شكل بس، مابتوقفش ضرب ولا تعمير: لو بيعمّر أو بيبدّل أو عينه في المنظار، الإيد بتكمّل اللي فيه والقنبلة بتطلع من غيرها
   throwing(sec = .6, kind = 'frag') { if (!this.gun || this.show) return; if (this.gun.userData.act) this.toss.go(sec, kind, this.busy); else this.thrT = this.thr = sec; }
   // مات أو خرج من اللعب واللي في إيده لسه فيها: كل حاجة ترجع مكانها فورًا، عشان مايرجعش بقنبلة في كفّه
-  stow() { if (!this.toss.on && !this.toss.fly.some(f => f.life > 0)) return; this.toss.undo(this.gun?.userData.left); this.toss.reset(); }
+  stow() { const [a, b] = this.toss.fly; if (!this.toss.on && a.life <= 0 && b.life <= 0) return; this.toss.undo(this.gun?.userData.left); this.toss.reset(); }
   get busy() { return this.rel > 0 || !!this.next || !!(this.w?.scope && this.ads > .4); }
   // مكان القنبلة اللي في إيده على الشاشة بالـCSS px، أو null لو مش في إيده (رمية سريعة مثلًا)
   hand() { const p = !this.show && this.gun && this.toss.held; if (!p) return null; const s = _s.copy(p).project(this.cam); return { x: (s.x + 1) / 2 * this.size[0], y: (1 - s.y) / 2 * this.size[1] }; }
