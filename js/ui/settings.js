@@ -3,12 +3,11 @@
 //   settings.set(k, v)     بيحفظ ويطبّق وينده اللي مسجّلين
 //   settings.on(k, fn)     fn(value) دلوقتي وكل ما تتغيّر
 //   settings.open() / close()
-// المطبّق على الصفحة: body[data-ui=full|clean|cine]، [data-hand]، [data-nums]، .calm، و--foe و--ally و--k.
+// المطبّق على الصفحة: body[data-ui=full|clean|cine]، [data-hand]، [data-nums]، .calm، و--k، ومجموعة الألوان (--foe و--mate) من js/fx/colors.js.
 import { icon } from './icons.js';
+import { PALETTES, setColors } from '../fx/colors.js';
 
-export const DEF = { level: 'clean', hand: 'right', aim: 'hold', dip: true, view: 'first', calm: null, nums: true, size: 1, foe: 'orange', ally: 'green', kit: 'smoke', pos: {} };
-export const FOE = { orange: ['برتقالي', '#ff5a1f'], pink: ['وردي', '#ff3d7f'], yellow: ['أصفر', '#ffd60a'], violet: ['بنفسجي', '#c58bff'] };
-export const ALLY = { green: ['أخضر', '#5dff9b'], blue: ['أزرق', '#5cc8ff'], white: ['أبيض', '#ffffff'] };
+export const DEF = { level: 'clean', hand: 'right', aim: 'hold', dip: true, view: 'first', calm: null, nums: true, size: 1, palette: 'normal', kit: 'smoke', pos: {} };
 const SIZE = { small: .86, mid: 1, big: 1.2 };
 const ROWS = [
   ['level', 'الشاشة', [['full', 'كامل'], ['clean', 'نضيف'], ['cine', 'سينمائي']], 'كامل: زراير واضحة. نضيف: الضرب والتصويب من غير زراير. سينمائي: العلامة بس'],
@@ -20,12 +19,11 @@ const ROWS = [
   ['dip', 'وطّي الموبايل تعمّر', [[true, 'شغّال'], [false, 'مقفول']], 'وجّه الموبايل ناحية الأرض وارفعه'],
   ['nums', 'أرقام الضرر', [[true, 'ظاهرة'], [false, 'مخفية']]],
   ['calm', 'وميض أقل', [[true, 'شغّال'], [false, 'مقفول']]],
-  ['foe', 'لون الخصم', Object.entries(FOE).map(([k, v]) => [k, ...v])],
-  ['ally', 'لون الزميل', Object.entries(ALLY).map(([k, v]) => [k, ...v])],
+  ['palette', 'ألوان الخصم والزميل', Object.entries(PALETTES).map(([k, p]) => [k, p.name, [p.foe, p.mate]]), 'بتتلخبط بين لونين؟ اختارهم من هنا'],
 ];
-const OK = { level: ['full', 'clean', 'cine'], hand: ['right', 'left'], aim: ['hold', 'tap'], view: ['first', 'shoulder'], kit: ['smoke', 'flash'], foe: Object.keys(FOE), ally: Object.keys(ALLY), size: Object.values(SIZE) };
+const OK = { level: ['full', 'clean', 'cine'], hand: ['right', 'left'], aim: ['hold', 'tap'], view: ['first', 'shoulder'], kit: ['smoke', 'flash'], palette: Object.keys(PALETTES), size: Object.values(SIZE) };
 const read = () => { try { return JSON.parse(localStorage.getItem('dn-ui')) || {}; } catch { return {}; } };
-const old = k => { try { return localStorage.getItem('dn-' + k); } catch { return null; } };   // view وkit كانوا محفوظين لوحدهم قبل الشاشة دي
+const old = k => { try { return localStorage.getItem('dn-' + k); } catch { return null; } };   // view وkit وpalette كانوا محفوظين لوحدهم قبل الشاشة دي
 const doc = typeof document !== 'undefined', quiet = () => doc && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function clean(raw) {
@@ -35,14 +33,14 @@ function clean(raw) {
   for (const lv of ['full', 'clean']) for (const [id, p] of Object.entries(raw.pos?.[lv] || {})) if (/^[a-z]{2,6}$/.test(id) && Number.isFinite(p?.x) && Number.isFinite(p?.y) && Math.abs(p.x) < 3 && Math.abs(p.y) < 1) (v.pos[lv] ||= {})[id] = { x: p.x, y: p.y };
   return v;
 }
-const fns = new Map(), raw = read(); for (const k of ['view', 'kit']) if (raw[k] === undefined && old(k)) raw[k] = old(k);
+const fns = new Map(), raw = read(); for (const k of ['view', 'kit', 'palette']) if (raw[k] === undefined && old(k)) raw[k] = old(k);
 export const MOVE = { clean: ['gear', 'rel', 'med'], full: ['fire', 'aim', 'rel', 'swp', 'frag', 'smk', 'med'] };
 let v = clean(raw), panel = null, back = null;
 if (doc) { const q = new URLSearchParams(location.search).get('ui'); if (OK.level.includes(q)) v.level = q; } // ?ui=full للتجربة
 
 function apply() {
   if (!doc) return; const b = document.body, st = document.documentElement.style; b.dataset.ui = v.level; b.dataset.hand = v.hand; b.dataset.view = v.view; b.dataset.nums = v.nums ? 1 : 0; b.classList.toggle('calm', v.calm ?? quiet());
-  st.setProperty('--foe', FOE[v.foe][1]); st.setProperty('--ally', ALLY[v.ally][1]); st.setProperty('--k', v.size); place();
+  setColors(v.palette); st.setProperty('--k', v.size); place();
 }
 function place() {
   const set = v.level === 'full' ? 'full' : 'clean', P = v.pos[set] || {};
@@ -67,7 +65,7 @@ function mount() {
   for (const [k, title, opts, note] of ROWS) {
     const row = document.createElement('div'); row.className = 'st-row'; row.dataset.k = k; const id = 'st-' + k; row.innerHTML = `<div class="st-t"><b id="${id}"></b></div><div class="st-seg" role="radiogroup" aria-labelledby="${id}"></div>`; row.querySelector('b').textContent = title;
     if (note) { const s = document.createElement('small'); s.textContent = note; row.firstChild.append(s); }
-    for (const [val, label, color] of opts) { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'radio'); b.dataset.val = val; b.textContent = label; if (color) { const i = document.createElement('i'); i.style.background = color; b.prepend(i); } b.onclick = () => settings.set(k, val); row.lastChild.append(b); }
+    for (const [val, label, color] of opts) { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'radio'); b.dataset.val = val; b.textContent = label; if (color) { const s = document.createElement('span'); for (const c of color) s.append(Object.assign(document.createElement('i'), { style: `background:rgb(${c.map(x => Math.round(x * 255)).join(' ')})` })); b.prepend(s); } b.onclick = () => settings.set(k, val); row.lastChild.append(b); }
     if (k === 'view') row.id = 'view'; list.append(row);
   }
   const mv = document.createElement('button'); mv.id = 'st-move'; mv.type = 'button'; mv.innerHTML = icon('move', 'ic'); mv.append('غيّر أماكن الزراير'); mv.onclick = () => { panel.hidden = true; edit(() => { panel.hidden = false; }); }; list.append(mv);

@@ -3,7 +3,7 @@
    نصف القطر اسمه --glass-r (‏--r محجوز لحافة الشاشة الآمنة من زمان). */
 :root{
   --accent:#ff5a1f;--accent-ink:#17120e;--sun:#ffc42e;--hot:#ff3d1c;--ice:#7fd0ff;
-  --foe:#ff5a1f;--ally:#5dff9b;                                   /* الخصم والزميل: من الإعدادات */
+  --foe:#ff5a1f;--mate:#5dff9b;                                   /* الخصم والزميل: من الإعدادات */
   --glass-bg:rgba(20,17,22,.36);--glass-strong:rgba(20,17,22,.62);--glass-light:rgba(255,240,222,.3);
   --glass-edge:rgba(255,255,255,.3);--glass-edge-in:rgba(255,255,255,.16);
   --glass-blur:blur(9px) saturate(1.35);

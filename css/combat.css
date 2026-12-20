@@ -4,7 +4,7 @@
 
 /* ===== الشارة ===== */
 #cards{position:absolute;inset:0;overflow:hidden;pointer-events:none}
-.pc,.pm,.pc-l{position:absolute;left:0;top:0;pointer-events:none;--c:var(--foe)}.pc.ally,.pm.ally,.pc-l.ally{--c:var(--ally)}
+.pc,.pm,.pc-l{position:absolute;left:0;top:0;pointer-events:none;--c:var(--foe)}.pc.ally,.pm.ally,.pc-l.ally{--c:var(--mate)}
 .pc{width:0;height:0;transform-origin:0 0;will-change:transform;color:#fff;direction:rtl;--f:#fff}.pc.lo{--f:var(--hot)}
 .pc>div{position:absolute;left:0;top:0;opacity:0;visibility:hidden;transition:opacity .15s,transform .18s var(--ease),visibility 0s .18s;transform:scale(.7)}
 .pc[data-s=open]>.pc-cap,.pc[data-s=mini]>.pc-mini,.pc[data-s=far]>.pc-far,.pc[data-s=ring]>.pc-ring{opacity:1;visibility:visible;transform:none;transition-delay:0s}
