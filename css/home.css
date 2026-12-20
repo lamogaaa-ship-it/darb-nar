@@ -114,7 +114,7 @@ html:not(.ready) #home :is(button,nav){pointer-events:none}#home :is(nav,footer)
   .pl-2{grid-template-columns:1fr 1fr;gap:18px}
   /* الاسم والوصف في العمود اليمين تحت العنوان، فاللوحة أرقام بس والقاعدة المنوّرة باينة فوقها */
   .ld-h{position:static;margin-bottom:-12px;justify-content:flex-start}.ld-h::before{display:none}.tag{z-index:1}.ld-g{padding-top:18px}
-  .ld-i{display:flex;flex-direction:column;gap:5px;position:absolute;left:calc(100% + 12px);width:var(--side);bottom:0;height:calc(var(--vh1)*100 - var(--tb) - var(--ph) - var(--tt) - 70px);text-align:start}.ld-i h3{font-size:clamp(24px,calc(var(--vh1)*8.4),36px);line-height:.95}.ld-i p{white-space:normal;line-height:1.45}
+  .ld-i{pointer-events:none;display:flex;flex-direction:column;gap:5px;position:absolute;left:calc(100% + 12px);width:var(--side);bottom:0;height:calc(var(--vh1)*100 - var(--tb) - var(--ph) - var(--tt) - 70px);text-align:start}.ld-i h3{font-size:clamp(24px,calc(var(--vh1)*8.4),36px);line-height:.95}.ld-i p{white-space:normal;line-height:1.45}
 }
 @media(orientation:landscape) and (max-width:899px){.ld-b dd{grid-template-columns:minmax(0,1fr) 22px}.ld-b small{display:none}}
 @media(orientation:landscape) and (max-height:340px){.menu{--y:8px}#home header{top:calc(var(--tt) + 48px)}#home h1{font-size:46px}#home header p{display:none}}
