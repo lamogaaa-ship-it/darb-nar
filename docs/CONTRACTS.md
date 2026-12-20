@@ -145,6 +145,16 @@ fx.colors = 'normal' | 'redgreen' | 'blueyellow'   // store: palette. بيكتب
 **الإصابة عند اللي ضرب** (`js/fx/feel.js` بيجمع الرقم والعلامة والصوت والاهتزاز، و`js/fx/hits.js` الحسبة pure):
 `feel.fire(foe, shot, at)` قبل `room.send(shot)`: الرقم من نفس `damage/helmet/absorb` بتوع الحَكَم فورًا. `feel.judge(m, at)` رسالة `hp` من ضربي: بيعدّل الرقم بهدوء، وكسر الدرع من هنا. `feel.land(o)` من غير حَكَم (تدريب). القتل من رسالة `kill` بس.
 الرد من غير رقم للطلقة، فالمطابقة بـ`w + dist + part + hd` وبالترتيب: رد على طلقة بعدها = اللي قبلها اترفضت. `fire(.., soft = true)` للضربة المعلّقة (`beam`): رقم باهت لحد التأكيد.
+### مؤثرات اللوت: `js/fx/loot.js` (fx-artist)، ورا `rules.loot`
+```js
+fx.loot.bind(loot)        // loot = new Loot(...) من js/loot/drop.js. مرة واحدة لما rules.loot يبقى true. بيسمع drop/step/here/run/open/taken، وبيقرا loot.view() جوه fx.frame كل فريم
+fx.loot.bind(null)        // من غير لوت: مفيش رسم. bind تاني بيبدّل المصدر والقديم بيتسكت (المعرض بيستخدم LootDemo ويرجّع اللي كان)
+fx.loot.view(v)           // بديل bind: الحالة بإيدك كل فريم ({ id, tier, left, state, open, run, dir } زي loot.view())، والأحداث بإيدك: fx.loot.drop(e)/step(e)/here(e)/run(e)/open(e)/taken(e)
+TIERS                     // export: { common|rare|epic: { name, col, hot, bands, w } }. والألوان نفسها في CSS ‏--loot-common/--loot-rare/--loot-epic للواجهة
+```
+صندوق مشربية بنور جوه وعمود نور فوقه، في العالم في اتجاه `dir` من اتجاه الكاميرا (ومن غير بوصلة: قدامك وقت ما نزل). المسافة على قد `left` (0.7 متر للخطوة، من 1.45 لـ10.5)، فبيكبر مع كل خطوة. الفتح بيملى الشبابيك من تحت لفوق مع `open`، والضربة (`why: hit|shot`) بتقفله بسرعة. `taken` mine: النور بيتفرط (الوهج بإذن `lens.light()`)، غيرك: بيتسحب للسما. الندرة: اللون وعدد حلقات العمود (0، 2، 3).
+السلامة: الصندوق ≤ 22% من طول الشاشة، ولو نزل في النص اللي تحت بيبهت. 3 draw calls في مشهد القنابل (`fx.busy` بيبقى true طول ما فيه صندوق) والباقي جسيمات fx. رسم بس، مالوش دعوة بالحكم ولا بالضرب.
+
 ### الرمي بالسحب: `js/fx/throw.js` (fx-artist)
 ```js
 const t = new Throw(fx, { cam, hand })                  // بيترسم مساره مع fx.front()

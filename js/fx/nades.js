@@ -32,7 +32,7 @@ export class Nades {
   // تجهيز الرسم من بدري، ورا شاشة التحميل (gun.arm من preload). مرة واحدة: اتقاس توزيعه على فريمات، وكان بيوقّع فريم زيادة
   async warmNade(make) { const all = new THREE.Group(), maps = new Set(); for (const held of [false, true]) for (const k in TINT) all.add(make(k, { held, q: 2 })); all.traverse(o => { if (o.isMesh && o.material.map) maps.add(o.material.map); }); for (const m of maps) this.r.initTexture(m); await this.r.compileAsync(all, this.cam, this.scene); }
   // فيه موديل طاير ومحتاج update() وrender()
-  get busy() { return this.nades.length > 0 || this.arms.size > 0; }
+  get busy() { return this.nades.length > 0 || this.arms.size > 0 || !!this.loot?.live; }  // loot: صندوق الإنزال بيترسم في نفس المشهد (js/fx/loot.js)
   clear() { for (const n of this.nades) this.scene.remove(n.g); this.nades.length = 0; for (const id of [...this.arms.keys()]) this.drop(id); }
   // held = لسه في إيد الخصم. userData.size = حجمها [في إيد الخصم، طالعة من إيدي، في الهوا]: بتطلع من الكف بنفس مقاسها على الشاشة، وبتكبر سنة عشان تتشاف من بعيد
   model(kind, held = false) { if (this.make && !this.models[kind]) { const g = this.make(kind, { held, q: this.q ?? 2 }); g.userData.size = [1.25, Math.min(1.35, this.w * .78 / (this.k || 1)), 2.5]; return g; } const g = new THREE.Group(); g.add((this.models[kind] || (this.plain ||= {})[kind] || (this.plain[kind] = shape(kind))).clone()); g.userData.size = [1.5, 1.2, 1.2]; return g; }
