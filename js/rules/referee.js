@@ -20,7 +20,7 @@ const ZONES = ['head', 'body', 'limb'];
 export const MEDAL_NAMES = { head: 'في الراس', far: 'من بعيد', revenge: 'تار', last: 'آخر طلقة', noscope: 'من غير سكوب', streak: 'سلسلة' };
 
 // أقصى عدد رسايل في ثانية من كل نوع. العميل بيلتزم بيها، والحَكَم بيسمح بنص زيادة عشان رعشة الشبكة.
-export const LIMITS = { shot: [4, 1000], near: [4, 1000], see: [2, 1000], gun: [4, 1000], kit: [3, 1000], ready: [3, 1000], sway: [12, 1000], sig: [8, 1000], team: [4, 1000], mode: [4, 1000], rules: [4, 1000], arm: [4, 1000], revive: [3, 1000], ask: [1, 1000], saw: [3, 1000], call: [1, 1000], rec: [2, 1000], mark: [1, 1000], open: [3, 1000], place: [4, 1000] };
+export const LIMITS = { shot: [4, 1000], near: [4, 1000], see: [2, 1000], gun: [4, 1000], kit: [3, 1000], ready: [3, 1000], sway: [12, 1000], sig: [8, 1000], team: [4, 1000], mode: [4, 1000], rules: [4, 1000], kick: [4, 1000], arm: [4, 1000], revive: [3, 1000], ask: [1, 1000], saw: [3, 1000], call: [1, 1000], rec: [2, 1000], mark: [1, 1000], open: [3, 1000], place: [4, 1000] };
 export const UPS = [40, 1000];       // أقصى نبضات من لاعب واحد (سلاح سريع + اتجاه حوالي 15)
 export const LATEST = ['see', 'gun', 'kit', 'ready', 'team', 'mode', 'arm', 'rec', 'place'];        // دول حالة مش حدث: اللي زاد عن الحد بيتأجّل وآخر قيمة بتوصل
 export const BLIND = [2, 3000];      // أقصى فلاش على نفس اللاعب: اتنين في 3 ثواني، مهما كان عدد اللي بيرموا. حد الوميض نفسه (3 في الثانية) في js/fx/lens.js
