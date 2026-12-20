@@ -15,7 +15,7 @@
 .pc-gi{width:21px;height:8px;flex:none;fill:#fff;opacity:.85}.pc-dn{display:none;font:600 10.5px/19px Readex,sans-serif;color:var(--sun)}
 .pc-bk{display:none;width:11px;height:11px;fill:var(--ice);flex:none}
 .pc-ln{position:absolute;overflow:hidden}.pc-ln i{position:absolute;left:0;right:0;transform-origin:100% 50%}
-.pc-cap .pc-ln{left:0;right:0;bottom:0;height:5.5px}.pc-ln .f,.pc-ln .g{bottom:0;height:2.5px}.pc-ln .f{background:var(--f);transition:transform .18s}.pc-ln .g{background:#fff;opacity:0;box-shadow:0 0 5px #fff}.pc-ln .s{bottom:3.5px;height:1.5px;background:var(--ice);opacity:0;transition:transform .2s,opacity .25s}.pc.hs .pc-ln .s{opacity:1}
+.pc-cap .pc-ln{left:0;right:0;bottom:0;height:5.5px}.pc-ln .f,.pc-ln .g{bottom:0;height:2.5px}.pc-ln .f{background:var(--f);transition:transform .18s}.pc-ln .g{background:#fff;opacity:0;box-shadow:0 0 5px #fff}.pc-ln .s{bottom:3.5px;height:1.5px;background:var(--shield,var(--ice));opacity:0;transition:transform .2s,opacity .25s}.pc.hs .pc-ln .s{opacity:1}
 .pc-cap .pc-ln::before,.pc-mini .pc-ln::before{content:"";position:absolute;left:0;right:0;bottom:0;height:2.5px;background:#ffffff38}
 /* صغيرة: النقطة وخط الدم بس */
 .pc-mini{width:40px;height:10px;display:flex;align-items:center;padding:0 3px;border-radius:99px;background:#0f0c1180;box-shadow:0 0 0 1px #ffffff3b;transform-origin:50% 50%}.pc-mini .pc-ln{left:4px;right:13px;top:1.5px;height:7px;border-radius:2px}.pc-mini .pc-ln .f,.pc-mini .pc-ln .g,.pc-mini .pc-ln::before{bottom:1px}.pc-mini .pc-ln .s{bottom:4.5px}
