@@ -1,7 +1,7 @@
 // منطق الحَكَم من غير DOM ولا شبكة: net.js بينادي على الدوال دي بس.
 // كل حقل جاي من لاعب بيتفحص هنا: نوعه ومداه وطوله.
 import { byId } from '../weapons.js';
-import { flag, heading, idList, int, num, oneOf } from './limits.js';
+import { flag, heading, idList, int, isNum, num, oneOf } from './limits.js';
 import { outfit } from './kit.js';
 
 export const SAFE_MS = 2000;         // حماية بعد الرجوع
@@ -20,11 +20,14 @@ const ZONES = ['head', 'body', 'limb'];
 export const MEDAL_NAMES = { head: 'في الراس', far: 'من بعيد', revenge: 'تار', last: 'آخر طلقة', noscope: 'من غير سكوب', streak: 'سلسلة' };
 
 // أقصى عدد رسايل في ثانية من كل نوع. العميل بيلتزم بيها، والحَكَم بيسمح بنص زيادة عشان رعشة الشبكة.
-export const LIMITS = { shot: [4, 1000], near: [4, 1000], see: [2, 1000], gun: [4, 1000], kit: [3, 1000], ready: [3, 1000], sway: [12, 1000], sig: [8, 1000], team: [4, 1000], mode: [4, 1000] };
+export const LIMITS = { shot: [4, 1000], near: [4, 1000], see: [2, 1000], gun: [4, 1000], kit: [3, 1000], ready: [3, 1000], sway: [12, 1000], sig: [8, 1000], team: [4, 1000], mode: [4, 1000], rules: [4, 1000], arm: [4, 1000], revive: [3, 1000] };
 export const UPS = [40, 1000];       // أقصى نبضات من لاعب واحد (سلاح سريع + اتجاه حوالي 15)
-export const LATEST = ['see', 'gun', 'kit', 'ready', 'team', 'mode'];        // دول حالة مش حدث: اللي زاد عن الحد بيتأجّل وآخر قيمة بتوصل
+export const LATEST = ['see', 'gun', 'kit', 'ready', 'team', 'mode', 'arm'];        // دول حالة مش حدث: اللي زاد عن الحد بيتأجّل وآخر قيمة بتوصل
 export const BLIND = [2, 3000];      // أقصى فلاش على نفس اللاعب: اتنين في 3 ثواني، مهما كان عدد اللي بيرموا. حد الوميض نفسه (3 في الثانية) في js/fx/lens.js
 export const AIR = [600, 5000];      // القنبلة بتنفجر بعد الرمية بكام مللي: أقل وأكتر وقت مقبول
+export const NADES = ['frag', 'flash'], ARMS = [...NADES, 'smoke'];
+// مكان وقوع القنبلة من الرامي: اتجاه البوصلة والبعد بالمتر. أي غلط = مش معروف
+export const spotOf = m => ({ hd: heading(m?.hd), d: isNum(m?.d) ? Math.round(num(m.d, 0, 40) * 10) / 10 : null });
 export const FLOOD = [60, 1000];
 export const hostLimit = ([max, per]) => [Math.ceil(max * 1.5), per];
 
@@ -84,7 +87,7 @@ export function medals(x, streak, revenge) {
 // اللاعب بعد الرجوع أو أول الماتش. want: تجهيز اتغيّر في نص الماتش، بيتلبس دلوقتي. air: إمتى رمى كل نوع
 export function fresh(p, safe) {
   if (p.want) { p.kit = p.want; p.want = null; }
-  return Object.assign(p, { hp: 100, alive: true, med: 1, hidden: 0, air: {}, log: [], sees: [], n: 0, unseenAt: safe, lastHurt: 0, rg: 0, safe, ...outfit(p.kit) });
+  return Object.assign(p, { hp: 100, alive: true, med: 1, hidden: 0, air: {}, arm: null, rv: null, log: [], sees: [], n: 0, unseenAt: safe, lastHurt: 0, rg: 0, safe, ...outfit(p.kit) });
 }
 
 // مين شايف مين: بيرجع { id: عدد الخصوم الشايفينه }. الميت والمستخبي في الدخان والزميل مابيتعدّوش.
