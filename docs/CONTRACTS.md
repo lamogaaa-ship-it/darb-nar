@@ -89,11 +89,13 @@ RECOIL[id] = { mass, back, up, roll, side, spring, damp, clip, ads, scope, heat,
 ```
 شكل بس: العلامة والضرب والعين مابيتأثروش. من غير إذن حركة (`q: null`): تنفّس هادي من غير قفزات. `cam` جاهزة لـ`cine.kick`، و`buzz` لـ`buzz()`. الأرقام كلها: `node tests/feel.mjs table`.
 ### القنابل في الإيد
-`gun.throwing(sec, kind)` حيث kind = `'frag'|'smoke'|'flash'`: حركة الرمي من `THROW` بموديل القنبلة مربوط بعضمة الكف. `gun.hand()` → مكان القنبلة على الشاشة لحظة الرمي `{x,y}` أو null.
+`gun.throwing(sec, kind)` حيث kind = `'frag'|'smoke'|'flash'`: لحظة رفع الصباع (القنبلة نفسها بيطلّعها `fx.toss` في نفس اللحظة). `gun.hand()` → مكان القنبلة اللي في إيده على الشاشة `{x,y}`، أو null لو مش في إيده.
+`gun.thrower = nades` (الـ`Throw`): الإيد الشمال بتطلع بالقنبلة لوحدها طول ما `nades.a.shown`، وأي إلغاء بيرجّعها. `gun.onnade(name, kind)`: `pin` الحلقة اتشدّت، `throw` الرمية، `lever` الذراع طار. كل واحد مرة واحدة لكل رمية، والإلغاء بعد الحلقة مالوش `throw`. `gun.onmodels = make => fx.setNade(make)`: موديلات الطيران وإيد الخصم (`loadNadeLow` في `js/viewmodel/rig.js`). `gun.stow()`: مات أو خرج من اللعب (كل فريم من غير `update`).
+`gun.kit({ ads = 1, sway = 1 })` من السترة: `ads` مضروب في وقت رفع التصويب و`sway` في قوة التمايل. `gun.adsRate` سرعة الرفع، عشان تكبير الكاميرا يمشي معاها.
 ### سلاح الخصم: `js/viewmodel/held.js`
 `held.update(visible, gunOf, dt, cam, armor)` حيث `gunOf(id)` → معرّف السلاح، `held.fire(id)`, `held.point(id,'muzzle')` → شاشة أو null، `held.render()`.
 
-`held.aim(id, {pitch, roll, yaw})` بالراديان و`held.act(id, 'reload'|'swap'|'ads', v)`: جاهزين، ومحدش بيناديهم لحد ما الشبكة تبعت اتجاه الموبايل (المرحلة 6).
+`held.aim(id, {pitch, roll, yaw})` بالراديان و`held.act(id, 'reload'|'swap'|'ads', v)`: جاهزين، ومحدش بيناديهم لحد ما الشبكة تبعت اتجاه الموبايل (المرحلة 6). `held.arm(id, fx.arming(id, kind, on))`: ماسك قنبلة بإيد والسلاح في التانية. جاهزة ومحدش بيناديها لحد ما رسالة `arm` تتدمج.
 ### هيئة الخصم: `js/viewmodel/armor.js` و`frames.js`
 `armor.update(visible, kitOf, dt, cam)` حيث `kitOf(id)` → `{ vest: 0..3, helmet, face?, color }` أو null، و`armor.hit(id, part)`, `armor.drop(id, 'helmet')`, `armor.clear(id?)`. رسم بس، مالهاش دعوة بالحكم. لحد ما `kit` يوصل من الشبكة: الكل سترة متوسطة وخوذة.
 **ترتيب الرسم:** `armor.render()` ← القنابل الطايرة ← `fx.back()` ← `held.render(armor.busy)` (عمق مشترك).
@@ -125,7 +127,7 @@ fx.ghost(id, on) ; fx.respawn(id)
 fx.hurt({ dir, zone, low })                     // dir: زاوية على الشاشة بالراديان أو null. low: 0..1
 fx.death(on) ; fx.smoke({ id|pos, ms }) ; fx.explosion({ pos, near }) ; fx.flash(power) ; fx.nearMiss(dir)
 // نور الشاشة كلها (فلاش + انفجار) حد واحد مشترك: 3 في الثانية بالكتير. أي مؤثر جديد بينوّر الشاشة كلها لازم يعدّي عليه
-fx.arming(id, kind, on = true)                  // قنبلة في إيد الخصم. kind: frag|smoke|flash، والغلط يتتجاهل. التكرار بيمدّ 9 ثواني ومابيرجّعش النبض، وon=false بينهيها
+fx.arming(id, kind, on = true)                  // قنبلة في إيد الخصم. kind: frag|smoke|flash، والغلط يتتجاهل. التكرار بيمدّ 9 ثواني ومابيرجّعش النبض، وon=false بينهيها. بترجّع `{ side, on }` لـheld.arm
 fx.toss(to, kind, onland, from)                 // from: نقطة في العالم، أو id لاعب = من كفّه
 fx.colors = 'normal' | 'redgreen' | 'blueyellow'   // store: palette. بيكتب --foe --mate --shield. اللون علاقة (خصم/زميل) مش اسم الفريق
 ```

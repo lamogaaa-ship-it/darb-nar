@@ -68,6 +68,8 @@ const ev = async x => { const r = await cdp('Runtime.evaluate', { expression: x,
 const tap = async sel => { const p = await until(() => ev(`(()=>{const e=document.querySelector(${JSON.stringify(sel)});if(!e)return 0;e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect();return r.width?[(r.x+r.width/2)*devicePixelRatio,(r.y+r.height/2)*devicePixelRatio]:0})()`), 10000, sel); sh(`input tap ${Math.round(p[0])} ${Math.round(p[1])}`); };
 // لمسة ونستنى أثرها. لو ضاعت بنعيدها مرة واحدة، وعدد اللي ضاع بيتكتب في النتيجة
 let lost = 0; const tapTo = async (sel, cond, ms, what) => { await tap(sel); try { await until(() => ev(cond), 4000, what); } catch { if (await ev(cond)) return; lost++; await tap(sel); await until(() => ev(cond), ms, what); } };
+// اختبار الكشف والشكر بقوا جوه الإعدادات من 0.8
+const menu = async () => { await tapTo('#go-set', '!document.getElementById("settings").hidden', 8000, 'الإعدادات'); await sleep(400); };
 const ui = () => { sh('uiautomator dump /data/local/tmp/ui.xml'); return sh('cat /data/local/tmp/ui.xml'); };
 const press = (x, re) => { const m = [...x.matchAll(/<node [^>]*>/g)].map(a => a[0]).find(n => re.test(n)), b = /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(m || ''); if (b) sh(`input tap ${(+b[1] + +b[3]) / 2} ${(+b[2] + +b[4]) / 2}`); return !!b; };
 const top = () => /topResumedActivity=.*? ([\w.]+\/[\w.$]+)/.exec(sh('dumpsys activity activities'))?.[1] || '';
@@ -103,14 +105,14 @@ try {
   ok('الهزة مابترميش error', await ev(`Promise.all([Capacitor.Plugins.Haptics.impact({style:'HEAVY'}),Capacitor.Plugins.Haptics.vibrate({duration:60})]).then(()=>true)`) && errs.length === before, (sh(`dumpsys vibrator_manager | grep -c ${PKG}`).trim() || '0') + ' سطر باسم التطبيق في vibrator_manager');
 
   // ---------- الكشف ----------
-  await tap('#quit'); await until(() => ev('document.body.dataset.screen==="home"'), 8000, 'رجوع'); await sleep(500);
+  await tap('#pause'); await sleep(400); await tap('#quit'); await until(() => ev('document.body.dataset.screen==="home"'), 8000, 'رجوع'); await sleep(500);
   for (const [i, v] of [[1, '0:9.81:0'], [2, '-9.81:0:0']]) { adb('emu', 'sensor', 'set', 'acceleration', v); await sleep(1500); const s = await size(); ok(`بعد الخروج من اللعب ${i}/2: لسه بالعرض`, !s.portrait, s.type); }
-  await tapTo('#go-lab', 'document.body.dataset.screen!=="home" || document.getElementById("load").classList.contains("on")', 8000, 'زرار اختبار الكشف'); await until(() => ev('document.body.dataset.screen==="hud" && __dn.S.mode==="lab" && !!__dn.eye.info'), 120000, 'الكشف'); await until(() => ev('__dn.eye.at>0'), 30000, 'أول نتيجة كشف'); await sleep(2500);
+  await menu(); await tapTo('#go-lab', 'document.body.dataset.screen!=="home" || document.getElementById("load").classList.contains("on")', 8000, 'زرار اختبار الكشف'); await until(() => ev('document.body.dataset.screen==="hud" && __dn.S.mode==="lab" && !!__dn.eye.info'), 120000, 'الكشف'); await until(() => ev('__dn.eye.at>0'), 30000, 'أول نتيجة كشف'); await sleep(2500);
   const again = ui(); ok('إذن الكاميرا ماتسألش تاني', !/permission_allow/.test(again));
   if (process.env.CAM) { const seen = await until(() => ev('__dn.eye.people.length'), 15000, 'شخص في الكاميرا').catch(() => 0); ok('الكشف شاف العروسة من الكاميرا نفسها', seen > 0, seen + ' شخص'); }
   const info = await ev('__dn.eye.info'); ok('الكشف شغّال جوه الـWebView', info.ok, info); ok('زمن كشف الكاميرا على الـemulator (مش مقياس لموبايل)', true, await ev('Math.round(__dn.eye.ms)+"ms"')); shot('6-lab');
   ok('كارت الشاشة', true, await ev(`(()=>{const g=document.createElement('canvas').getContext('webgl2'),e=g.getExtension('WEBGL_debug_renderer_info');return g.getParameter(e?e.UNMASKED_RENDERER_WEBGL:g.RENDERER)})()`));
-  await tap('#quit'); await sleep(800); ok('الشاشة ترجع تطفي عادي بعد اللعب', (await ev('Capacitor.Plugins.KeepAwake.isKeptAwake()')).isKeptAwake === false);
+  await tap('#pause'); await sleep(400); await tap('#quit'); await sleep(800); ok('الشاشة ترجع تطفي عادي بعد اللعب', (await ev('Capacitor.Plugins.KeepAwake.isKeptAwake()')).isKeptAwake === false);
 
   // ---------- النت: لحد هنا ماينفعش أي طلب يطلع برّه ----------
   // android-webview-video-poster عنوان داخلي في WebView لصورة الفيديو الفاضية، مش نت
@@ -119,7 +121,7 @@ try {
   ok('الموديل والـwasm من جوه التطبيق', ['.wasm', 'pose_landmarker_lite.task'].every(s => reqs.some(u => u.startsWith('https://localhost/') && u.includes(s))));
 
   // ---------- الروابط ----------
-  await tap('#go-credits'); await sleep(800); shot('7-credits'); await tap('#crlist a'); await sleep(3500); const t1 = top(); ok('رابط الشكر بيفتح برّه التطبيق', t1 && !t1.startsWith(PKG), t1); ok('التطبيق فضل مكانه', await ev('location.origin') === 'https://localhost');
+  await menu(); await tap('#go-credits'); await sleep(800); shot('7-credits'); await tap('#crlist a'); await sleep(3500); const t1 = top(); ok('رابط الشكر بيفتح برّه التطبيق', t1 && !t1.startsWith(PKG), t1); ok('التطبيق فضل مكانه', await ev('location.origin') === 'https://localhost');
   sh(`am start -n ${PKG}/.MainActivity`); await sleep(1200); await tap('#crback').catch(() => { });
   const patched = await ev(`import('/js/platform.js').then(m=>!!m.platform.onInvite)`);
   if (patched) {
@@ -130,7 +132,7 @@ try {
 
   // ---------- غرفة حقيقية على PeerJS ----------
   if (process.env.NET !== '0') {
-    await ev(`localStorage.setItem('dn-nick','emulator')`); await tap('#go-duel'); await until(() => ev('document.body.dataset.screen==="lobby"'), 10000, 'اللوبي'); await tap('#mk');
+    await ev(`localStorage.setItem('dn-nick','emulator')`); await tapTo('#go-duel', '!document.getElementById("play").hidden', 8000, 'كارت اللعب'); await tap('#mk');
     const made = await until(() => ev('document.getElementById("code").textContent||(document.getElementById("toast").classList.contains("on")&&!document.getElementById("toast").textContent.includes("مستنيك")&&document.getElementById("toast").textContent)'), 90000, 'الغرفة'); const isCode = /^\d{5}$/.test(made); ok('عمل غرفة على PeerJS', isCode, isCode ? 'رقم من 5' : made); await sleep(800); shot('9-room');
     if (isCode && patched) {
       // المربع الظاهر على الشاشة لازم يبقى نفس مربع الموقع المنشور + رقم الغرفة
@@ -150,7 +152,7 @@ try {
   }
   // ---------- رفض الكاميرا مرتين (بالعربي) ----------
   sh(`pm revoke ${PKG} android.permission.CAMERA; pm clear-permission-flags ${PKG} android.permission.CAMERA user-set user-fixed; cmd locale set-app-locales ${PKG} --locales ar`); sh(`am force-stop ${PKG}`); sh(`am start -W -n ${PKG}/.MainActivity`); await attach(); await until(() => ev('document.readyState==="complete"'), 30000, 'فتح بعد السحب'); await sleep(2000);
-  for (const n of [1, 2]) { await tap('#go-lab'); const x = await until(() => { const u = ui(); return /permission_deny/.test(u) && u; }, 15000, 'سؤال الكاميرا ' + n); press(x, /permission_deny(_and_dont_ask_again)?_button/); await sleep(2500); if (n === 1) await until(() => ev('document.body.dataset.screen==="home"'), 8000, 'رجوع للرئيسية بعد الرفض'); }
+  for (const n of [1, 2]) { await menu(); await tap('#go-lab'); const x = await until(() => { const u = ui(); return /permission_deny/.test(u) && u; }, 15000, 'سؤال الكاميرا ' + n); press(x, /permission_deny(_and_dont_ask_again)?_button/); await sleep(2500); if (n === 1) await until(() => ev('document.body.dataset.screen==="home"'), 8000, 'رجوع للرئيسية بعد الرفض'); }
   const dl = await until(() => { const u = ui(); return u.includes('الكاميرا مقفولة') && u; }, 10000, 'رسالة الكاميرا المقفولة').catch(() => ''); shot('11-denied'); ok('بعد رفضين: رسالة عربي بزرار الإعدادات', dl.includes('افتح الإعدادات'));
   press(dl, /text="افتح الإعدادات"/); await sleep(2500); ok('الزرار بيفتح إعدادات التطبيق', /settings/i.test(top()), top());
   ok('لمسات ضاعت واتعادت', !lost, lost); ok('مفيش errors في الصفحة', !errs.length, errs.slice(0, 5)); const crash = adb('logcat', '-d', '-b', 'crash'); ok('مفيش crash', !crash.includes(PKG), crash.slice(0, 400));

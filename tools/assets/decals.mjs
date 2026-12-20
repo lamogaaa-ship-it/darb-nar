@@ -11,7 +11,7 @@ const font = readFileSync(path.join(root, 'assets/fonts/lalezar-arabic-400-norma
 const b = await chromium.launch({ channel: 'chromium', args: ['--mute-audio'] });
 try {
   const p = await b.newPage();
-  const only = process.argv.slice(2); for (const w of [...WEAPONS, { id: 'sahm', name: 'سهم' }, { id: 'zelzal', name: 'زلزال' }].filter(w => !only.length || only.includes(w.id))) {
+  const only = process.argv.slice(2); for (const w of [...WEAPONS, { id: 'sahm', name: 'سهم' }, { id: 'zelzal', name: 'زلزال' }, { id: 'grenade', name: 'قنبلة' }, { id: 'smoke', name: 'دخان' }, { id: 'flash', name: 'فلاش' }].filter(w => !only.length || only.includes(w.id))) {
     const u = await p.evaluate(async ([name, font]) => {
       const f = new FontFace('Lz', `url(data:font/woff2;base64,${font})`); document.fonts.add(await f.load());
       const c = document.createElement('canvas'); c.width = 512; c.height = 160; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.direction = 'rtl'; x.textAlign = 'center'; x.textBaseline = 'middle';
