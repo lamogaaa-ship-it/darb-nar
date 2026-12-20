@@ -1,5 +1,5 @@
 diff --git a/tests/duel.mjs b/tests/duel.mjs
-index 6fc93ba..8276017 100644
+index 9167120..84e0f5d 100644
 --- a/tests/duel.mjs
 +++ b/tests/duel.mjs
 @@ -12,7 +12,7 @@ try {
@@ -9,8 +9,8 @@ index 6fc93ba..8276017 100644
 -  await a.waitForFunction(() => !document.getElementById('start').disabled); await a.tap('#start'); for (const p of [a, b]) await p.waitForFunction(() => __dn.S.live);
 +  await b.tap('#ready'); await a.waitForFunction(() => !document.getElementById('start').disabled); await a.tap('#start'); for (const p of [a, b]) await p.waitForFunction(() => __dn.S.live);
    await a.waitForFunction(() => __dn.eye.aim?.who); out && await a.screenshot({ path: out + '/duel.png' });
-   const t0 = Date.now(); await a.evaluate(() => __dn.S.hold = true); await a.waitForFunction(() => __dn.room.list.find(p => p.id === __dn.room.id).kills > 0); await a.evaluate(() => __dn.S.hold = false); console.log('OK   قتلة بعد', Date.now() - t0, 'مللي');
-   await b.waitForFunction(() => !__dn.S.alive); await b.waitForFunction(() => __dn.S.alive && __dn.S.hp === 100); console.log('OK   رجوع بعد القتلة');
+   const press = p => p.evaluate(() => { __dn.S.hold = true; window.__tap = setInterval(() => { __dn.S.hold = true; }, 200); }), lift = p => p.evaluate(() => { clearInterval(window.__tap); __dn.S.hold = false; }); // زي لاعب حقيقي: بيدوس تاني بعد التعمير
+   const t0 = Date.now(); await press(a); await a.waitForFunction(() => __dn.room.list.find(p => p.id === __dn.room.id).kills > 0); await lift(a); console.log('OK   قتلة بعد', Date.now() - t0, 'مللي');
 diff --git a/tests/gear.mjs b/tests/gear.mjs
 index 1d63708..4d1872e 100644
 --- a/tests/gear.mjs
