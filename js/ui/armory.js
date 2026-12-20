@@ -77,8 +77,12 @@ export class Armory {
   }
   // مقاس السلاح الحقيقي (من غير الإيدين)، وبيتقاس تاني لو الملحقات اتغيّرت
   measure(o) {
-    const g = o.g, b = new THREE.Box3(); g.removeFromParent(); g.position.set(0, 0, 0); g.quaternion.identity(); g.scale.setScalar(1); g.updateMatrixWorld(true); g.traverse(m => { if (m.isMesh && m !== o.u.hands && m.visible) b.expandByObject(m, true); });
-    o.box = b; o.len = b.max.z - b.min.z; o.tall = b.max.y - b.min.y; o.key = o.u.kitKey; b.getCenter(o.seat.position).negate();
+    const g = o.g, b = new THREE.Box3(), q = new THREE.Box3(), list = []; g.removeFromParent(); g.position.set(0, 0, 0); g.quaternion.identity(); g.scale.setScalar(1); g.updateMatrixWorld(true); g.traverse(m => { if (m.isMesh && m !== o.u.hands && m.visible) { b.expandByObject(m, true); list.push(m); } });
+    o.box = b; o.len = b.max.z - b.min.z; o.key = o.u.kitKey; b.getCenter(o.seat.position).negate();
+    // حدوده الحقيقية وهو في وضع العرض: منها المقاس ونصّه بالظبط، فالخزنة الطويلة مابتقصّوش
+    const seat = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(PITCH, HERO, 0, 'YXZ')).multiply(new THREE.Matrix4().makeTranslation(o.seat.position)), v = new THREE.Vector3();
+    for (const m of list) { const M = new THREE.Matrix4().multiplyMatrices(seat, m.matrixWorld), n = m.geometry.attributes.position.count; for (let i = 0; i < n; i += 3) q.expandByPoint(m.getVertexPosition(i, v).applyMatrix4(M)); }
+    o.w = q.max.x - q.min.x; o.h = q.max.y - q.min.y; o.mid = (q.max.y + q.min.y) / 2;
   }
   drop(o) { if (o.g.parent === o.seat) o.g.removeFromParent(); o.rig.removeFromParent(); }
   rest() { if (!this.room && !this.cur) return; for (const o of [...this.old, this.cur]) if (o) this.drop(o); this.old = []; this.cur = null; this.room = this.spot = this.want = null; this.hands.clear(); for (const k in this.env) { this.env[k].dispose(); delete this.env[k]; } this.scene.environment = null; this.dirty = true; }
@@ -129,9 +133,9 @@ export class Armory {
     if (now - this.touched > IDLE) { const k = still ? 1 : 1 - Math.exp(-dt * 1.8); this.pitch += (PITCH - this.pitch) * k; this.zoom += (1 - this.zoom) * k; }
   }
   pose(o, X, Y, S, u, t, leave) {
-    const a = PITCH, w = o.len * Math.cos(a) + o.tall * Math.sin(a), h = o.len * Math.sin(a) + o.tall * Math.cos(a), soft = clamp((o.len / .85) ** .42, .52, 1), k = Math.min(S.w * u * soft / w, S.h * u / h); let p = 0, yaw = 0, z = 1;
+    const { w, h } = o, soft = clamp((o.len / .85) ** .42, .52, 1), k = Math.min(S.w * u * soft / w, S.h * u / h); let p = 0, yaw = 0, z = 1;
     if (leave) { const q = o.t * o.t; p = -o.dir * q * S.w * u * .62; yaw = -o.dir * q * 1.5; z = 1 - q * .96; } else if (o.t < 1) { const q = 1 - out3(o.t); p = o.dir * q * S.w * u * .5; yaw = o.dir * q * 1.3; z = 1 - q * .45; }
-    o.rig.position.set(X + p, Y, 0); o.rig.scale.setScalar(Math.max(.001, k * z * this.zoom * this.vis)); o.rig.visible = this.vis > .03; o.spin.rotation.set(this.pitch + t.x * .7, this.yaw + yaw + t.y * .7, 0); o.wide = w * k * z * this.zoom / u;
+    const big = Math.max(.001, k * z * this.zoom * this.vis); o.rig.position.set(X + p, Y - o.mid * big, 0); o.rig.scale.setScalar(big); o.rig.visible = this.vis > .03; o.spin.rotation.set(this.pitch + t.x * .7, this.yaw + yaw + t.y * .7, 0); o.wide = w * k * z * this.zoom / u;
   }
   draw(W, H, T, S, F, now, sh) {
     const r = this.r, U = this.U, px = r.getPixelRatio(), m = this.mix, gl = this.root, c = this.cur, live = !!c && this.vis > .03; U.uSize.value.set(W, H); U.uPx.value = px; U.uT.value = calm() ? 0 : now / 1000 % 3600; U.uFloor.value = S.floor + sh.y;

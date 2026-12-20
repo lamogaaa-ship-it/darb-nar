@@ -24,10 +24,10 @@ export function spotOf(room, W, H) {
   if (room === 'home') {
     // الدايرة واقفة على الأرض دايمًا: على الموبايل بطول الشاشة تقريبًا، وعلى التابلت على قد العرض
     const r = Math.min(floor * .505, (tall ? W * .44 : W * .25)), near = Math.min(W - cx, tall ? cx : cx - W * .28) * 2;
-    o.ring = { x: cx, y: floor - r * .992, r }; o.w = Math.min(near * .97, r * 3.35); o.h = r * 1.62; o.cy = o.ring.y + r * .06;
+    o.ring = { x: cx, y: floor - r * .992, r }; o.w = Math.min(near * .92, r * 3.05); o.h = r * 1.34; o.cy = o.ring.y + r * .06;
   } else {
     const [px, py, pa, pb] = R.pod; o.pod = { x: x + px * w, y: y + py * h, a: pa * w, b: pb * h }; const up = tall ? Math.min(floor - 132, W * .62) : floor - 4;
-    o.w = Math.min(o.pod.a * 1.7, W * (tall ? .92 : .56)); o.h = up * 1.16; o.cy = floor - up * .51;
+    o.w = Math.min(o.pod.a * 1.7, W * (tall ? .92 : .56)); o.h = up * .82; o.cy = floor - up * .535;
   }
   return o;
 }

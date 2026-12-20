@@ -71,7 +71,7 @@ const card3d = (() => {
     for (const s of stats(w)) { const d = el('div'), dd = el('dd'), bar = el('span', 'bar'), fill = el('i'), gap = el('u'), n = el('b'), r = el('small'); bar.append(fill, gap); dd.append(bar, n, r); d.append(el('dt', '', s.label), dd); dl.append(d); rows[s.key] = { d, dd, fill, gap, n, r }; } g.append(dl, rows.kill); root.append(h, g); return [h, g];
   }; let parts = null;
   return w => {
-    parts ||= build(w); rows.tag.textContent = w.kind; rows.name.textContent = w.name; { const [a, b] = line(w); rows.line.replaceChildren(a); if (b) rows.line.append(el('u', '', '، و' + b)); } rows.kill.textContent = `من قريب: ${shotsWord(killShots(w))} في الجسم، أو ${shotsWord(killShots(w, 'head'))} في الراس`;
+    parts ||= build(w); rows.tag.textContent = w.kind; rows.name.textContent = w.name; { const [a, b] = line(w); rows.line.replaceChildren(a); if (b) rows.line.append(el('u', '', '، و' + b)); } { const a = shotsWord(killShots(w)), b = shotsWord(killShots(w, 'head')); rows.kill.textContent = a === b ? `من قريب: ${a}، في الجسم أو الراس` : `من قريب: ${a} في الجسم، أو ${b} في الراس`; }
     const now = stats(w), old = was && was !== w ? stats(was) : null; was = w; clearTimeout(t);
     now.forEach((s, i) => {
       const o = rows[s.key], a = old ? old[i].v : s.v, d = s.v - a; o.fill.style.transform = `scaleX(${s.v / 100})`; o.n.textContent = s.v; o.r.textContent = s.raw; o.dd.setAttribute('aria-label', `${s.v} من 100، ${s.raw}`); o.d.classList.remove('up', 'dn');
