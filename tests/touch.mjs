@@ -17,6 +17,11 @@ async function play({ ui = 'clean', init, hints, mo = true, w = 844, h = 390 } =
 }
 // سحبة بوقت محدد بالمللي
 async function swipe(T, p, x, y, dx, dy, ms, n = 6) { await T.down(1, x, y); const t0 = Date.now(); for (let i = 1; i <= n; i++) { const wait = ms * i / n - (Date.now() - t0); if (wait > 0) await p.waitForTimeout(wait); await T.move(1, x + dx * i / n, y + dy * i / n); } }
+// سحبة لازم اللعبة تعرفها. اللعبة بتقيس من وقت الحدث نفسه (حدها 260 مللي)، والماك المزحوم بيوصّل اللمس متأخر: السحبة اللي وصلت أبطأ من الحد بتتعاد، واللي وصلت في وقتها ومااتعرفتش بتقع
+async function flick(T, p, x, y, dx, dy, ms, n, done, arg) {
+  await p.evaluate(() => { if (window.__flick) return; window.__flick = { t: 0, took: 0 }; addEventListener('pointerdown', e => { __flick.t = e.timeStamp; __flick.took = 0; }, true); addEventListener('pointermove', e => { __flick.took = e.timeStamp - __flick.t; }, true); });
+  for (let i = 0; i < 5; i++) { await swipe(T, p, x, y, dx, dy, ms, n); const took = await p.evaluate(() => __flick.took); if (took <= 260 || await p.evaluate(done, arg)) return; console.log('     السحبة وصلت في ' + Math.round(took) + ' مللي (الماك مزحوم)، بنعيدها'); await T.up(1); }
+}
 
 { // ---------- لمسة نهايتها ماوصلتش، وضرب بصباعين ----------
   const { b, p, T, S, at } = await play(), FX = 690, FY = 200;
@@ -34,8 +39,8 @@ async function swipe(T, p, x, y, dx, dy, ms, n = 6) { await T.down(1, x, y); con
   const eat = await p.evaluate(() => { const o = new Set(); document.querySelectorAll('.ring').forEach(r => r.classList.add('on')); document.getElementById('hint').classList.add('on'); for (let x = 6; x < innerWidth; x += 12) for (let y = 4; y < innerHeight; y += 10) { const e = document.elementFromPoint(x, y), b = e?.closest('button'); if (!b && !e?.closest('#pill')) o.add(e?.id || e?.className || e?.tagName); } document.querySelectorAll('.ring').forEach(r => r.classList.remove('on')); document.getElementById('hint').classList.remove('on'); return [...o]; }); ok(!eat.length, 'الشاشة كلها: كل نقطة إما ضرب أو تصويب أو زرار ' + eat.join('،'));
   const cur = a.cur; for (const [dx, dy, ms] of [[0, 0, 60], [12, 20, 90], [-26, 18, 120], [30, 34, 110], [8, 44, 150]]) { await swipe(T, p, FX, FY, dx, dy, ms); await T.up(1); } a = await S(); ok(!a.rel && a.cur === cur, 'خمس لمسات بصباع بيتهز (لحد 44px): ضرب بس، لا تعمير ولا تبديل');
   await swipe(T, p, FX, 130, 6, 150, 700, 12); a = await S(); ok(a.hold && !a.rel, 'سحب بطيء لتحت وإنت بتضرب: الضرب مكمّل ومفيش تعمير'); await T.up(1);
-  await swipe(T, p, FX, FY, 5, 80, 120); a = await S(); ok(a.rel > 0 && !a.hold, 'سحبة سريعة لتحت: تعمير'); await T.up(1); await p.waitForFunction(() => !__dn.S.reloading);
-  await swipe(T, p, FX, FY, -85, 8, 120); await T.up(1); await p.waitForFunction(c => __dn.S.cur !== c, cur); ok(true, 'سحبة سريعة على الجنب: بدّل السلاح'); await swipe(T, p, FX, FY, 85, 4, 120); await T.up(1); await p.waitForFunction(c => __dn.S.cur === c, cur); ok(true, 'والناحية التانية: رجع');
+  await flick(T, p, FX, FY, 5, 80, 120, 6, () => __dn.S.reloading > 0); a = await S(); ok(a.rel > 0 && !a.hold, 'سحبة سريعة لتحت: تعمير'); await T.up(1); await p.waitForFunction(() => !__dn.S.reloading);
+  await flick(T, p, FX, FY, -85, 8, 120, 6, c => __dn.S.cur !== c, cur); await T.up(1); await p.waitForFunction(c => __dn.S.cur !== c, cur); ok(true, 'سحبة سريعة على الجنب: بدّل السلاح'); await flick(T, p, FX, FY, 85, 4, 120, 6, c => __dn.S.cur === c, cur); await T.up(1); await p.waitForFunction(c => __dn.S.cur === c, cur); ok(true, 'والناحية التانية: رجع');
   // ---------- الصباعين ----------
   await T.down(2, AX, AY); await p.waitForFunction(() => __dn.S.ads); await T.down(1, FX, FY); await p.waitForFunction(() => __dn.S.hold); a = await S(); ok(a.hold && a.ads, 'صباع تصويب وصباع ضرب مع بعض'); await T.up(2); await p.waitForFunction(() => !__dn.S.ads); ok((await S()).hold, 'رفعت التصويب والضرب مكمّل'); await T.down(2, AX, AY); await p.waitForFunction(() => __dn.S.ads); await T.up(1); await p.waitForFunction(() => !__dn.S.hold); ok((await S()).ads, 'رفعت الضرب والتصويب مكمّل');
   await swipe(T, p, FX, FY, 0, 80, 110); a = await S(); ok(a.rel > 0, 'تعمير بالسحب وإنت مصوّب'); await T.up(1); await p.waitForFunction(() => !__dn.S.reloading); await p.waitForFunction(() => __dn.S.ads); ok(true, 'بعد التعمير رجع مصوّب لوحده والصباع لسه نازل'); await T.up(2); ok(!await p.evaluate(() => document.querySelectorAll('#hud button.down,.ring.on').length), 'كل الصوابع اترفعت: مفيش حاجة فاضلة مضغوطة');
