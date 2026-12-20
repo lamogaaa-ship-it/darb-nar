@@ -16,7 +16,7 @@
 <div id="stage"><video id="cam" playsinline muted autoplay></video><canvas id="gl"></canvas><canvas id="over"></canvas></div>
 
 <section id="home" class="screen">
-  <header><h1>ضرب نار</h1><p>موبايلك هو السلاح</p></header>
+  <header><h1>ضرب نار</h1><p>موبايلك هو السلاح <small id="ver">نسخة 0.4</small></p></header>
   <div id="pick">
     <button id="prev" aria-label="السلاح اللي قبله"><i></i></button>
     <button id="next" aria-label="السلاح اللي بعده"><i></i></button>
@@ -38,6 +38,7 @@
   </div>
   <div id="room" hidden>
     <div id="inv"><div id="qr"></div><div><span>رقم الغرفة</span><b id="code" dir="ltr"></b><button id="share">ابعت الرابط</button></div></div>
+    <div id="mode" role="group" aria-label="نوع اللعب"><button data-m="ffa">كل واحد لنفسه</button><button data-m="teams">فرق</button></div>
     <p id="tip"></p><ul id="plist"></ul>
     <button id="start" class="big" hidden>ابدأ الحرب</button>
   </div>
@@ -49,7 +50,9 @@
   <div id="cross"><i></i><i></i><i></i><i></i><u></u></div><div id="tag"></div><div id="scope"></div><div id="radar"></div>
   <div id="banner"></div><div id="hurt"></div>
   <div id="life"><div><i id="hpbar"></i></div><b id="hp">100</b></div>
+  <div id="fog"></div>
   <button id="med">إسعاف<b>1</b></button>
+  <button id="frag">قنبلة<b>1</b></button><button id="smk">دخان<b>1</b></button>
   <button id="aim">تصويب</button><button id="rel">تعمير</button><button id="swp">بدّل</button>
   <button id="fire" aria-label="اضرب"><b id="ammo"></b><small id="magz"></small></button>
   <div id="labui"><div id="labtxt"></div><div><button id="labscan">صوّر لبسه</button><button id="labclr">امسح</button><button id="lablens" hidden>غيّر العدسة</button></div></div>

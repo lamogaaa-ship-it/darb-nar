@@ -82,6 +82,8 @@ export class Detector {
     for (const [a, b, r, z] of o.caps) { const dx = b.x - a.x, dy = b.y - a.y, t = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1))); if (Math.hypot(x - a.x - dx * t, y - a.y - dy * t) < r + slack) return z; }
     return null;
   }
+  // مكان الشخص بالمتر بالنسبة للكاميرا وقت اللقطة
+  spot(o) { const m = this.map, f = focalOf(m.vw, m.vh) / m.k, d = o.dist; return { x: ((o.sh.x + o.hip.x) / 2 - CW / 2) / f * d, y: -((o.sh.y + o.hip.y) / 2 - m.H / 2) / f * d, z: -d }; }
   // مين تحت العلامة دلوقتي
   look() {
     const { x, y } = this.cross(); let best = null;
@@ -100,6 +102,6 @@ export class Detector {
   }
   identify(o) {
     const t = this.tracks.find(t => t.o === o), all = this.known(), v = decide(all.map(r => ({ id: r.id, self: r.self, s: t?.sum[r.id]?.sig === r.sig ? t.sum[r.id].s : score(o.sig, r.sig) })));
-    return { ...v, who: v.status === 'enemy' ? this.roster.find(r => r.id === v.id) : undefined };
+    const r = v.status === 'enemy' ? this.roster.find(r => r.id === v.id) : undefined; return r?.ally ? { ...v, status: 'ally', ally: r } : { ...v, who: r };
   }
 }

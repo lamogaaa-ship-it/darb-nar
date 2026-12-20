@@ -20,7 +20,7 @@ export class Drones {
     this.list = []; this.shots = [];
   }
   resize(w, h, fov = 62) { this.cam.aspect = w / h; this.cam.fov = fov; this.cam.updateProjectionMatrix(); }
-  start(on) { for (const d of this.list) this.scene.remove(d.g); for (const s of this.shots) this.scene.remove(s.g); this.list = []; this.shots = []; this.on = on; this.wave = 0; this.score = 0; this.kills = 0; this.rest = 2.5; this.run = true; }
+  start(on) { for (const d of this.list) this.scene.remove(d.g); for (const s of this.shots) this.scene.remove(s.g); this.list = []; this.shots = []; this.on = on; this.wave = 0; this.score = 0; this.kills = 0; this.rest = 2.5; this.blind = 0; this.run = true; }
   yaw() { const f = new THREE.Vector3(0, 0, -1).applyQuaternion(this.cam.quaternion); return Math.atan2(f.x, -f.z); }
   spawn(kind, spread) {
     const k = KINDS[kind], g = build(k), hp = Math.round(k.hp * (1 + this.wave * .05)), az = this.yaw() + rnd(-spread, spread);
@@ -34,7 +34,7 @@ export class Drones {
   }
   pan(p) { const v = p.clone().applyQuaternion(this.cam.quaternion.clone().invert()); return Math.max(-1, Math.min(1, v.x / (v.length() || 1))); }
   update(dt) {
-    if (!this.run) return;
+    if (!this.run) return; this.blind = Math.max(0, this.blind - dt); // جوه الدخان: مش شايفينك
     if (!this.list.length) { this.rest -= dt; if (this.rest <= 0) { this.rest = 3; this.next(); } } else this.rest = 3;
     for (const d of this.list) {
       const u = d.g.userData; d.think -= dt; d.ph += dt;
@@ -42,12 +42,12 @@ export class Drones {
       const s = Math.min(1, dt * d.k.speed * 2.2); d.az += (d.az1 - d.az) * s; d.el += (d.el1 - d.el) * s; d.r += (d.r1 - d.r) * s; this.place(d); d.g.position.y += Math.sin(d.ph * 2.4) * .08; d.g.rotateZ((d.az1 - d.az) * .8);
       const f = .34 + Math.sin(d.ph * 13) * .3; u.l.rotation.z = -f; u.r.rotation.z = f; d.g.rotateX(.42);
       d.hurt = Math.max(0, d.hurt - dt); for (const m of u.mats) m.emissive.set(d.hurt > 0 ? '#ff5a2a' : '#000');
-      if (d.charge > 0) { d.charge -= dt; u.eye.scale.setScalar(1 + (1 - d.charge) * 1.6); if (d.charge <= 0) { u.eye.scale.setScalar(1); this.bolt(d); } }
+      if (this.blind) { d.charge = 0; d.cool = Math.max(d.cool, .8); u.eye.scale.setScalar(1); } else if (d.charge > 0) { d.charge -= dt; u.eye.scale.setScalar(1 + (1 - d.charge) * 1.6); if (d.charge <= 0) { u.eye.scale.setScalar(1); this.bolt(d); } }
       else if ((d.cool -= dt) <= 0) { d.cool = rnd(3.2, 6) * (d.kind === 'boss' ? .45 : 1); d.charge = 1; sfx.charge(this.pan(d.g.position)); }
     }
     for (const s of [...this.shots]) {
       s.life -= dt; s.g.position.copy(s.from).multiplyScalar(Math.max(0, s.life / s.dur)); s.g.scale.setScalar(1 + Math.sin(s.life * 30) * .15);
-      if (s.life <= .06) { this.scene.remove(s.g); this.shots.splice(this.shots.indexOf(s), 1); this.on({ t: 'hurt', dmg: s.dmg }); }
+      if (s.life <= .06) { this.scene.remove(s.g); this.shots.splice(this.shots.indexOf(s), 1); if (!this.blind) this.on({ t: 'hurt', dmg: s.dmg }); }
     }
     for (const b of this.bits) if (b.visible) { const u = b.userData; u.life -= dt; u.v.y -= 3 * dt; b.position.addScaledVector(u.v, dt); b.rotation.x += dt * 9; b.material.opacity = Math.max(0, u.life); if (u.life <= 0) b.visible = false; }
   }
@@ -62,12 +62,19 @@ export class Drones {
     }
     for (const [o, b] of best) {
       if (!o.k) { this.burst(o.g.position, 6, .6); this.scene.remove(o.g); this.shots.splice(this.shots.indexOf(o), 1); this.score += 25; hit ||= { zone: 'body', dmg: 25 }; continue; }
-      const zone = b.eye ? 'head' : 'body', dmg = damage(w, zone, b.d, b.n); o.hp -= dmg; o.hurt = .09; hit = { zone, dmg };
-      if (o.hp <= 0) { const boss = o.kind === 'boss'; this.burst(o.g.position, boss ? 46 : 18, boss ? 2 : 1); sfx.boom(this.pan(o.g.position)); buzz(boss ? 200 : 40); this.scene.remove(o.g); this.list.splice(this.list.indexOf(o), 1); this.kills++; killed++; const pts = Math.round(o.k.pts * (zone === 'head' ? 1.5 : 1)); this.score += pts; this.on({ t: 'down', pts, left: this.list.length, zone }); }
+      const zone = b.eye ? 'head' : 'body', dmg = damage(w, zone, b.d, b.n); hit = { zone, dmg }; if (this.wound(o, dmg, zone)) killed++;
     }
     if (killed && !this.list.length) this.on({ t: 'clear', n: this.wave });
     return hit && { ...hit, killed };
   }
+  wound(o, dmg, zone) {
+    o.hp -= dmg; o.hurt = .09;
+      if (o.hp <= 0) { const boss = o.kind === 'boss'; this.burst(o.g.position, boss ? 46 : 18, boss ? 2 : 1); sfx.boom(this.pan(o.g.position)); buzz(boss ? 200 : 40); this.scene.remove(o.g); this.list.splice(this.list.indexOf(o), 1); this.kills++; const pts = Math.round(o.k.pts * (zone === 'head' ? 1.5 : 1)); this.score += pts; this.on({ t: 'down', pts, left: this.list.length, zone }); return true; } return false;
+  }
+  // انفجار قنبلة: الأقرب بياخد أكتر، والطلقات القريبة بتتفرقع
+  blast(p, r, dmg) { let n = 0, killed = 0; for (const o of [...this.list]) { const d = o.g.position.distanceTo(p); if (d < r) { n++; if (this.wound(o, Math.round(dmg * (1 - d / r * .7)), 'body')) killed++; } } for (const s of [...this.shots]) if (s.g.position.distanceTo(p) < r) { this.scene.remove(s.g); this.shots.splice(this.shots.indexOf(s), 1); } if (killed && !this.list.length) this.on({ t: 'clear', n: this.wave }); return n; }
+  // أقرب طيارة لاتجاه العلامة
+  nearest(dir) { let b = null, ba = .35; for (const o of this.list) { const a = dir.angleTo(o.g.position); if (a < ba) { ba = a; b = o; } } return b; }
   // أقرب خطر برّه الشاشة
   threats() { const q = this.cam.quaternion.clone().invert(), o = []; for (const d of [...this.shots, ...this.list]) { const v = d.g.position.clone().applyQuaternion(q), p = d.g.position.clone().project(this.cam), seen = v.z < 0 && Math.abs(p.x) < .95 && Math.abs(p.y) < .95; if (!seen) o.push({ a: Math.atan2(v.x, v.y), hot: !d.k || d.charge > 0 }); } return o; }
   render() { this.r.render(this.scene, this.cam); }

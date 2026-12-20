@@ -55,6 +55,9 @@ export const sfx = {
   charge(pan) { tone('sine', 300, 1300, .9, .16, 0, pan); },
   bolt2(pan) { tone('sawtooth', 900, 160, .3, .18, 0, pan); },
   boom(pan = 0) { burst('lowpass', 1800, 60, .7, .9, { wet: true, pan }); tone('sine', 110, 30, .5, .6, 0, pan); },
+  pin() { burst('bandpass', 4200, 3000, .04, .4, { q: 6 }); tone('triangle', 2400, 1900, .07, .12, .05); },
+  blast(vol = 1) { burst('lowpass', 2600, 45, 1.1, 1 * vol, { wet: true }); burst('highpass', 1800, 500, .12, .5 * vol); tone('sine', 95, 24, .9, .9 * vol); },
+  hiss() { burst('bandpass', 5200, 1400, 1.3, .35, { q: .7, wet: true }); },
   beep(hi) { tone('square', hi ? 1100 : 700, hi ? 1100 : 700, .1, .12); },
 };
 export const buzz = p => { try { navigator.vibrate && navigator.vibrate(p); } catch { } };

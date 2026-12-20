@@ -4,3 +4,6 @@ PROMPT*.md
 node_modules/
 .claude/
 tests/data/
+GAME_PLAN.md
+team/
+TEAM.md
