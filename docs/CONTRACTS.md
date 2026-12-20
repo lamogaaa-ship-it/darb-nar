@@ -83,6 +83,16 @@ export const GUNS = { kaser: {
 ### سلاح الخصم: `js/viewmodel/held.js`
 `held.update(visible, gunOf, dt)` حيث `gunOf(id)` → معرّف السلاح، `held.fire(id)`, `held.point(id,'muzzle')` → شاشة أو null، `held.render()`.
 
+### أرقام السلاح (`js/weapons.js`، المدير)
+```js
+damage(w, zone, dist, pellets = 1)   // ضرر الطلقة قبل الدرع. zone: head|body|limb
+falloff(w, dist)                     // 1 لحد fall[0]، وبينزل لحد fall[2] عند fall[1]
+bars(w)                              // 6 شرايط 5..100 بترتيب BARS: ضرر، سرعة، مدى، دقة، تحكم، خفّة
+absorb(q, dmg, k = 1)                // js/rules/referee.js: الدرع بياخد dmg×k (shieldK)، والباقي على الدم من غير k
+helmet(q, zone)                      // → { zone, popped }: أول ضربة راس بتتحسب جسم والخوذة بتطير
+```
+أي اختبار محتاج رقم ضرر يجيبه من `damage()`، مايكتبوش بالإيد. `VESTS` في js/gear.js.
+
 ## 4. المؤثرات (`fx`)
 ترتيب الرسم: كاميرا ← `fx.back()` ← سلاح الخصم والقطع ← السلاح ← `fx.front()` ← التلوين (cine). لحد CINE س2 الكاميرا لسه `<video>` تحت `#gl`. بعدها ممنوع أي CSS على `#cam`.
 الموجود يفضل لحد بديله: `resize, busy, clear, toss, explode, cloud, uncloud, place, update(dt), render()`.
