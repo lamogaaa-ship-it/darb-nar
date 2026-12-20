@@ -36,6 +36,6 @@ export const GUNS = {
   },
 };
 export const THROW = { src: 'arms_throw_source.glb', clips: { throw: [[0, 30]] } };
-export const ARMS = { src: 'pistol_ladgha_source.glb', tris: 5600 };  // الإيدين الموحّدة
-export const HAND = .2375;     // مجموع تلات مقاسات في الكف بالمتر، وبيه كل الأسلحة بتبقى بنفس المقياس
+export const ARMS = { src: 'new/rifle_kaser_cransh.glb', tris: 7000 };  // الإيدين الموحّدة لكل الأسلحة: جوانتي وكُم Cransh الخاكي
+export const SIZE = .1425;     // مقاس الكف بالمتر (عقلتين الوسطى + عرض الكف). كل سلاح بيتكبّر لحد ما كفّه يبقى كده، فالمقياس واحد
 export const HOT = hot;

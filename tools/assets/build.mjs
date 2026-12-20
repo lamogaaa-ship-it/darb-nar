@@ -11,7 +11,7 @@ import sharp from 'sharp';
 import { MeshoptSimplifier } from 'meshoptimizer';
 import { bodyMesh } from './body.mjs';
 import { Raw, boneMap, THREE, FPS, M } from './rig.mjs';
-import { GUNS, THROW, ARMS, SRC, HAND } from './config.mjs';
+import { GUNS, THROW, ARMS, SRC, SIZE } from './config.mjs';
 import { merge, compact, simplify, islands, silencer, empty } from './geo.mjs';
 import { gunSkin, handSkin, lowSkin } from './skins.mjs';
 
@@ -19,8 +19,8 @@ const here = path.dirname(fileURLToPath(import.meta.url)), root = path.resolve(h
 mkdirSync(out, { recursive: true }); mkdirSync(path.join(root, 'js/viewmodel'), { recursive: true });
 await Promise.all([MeshoptEncoder.ready, MeshoptDecoder.ready]);
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
-const FI = ['thumb', 'point', 'middle', 'ring', 'pink'], HB = ['arm', 'elbow', 'wrist', ...FI.flatMap(f => [1, 2, 3].map(i => f + i))], HJ = ['L', 'R'].flatMap(s => HB.map(b => s + '_' + b));
-const up = n => { const [s, b] = n.split('_'); return b === 'arm' ? null : s + '_' + (b === 'elbow' ? 'arm' : b === 'wrist' ? 'elbow' : /1$/.test(b) ? 'wrist' : b.slice(0, -1) + (b.at(-1) - 1)); };
+const FI = ['thumb', 'point', 'middle', 'ring', 'pink'], HB = ['arm', 'elbow', 'wrist', ...FI.flatMap(f => [1, 2, 3].map(i => f + i))], TW = { twista: .36, twistb: .78 }, HJ = ['L', 'R'].flatMap(s => [...HB, ...Object.keys(TW)].map(b => s + '_' + b)); // twist: عضمتين في الساعد بياخدوا جزء من لفّة الرسغ، فالكُم مايتعصرش
+const up = n => { const [s, b] = n.split('_'); return b === 'arm' ? null : s + '_' + (b === 'elbow' ? 'arm' : b === 'wrist' || b in TW ? 'elbow' : /1$/.test(b) ? 'wrist' : b.slice(0, -1) + (b.at(-1) - 1)); };
 const PIV = new Q4().setFromAxisAngle(new V3(0, 1, 0), Math.PI), P = m => new V3().setFromMatrixPosition(m), rotOf = m => { const q = new Q4(); m.decompose(new V3(), q, new V3()); return q; }, r5 = a => a.map(x => +x.toFixed(4));
 
 // ---------- الهيكل ----------
@@ -49,11 +49,19 @@ function retarget(src, mst) {
 }
 
 // ---------- الإيدين الموحّدة ----------
+const armsNode = raw => { const L = raw.nodes.filter(n => n.getSkin() && n.getMesh()); return L.find(n => /arms/i.test(n.getMesh().getName())) || L[0]; };
 const master = await (async () => {
-  const raw = await Raw.open(path.join(SRC, ARMS.src)), map = handNodes(raw), b = bindPose(raw, map), idle = raw.at(raw.anims[0], 170 / FPS), k = HAND * .6 / size(n => P(idle.get(map[n]))) * (P(idle.get(map.R_wrist)).distanceTo(P(idle.get(map.R_middle1))) / b.R_wrist.p.distanceTo(b.R_middle1.p));
-  for (const n in b) b[n].p.multiplyScalar(k); return { raw, map, bind: b, k };
+  const raw = await Raw.open(path.join(SRC, ARMS.src)), map = handNodes(raw), b = bindPose(raw, map), k = SIZE / size(n => b[n].p);
+  for (const n in b) b[n].p.multiplyScalar(k); for (const s of ['L', 'R']) for (const t in TW) b[`${s}_${t}`] = { p: b[s + '_elbow'].p.clone().lerp(b[s + '_wrist'].p, TW[t]), q: b[s + '_elbow'].q.clone() }; return { raw, map, bind: b, k };
 })();
-const SIZE = size(n => master.bind[n].p), LEN = { elbow: master.bind.R_elbow.p.distanceTo(master.bind.R_wrist.p), arm: master.bind.R_arm.p.distanceTo(master.bind.R_elbow.p) };
+const LEN = { elbow: master.bind.R_elbow.p.distanceTo(master.bind.R_wrist.p), arm: master.bind.R_arm.p.distanceTo(master.bind.R_elbow.p) };
+// لفّة الرسغ حوالين محور الساعد، موزّعة على عضمتي اللفّة. w: العضم في مساحة السلاح
+function twist(w) {
+  for (const s of ['L', 'R']) {
+    const e = w[s + '_elbow'], r = w[s + '_wrist'], B = master.bind, d = r.p.clone().sub(e.p).normalize(), q = r.q.clone().multiply(e.q.clone().multiply(B[s + '_elbow'].q.clone().invert()).multiply(B[s + '_wrist'].q).invert()); if (q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w);
+    const a = 2 * Math.atan2(q.x * d.x + q.y * d.y + q.z * d.z, q.w); for (const t in TW) w[`${s}_${t}`] = { p: e.p.clone().lerp(r.p, TW[t]), q: new Q4().setFromAxisAngle(d, a * TW[t]).multiply(e.q) };
+  } return w;
+}
 
 function prims(node, mat, f) { // بيقرا الـmesh لمصفوفات
   const out = []; for (const p of node.getMesh().listPrimitives()) { if (mat && !mat(p.getMaterial().getName())) continue; const a = k => p.getAttribute(k), g = empty(), n = a('POSITION').getCount(), J = a('JOINTS_0'), W = a('WEIGHTS_0'), v = new V3(), nn = new V3(), m = f, nm = m && new THREE.Matrix3().getNormalMatrix(m); for (let i = 0; i < n; i++) { v.fromArray(a('POSITION').getElement(i, [])); nn.fromArray(a('NORMAL').getElement(i, [])); if (m) { v.applyMatrix4(m); nn.applyMatrix3(nm).normalize(); } g.pos.push(v.x, v.y, v.z); g.nrm.push(nn.x, nn.y, nn.z); g.uv.push(...a('TEXCOORD_0').getElement(i, [])); if (J) { g.j.push(...J.getElement(i, [])); g.w.push(...W.getElement(i, [])); } } g.idx = [...p.getIndices().getArray()]; g.mat = p.getMaterial(); out.push(g); } return out;
@@ -86,9 +94,12 @@ function animate(doc, buf, name, F, nodes, keep) {
 }
 // عضم الإيدين في مساحة السلاح لفريم واحد ← محلي لكل عضمة. down: العضد من الكوع ينزل لتحت وبرّه، لأنه في الأصل داخل في وش الكاميرا وآخر الكُم بيبان
 function handsAt(W, map, A, N, down = false) {
-  const w = {}; for (const n of HJ) w[n] = { p: P(W.get(map[n])).applyMatrix4(N), q: PIV.clone().multiply(rotOf(W.get(map[n]))).multiply(A[n]) };
+  const w = {}; for (const s of ['L', 'R']) for (const b of HB) { const n = s + '_' + b; w[n] = { p: P(W.get(map[n])).applyMatrix4(N), q: PIV.clone().multiply(rotOf(W.get(map[n]))).multiply(A[n]) }; }
   for (const s of ['L', 'R']) { const e = w[s + '_elbow'], a = w[s + '_arm'], r = w[s + '_wrist'], de = e.p.clone().sub(r.p).normalize(), da = a.p.clone().sub(e.p).normalize(); if (down && s === 'R') { const d = de.clone(); d.x = Math.max(d.x, .34); d.y = Math.min(d.y, -.24); d.normalize(); e.q.premultiply(new Q4().setFromUnitVectors(de, d)); de.copy(d); } if (down) { const d = new V3(s === 'R' ? .4 : -.4, -.75, .55).normalize(); a.q.premultiply(new Q4().setFromUnitVectors(da, d)); da.copy(d); } e.p.copy(r.p).addScaledVector(de, LEN.elbow); a.p.copy(e.p).addScaledVector(da, LEN.arm); }
-  const l = {}; for (const n of HJ) { const u = up(n), one = new V3(1, 1, 1); if (!u) l[n] = { t: w[n].p.clone(), r: w[n].q.clone(), s: one }; else { const i = w[u].q.clone().invert(); l[n] = { t: w[n].p.clone().sub(w[u].p).applyQuaternion(i), r: i.multiply(w[n].q), s: one }; } } return { l, w };
+  return { l: local(twist(w)), w };
+}
+function local(w) {
+  const l = {}; for (const n of HJ) { const u = up(n), one = new V3(1, 1, 1); if (!u) l[n] = { t: w[n].p.clone(), r: w[n].q.clone(), s: one }; else { const i = w[u].q.clone().invert(); l[n] = { t: w[n].p.clone().sub(w[u].p).applyQuaternion(i), r: i.multiply(w[n].q), s: one }; } } return l;
 }
 const palmAt = (w, s) => ['point1', 'pink1', 'point3', 'pink3'].reduce((v, b) => v.add(w[`${s}_${b}`].p), new V3()).multiplyScalar(.25);
 const one = () => ({ t: new V3(), r: new Q4(), s: new V3(1, 1, 1) });
