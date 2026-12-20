@@ -63,3 +63,5 @@
 @media(prefers-reduced-motion:reduce){.md,.pc.lo .pc-ln .f{animation:none}}
 /* رسمة الجسم نسخة الواجهة (#bodyfig). نسخة المؤثرات بتتشال مع دمج القنابل */
 #fxdoll{display:none}
+/* الشاشة بيضا من الفلاش: اسم الخصم وكارته والعلامة عليه مايبانوش */
+.dazed :is(#cards,#tag,#why,#mark,#lock){opacity:0!important;transition:none!important}

@@ -37,6 +37,7 @@ let SV; async function duel(url, { gunA = 'kaser', gunB = 'hoga', third = false,
     const P = { a, b, c }; await Promise.all(['a', 'b', 'c'].map(async me => { for (const o of ['a', 'b', 'c']) if (o !== me) { await see(P[me], o); await P[me].waitForTimeout(500); const nth = await P[me].evaluate(id => [...document.querySelectorAll('#plist li')].findIndex((_, i) => __dn.room.list[i].id === id), ids[o]); await P[me].tap(`#plist li:nth-child(${nth + 1}) button:last-child`); await P[me].waitForFunction(([id, m]) => __dn.S.screen === 'lobby' && __dn.room.list.find(x => x.id === id)?.sigs[m], [ids[o], ids[me]]); } }));
   }
   if (mode) { await a.tap(`#mode [data-m=${mode}]`); await b.waitForFunction(m => __dn.room.mode === m, mode); }
+  for (const p of pages.slice(1)) await p.tap('#ready');
   await a.waitForFunction(() => !document.getElementById('start').disabled); await a.tap('#start'); for (const p of pages) await p.waitForFunction(() => __dn.S.live);
   return { a, b, c, ids, pages, close: async () => { for (const o of OP) await o.b.close().catch(() => { }); } };
 }

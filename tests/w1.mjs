@@ -93,6 +93,7 @@ if (parts.includes('room')) {
     await b.tap('#lobby [data-home]'); await b.waitForFunction(() => document.body.dataset.screen === 'home'); await a.waitForFunction(() => __dn.room.list.length === 1, null, { timeout: 20000 }).then(() => r.hostSeesLeave = 'ok', () => { r.hostSeesLeave = 'timeout'; bad.push('room: صاحب الغرفة ماشافش خروج الضيف في 20ث'); });
     await join(); r.rejoined = 'ok';
     for (const p of [a, b]) { await p.tap('#plist button'); await p.waitForFunction(() => Object.keys(__dn.room.list.find(x => x.id !== __dn.room.id).sigs).length > 0); }
+    await b.tap('#ready');
     await a.waitForFunction(() => !document.getElementById('start').disabled); await a.waitForTimeout(300); await shot(a, 'lobby_two'); await a.tap('#start'); for (const p of [a, b]) await p.waitForFunction(() => __dn.S.live);
     await a.waitForFunction(() => __dn.eye.aim?.who); await a.waitForTimeout(500); r.loadToMatchA = { files: nf, mb: +(nb / 1048576).toFixed(2) }; await shot(a, 'match'); await shot(b, 'match_b');
     await a.evaluate(() => __dn.S.hold = true); await a.waitForFunction(() => __dn.room.list.find(p => p.id === __dn.room.id).kills > 0, null, { timeout: 30000 }); await a.evaluate(() => __dn.S.hold = false); await shot(a, 'match_kill'); r.kill = 'ok';

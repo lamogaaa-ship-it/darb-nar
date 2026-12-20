@@ -5,7 +5,7 @@
 //   reticle.why(code)                       سبب إن الطلقة ماتحسبتش
 //   reticle.mag(0..1, reloading)
 // أي حقل ناقص في eye.aim بيتحسب من القديم (status وwho)، فبتشتغل مع العين القديمة والجديدة.
-export const WHY = { none: 'مش شايف حد', lost: 'ضاع من الكاميرا', far: 'قرّب', dark: 'الدنيا ضلمة', ally: 'ده معاك', stranger: 'مش معانا', mirror: 'دي صورتك', unsure: 'مش واضح مين', blind: 'مش شايف قدامي', smoke: 'مستخبي', unscanned: 'لسه ماصوّرتوش بعض' };
+export const WHY = { away: 'النت قطع عنده', none: 'مش شايف حد', lost: 'ضاع من الكاميرا', far: 'قرّب', dark: 'الدنيا ضلمة', ally: 'ده معاك', stranger: 'مش معانا', mirror: 'دي صورتك', unsure: 'مش واضح مين', blind: 'مش شايف قدامي', smoke: 'مستخبي', unscanned: 'لسه ماصوّرتوش بعض' };
 const $ = id => document.getElementById(id), num = v => typeof v === 'number' && isFinite(v);
 const STATES = ['none', 'person', 'locked']; let last = { state: '', cls: '', text: '' }, whyT = 0, whyAt = -1e9, whyCode = '', markT = 0, magV = -1, magR = null;
 
