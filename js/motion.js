@@ -24,6 +24,6 @@ export class Motion {
     const L = this.log; let i = L.length - 1; while (i > 0 && L[i].t > t) i--; const a = L[i], b = L[i + 1]; out.copy(a.q);
     if (b && t > a.t) out.slerp(b.q, (t - a.t) / (b.t - a.t)); return out;
   }
-  // اتجاه نص الشاشة الحالي بالنسبة لكادر لقطة اتاخدت وقت t
-  drift(t) { if (!this.on || this.log.length < 2) return null; this.at(t - LAG, qa); this.at(performance.now() - LAG, qb); return new THREE.Vector3(0, 0, -1).applyQuaternion(qa.invert().multiply(qb)); }
+  // اتجاه نص الشاشة وقت to (دلوقتي لو مش متحدد) بالنسبة لكادر لقطة اتاخدت وقت t
+  drift(t, to = performance.now()) { if (!this.on || this.log.length < 2) return null; this.at(t - LAG, qa); this.at(to - LAG, qb); return new THREE.Vector3(0, 0, -1).applyQuaternion(qa.invert().multiply(qb)); }
 }
