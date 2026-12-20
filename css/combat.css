@@ -82,3 +82,5 @@
 @media(prefers-reduced-motion:reduce){.md,.pc.lo .pc-hp .f{animation:none}}
 /* رسمة الجسم نسخة الواجهة (#bodyfig). نسخة المؤثرات بتتشال مع دمج القنابل */
 #fxdoll{display:none}
+/* بانر القتل: سطر الهدف والكروت يهدوا لحد ما يختفي */
+#sub,#cards{transition:opacity .15s}#hud:has(#kb.on) #sub{opacity:0}#hud:has(#kb.on) #cards{opacity:.2}
