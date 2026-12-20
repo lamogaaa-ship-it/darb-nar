@@ -67,7 +67,7 @@ function paint() {
     big.innerHTML = icon(v.kit); pick.replaceChildren(...KITS.map(k => pickBtn(k === v.kit, icon(k), KIT[k].name, () => loadout.set('kit', k))));
   } else {
     const x = VESTS[v.vest], pc = (k, up, dn) => k === 1 ? 'عادي' : `${k < 1 ? up : dn} ${Math.round(Math.abs(k - 1) * 100)}%`; head('سترة ' + x.name, 'حماية', v.vest === 'light' ? 'خفيفة على إيدك، بس بتستحمل أقل.' : v.vest === 'mid' ? 'نص ونص: درع كويس من غير تمن.' : 'بتستحمل أكتر، وسلاحك بيبقى أبطأ.');
-    nums(cell('الدرع', x.sh, 'k'), cell('التصويب', pc(x.ads, 'أسرع', 'أبطأ')), cell('التمايل', pc(x.sway, 'أقل', 'أكتر')), cell('الخوذة', v.helmet ? 'لابسها' : 'من غير')); C.push(el('p', 'ld-also', 'الخوذة بتمتص أول ضربة راس وبتطير.')); note('الحماية هتشتغل في الماتش مع تحديث الغرف الجاي. لحد ساعتها الكل درعه 50، واختيارك محفوظ.');
+    nums(cell('الدرع', x.sh, 'k'), cell('التصويب', pc(x.ads, 'أسرع', 'أبطأ')), cell('التمايل', pc(x.sway, 'أقل', 'أكتر')), cell('الخوذة', v.helmet ? 'لابسها' : 'من غير')); note('الحماية والخوذة هيشتغلوا في الماتش مع تحديث الغرف الجاي، والخوذة هتمتص أول ضربة راس. لحد ساعتها الكل درعه 50، واختيارك محفوظ.');
     big.innerHTML = bodySVG('fig v-' + v.vest + (v.helmet ? ' hm' : '')); pick.replaceChildren(...Object.entries(VESTS).map(([k, o]) => pickBtn(k === v.vest, icon('vest'), o.name, () => loadout.set('vest', k))), pickBtn(v.helmet, icon('helmet'), 'خوذة', () => loadout.set('helmet', !v.helmet), true));
   }
   card.replaceChildren(...C);
