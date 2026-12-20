@@ -1,14 +1,14 @@
 // الشبكة بـWebRTC حقيقي على نفس الجهاز: 2 و4 و8 صفحات خفيفة (PeerJS + net.js بس، من غير كاميرا ولا رسم)، والأرقام من getStats.
 // node tests/netpages.mjs [url]   PORT=بورت PeerServer   N=2,4,8   SECS=15      قياس، فبيتشغّل لوحده: slot.py timing
+// الصفحة ملف فاضي من السيرفر مش route.fulfill: Chromium بيمنع المصنوعة من الوصول لـ127.0.0.1.
 // مش موبايلات ولا واي فاي: مفيش ضياع ولا تأخير شبكة هنا، فالمفيد هو العدد والحجم الفعلي على السلك وشغل صاحب الغرفة.
 process.env.PLAYWRIGHT_BROWSERS_PATH = '0';
 const { chromium } = await import('playwright'), { PeerServer } = await import('peer');
 const base = process.argv[2] || 'http://127.0.0.1:8080', PORT = +(process.env.PORT || 9198), SECS = +(process.env.SECS || 15), sv = PeerServer({ port: PORT, path: '/', host: '127.0.0.1' }), B = await chromium.launch({ channel: 'chromium', args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] });
 let bad = 0; const errs = [], check = (n, ok, v) => { if (!ok) bad++; console.log(ok ? 'OK  ' : 'FAIL', n, v === undefined ? '' : JSON.stringify(v)); };
-const html = '<!doctype html><meta charset=utf-8><script src="/vendor/peerjs.min.js"></script><script type="module">import { Room } from "/js/net.js"; window.Room = Room;</script>';
 async function load(n) {
-  const C = await B.newContext(); await C.route('**/__net.html*', r => r.fulfill({ contentType: 'text/html', body: html })); const P = [];
-  for (let i = 0; i < n; i++) { const p = await C.newPage(); p.setDefaultTimeout(40000); p.on('pageerror', e => errs.push(`${n}/${i}: ${e.message}`)); await p.goto(`${base}/__net.html?ps=127.0.0.1:${PORT}`); await p.waitForFunction(() => window.Room && window.Peer); P.push(p); }
+  const C = await B.newContext(); const P = [];
+  for (let i = 0; i < n; i++) { const p = await C.newPage(); p.setDefaultTimeout(40000); p.on('pageerror', e => errs.push(`${n}/${i}: ${e.message}`)); await p.goto(`${base}/tests/audio-blank.html?ps=127.0.0.1:${PORT}`); await p.addScriptTag({ url: '/vendor/peerjs.min.js' }); await p.evaluate(() => import('/js/net.js').then(m => { window.Room = m.Room; })); P.push(p); }
   const code = await P[0].evaluate(() => { window.room = new Room(() => { }); return room.host('p0'); });
   await Promise.all(P.slice(1).map((p, i) => p.evaluate(([c, i]) => { window.room = new Room(() => { }); return room.join(c, 'p' + (i + 1)); }, [code, i]))); await Promise.all(P.map(p => p.waitForFunction(n => room.list?.length === n, n)));
   // البصمات: كل لاعب بيصوّر الباقي
