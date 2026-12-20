@@ -1,13 +1,13 @@
 // سلاح الخصم في إيده + منظور الكتف + السكوب. محاكاة في Chromium بلاعبين مصنوعين وبكشف حقيقي على لاعب مرسوم. مش موبايل حقيقي.
-// node tests/held.mjs [url]   (OUT=فولدر الصور). جزء اللعبة الكاملة محتاج ربط main.js (docs/patches/weapons-w3.patch)
+// node tests/held.mjs [url]   (OUT=فولدر الصور، WK=1 على WebKit). جزء اللعبة الكاملة محتاج ربط main.js (docs/patches/weapons-w3.patch)
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { open, lab } from './lib.mjs';
 const url = (process.argv[2] || 'http://127.0.0.1:8080').replace(/\/$/, ''), out = process.env.OUT, bad = [], info = {}, fig = fileURLToPath(new URL('./figure.js', import.meta.url)); if (out) mkdirSync(out, { recursive: true });
-const ok = (v, m) => { if (!v) bad.push(m); };
+const kind = process.env.WK ? 'webkit' : 'chromium', ok = (v, m) => { if (!v) bad.push(m); };
 
 async function unit() {
-  const { b, c } = await open('chromium', { w: 844, h: 390 }); try {
+  const { b, c } = await open(kind, { w: 844, h: 390 }); try {
     const p = await c.newPage(); p.on('pageerror', e => bad.push('unit page: ' + e.message)); await p.goto(`${url}/?debug`); await p.waitForFunction(() => window.__dn?.gun.gun);
     const r = await p.evaluate(async () => {
       const { Held } = await import('/js/viewmodel/held.js'), { GUNS } = await import('/js/viewmodel/manifest.js'), T = __dn.THREE, e = [], say = (v, t) => v || e.push(t), W = 844, H = 390, cam = new T.PerspectiveCamera(50, W / H, .1, 100), F = H / 2 / Math.tan(25 * Math.PI / 180);
@@ -32,14 +32,14 @@ async function unit() {
       guns.a = 'gabbar'; run(1, two); say(held.slot('a').gun === 'kaser', 'التبديل فجأة'); await ready(two); say(held.slot('a').gun === 'gabbar' && held.slot('b').gun === 'hoga', 'التبديل'); say(held.slot('a').in.children.filter(o => o.isMesh).length === 2, 'القديم لسه موجود');
       held.fire('a'); run(1, two); say(held.slot('a').fire.visible && !held.slot('b').fire.visible, 'نار الماسورة'); let k = 0; run(20, () => { k = Math.max(k, held.slot('a').kick); return two(); }); say(k > .05 && !held.slot('a').fire.visible, 'الارتداد'); held.fire('مفيش'); say(held.point('مفيش') === null, 'لاعب مش موجود');
       // من غير سلاح (الواقع) والجودة الخفيفة
-      guns.a = null; run(40, () => [man('b', { x: 600 })]); document.body.dataset.q = 0; const many = () => 'abcd'.split('').map((id, i) => man(id, { x: 150 + i * 160 })); guns = { a: 'kaser', b: 'hoga', c: 'saqr', d: 'ladgha' }; held.clear(); run(5, many); say(held.slots.filter(s => s.id !== null).length === 2, 'حد اللاعبين في الجودة الخفيفة'); document.body.dataset.q = 2; held.clear(); return { e, info };
+      guns.a = null; run(40, two); say(!held.point('a') && held.point('b'), 'الواقع لسه ماسك سلاح'); document.body.dataset.q = 0; const many = () => 'abcd'.split('').map((id, i) => man(id, { x: 150 + i * 160 })); guns = { a: 'kaser', b: 'hoga', c: 'saqr', d: 'ladgha' }; held.clear(); run(5, many); say(held.slots.filter(s => s.id !== null).length === 2, 'حد اللاعبين في الجودة الخفيفة'); document.body.dataset.q = 2; held.clear(); return { e, info };
     }); bad.push(...r.e.map(x => 'unit: ' + x)); Object.assign(info, r.info);
   } catch (e) { bad.push('unit: ' + e.message); } finally { await b.close(); }
 }
 
 // منظور الكتف والسكوب بكل الأسلحة
 async function views() {
-  const { b, c } = await open('chromium', { w: 844, h: 390 }); try {
+  const { b, c } = await open(kind, { w: 844, h: 390 }); try {
     const p = await c.newPage(); p.setDefaultTimeout(60000); p.on('pageerror', e => bad.push('view page: ' + e.message)); await p.goto(`${url}/?debug`); await p.waitForFunction(() => window.__dn?.gun.gun); await p.tap('#go-solo'); await p.waitForFunction(() => __dn.S.live);
     const r = await p.evaluate(async () => {
       const { byId } = await import('/js/weapons.js'), { GUNS } = await import('/js/viewmodel/manifest.js'), T = __dn.THREE, g = __dn.gun, up = Object.getPrototypeOf(g).update, e = [], say = (v, t) => v || e.push(t), info = {}; g.update = () => { }; const step = n => { for (let i = 0; i < n; i++) up.call(g, 1 / 60); };
@@ -63,7 +63,7 @@ async function views() {
 
 // اللعبة كاملة: كشف حقيقي على لاعب مرسوم
 async function real() {
-  const { b, c } = await open('chromium', { w: 844, h: 390 }); try {
+  const { b, c } = await open(kind, { w: 844, h: 390 }); try {
     await c.addInitScript({ path: fig }); const p = await lab(c, url); if (!await p.evaluate(() => !!__dn.held)) { info.real = 'main.js مش مربوط: اتخطّى'; return; } await p.evaluate(() => { document.getElementById('labui').style.display = 'none'; document.getElementById('over').style.visibility = 'hidden'; });
     for (const [g, pose, s] of [['kaser', 'two', 1], ['kaser', 'high', 1], ['kaser', 'one', 1], ['kaser', 'down', 1], ['kaser', 'left', 1], ['dabbour', 'two', 1], ['hoga', 'two', 1], ['saqr', 'two', 1], ['gabbar', 'two', 1], ['ladgha', 'two', 1], ['ladgha', 'one', 1], ['kaser', 'two', .55]]) {
       await p.evaluate(([g, pose, s]) => { __dn.S.main = g; window.__fig = [{ pose, s }]; window.__at = performance.now(); }, [g, pose, s]);

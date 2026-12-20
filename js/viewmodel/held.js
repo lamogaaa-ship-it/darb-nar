@@ -53,7 +53,7 @@ export class Held {
     const F = h / 2 / Math.tan(c.fov * Math.PI / 360) * c.zoom; let n = 0;
     for (const s of this.slots) s.seen = false;
     for (const v of visible) {
-      if (n >= MAX[q]) break; const gun = gunOf(v.id); let s = this.slot(v.id, !!gun && v.fade > 0); if (!s) continue; s.seen = true; n++;
+      if (n >= MAX[q]) break; const gun = gunOf(v.id); let s = this.slot(v.id, !!gun && v.fade > 0); if (!s || !gun) continue; s.seen = true; n++;
       if (gun && GUNS[gun] && gun !== s.want) this.wear(s, gun);
       this.pose(s, v, F, dt); this.draw(s, v, dt);
     }
