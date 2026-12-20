@@ -92,7 +92,7 @@
 [data-ui=full] #hud #med{font-size:clamp(10px,calc(var(--vh1)*3.3),12px);line-height:1.15;inset-inline-end:calc(var(--pl) + var(--rho) - var(--bs)/2);bottom:calc(var(--pb) - var(--bs)/2);color:#fff}
 [data-ui=full] #hud #frag{inset-inline-end:calc(var(--pl) + var(--rho)*.707 - var(--bs)/2);bottom:calc(var(--pb) + var(--rho)*.707 - var(--bs)/2)}
 [data-ui=full] #hud #smk{inset-inline-end:calc(var(--pl) - var(--bs)/2);bottom:calc(var(--pb) + var(--rho) - var(--bs)/2)}
-[data-ui=full] #life{left:50%;width:min(170px,22vw);transform:translateX(-50%);bottom:calc(var(--b) + 10px)}[data-ui=full] #hp{opacity:1;right:50%;transform:translateX(50%)}
+[data-ui=full] #life{left:33%;width:min(170px,22vw);transform:translateX(-50%);bottom:calc(var(--b) + 10px)}[data-ui=full] #hp{opacity:1;right:50%;transform:translateX(50%)}
 #hud button.down:not(#fire):not(#aim):not(#pause){background:#ff5a1fcc}[data-ui=full] #aim.down{background:#ff5a1fcc}
 
 /* ---------- تلميحات أول ماتش: جوه مساحة الصباع، وبرّه النص ---------- */
