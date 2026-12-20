@@ -24,9 +24,12 @@ export function cleanSaw(m) {
 export function tally(q, seen) { const b = q.bt ||= { n: 0, ok: 0 }; b.n++; if (seen) b.ok++; return q.dim = b.n >= SAFETY.min && b.ok / b.n < SAFETY.ratio; }
 export const median = a => a.length ? [...a].sort((x, y) => x - y)[a.length >> 1] : null;
 
-// حقول الضربة المعلّقة. null = الضربة مرفوضة
-export function cleanLock(m) {
-  if (m.age != null && (!isNum(m.age) || m.age < 0 || m.age > MAX_AGE)) return null; if (m.lock != null && !oneOf(m.lock, ['beam', 'look', 'rule'])) return null;
+// مين قال إن ده الخصم: النور، لبسه، قاعدة، نوع المكان (غرفة private بس)، أو استمرار التتبع. آخر اتنين مالهمش دعوة بمفتاح النور
+export const LOCKS = ['beam', 'look', 'rule', 'place', 'track'], FREE_LOCKS = ['place', 'track'];
+// حقول الضربة المعلّقة. null = الضربة مرفوضة. glow: النور شغّال؟ مقفول: كلام النور (beam وslot وage) بيتتجاهل زي ما كان
+export function cleanLock(m, glow = true) {
+  if (m.lock != null && !oneOf(m.lock, LOCKS)) return null; if (!glow) return { lock: oneOf(m.lock, FREE_LOCKS), slot: null, age: 0 };
+  if (m.age != null && (!isNum(m.age) || m.age < 0 || m.age > MAX_AGE)) return null;
   return { lock: m.lock ?? null, slot: int(m.slot, 0, 1e9), age: m.age ?? 0 };
 }
 // نفس الطلقة مرتين: وقت ضربها الفعلي قريب من طلقة اتحسبت. fired: أوقات الطلقات المحسوبة للاعب
