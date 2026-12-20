@@ -1,7 +1,8 @@
 // الخط السينمائي: الكاميرا بتترسم جوه #gl، وفوقها المؤثرات والسلاح، وفي الآخر تلوين واحد على الصورة كلها.
 // كل فريم: begin() ← fx.back() ← سلاح الخصم ← السلاح ← fx.front() ← end(). العين بتقرا <video> الخام زي ما هي.
 // q = 2: الصورة كلها بتتنسخ وتتلوّن. q = 1: الكاميرا بتتلوّن وهي بتترسم، وطبقة أطراف وحبيبات على الكل (من غير نسخ).
-// q = 0، أو الكاميرا لسه ماجابتش كادر: الـ<video> اللي تحت بيبان زي زمان بـfilter وtransform. الفيديو عمره ما بيتخفي، فالتبديل من غير سواد.
+// q = 0، أو الكاميرا لسه ماجابتش كادر فعلي: الـ<video> اللي تحت بيبان زي زمان بـfilter وtransform. الفيديو عمره ما بيتخفي، والـshader بيظهر فوقه بنعومة (uShow)، فالتبديل من غير سواد ولا قفزة.
+// الوميض: أي حاجة هنا بتغيّر سطوع الشاشة إما بإذن fx.lens.light() (النبضة)، أو بطيئة وفي اتجاه واحد لحد ما تخلص (الشكل، التعريض، الظهور). الفحص: tests/cine.mjs ‏ONLY=flash
 // التسجيل (س3): cine.canvas هو نفسه #gl وفيه الناتج النهائي لما cine.mode > 0، فـcine.canvas.captureStream() كفاية.
 import * as THREE from 'three';
 import { LOOKS, IDS, BASE, N, bake } from './looks.js';
@@ -11,7 +12,8 @@ import { RoomMap } from './room.js';
 
 const U = value => ({ value }), V2 = (x = 0, y = 0) => U(new THREE.Vector2(x, y)), _s = new THREE.Vector2(), _v = new THREE.Vector3(), _q = new THREE.Quaternion(), ID = new THREE.Quaternion();
 const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
-const PULSE = .34;                    // أقل وقت بين نبضتين بالثانية: مايزيدوش عن 3 في الثانية
+const TW = 192, TH = 108;             // مقاس صورة المعرض
+const SWAP = .6, FADE = .45;         // ثواني: النقلة بين شكلين، وظهور الكاميرا من الـshader. أكتر من نص ثانية للشكل عشان اللي بيقلّب بسرعة مايعملش وميض
 
 function table(look) {
   const t = new THREE.Data3DTexture(bake(look), N, N, N); t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = t.wrapR = THREE.ClampToEdgeWrapping; t.unpackAlignment = 1; t.needsUpdate = true; return t;
@@ -24,26 +26,33 @@ function noise(M = 128) {
 }
 
 export class Cine {
-  // pose(t) ← لفّة الموبايل في العالم الثابت وقت t (main.js: worldAt)
-  constructor(renderer, { video, pose = () => ID, look } = {}) {
-    this.r = renderer; this.v = video; this.pose = pose; this.canvas = renderer.domElement; this.mode = 0; this.zoom = 1; this.w = this.h = 1; this.calm = false; this.grain = 1; this.tables = {}; this.stats = { ms: 0, calls: 0 };
-    this.silent = { videoWidth: 0 };  // بديل الفيديو لـjs/fx/lens.js: مابيرسمش الكاميرا بنفسه ومابيحطش CSS
-    this.tex = new THREE.VideoTexture(video); this.tex.flipY = false; this.shot = null;
+  // pose(t) ← لفّة الموبايل في العالم الثابت وقت t (main.js: worldAt). permit() ← إذن النور الكبير (fx.lens.light)
+  constructor(renderer, { video, pose = () => ID, look, permit } = {}) {
+    this.r = renderer; this.v = video; this.pose = pose; this.canvas = renderer.domElement; this.mode = 0; this.zoom = 1; this.w = this.h = 1; this.calm = false; this.grain = 1; this.tables = {}; this.stats = { ms: 0 }; this.permit = permit || (() => this.pulsed > .54); this.css = {};
+    this.tex = new THREE.VideoTexture(video); this.tex.flipY = false; this.shot = null; const show = this.show1 = U(0);
     const res = this.res = V2(1, 1), vid = U(this.tex), fit = this.fit = { uVid: vid, uFit: V2(1, 1), uOff: V2(), uRot: V2(1, 0), uScale: U(1) };
-    const L = this.L = { uLut: U(null), uWb: U(new THREE.Vector3(1, 1, 1)), uGain: U(1), uMute: U(0), uDim: U(1), uPulse: U(0) }, B = this.B = { uWarp: U(new THREE.Vector4()), uDir: V2(.7, .2), uWide: U(1), uAmt: U(0), uBlur: U(0), uEdge: U(0) }, F = this.F = { uNoise: U(noise()), uJit: V2(), uVig: U(0), uGrain: U(0), uPx: U(1) };
+    const L = this.L = { uLut: U(null), uLutB: U(null), uLutK: U(1), uWb: U(new THREE.Vector3(1, 1, 1)), uGain: U(1), uMute: U(0), uDim: U(1), uPulse: U(0) }, B = this.B = { uWarp: U(new THREE.Vector4()), uDir: V2(.7, .2), uWide: U(1), uAmt: U(0), uBlur: U(0), uEdge: U(0) }, F = this.F = { uNoise: U(noise()), uJit: V2(), uVig: U(0), uGrain: U(0), uPx: U(1) };
     this.S = { uScene: U(null), uMove: V2(), uPix: V2(), uSoft: U(.5) }; this.C = { uStep: V2(), uSharp: U(.5), uFloor: U(.01), uClean: U(0) };
-    this.cam2 = quad(CAM2_F, { uRes: res, ...fit, ...this.C }); this.cam1 = quad(CAM1_F, { uRes: res, ...fit, ...B, ...L }); this.film = quad(FILM1_F, { uRes: res, ...F }, 'mul'); this.final = quad(GRADE_F, { uRes: res, ...this.S, ...B, ...L, ...F });
-    this.room = new RoomMap(renderer, video, this.tex); this.look = look; this.reset(); this.css = {};
+    this.cam2 = quad(CAM2_F, { uRes: res, ...fit, ...this.C }); this.cam1 = quad(CAM1_F, { uRes: res, uShow: show, ...fit, ...B, ...L }); this.film = quad(FILM1_F, { uRes: res, ...F }, 'mul'); this.final = quad(GRADE_F, { uRes: res, uShow: show, ...this.S, ...B, ...L, ...F });
+    this.plateQ = quad(PLATE_F, { uRes: res, uTex: U(null) }, 'over'); this.tileQ = quad(TILE_F, { uRes: V2(TW, TH), uVid: vid, uFit: V2(), uOff: V2(), uRot: V2(1, 0), uScale: U(1), uLut: U(null), uLutB: L.uLutB, uLutK: U(1), uWb: L.uWb, uGain: L.uGain, uMute: U(0), uDim: U(1), uPulse: U(0), uVig: U(0) });
+    this.room = new RoomMap(renderer, video, this.tex); this.def = {}; this.show = 0; this.id = LOOKS[look] ? look : BASE; this.snap(); this.reset();
   }
-  // بيتنده وقت «بنجهّز السلاح»، عشان حساب جدول الشكل وتجهيز الـshaders مايقعش وسط الماتش
-  warm() { if (!this.warmed) { this.warmed = true; this.L.uLut.value = this.lut(this.id); for (const p of [this.cam2, this.cam1, this.film, this.final, this.room.small]) p.warm(this.r); } }
-  reset() { this.zoom = 1; this.x = this.y = this.rot = this.punch = 0; this.mix = { mute: 0, dim: 1, edge: 0 }; this.goal = { mute: 0, dim: 1, edge: 0 }; this.pulsed = 9; this.beat = 0; this.has = false; this.split(0); this.warp(null); }
+  // وقت «بنجهّز السلاح»: كل الـshaders والجداول الخمسة (جدول في كل لفة، عشان الشاشة ماتقفش)، فمفيش حاجة بتتحسب وسط اللعب
+  warm() { return this.warming ||= this.prep(); }
+  async prep() { this.L.uLut.value = this.L.uLutB.value = this.lut(this.cur); for (const p of [this.cam2, this.cam1, this.film, this.final, this.plateQ, this.tileQ, this.room.small]) p.warm(this.r); for (const id of IDS) if (!this.tables[id]) { await new Promise(r => setTimeout(r)); this.lut(id); } return true; }
+  reset() { this.zoom = 1; this.over = null; this.x = this.y = this.rot = this.punch = 0; this.mix = { mute: 0, dim: 1, edge: 0 }; this.goal = { mute: 0, dim: 1, edge: 0 }; this.pulsed = 9; this.beat = 0; this.has = false; this.split(0); this.warp(null); }
   resize(w, h) { this.w = w; this.h = h; this.res.value.set(w, h); }
 
   // ---------- الشكل ----------
+  // الاختيار بيتسجّل على طول، والصورة بتتنقل في SWAP ثانية. اختيار وسط النقلة بيستنى لما تخلص، فأسرع تقليب = نقلة كاملة ورا نقلة
   get look() { return this.id; }
-  set look(id) { if (!LOOKS[id]) id = BASE; if (id === this.id) return; this.id = id; this.def = LOOKS[id]; if (this.warmed) this.L.uLut.value = this.lut(id); this.onlook?.(id); }
-  lut(id) { return this.tables[id] ||= table(LOOKS[id]); }
+  set look(id) { if (!LOOKS[id]) id = BASE; if (id === this.id) return; this.id = id; this.onlook?.(id); }
+  lut(id) { if (!this.tables[id]) this.r.initTexture(this.tables[id] = table(LOOKS[id])); return this.tables[id]; }
+  snap() { this.from = this.cur = this.id; this.k = 1; this.turn(0); }
+  turn(dt) {
+    const L = this.L; if (this.k < 1) this.k = Math.min(1, this.k + dt / SWAP); else if (this.id !== this.cur) { this.from = this.cur; this.cur = this.id; this.k = 0; } if (this.warming) { L.uLut.value = this.lut(this.cur); L.uLutB.value = this.lut(this.from); }
+    const e = L.uLutK.value = this.k * this.k * (3 - 2 * this.k), a = LOOKS[this.from], b = LOOKS[this.cur], d = this.def; d.vig = a.vig + (b.vig - a.vig) * e; d.grain = a.grain + (b.grain - a.grain) * e; d.sharp = a.sharp + (b.sharp - a.sharp) * e;
+  }
 
   // ---------- الكاميرا: كلها قيم بتفضل لحد ما تتغيّر، وبتتحط كل فريم من صاحبها ----------
   shake(x = 0, y = 0, rot = 0, punch = 0) { this.x = x; this.y = y; this.rot = rot; this.punch = punch; }             // بكسل ودرجات. التكبير اللي بيخبّي الحواف بيتحسب لوحده
@@ -51,17 +60,13 @@ export class Cine {
   warp(o) { const B = this.B; if (!o?.k) { B.uWarp.value.w = 0; return; } B.uWarp.value.set(o.x, o.y, o.r, o.k); B.uWide.value = o.wide || Math.max(12, o.r * .24); } // موجة انفجار: مركز ونص قطر وقوة بالبكسل
   mute(v = 0, dim = 1) { this.goal.mute = clamp(v); this.goal.dim = dim; }                                                // ألوان بتبهت (دم قليل، موت)
   set scope(v) { this.goal.edge = clamp(+v); }                                                                              // حافة عدسة السكوب
-  pulse(v = 1) { if (this.pulsed > PULSE) { this.pulsed = 0; this.beat = this.calm ? v * .3 : v; } }                       // نبضة تباين مع القتلة
+  // نبضة تباين مع القتلة. نور كبير زي غيره: بإذن، ومؤثر القتلة في نفس اللحظة معاه نور واحد. ممنوع = مفيش نبضة، ولا بتتأجّل
+  pulse(v = 1) { if (!this.mode || !this.permit()) return false; this.pulsed = 0; this.beat = this.calm ? v * .3 : v; return true; }
   // لوحة فوق الكاميرا وتحت المؤثرات (عروسة المعرض). null = مفيش. stamp بيتغيّر لما الرسمة تتغيّر
-  plate(c, stamp = '') { if (!c) { this.over = null; return; } if (!this.plateQ) this.plateQ = quad(PLATE_F, { uRes: this.res, uTex: U(null) }, 'over'); const k = c.width + 'x' + c.height + stamp; if (this.over !== c || this.stamp !== k) { this.plateQ.u.uTex.value?.dispose(); const t = new THREE.CanvasTexture(c); t.flipY = false; t.premultiplyAlpha = true; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; this.plateQ.u.uTex.value = t; this.over = c; this.stamp = k; } }
-  // جسر لـjs/fx/lens.js الموجود (بعد fx.frame): بيقرا نفضته وموجته وبهتانه ويحطهم هنا. بيتشال لما الملف ده ينده cine بنفسه
-  follow(l) {
-    if (!l) return; if (l.v !== this.silent) l.v = this.silent; this.shake(l.x, l.y, l.r, l.punch > .0005 ? l.punch : 0); const cut = l.split < .34 ? 1 - l.split / .34 : 0, z = l.sh < l.shLen ? l.sh / l.shLen : 1, e = .1 + .9 * (1 - (1 - z) * (1 - z)), d = l.su.uDir.value;
-    this.split(l.amt * cut * cut, { x: d.x, y: d.y, blur: l.blur * cut }); this.warp(z < 1 ? { x: l.shX, y: l.shY, r: l.shR * e, k: l.shP * (1 - z) * Math.min(1, z * 9), wide: Math.max(12, l.shR * (.1 + .12 * (e - .1) / .9)) } : null); this.mute(l.dead ? .95 : l.low * .62, l.dead ? .82 : 1);
-  }
+  plate(c, stamp = '') { if (!c) { this.over = null; return; } const k = c.width + 'x' + c.height + stamp; if (this.over !== c || this.stamp !== k) { this.plateQ.u.uTex.value?.dispose(); const t = new THREE.CanvasTexture(c); t.flipY = false; t.premultiplyAlpha = true; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; this.plateQ.u.uTex.value = t; this.over = c; this.stamp = k; } }
 
-  ambient(fn) { this.room.ambient = fn; }                                   // fn ← متوسط خطي [r, g, b] من العين لو موجود، وإلا null ونحسبه من الكادر الصغير
-  clear() { this.reset(); this.room.clear(); }                              // خروج للرئيسية: المكان ممكن يتغيّر
+  // نهاية الماتش والرجوع للرئيسية: مفيش أي حاجة من الكاميرا تفضل، لا أرقام ولا صور ولا نسخ على كارت الشاشة. أي قراية لسه جارية بتترمي
+  clear() { this.reset(); this.room.clear(); this.show = 0; this.mode = 0; this.shot?.dispose(); this.shot = this.S.uScene.value = null; this.tex.dispose(); this.tileRT?.dispose(); this.tileRT = null; this.tiling = 0; if (this.tileBuf) { this.tileBuf.fill(0); this.tileBuf = this.tileOut = null; } }
 
   // ---------- للسلاح ----------
   env() { return this.room.env.texture; }                                   // PMREM. نفس الـtexture طول اللعب ومحتواها بيتغيّر
@@ -72,12 +77,14 @@ export class Cine {
   // ---------- كل فريم ----------
   // on: شاشة فيها كاميرا (اللعب). cam: كاميرا المشهد بعد aimCam. بترجّع true لو الكاميرا اترسمت جوه #gl
   begin({ now, dt, cam, on = true }) {
-    const t0 = performance.now(), v = this.v, b = document.body, q = clamp(+(b.dataset.q ?? 2), 0, 2); this.calm = b.classList.contains('calm') || !!(this.motion ||= matchMedia('(prefers-reduced-motion: reduce)')).matches;
-    const ready = on && q > 0 && v.readyState > 1 && v.videoWidth > 0; this.mode = ready ? q : 0; this.at = this.pose(now); const R = this.room; R.step(now, dt, ready, ready && q > 1, this.pose); this.on = on; if (!on) { this.has = false; return false; }
-    if (ready) this.warm(); const g = this.goal, m = this.mix, k = 1 - Math.exp(-dt * 4); m.mute += (g.mute - m.mute) * k; m.dim += (g.dim - m.dim) * k; m.edge += (g.edge - m.edge) * Math.min(1, dt * 12); this.pulsed += dt; if (!ready) return false;
-    const { w, h, L, F, C, def, fit } = this, vw = v.videoWidth, vh = v.videoHeight, f = Math.max(w / vw, h / vh) * this.zoom, a = this.rot * Math.PI / 180, px = this.r.getPixelRatio(), dk = R.dark;
+    const t0 = performance.now(), v = this.v, b = document.body, q = clamp(+(b.dataset.q ?? 2), 0, 2), R = this.room; this.calm = b.classList.contains('calm') || !!(this.motion ||= matchMedia('(prefers-reduced-motion: reduce)')).matches; this.on = on; this.at = this.pose(now);
+    if (!on) { this.show = this.mode = 0; this.has = false; if (this.k < 1 || this.cur !== this.id) this.snap(); return false; } // برّه اللعب: مفيش أي قراية من الكاميرا
+    const fed = q > 0 && !R.lost && v.readyState > 1 && v.videoWidth > 0; if (fed) { this.warm(); this.vw = v.videoWidth; this.vh = v.videoHeight; } R.step(now, dt, fed, fed && q > 1, this.pose);
+    this.turn(dt); const g = this.goal, m = this.mix, k = 1 - Math.exp(-dt * 4); m.mute += (g.mute - m.mute) * k; m.dim += (g.dim - m.dim) * k; m.edge += (g.edge - m.edge) * Math.min(1, dt * 12); this.pulsed += dt;
+    const live = fed && R.awake; if (live) this.held = q; this.show = R.lost ? 0 : clamp(this.show + (live ? dt : -dt) / FADE); this.mode = this.show > 0 ? this.held : 0; if (!this.mode) return false;
+    const { w, h, L, F, C, def, fit, vw, vh } = this, f = Math.max(w / vw, h / vh) * this.zoom, a = this.rot * Math.PI / 180, px = this.r.getPixelRatio(), dk = R.dark; this.show1.value = this.show * this.show * (3 - 2 * this.show);
     fit.uFit.value.set(vw * f, vh * f); fit.uOff.value.set(this.x, this.y); fit.uRot.value.set(Math.cos(a), Math.sin(a)); fit.uScale.value = this.cover();
-    L.uGain.value = R.gain * this.lift(dk); L.uWb.value.copy(R.wb); L.uMute.value = m.mute; L.uDim.value = m.dim; L.uPulse.value = this.pulsed < .5 ? 2.4 * this.beat * (1 - this.pulsed / .5) ** 2 : 0; this.B.uEdge.value = m.edge * 9;
+    L.uGain.value = R.gain; L.uWb.value.copy(R.wb); L.uMute.value = m.mute; L.uDim.value = m.dim; L.uPulse.value = this.pulsed < .5 ? 2.4 * this.beat * (1 - this.pulsed / .5) ** 2 : 0; this.B.uEdge.value = m.edge * 9;
     F.uVig.value = def.vig; F.uGrain.value = def.grain * this.grain * (1 + dk * .4); F.uPx.value = Math.max(1, px * .75); if (!this.calm && now - (this.grainAt || 0) > 41) { this.grainAt = now; F.uJit.value.set(Math.random(), Math.random()); }
     if (this.mode === 2) { C.uStep.value.set(Math.max(1 / vw, 1 / (vw * f * px)), Math.max(1 / vh, 1 / (vh * f * px))); C.uSharp.value = def.sharp * (1 - dk * .7); C.uFloor.value = .008 + dk * .035; C.uClean.value = .25 + dk * .6; this.swing(cam, dt); this.cam2.draw(this.r); } else this.cam1.draw(this.r);
     if (this.over) this.plateQ.draw(this.r); this.stats.ms = performance.now() - t0; return true;
@@ -96,24 +103,23 @@ export class Cine {
     const M = this.S.uMove.value; if (cam && this.has && dt > 0) { const k = this.h / 2 / Math.tan(cam.fov * Math.PI / 360) * cam.zoom, v = _v.set(0, 0, -1).applyQuaternion(this.was).applyQuaternion(_q.copy(cam.quaternion).invert()), s = v.z < -.5 ? .0075 / dt : 0, x = k * v.x / -v.z * s, y = -k * v.y / -v.z * s, l = Math.hypot(x, y), c = l > 1.2 ? Math.min(1, 5 / l) * (l - 1.2) / l : 0; M.lerp(_s.set(x * c, y * c), .5); } else M.set(0, 0);
     if (cam) { (this.was ||= new THREE.Quaternion()).copy(cam.quaternion); this.has = true; }
   }
-  // شكل بيغمّق («ليل») في مكان ضلمة أصلًا: التغميق بيتلغى، عشان الخصم مايختفيش
-  lift(dark) { return 1 + (1 / (this.def.gain || 1) - 1) * dark; }
   // تكبير بسيط يخبّي حواف الصورة وقت النفضة
   cover() { return 1 + this.punch + Math.abs(this.x) * 2.2 / this.w + Math.abs(this.y) * 2.2 / this.h + Math.abs(this.rot) * .03; }
-  // الـ<video> اللي تحت: CSS في الجودة الخفيفة بس، والأعلى من غير أي CSS. محدش تاني يكتب على #cam.
+  // الـ<video> اللي تحت: CSS طول ما هو باين (الجودة الخفيفة، ولحد ما الـshader يظهر كله)، وبعد كده من غير أي CSS. محدش تاني يكتب على #cam.
   // بمقاسه الأصلي ومصفوفة واحدة: object-fit بيقرّب مكانه لأقرب بكسل، والزووم 4 كان بيطلّعها بكسلين عن العلامة
+  // الفلتر بنفس ترتيب الدوال لكل الأشكال: لو الترتيب اختلف المتصفح بينط من شكل لشكل بدل ما يتنقل
   style(on) {
-    const v = this.v, s = v.style, c = this.css, low = on && !this.mode, m = this.goal, vw = v.videoWidth, vh = v.videoHeight, R = this.room, up = low ? Math.round(Math.pow(Math.max(1, R.gain * this.lift(R.dark)), .4) * 10) / 10 : 1, set = (k, x) => { if (c[k] !== x) { c[k] = x; s[k] = x; } }; let t = '';
+    const v = this.v, s = v.style, c = this.css, low = on && this.show < 1, fresh = low && !this.low, m = this.goal, vw = v.videoWidth, vh = v.videoHeight, set = (k, x) => { if (c[k] !== x) { c[k] = x; s[k] = x; } }; let t = '', filter = ''; this.low = low;
     if (low && vw) { const f = Math.max(this.w / vw, this.h / vh) * this.zoom * this.cover(), a = this.rot * Math.PI / 180, C = Math.cos(a) * f, S = Math.sin(a) * f; t = `matrix(${C.toFixed(6)},${S.toFixed(6)},${(-S).toFixed(6)},${C.toFixed(6)},${(this.w / 2 + this.x - (C * vw - S * vh) / 2).toFixed(3)},${(this.h / 2 + this.y - (S * vw + C * vh) / 2).toFixed(3)})`; }
-    set('inset', t && '0 auto auto 0'); set('width', t && vw + 'px'); set('height', t && vh + 'px'); set('transformOrigin', t && '0 0'); set('transform', t);
-    set('transition', low ? 'filter .35s' : ''); set('filter', low ? this.def.css + (up > 1 ? ` brightness(${up})` : '') + (m.mute ? ` saturate(${(1 - m.mute).toFixed(2)})` : '') + (m.dim < 1 ? ` brightness(${m.dim})` : '') : '');
+    if (low) { const [B, K, A, P, H] = LOOKS[this.cur].css, up = Math.round(Math.pow(Math.max(1, this.room.gain), .4) * 10) / 10; filter = `brightness(${(B * up * m.dim).toFixed(2)}) contrast(${K}) saturate(${(A * (1 - m.mute)).toFixed(2)}) sepia(${P}) hue-rotate(${H}deg)`; }
+    set('inset', t && '0 auto auto 0'); set('width', t && vw + 'px'); set('height', t && vh + 'px'); set('transformOrigin', t && '0 0'); set('transform', t); set('transition', low && !fresh ? `filter ${SWAP}s linear` : ''); set('filter', filter); // أول فريم بيبان فيه: الفلتر على طول، وإلا بيبان خام لحظة
   }
-  // خمس صور صغيرة من كادر الكاميرا دلوقتي، واحدة لكل شكل (المعرض)
-  async tiles(w = 192, h = 108) {
-    if (!this.mode || this.tiling) return null; this.tiling = true; const { r } = this, n = IDS.length, rt = this.tileRT ||= new THREE.WebGLRenderTarget(w, h * n, { depthBuffer: false }), was = r.getRenderTarget(), vw = this.v.videoWidth, vh = this.v.videoHeight, f = Math.max(w / vw, h / vh);
-    this.tileQ ||= quad(TILE_F, { uRes: V2(w, h), uVid: U(this.tex), uFit: V2(), uOff: V2(), uRot: V2(1, 0), uScale: U(1), uLut: U(null), uWb: this.L.uWb, uGain: this.L.uGain, uMute: U(0), uDim: U(1), uPulse: U(0), uVig: U(0) }); const T = this.tileQ.u; T.uFit.value.set(vw * f, vh * f);
-    try { IDS.forEach((id, i) => { T.uLut.value = this.lut(id); T.uVig.value = LOOKS[id].vig; rt.viewport.set(0, i * h, w, h); r.setRenderTarget(rt); this.tileQ.draw(r); }); r.setRenderTarget(was); const d = new Uint8Array(w * h * n * 4); const got = r.readRenderTargetPixelsAsync(rt, 0, 0, w, h * n, d), gl = r.getContext(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); await got; return IDS.map((id, i) => { const o = new ImageData(w, h); for (let y = 0; y < h; y++) o.data.set(d.subarray((i * h + h - 1 - y) * w * 4, (i * h + h - y) * w * 4), y * w * 4); return { id, name: LOOKS[id].name, image: o }; }); }
-    finally { r.setRenderTarget(was); this.tiling = false; }
+  // خمس صور صغيرة من كادر الكاميرا دلوقتي، واحدة لكل شكل (المعرض). كله في مساحة واحدة ثابتة: الصور بتبص عليها، فمفيش تخصيص ولا نسخ كل مرة
+  async tiles() {
+    if (!this.mode || this.tiling || this.room.lost) return null; const me = this.tiling = this.epoch = (this.epoch || 0) + 1, { r } = this, n = IDS.length, gl = r.getContext(), was = r.getRenderTarget(), { vw, vh } = this, f = Math.max(TW / vw, TH / vh), T = this.tileQ.u, rt = this.tileRT ||= new THREE.WebGLRenderTarget(TW, TH * n, { depthBuffer: false });
+    if (!this.tileBuf) { const B = this.tileBuf = new Uint8Array(TW * TH * n * 4); this.tileOut = IDS.map((id, i) => ({ id, name: LOOKS[id].name, image: new ImageData(new Uint8ClampedArray(B.buffer, i * TW * TH * 4, TW * TH * 4), TW, TH) })); } const buf = this.tileBuf, out = this.tileOut;
+    try { T.uFit.value.set(vw * f, vh * f); for (let i = 0; i < n; i++) { T.uLut.value = this.lut(IDS[i]); T.uVig.value = LOOKS[IDS[i]].vig; rt.viewport.set(0, i * TH, TW, TH); r.setRenderTarget(rt); this.tileQ.draw(r); } r.setRenderTarget(was); const got = r.readRenderTargetPixelsAsync(rt, 0, 0, TW, TH * n, buf); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); await got; if (this.tiling !== me || this.room.lost) { buf.fill(0); return null; } return out; }
+    finally { if (r.getRenderTarget() === rt) r.setRenderTarget(was); if (this.tiling === me) this.tiling = 0; }
   }
 }
 export { LOOKS, IDS };

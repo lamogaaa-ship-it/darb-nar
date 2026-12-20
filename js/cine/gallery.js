@@ -14,6 +14,6 @@ export class LookGallery {
     const x = document.createElement('button'); x.className = 'x'; x.textContent = 'قفل'; x.onclick = () => this.close(); el.append(x); hud?.append(el);
   }
   sync() { for (const { id, t } of this.tiles) t.setAttribute('aria-pressed', id === this.cine.look); }
-  open() { if (this.on) return; this.on = true; document.body.classList.add('looks'); this.sync(); const tick = async () => { if (!this.on) return; const list = await this.cine.tiles().catch(() => null); list?.forEach((o, i) => this.tiles[i].x.putImageData(o.image, 0, 0)); this.timer = setTimeout(tick, 400); }; tick(); }
-  close() { this.on = false; clearTimeout(this.timer); document.body.classList.remove('looks'); }
+  open() { if (this.on) return; this.on = true; document.body.classList.add('looks'); this.sync(); const tick = async () => { if (!this.on) return; const list = await this.cine.tiles().catch(() => null); if (this.on) list?.forEach((o, i) => this.tiles[i].x.putImageData(o.image, 0, 0)); this.timer = setTimeout(tick, 400); }; tick(); }
+  close() { if (!this.on) return; this.on = false; clearTimeout(this.timer); for (const { x } of this.tiles) x.clearRect(0, 0, x.canvas.width, x.canvas.height); document.body.classList.remove('looks'); }
 }

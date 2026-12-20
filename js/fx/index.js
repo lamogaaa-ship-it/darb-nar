@@ -20,8 +20,8 @@ const QK = [.4, .7, 1];                       // نصيب الجسيمات في 
 const MARK = { limb: .15, body: .19, shield: .24, head: .3, broke: .42, kill: .62 }, RANK = { limb: 0, body: 1, shield: 2, head: 3, broke: 4, kill: 5 };
 
 export class FX extends Nades {
-  constructor(renderer, { video, dom } = {}) {
-    super(renderer); this.video = video || globalThis.document?.getElementById('cam'); this.host = dom || globalThis.document?.getElementById('hud');
+  constructor(renderer, { cine = null, dom } = {}) {
+    super(renderer); this.cine = cine; this.host = dom || globalThis.document?.getElementById('hud');
     this.now = 0; this.w = this.vw = 1; this.h = this.vh = 1; this.visible = NONE; this.q = 2; this.calm = false; this.stats = { calls: 0, live: 0, ms: 0 }; this.numbers = true; this.lowHp = 0; this.few = 1; this.k = 1; this.tmp = [0, 0, 0]; this.hit3 = new THREE.Vector3(); this.iq = new THREE.Quaternion(); this.cv = new THREE.Vector3(); this.clouds = new Clouds(); this.overlays = new Set(); this.pid = 0;
     this.motion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)'); this.pq = new THREE.Quaternion(); this.hasQ = false; this.tq = new THREE.Quaternion(); this.tv = new THREE.Vector3(); this.yaw = 0; this.stop = 0;
     this.mark = { type: '', t: 9, c: WHITE, n: 0 }; this.arcs = Array.from({ length: 4 }, () => ({ t: 9, a: 0, yaw: 0, p: 1, c: WHITE })); this.nums = Array.from({ length: 6 }, () => ({ t: 9, x: 0, y: 0, v: 0, key: null, c: WHITE, big: 0 }));
@@ -33,15 +33,15 @@ export class FX extends Nades {
   async build() {
     const res = this.res = { value: new THREE.Vector2(1, 1) }, blank = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); blank.needsUpdate = true;
     this.glyph = this.digits(); this.tex = { uRes: res, uAtlas: { value: blank }, uGlyph: { value: this.glyph }, uReady: { value: 0 }, uNoise: { value: this.noise() } };
-    this.scenes = Array.from({ length: 3 }, () => { const s = new THREE.Scene(); s.matrixWorldAutoUpdate = false; return s; }); const [under, back, front] = this.scenes; this.ortho = new THREE.Camera();
-    this.B = new Batch(940, this.tex); this.F = new Batch(680, this.tex); this.P = new Particles(520); this.lens = new Lens(this.video, res); this.cracks = new Cracks(); this.bodies = new Bodies(back, res);
-    under.add(this.lens.under); back.add(this.B.mesh); this.B.mesh.renderOrder = 3; this.lens.over.renderOrder = 1; this.F.mesh.renderOrder = 2; front.add(this.lens.over, this.F.mesh); this.kit = true; this.lens.low = this.lowHp;
+    this.scenes = Array.from({ length: 2 }, () => { const s = new THREE.Scene(); s.matrixWorldAutoUpdate = false; return s; }); const [back, front] = this.scenes; this.ortho = new THREE.Camera();
+    this.B = new Batch(940, this.tex); this.F = new Batch(680, this.tex); this.P = new Particles(520); this.lens = new Lens(res, this.cine); this.cracks = new Cracks(); this.bodies = new Bodies(back, res);
+    back.add(this.B.mesh); this.B.mesh.renderOrder = 3; this.lens.over.renderOrder = 1; this.F.mesh.renderOrder = 2; front.add(this.lens.over, this.F.mesh); this.kit = true; this.lens.low = this.lowHp;
     this.warm(); try {
       const img = new Image(); img.src = ATLAS.url; await img.decode(); const t = new THREE.Texture(img); t.flipY = false; t.premultiplyAlpha = true; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; this.r.initTexture(t); this.tex.uAtlas.value = t; this.tex.uReady.value = 1; return true;
     } catch (e) { console.warn('fx atlas', e); return false; }      // من غير الصور: كله بيتحوّل لنور ناعم
   }
   // تجهيز كل الـshaders مرة واحدة بدل ما أول ضربة تقطّع
-  warm() { const all = [this.lens.under, this.lens.over, this.B.mesh, this.F.mesh, ...this.bodies.slots.map(s => s.mesh), ...this.bodies.cuts.map(c => c.mesh)], was = all.map(m => m.visible); for (const m of all) m.visible = true; for (const s of this.scenes) this.r.compile(s, this.ortho); all.forEach((m, i) => { m.visible = was[i]; }); }
+  warm() { const all = [this.lens.over, this.B.mesh, this.F.mesh, ...this.bodies.slots.map(s => s.mesh), ...this.bodies.cuts.map(c => c.mesh)], was = all.map(m => m.visible); for (const m of all) m.visible = true; for (const s of this.scenes) this.r.compile(s, this.ortho); all.forEach((m, i) => { m.visible = was[i]; }); }
   digits() {
     const c = document.createElement('canvas'); c.width = 560; c.height = 72; const t = new THREE.CanvasTexture(c); t.flipY = false; t.premultiplyAlpha = true; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter;
     const draw = () => { const x = c.getContext('2d'); x.clearRect(0, 0, 560, 72); x.font = '62px Lalezar, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; x.lineWidth = 11; x.strokeStyle = '#17120e'; x.fillStyle = '#fff'; for (let i = 0; i < 10; i++) { x.strokeText(i, 28 + i * 56, 38); x.fillText(i, 28 + i * 56, 38); } t.needsUpdate = true; };
@@ -75,17 +75,17 @@ export class FX extends Nades {
   // playerOf: نفس دالة الشارة (cards). بتدّي الدرع والزميل والواقع، والباقي على fx. null = مستخبي (دخان)، undefined = خرج من الغرفة
   frame({ now, dt, visible, w, h, cam, playerOf }) {
     if (!this.kit) this.load(); const t0 = performance.now(); this.now = now; this.visible = visible || NONE; this.who = this.player || playerOf; this.lens.now = now; this.w = w; this.h = h; this.res.value.set(w, h); const b = document.body, q = b.dataset.q; this.q = q === '0' ? 0 : q === '1' ? 1 : 2; this.calm = b.classList.contains('calm') || !!this.motion?.matches; this.stats.calls = 0; if (cam) this.focal(cam); if (this.late && this.lens.light()) { const l = this.late, v = this.find(l.id); this.late = null; if (v) l.run(v); } this.bodies.look(this.visible, this.who, w, h);
-    let sx = 0, sy = 0; const zoom = cam?.zoom || 1; // لفّة الموبايل من الفريم اللي فات: الشرر بيفضل على الحيطة مش على الشاشة
+    let sx = 0, sy = 0; // لفّة الموبايل من الفريم اللي فات: الشرر بيفضل على الحيطة مش على الشاشة
     if (cam) { const k = this.k; if (this.hasQ) { const v = this.tv.set(0, 0, -1).applyQuaternion(this.pq).applyQuaternion(this.tq.copy(cam.quaternion).invert()); if (v.z < -.5) { sx = k * v.x / -v.z; sy = -k * v.y / -v.z; } } this.pq.copy(cam.quaternion); this.hasQ = true; const f = this.tv.set(0, 0, -1).applyQuaternion(cam.quaternion); if (Math.abs(f.x) + Math.abs(f.z) > .05) this.yaw = Math.atan2(f.x, -f.z); }
-    if (!this.active) { if (this.was) { this.B.begin(); this.B.end(); this.F.begin(); this.F.end(); this.lens.step(now, dt, w, h, zoom, this.calm, this.q); this.was = false; } this.stats.live = 0; this.stats.ms = 0; return; } this.was = true;
+    if (!this.active) { if (this.was) { this.B.begin(); this.B.end(); this.F.begin(); this.F.end(); this.lens.step(now, dt, w, h, this.calm, this.q); this.was = false; } this.stats.live = 0; this.stats.ms = 0; return; } this.was = true;
     this.stop = Math.max(0, this.stop - dt); const kdt = this.stop > 0 ? dt * .12 : dt; // الوقفة بتبطّأ المؤثرات بس
-    this.B.begin(); this.F.begin(); this.bodies.step(now, dt, kdt, sx, sy, this.find, this.calm, this.q); this.lens.step(now, dt, w, h, zoom, this.calm, this.q);
+    this.B.begin(); this.F.begin(); this.bodies.step(now, dt, kdt, sx, sy, this.find, this.calm, this.q); this.lens.step(now, dt, w, h, this.calm, this.q);
     this.cracks.step(dt, this.F, this.calm ? .45 : 1); this.clouds.step(dt, this); this.P.step(kdt, sx, sy, this.B, this.F); this.drawArms(dt); this.drawWarns(); this.drawArcs(dt); for (const o of this.overlays) o.draw(this.F, now); this.drawNums(dt, sx, sy); this.drawMark(dt); this.B.end(); this.F.end(); this.stats.live = this.P.live;
-    if (this.lens.under.visible) this.pass(0); this.stats.ms = performance.now() - t0;
+    this.stats.ms = performance.now() - t0;
   }
   pass(i) { this.r.render(this.scenes[i], this.ortho); this.stats.calls += this.r.info.render.calls; }
-  back() { if (this.kit && this.was && (this.B.n || this.bodies.live)) this.pass(1); }
-  front() { if (this.kit && this.was && (this.F.n || this.lens.over.visible)) this.pass(2); }
+  back() { if (this.kit && this.was && (this.B.n || this.bodies.live)) this.pass(0); }
+  front() { if (this.kit && this.was && (this.F.n || this.lens.over.visible)) this.pass(1); }
 
   // ---------- عند الضارب ----------
   // own: سلاحك إنت (فوق السلاح). غيرك: من الجنب بزاوية dir وحجم size. port: مكان خروج الفارغ لو متاح
