@@ -91,7 +91,7 @@ $('okwarn').onclick = async () => { const f = pending; if (!f) return; pending =
 // السلاح اللي بيتعرض في الرئيسية والتجهيز (js/ui/loadout.js). على WiFi مؤكدة بس: ملفات العين بتبدأ تنزل في الخلفية بعد ما يوصل، أو بعد 6 ثواني
 loadout.go = show; loadout.onpick = menu.onopen = () => { unlock(); sfx.swap(); };
 const armory = new Armory(gun, () => menu.tilt); for (const i of ['show', 'ld-stage']) armory.bind($(i));
-loadout.onshow = (id, dir) => { armory.dir = dir; return armory.show(byId[id]).then(() => loadout.arrived(id)).catch(e => console.warn(e)).finally(() => { hall.rest(); eyeFiles.auto(); }); };
+loadout.onshow = (id, dir) => { armory.dir = dir; return armory.show(byId[id]).then(() => loadout.arrived(id)).catch(e => console.warn(e)).finally(() => { hall.start(); eyeFiles.auto(); }); };
 // الأصوات تستنى طول ما ملفات العين بتنزل، عشان ماتاكلش من سرعة النت. لحد ما توصل فيه الصوت المتولّد
 const sounds = sfx.load; sfx.load = async ids => { await eyeFiles.idle; return sounds.call(sfx, ids); };
 // في الماتش السلاح والسترة من الحَكَم (suit)، والتغيير بيتبعت ويتلبس مع الرجوع الجاي

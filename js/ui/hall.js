@@ -40,16 +40,15 @@ function fit() {
   if (!box || size.w === innerWidth && size.h === innerHeight) return; size.w = innerWidth; size.h = innerHeight;
   for (const k in layers) { const { x, y, w, h } = spotOf(k, size.w, size.h).img; Object.assign(layers[k].style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px', right: 'auto', bottom: 'auto' }); }
 }
-// الصورة الكبيرة بعد ما اللعبة تبقى جاهزة بس، فمابتاخدش من سرعة الكود على النت البطيء. لحد ما توصل: المموّهة اللي جوه الـCSS
+// الصورة الكبيرة بعد الكود والسلاح، فمابتاخدش من سرعتهم على النت البطيء. لحد ما توصل: المموّهة اللي جوه الـCSS
 function load(k) {
   const l = layers[k]; if (!l || l.firstChild) return; const i = new Image(); i.alt = ''; i.decoding = 'async'; i.fetchPriority = 'low'; i.src = new URL(`../../assets/ui/${k}.webp`, import.meta.url).href; l.append(i);
-  i.decode().then(() => i.classList.add('in'), () => { i.remove(); setTimeout(load, 8000, k); });
+  return i.decode().then(() => i.classList.add('in'), () => { i.remove(); setTimeout(load, 8000, k); });
 }
 export const hall = {
   go(room) { if (!box || on === room) return; on = room; fit(); for (const k in layers) layers[k].classList.toggle('on', k === room); if (room && open) load(room); box.classList.toggle('on', !!room); },
-  // اللعبة بقت جاهزة: الصورة الكبيرة تبدأ تنزل (menu.ready). وrest: الباقيين بعد ما السلاح يبان
-  start() { if (open) return; open = true; if (on) load(on); },
-  rest() { if (open) for (const k in layers) load(k); },
+  // السلاح بان (أو ماوصلش): صورة الشاشة المفتوحة تنزل، وبعدها الباقيين
+  async start() { if (open) return; open = true; if (on) await load(on); for (const k in layers) load(k); },
   tilt(x, y) { if (!box) return; const a = mid(x * 22, -SLACK, SLACK), b = mid(y * 22, -SLACK, SLACK); if (Math.abs(a - tx) < .15 && Math.abs(b - ty) < .15) return; tx = a; ty = b; box.style.transform = `translate3d(${a.toFixed(1)}px,${b.toFixed(1)}px,0)`; },
   get shift() { return { x: tx, y: ty }; },
 };
