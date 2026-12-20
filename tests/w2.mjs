@@ -19,7 +19,7 @@ const pl = (p, id) => p.evaluate(id => { const q = __dn.room.players[id]; return
 const until = async (p, fn, arg, timeout = 15000) => p.waitForFunction(fn, arg, { timeout }).then(() => true, () => false);
 const tap = (p, hold = 70) => p.tap('#fire', { timeout: 5000 }).catch(() => { }); void 0;
 
-let SV; async function duel(url, { gunA = 'kaser', gunB = 'hoga', third = false, mode } = {}) {
+let SV; async function duel(url, { gunA = 'kaser', gunB = 'hoga', third = false, mode, place } = {}) {
   SV ||= PeerServer({ port: PORT, path: '/', host: '127.0.0.1' }); const q = '?debug&ps=127.0.0.1:' + PORT, names = ['سلمى', 'نور', 'جو'], OP = [], pages = [];
   for (let i = 0; i < (third ? 3 : 2); i++) {
     const o = await open('chromium', { w: W, h: H }); OP.push(o); const k = 'abc'[i], g = [gunA, gunB, 'kaser'][i];
@@ -37,6 +37,7 @@ let SV; async function duel(url, { gunA = 'kaser', gunB = 'hoga', third = false,
     const P = { a, b, c }; await Promise.all(['a', 'b', 'c'].map(async me => { for (const o of ['a', 'b', 'c']) if (o !== me) { await see(P[me], o); await P[me].waitForTimeout(500); const nth = await P[me].evaluate(id => [...document.querySelectorAll('#plist li')].findIndex((_, i) => __dn.room.list[i].id === id), ids[o]); await P[me].tap(`#plist li:nth-child(${nth + 1}) button:last-child`); await P[me].waitForFunction(([id, m]) => __dn.S.screen === 'lobby' && __dn.room.list.find(x => x.id === id)?.sigs[m], [ids[o], ids[me]]); } }));
   }
   if (mode) { await a.tap(`#mode [data-m=${mode}]`); await b.waitForFunction(m => __dn.room.mode === m, mode); }
+  if (place) { await a.tap(`#place [data-p=${place}]`); await b.waitForFunction(w => __dn.room.place === w, place); }
   for (const p of pages.slice(1)) await p.tap('#ready');
   await a.waitForFunction(() => !document.getElementById('start').disabled); await a.tap('#start'); for (const p of pages) await p.waitForFunction(() => __dn.S.live);
   return { a, b, c, ids, pages, close: async () => { for (const o of OP) await o.b.close().catch(() => { }); } };
@@ -91,7 +92,7 @@ async function match() {
 
 // ---------- 2) الكارت بيتبع الراس بالبكسل + مش على اللي مش في الغرفة + بيختفي في الدخان ----------
 async function follow() {
-  const r = res.follow = {}, M = await duel(base, { gunA: 'kaser', gunB: 'kaser' }), { a, b, ids } = M;
+  const r = res.follow = {}, /* مكان فيه ناس: اللي مش بيلعب مالوش كارت. المكان الخاص في tests/place.mjs */ M = await duel(base, { gunA: 'kaser', gunB: 'kaser', place: 'public' }), { a, b, ids } = M;
   try {
     await a.waitForFunction(() => __dn.eye.aim?.who); await sleep(800);
     // العروسة أصغر (عشان الراس تبان) وبتتحرك. الحقيقة: الشعر لونه #2a1d16 في الصورة، من غير الـHUD
