@@ -1,0 +1,88 @@
+// منطق الحَكَم من غير DOM ولا شبكة: net.js بينادي على الدوال دي بس.
+// كل حقل جاي من لاعب بيتفحص هنا: نوعه ومداه وطوله.
+import { byId } from '../weapons.js';
+import { flag, heading, idList, int, num, oneOf } from './limits.js';
+
+export const SHIELD_MAX = 50;        // كل واحد بيرجع بـ50، والضرر بيخصم منه الأول
+export const SAFE_MS = 2000;         // حماية بعد الرجوع
+export const RESPAWN_MS = 4000;
+export const UNSEEN_MS = 4000;       // من غير خصم شايفك 4 ثواني: الدم يرجع
+export const REGEN_PER_S = 4;
+export const MAX_DIST = 200;         // أقصى مسافة بنقبلها كرقم
+export const FAR_MIN = 15;           // «من بعيد»: المسافة ≥ الأكبر من ده و1.2 مدى السلاح
+
+export const PARTS = ['head', 'chest', 'belly', 'armL', 'armR', 'legL', 'legR', 'phone'];
+const ZONE_OF = { head: 'head', chest: 'body', belly: 'body', phone: 'body', armL: 'limb', armR: 'limb', legL: 'limb', legR: 'limb' };
+const ZONES = ['head', 'body', 'limb'];
+export const MEDAL_NAMES = { head: 'في الراس', far: 'من بعيد', revenge: 'تار', last: 'آخر طلقة', noscope: 'من غير سكوب', streak: 'سلسلة' };
+
+// أقصى عدد رسايل في ثانية من كل نوع. العميل بيلتزم بيها، والحَكَم بيسمح بنص زيادة عشان رعشة الشبكة.
+export const LIMITS = { shot: [4, 1000], near: [4, 1000], see: [2, 1000], gun: [4, 1000] };
+export const FLOOD = [60, 1000];
+export const hostLimit = ([max, per]) => [Math.ceil(max * 1.5), per];
+
+export const weaponOf = id => typeof id === 'string' && Object.hasOwn(byId, id) ? byId[id] : null;
+export const zoneOf = (part, zone) => part ? ZONE_OF[part] : oneOf(zone, ZONES, 'body');
+export const inRange = (w, dist) => dist <= w.range * 3;     // بعد 3 أضعاف المدى مفيش ضربة بتتقبل
+
+// ضربة جاية من لاعب: بترجع حقول نضيفة، أو null لو أي حاجة فيها غلط. w السلاح الحقيقي.
+export function cleanHit(m, w) {
+  const dist = num(m.dist, 0, MAX_DIST, null); if (dist === null || !inRange(w, dist)) return null;
+  const part = m.part == null ? null : oneOf(m.part, PARTS); if (m.part != null && !part) return null;
+  const zone = zoneOf(part, m.zone); if (!part && m.zone != null && !oneOf(m.zone, ZONES)) return null;
+  const n = int(m.n, 1, w.pellets || 1, 1);
+  return { part, zone, n, dist: Math.round(dist * 10) / 10, hd: heading(m.hd), last: flag(m.last) === true, ads: flag(m.ads) };
+}
+
+// معدّل الضرب: بيرجع رصيد جديد، أو null لو أسرع من السلاح. رصيد أربع طلقات في البداية.
+export function fireGate(last, w, now) {
+  const gap = 60000 / w.rpm, l = Math.max(last || 0, now - gap * 4);
+  return l > now ? null : l + gap * .9;
+}
+
+// الدرع الأول وبعدين الدم. بترجع { dmg: اللي نزل من الدم, sdmg: اللي نزل من الدرع } وبتعدّل اللاعب.
+export function absorb(q, dmg) {
+  const sdmg = Math.min(q.sh || 0, dmg), d = Math.min(q.hp, dmg - sdmg);
+  q.sh = (q.sh || 0) - sdmg; q.hp -= d; return { dmg: d, sdmg };
+}
+
+// سجل إصابات المقتول بالأماكن، لكارت الوقعة
+export function logHit(q, part, dmg) {
+  const L = q.log || (q.log = []), e = L.find(x => x.part === part);
+  if (e) e.dmg += dmg; else if (L.length < PARTS.length) L.push({ part, dmg });
+}
+export const hitsOf = q => (q.log || []).map(({ part, dmg }) => ({ part, dmg }));
+
+// ميداليات القتلة. x: { w, zone, dist, last, ads }، streak بعد القتلة دي، revenge لو ده اللي وقّعه قبل كده
+export function medals(x, streak, revenge) {
+  const w = typeof x.w === 'string' ? weaponOf(x.w) : x.w, out = [];
+  if (x.zone === 'head') out.push('head');
+  if (w && x.dist != null && x.dist >= Math.max(FAR_MIN, w.range * 1.2)) out.push('far');
+  if (revenge) out.push('revenge');
+  if (x.last) out.push('last');
+  if (w?.scope && x.ads === false && x.dist != null && x.dist >= 10) out.push('noscope');
+  if (streak === 3 || streak === 5 || streak === 7) out.push('streak');
+  return out;
+}
+
+// اللاعب بعد الرجوع أو أول الماتش
+export const fresh = (p, safe) => Object.assign(p, { hp: 100, sh: SHIELD_MAX, alive: true, med: 1, hidden: 0, tossed: 0, log: [], sees: [], n: 0, unseenAt: safe, lastHurt: 0, rg: 0, safe });
+
+// مين شايف مين: بيرجع { id: عدد الخصوم الشايفينه }. الميت والمستخبي في الدخان والزميل مابيتعدّوش.
+export function seenCounts(list, now, mates) {
+  const n = {};
+  for (const p of list) if (p.alive) for (const id of p.sees || []) {
+    const q = list.find(z => z.id === id);
+    if (q && q !== p && q.alive && !(now < q.hidden) && !mates(p, q)) n[id] = (n[id] || 0) + 1;
+  }
+  return n;
+}
+export const cleanSees = (v, p, has) => idList(v, 4, id => id !== p.id && has(id));
+
+// الاستخبا بيداوي: بيرجع كام دم يتضاف دلوقتي (صحيح، 0 لو لسه)
+export function regen(p, now, dt) {
+  if (!p.alive || p.hp >= 100 || p.unseenAt == null || now - Math.max(p.unseenAt, p.lastHurt || 0) < UNSEEN_MS) { if (p.hp >= 100 || !p.alive) p.rg = 0; return 0; }
+  p.rg = (p.rg || 0) + REGEN_PER_S * dt / 1000;
+  if (p.rg < 4 && p.hp + p.rg < 100) return 0;
+  const g = Math.min(100 - p.hp, Math.floor(p.rg + 1e-9)); p.rg -= g; return g;
+}
