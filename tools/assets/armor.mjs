@@ -89,7 +89,7 @@ function helmetParts() {
     [p => { const y = p.y - .098, z = p.z + .112; return Math.min(box({ x: p.x, y, z: z - y * .55 }, [0, 0, 0], [.0165, .019, .0125], .004), box({ x: p.x, y: y + .006, z: z + .006 - y * .55 }, [0, 0, 0], [.009, .006, .0125], .002)); }, () => K, () => .45],          // قاعدة قدام
     [p => { const x = ab(p.x); let d = 9; for (const z of [.018, .05]) d = Math.min(d, smax(hyp(p.y - .104 + (z - .03) * .4, p.z - z) - .0065, ab(x - .086) - .012, .002)); return d; }, () => K, () => .5],
   ];
-  return { parts, hidden: p => ab(dome(p, -.0125)) < .0035 && p.y - hcut(p.z) > .02, lo: V(-.145, -.1, -.17), size: [.29, .29, .34], far: [[.01, .45], [.03, .35], [.07, .2]] };
+  return { parts, hidden: () => false, lo: V(-.145, -.1, -.17), size: [.29, .29, .34], far: [[.01, .45], [.03, .35], [.07, .2]] };
 }
 // واقي الوش: إزاز غامق بيلف لحد الودن، وتحته واقي فك بفتحات
 function faceParts() {
@@ -125,7 +125,7 @@ function thin(g, tris, err) {
 }
 const PIECES = { // [القطعة، حجم الخلية، مثلثات القريب، مثلثات المتوسط]
   vest1: [vestParts(1), .0062, 2300, 420], vest2: [vestParts(2), .0062, 2700, 460], vest3: [vestParts(3), .0055, 3500, 560],
-  helmet: [helmetParts(), .0046, 2000, 380], face: [faceParts(), .004, 1100, 200], pad2: [padParts(2), .005, 620, 130], pad3: [padParts(3), .005, 820, 170],
+  helmet: [helmetParts(), .0046, 2400, 440], face: [faceParts(), .004, 1100, 200], pad2: [padParts(2), .005, 620, 130], pad3: [padParts(3), .005, 820, 170],
 };
 await Promise.all([MeshoptEncoder.ready, MeshoptSimplifier.ready]);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), out = path.join(root, 'assets/weapons/v2'); mkdirSync(out, { recursive: true });
