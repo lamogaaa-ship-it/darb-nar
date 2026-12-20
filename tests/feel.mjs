@@ -3,7 +3,7 @@
 // node tests/feel.mjs table    الجدول بس
 // node tests/feel.mjs http://… الربط في اللعبة كاملة (متصفح): الإعداد، لفّة الموبايل، هزّته، ونور الماسورة والسخونة في قمة الارتداد. محتاج ربط main.js (docs/patches/weapons-t3.patch)
 import '../tools/three-node.mjs';
-const THREE = await import('three'), [{ WEAPONS }, { GUNS }, { VIEW }, { RECOIL, Recoil }, { Sway }, { stand, jolt }] = await Promise.all(['weapons', 'viewmodel/manifest', 'viewmodel/view', 'viewmodel/recoil', 'viewmodel/sway', 'viewmodel/pose'].map(f => import(`../js/${f}.js`)));
+const THREE = await import('three'), [{ WEAPONS }, { GUNS }, { VIEW }, { RECOIL, Recoil }, { Sway, Steps }, { stand, jolt }] = await Promise.all(['weapons', 'viewmodel/manifest', 'viewmodel/view', 'viewmodel/recoil', 'viewmodel/sway', 'viewmodel/pose'].map(f => import(`../js/${f}.js`)));
 const K = 195 / Math.tan(23 * Math.PI / 180), bad = [], ok = (v, m) => { if (!v) bad.push(m); }, V = a => new THREE.Vector3(...a), rot = (x, y, z) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, 'YXZ'));
 // نقطة من السلاح على الشاشة
 function rig(w) {
@@ -27,9 +27,10 @@ for (const w of WEAPONS) {
   // اللفّة: 90 و180 درجة في الثانية، ورعشة حساس والموبايل على ترابيزة
   const turn = (deg, a = 0, sec = .35) => { const r = rig(w), z = r.at(a), L = []; for (let i = 0; i < 240; i++) { const t = i / 60; r.S.motion(rot(0, -deg / 57.3 * Math.min(t, sec), 0), 1 / 60, 0); r.S.t = 0; r.S.update(1 / 60, w.id, a, w.scope); r.S.x = r.S.y = r.S.tip = 0; const o = r.at(a); L.push({ t, up: z.m[1] - o.m[1], side: o.m[0] - z.m[0], lag: Math.hypot(...r.S.lag), near: Math.min(...[o.m, ...o.tops].map(([x, y]) => Math.hypot(x - 422, y - 195))) }); } return { out: L, end: sec }; };
   const a = turn(90), b = turn(180), l = turn(-180), c = turn(180, 1), top = Math.max(...b.out.map(x => x.lag)), catchUp = b.out.filter(x => x.lag > top * .1).at(-1).t - b.end; let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647 - .5; let shake = 0; { const r = rig(w), q = rig(w); for (let i = 0; i < 600; i++) { r.S.motion(rot(rnd() * .0035, rnd() * .0035, rnd() * .0035), 1 / 60, 0); q.S.motion(rot(0, 0, 0), 1 / 60, 0); r.S.update(1 / 60, w.id); q.S.update(1 / 60, w.id); const A = r.at(), B = q.at(); if (i > 60) shake = Math.max(shake, Math.hypot(A.m[0] - B.m[0], A.m[1] - B.m[1])); } }
+  const close = Math.min(...[a, b, l].flatMap(t => t.out.map(x => x.near)));
   const lean = (() => { const r = rig(w); for (let i = 0; i < 180; i++) { r.S.motion(rot(0, 0, .35 * Math.min(1, i / 20)), 1 / 60, 0); r.S.update(1 / 60, w.id); } return r.S.roll * 57.3; })();
-  Object.assign(rows[w.name], { 'لفّة 90: px': +Math.max(...a.out.map(size)).toFixed(1), 'يمين 180: px': +Math.max(...b.out.map(size)).toFixed(1), 'شمال 180: px': +Math.max(...l.out.map(size)).toFixed(1), 'يلحق ms': Math.round(catchUp * 1000), 'أقرب للعلامة': Math.round(Math.min(...b.out.map(x => x.near))), 'بالتصويب px': +Math.max(...c.out.map(size)).toFixed(1), 'ميلة °': +lean.toFixed(1), 'رعشة px': +shake.toFixed(2) });
-  const R = RECOIL[w.id], n = w.name; ok(R && R.side.length && R.cam && R.buzz, n + ': ناقص في الجدول'); ok(shake < .5, `${n}: رعشة الحساس بتهز السلاح ${shake.toFixed(2)}px`); ok(Math.max(...c.out.map(size)) < Math.max(...b.out.map(size)) * .3, n + ': التمايل مع التصويب كبير');
+  Object.assign(rows[w.name], { 'لفّة 90: px': +Math.max(...a.out.map(size)).toFixed(1), 'يمين 180: px': +Math.max(...b.out.map(size)).toFixed(1), 'شمال 180: px': +Math.max(...l.out.map(size)).toFixed(1), 'يلحق ms': Math.round(catchUp * 1000), 'أقرب للعلامة': Math.round(close), 'بالتصويب px': +Math.max(...c.out.map(size)).toFixed(1), 'ميلة °': +lean.toFixed(1), 'رعشة px': +shake.toFixed(2) });
+  const R = RECOIL[w.id], n = w.name; ok(R && R.side.length && R.cam && R.buzz, n + ': ناقص في الجدول'); ok(close >= 10, `${n}: اللفّة بتقرّب السلاح من العلامة لحد ${close.toFixed(1)}px (أقل حاجة 10)`); ok(shake < .5, `${n}: رعشة الحساس بتهز السلاح ${shake.toFixed(2)}px`); ok(Math.max(...c.out.map(size)) < Math.max(...b.out.map(size)) * .3, n + ': التمايل مع التصويب كبير');
   ok(Math.abs(all.out.at(-1).up) < .5 && Math.abs(all.out.at(-1).side) < .5, n + ': مارجعش مكانه'); ok(settle(all) < 1200, `${n}: بيرجع متأخر ${settle(all) | 0}ms`);
   // مع التصويب: ولا نقطة من ضهر السلاح تعدّي العلامة في خزنة كاملة. وهو واقف: الماسورة بعيد عنها
   if (!w.scope) ok(ads.out.every(x => x.tops.every(([X, Y]) => Y > 195 + 6 || Math.abs(X - 422) > 60)), n + ': الارتداد بيغطي العلامة في التصويب');
@@ -39,6 +40,9 @@ for (const w of WEAPONS) {
 { // مقفول، خفيف، ومن غير إذن، وقفزة الحساس
   const S = new Sway(), q = rot(0, 0, 0), go = (lv, f) => { const s = new Sway(); s.level = lv; for (let i = 0; i < 20; i++) { s.motion(f(i), 1 / 60, 0); s.update(1 / 60, 'kaser'); } return Math.hypot(...s.lag, s.roll, ...s.deep); }, t = i => rot(0, i * .04, 0); ok(go('off', t) === 0, 'مقفول ومع ذلك بيتمايل'); ok(go('light', t) < go('normal', t) * .6, 'خفيف مش أخف'); ok(go('normal', () => null) === 0, 'من غير إذن بيتمايل');
   let j = 0, last = 0; for (let i = 0; i < 120; i++) { S.motion(i < 60 ? q : rot(.3, 2.4, 0), 1 / 60, 0); S.update(1 / 60, 'kaser'); j = Math.max(j, Math.abs(S.lag[1] - last)); last = S.lag[1]; } ok(j < .002, 'قفزة الحساس بتنطّط السلاح ' + j.toFixed(3));
+  // رقم بايظ من الحساس في نص اللفّة: ولا ناتج يبقى NaN، والسلاح يكمّل عادي بعده
+  for (const bad of [new THREE.Quaternion(NaN, 0, 0, 1), new THREE.Quaternion(0, NaN, NaN, NaN), new THREE.Quaternion(0, 0, 0, Infinity)]) { const s = new Sway(); for (let i = 0; i < 40; i++) { s.motion(i % 7 === 3 ? bad : t(i), 1 / 60, i % 5 ? .5 : NaN); s.update(1 / 60, 'kaser'); } const o = [...s.lag, ...s.deep, s.roll, s.x, s.y, s.tip]; ok(o.every(Number.isFinite) && Math.abs(s.lag[1]) > .005, 'رقم بايظ من الحساس وصل للسلاح: ' + o.map(x => x.toFixed(3))); }
+  const st = new Steps(); st.read({ x: 1, y: NaN, z: 0 }, 100); st.read({ x: 3, y: 3, z: 3 }, 200); ok(Number.isFinite(st.walk), 'رقم بايظ من حساس المشي');
 }
 if (/^http/.test(process.argv[2] || '')) await live(process.argv[2].replace(/\/$/, ''));
 async function live(url) {
