@@ -29,7 +29,7 @@ function noise(M = 128) {
 export class Cine {
   // pose(t) ← لفّة الموبايل في العالم الثابت وقت t (main.js: worldAt). permit() ← إذن النور الكبير (fx.lens.light)
   constructor(renderer, { video, pose = () => ID, look, permit } = {}) {
-    this.r = renderer; this.v = video; this.pose = pose; this.canvas = renderer.domElement; this.mode = 0; this.zoom = 1; this.w = this.h = 1; this.calm = false; this.grain = 1; this.tables = {}; this.stats = { ms: 0 }; this.permit = permit || (() => this.pulsed > .54); this.css = {}; this.power = new THREE.Color(1, 1, 1);
+    this.r = renderer; this.v = video; this.pose = pose; this.canvas = renderer.domElement; this.mode = 0; this.zoom = 1; this.w = this.h = 1; this.calm = false; this.grain = 1; this.tables = {}; this.stats = { ms: 0 }; this.permit = permit || (() => this.pulsed > .54); this.css = {}; this.power = U(1);
     this.tex = new THREE.VideoTexture(video); this.tex.flipY = false; this.shot = null; const show = this.show1 = U(0);
     const res = this.res = V2(1, 1), vid = U(this.tex), fit = this.fit = { uVid: vid, uFit: V2(1, 1), uOff: V2(), uRot: V2(1, 0), uScale: U(1) };
     const E = this.E = { uWb: U(new THREE.Vector3(1, 1, 1)), uGain: U(1) }, L = this.L = { uLut: U(null), uLutB: U(null), uLutK: U(1), uMute: U(0), uDim: U(1), uPulse: U(0) }, B = this.B = { uWarp: U(new THREE.Vector4()), uDir: V2(.7, .2), uWide: U(1), uAmt: U(0), uBlur: U(0), uEdge: U(0) }, F = this.F = { uNoise: U(noise()), uJit: V2(), uVig: U(0), uGrain: U(0), uPx: U(1) };
@@ -69,9 +69,13 @@ export class Cine {
   // نهاية الماتش والرجوع للرئيسية: مفيش أي حاجة من الكاميرا تفضل، لا أرقام ولا صور ولا نسخ على كارت الشاشة. أي قراية لسه جارية بتترمي
   clear() { this.reset(); this.room.clear(); this.show = 0; this.mode = 0; this.shot?.dispose(); this.shot = this.S.uScene.value = null; this.tex.dispose(); this.tileRT?.dispose(); this.tileRT = null; this.tiling = 0; if (this.tileBuf) { this.tileBuf.fill(0); this.tileBuf = this.tileOut = null; } }
 
-  // المؤثرات: الشكل بيكبّر الفرق بين الغامق والفاتح، فبتترسم أقل بنفس النسبة (power) وتطلع بعد التلوين زي ما اتصممت، وحد الوميض مايتكسرش.
-  // بتتنده مرة بعد fx.load(). الشفافية زي ما هي، والجودة 1 و0 مابيلوّنوش المرسوم أصلًا فالقوة 1
-  tame(scenes) { for (const s of scenes) s.traverse(({ material: m }) => { if (m?.blending !== THREE.CustomBlending || m.blendSrc !== THREE.OneFactor) return; m.blendSrc = THREE.ConstantColorFactor; m.blendSrcAlpha = THREE.OneFactor; m.blendDstAlpha = m.blendDst; m.blendColor = this.power; }); }
+  // المؤثرات: الشكل بيكبّر الفرق بين الغامق والفاتح، فالنور المضاف (وهج، شرر) بيترسم أقل بنفس النسبة (power) ويطلع بعد التلوين زي ما اتصمم، وحد الوميض مايتكسرش.
+  // المعتم (دخان، تراب، شاشة الموت) زي ما هو: لو اتغمّق هو كمان وميض القنبلة على خلفية فاتحة بيزيد، ولو شفّ الخصم بيبان من ورا الدخان. الجودة 1 و0 مابيلوّنوش المرسوم أصلًا فالقوة 1
+  // بتتنده بعد fx.load() وقت التحميل. بترجّع true لو الـshaders اتغيّرت ومحتاجة تتجهّز (fx.warm)
+  tame(scenes) {
+    let n = 0; for (const s of scenes) s.traverse(({ material: m }) => { if (!m?.isRawShaderMaterial || m.uniforms.uPower) return; n++; m.uniforms.uPower = this.power; });
+    for (const s of scenes) s.traverse(({ material: m }) => { if (!m?.isRawShaderMaterial || /uPower/.test(m.fragmentShader)) return; m.fragmentShader = m.fragmentShader.replace('void main()', 'void fx()') + '\nuniform float uPower; void main() { fx(); o.rgb *= mix(uPower, 1., clamp(o.a, 0., 1.)); }'; m.needsUpdate = true; n++; }); return n > 0;
+  }
 
   // ---------- للسلاح ----------
   env() { return this.room.env.texture; }                                   // PMREM. نفس الـtexture طول اللعب ومحتواها بيتغيّر
@@ -82,7 +86,7 @@ export class Cine {
   // ---------- كل فريم ----------
   // on: شاشة فيها كاميرا (اللعب). cam: كاميرا المشهد بعد aimCam. بترجّع true لو الكاميرا اترسمت جوه #gl
   begin({ now, dt, cam, on = true }) {
-    this.power.setRGB(1, 1, 1); const t0 = performance.now(), v = this.v, b = document.body, q = clamp(+(b.dataset.q ?? 2), 0, 2), R = this.room; this.calm = b.classList.contains('calm') || !!(this.motion ||= matchMedia('(prefers-reduced-motion: reduce)')).matches; this.on = on; this.at = this.pose(now);
+    this.power.value = 1; const t0 = performance.now(), v = this.v, b = document.body, q = clamp(+(b.dataset.q ?? 2), 0, 2), R = this.room; this.calm = b.classList.contains('calm') || !!(this.motion ||= matchMedia('(prefers-reduced-motion: reduce)')).matches; this.on = on; this.at = this.pose(now);
     if (!on) { this.show = this.mode = 0; this.has = false; if (this.k < 1 || this.cur !== this.id) this.snap(); return false; } // برّه اللعب: مفيش أي قراية من الكاميرا
     const fed = q > 0 && !R.lost && v.readyState > 1 && v.videoWidth > 0; if (fed) { this.warm(); this.vw = v.videoWidth; this.vh = v.videoHeight; } R.step(now, dt, fed, fed && q > 1, this.pose);
     this.turn(dt); const g = this.goal, m = this.mix, k = 1 - Math.exp(-dt * 4); m.mute += (g.mute - m.mute) * k; m.dim += (g.dim - m.dim) * k; m.edge += (g.edge - m.edge) * Math.min(1, dt * 12); this.pulsed += dt;
@@ -91,7 +95,7 @@ export class Cine {
     fit.uFit.value.set(vw * f, vh * f); fit.uOff.value.set(this.x, this.y); fit.uRot.value.set(Math.cos(a), Math.sin(a)); fit.uScale.value = this.cover();
     this.E.uGain.value = R.gain; this.E.uWb.value.copy(R.wb); L.uMute.value = m.mute; L.uDim.value = m.dim; L.uPulse.value = this.pulsed < .5 ? 2.4 * this.beat * (1 - this.pulsed / .5) ** 2 : 0; this.B.uEdge.value = m.edge * 9;
     F.uVig.value = def.vig; F.uGrain.value = def.grain * this.grain * (1 + dk * .4); F.uPx.value = Math.max(1, px * .75); if (!this.calm && now - (this.grainAt || 0) > 41) { this.grainAt = now; F.uJit.value.set(Math.random(), Math.random()); }
-    if (this.mode === 2) { this.power.setRGB(this.soft, this.soft, this.soft); C.uStep.value.set(Math.max(1 / vw, 1 / (vw * f * px)), Math.max(1 / vh, 1 / (vh * f * px))); C.uSharp.value = def.sharp * (1 - dk * .7); C.uFloor.value = .008 + dk * .035; C.uClean.value = .25 + dk * .6; this.swing(cam, dt); this.cam2.draw(this.r); } else this.cam1.draw(this.r);
+    if (this.mode === 2) { this.power.value = this.soft; C.uStep.value.set(Math.max(1 / vw, 1 / (vw * f * px)), Math.max(1 / vh, 1 / (vh * f * px))); C.uSharp.value = def.sharp * (1 - dk * .7); C.uFloor.value = .008 + dk * .035; C.uClean.value = .25 + dk * .6; this.swing(cam, dt); this.cam2.draw(this.r); } else this.cam1.draw(this.r);
     if (this.over) this.plateQ.draw(this.r); this.stats.ms = performance.now() - t0; return true;
   }
   // آخر حاجة في الفريم. الـCSS بيتكتب هنا مش في الأول: أي قراية innerWidth بعد كتابته بتجبر المتصفح يحسب الصفحة من جديد في نص الفريم

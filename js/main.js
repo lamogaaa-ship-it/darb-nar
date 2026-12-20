@@ -56,7 +56,7 @@ const busy = on => $('load').classList.toggle('on', on), busyText = t => $('load
 
 // ---------- الكاميرا والحركة ----------
 let yaw0 = null, drag = { x: 0, y: 0 };
-const camera = () => { fx.load(); cine.tame(fx.scenes); cine.warm(); return cam.start(); };
+const camera = () => { fx.load(); if (cine.tame(fx.scenes)) fx.warm(); cine.warm(); return cam.start(); };
 async function motion() { if (!await mo.ask()) toast('من غير إذن الحركة هتلف بصباعك على الشاشة'); }
 document.addEventListener('visibilitychange', () => { if (document.hidden) { S.hold = false; $('fire').classList.remove('on'); return; } if (S.mode || cam.want) { cam.revive(); eye.check(); } });
 addEventListener('pageshow', e => { if (e.persisted && cam.want) cam.revive(true); });
