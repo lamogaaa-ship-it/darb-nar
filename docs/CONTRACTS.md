@@ -87,7 +87,8 @@ export const GUNS = { kaser: {
 ترتيب الرسم: كاميرا ← `fx.back()` ← سلاح الخصم والقطع ← السلاح ← `fx.front()` ← التلوين (cine). لحد CINE س2 الكاميرا لسه `<video>` تحت `#gl`. بعدها ممنوع أي CSS على `#cam`.
 الموجود يفضل لحد بديله: `resize, busy, clear, toss, explode, cloud, uncloud, place, update(dt), render()`.
 ```js
-fx.frame({ now, dt, visible, w, h, cam })       // مرة كل فريم قبل الرسم
+fx.frame({ now, dt, visible, w, h, cam, playerOf })  // مرة كل فريم قبل الرسم. playerOf(id) → { sh, ally, down }
+                                                // null = مستخبي (دخان): من غير حافة، وقنبلته تستخبى وترجع. undefined = خرج، وdown = وقع: قنبلته تتشال
 fx.back() / fx.front()                          // قبل السلاح / بعد السلاح
 fx.muzzle({ x, y, w, own })                     // شاشة
 fx.tracer({ from, to, w })                      // شاشة
@@ -97,6 +98,10 @@ fx.kill({ weapon, key, dir:{x,y} })             // بياخد الكتاف وا�
 fx.ghost(id, on) ; fx.respawn(id)
 fx.hurt({ dir, zone, low })                     // dir: زاوية على الشاشة بالراديان أو null. low: 0..1
 fx.death(on) ; fx.smoke({ id|pos, ms }) ; fx.explosion({ pos, near }) ; fx.flash(power) ; fx.nearMiss(dir)
+// نور الشاشة كلها (فلاش + انفجار) حد واحد مشترك: 3 في الثانية بالكتير. أي مؤثر جديد بينوّر الشاشة كلها لازم يعدّي عليه
+fx.arming(id, kind, on = true)                  // قنبلة في إيد الخصم. kind: frag|smoke|flash، والغلط يتتجاهل. التكرار بيمدّ 9 ثواني ومابيرجّعش النبض، وon=false بينهيها
+fx.toss(to, kind, onland, from)                 // from: نقطة في العالم، أو id لاعب = من كفّه
+fx.colors = 'normal' | 'redgreen' | 'blueyellow'   // store: palette. بيكتب --foe --mate --shield. اللون علاقة (خصم/زميل) مش اسم الفريق
 ```
 ### الرمي بالسحب: `js/fx/throw.js` (fx-artist)
 ```js
