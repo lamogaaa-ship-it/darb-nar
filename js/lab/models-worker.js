@@ -5,12 +5,12 @@ const BASE = new URL('../../', self.location.href), MODELS = {
   det: ['assets/models/efficientdet_lite0.tflite', 'detector'], sel: ['assets/models/selfie_segmenter.tflite', 'seg'],
   mul: ['assets/models/selfie_multiclass_256x256.tflite', 'seg'], pose: ['assets/models/pose_landmarker_lite.task', 'pose'],
 };
-let mp, files, frame, FW = 1280, FH = 720; const live = {}, cv = {};
+let mp, files, frame, FW = 1280, FH = 720; const live = {}, cv = {}, gl = {}; // gl: كانفاس واحد ثابت لكل موديل. المتصفح مسموح له بـ4 WebGL في الـworker، والخامس بيموّت الأقدم (اتقاس على WebKit وChromium)، وSafari مابيرجّعش المكان بعد القفل
 const now = () => performance.now(), canvas = n => (cv[n] ||= new OffscreenCanvas(256, 256));
 
 async function lib() { if (!mp) { mp = await import(new URL('vendor/mediapipe/vision_bundle.mjs', BASE).href); files = await mp.FilesetResolver.forVisionTasks(new URL('vendor/mediapipe', BASE).href); } }
 async function make(name, delegate) {
-  const [path, kind] = MODELS[name], baseOptions = { modelAssetPath: new URL(path, BASE).href, delegate }, canvas = new OffscreenCanvas(1, 1);
+  const [path, kind] = MODELS[name], baseOptions = { modelAssetPath: new URL(path, BASE).href, delegate }, canvas = gl[name] ||= new OffscreenCanvas(1, 1);
   if (kind === 'detector') return mp.ObjectDetector.createFromOptions(files, { baseOptions, canvas, runningMode: 'IMAGE', scoreThreshold: .2, maxResults: 6, categoryAllowlist: ['person'] });
   if (kind === 'seg') return mp.ImageSegmenter.createFromOptions(files, { baseOptions, canvas, runningMode: 'IMAGE', outputCategoryMask: false, outputConfidenceMasks: true });
   return mp.PoseLandmarker.createFromOptions(files, { baseOptions, canvas, runningMode: 'IMAGE', numPoses: 3, minPoseDetectionConfidence: .45, minPosePresenceConfidence: .45 });
