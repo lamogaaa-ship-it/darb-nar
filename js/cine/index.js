@@ -73,7 +73,7 @@ export class Cine {
   // on: شاشة فيها كاميرا (اللعب). cam: كاميرا المشهد بعد aimCam. بترجّع true لو الكاميرا اترسمت جوه #gl
   begin({ now, dt, cam, on = true }) {
     const t0 = performance.now(), v = this.v, b = document.body, q = clamp(+(b.dataset.q ?? 2), 0, 2); this.calm = b.classList.contains('calm') || !!(this.motion ||= matchMedia('(prefers-reduced-motion: reduce)')).matches;
-    const ready = on && q > 0 && v.readyState > 1 && v.videoWidth > 0; this.mode = ready ? q : 0; this.at = this.pose(now); const R = this.room; R.step(now, dt, ready, ready && q > 1, this.pose); this.style(on); if (!on) { this.has = false; return false; }
+    const ready = on && q > 0 && v.readyState > 1 && v.videoWidth > 0; this.mode = ready ? q : 0; this.at = this.pose(now); const R = this.room; R.step(now, dt, ready, ready && q > 1, this.pose); this.on = on; if (!on) { this.has = false; return false; }
     if (ready) this.warm(); const g = this.goal, m = this.mix, k = 1 - Math.exp(-dt * 4); m.mute += (g.mute - m.mute) * k; m.dim += (g.dim - m.dim) * k; m.edge += (g.edge - m.edge) * Math.min(1, dt * 12); this.pulsed += dt; if (!ready) return false;
     const { w, h, L, F, C, def, fit } = this, vw = v.videoWidth, vh = v.videoHeight, f = Math.max(w / vw, h / vh) * this.zoom, a = this.rot * Math.PI / 180, px = this.r.getPixelRatio(), dk = R.dark;
     fit.uFit.value.set(vw * f, vh * f); fit.uOff.value.set(this.x, this.y); fit.uRot.value.set(Math.cos(a), Math.sin(a)); fit.uScale.value = this.cover();
@@ -82,9 +82,9 @@ export class Cine {
     if (this.mode === 2) { C.uStep.value.set(Math.max(1 / vw, 1 / (vw * f * px)), Math.max(1 / vh, 1 / (vh * f * px))); C.uSharp.value = def.sharp * (1 - dk * .7); C.uFloor.value = .008 + dk * .035; C.uClean.value = .25 + dk * .6; this.swing(cam, dt); this.cam2.draw(this.r); } else this.cam1.draw(this.r);
     if (this.over) this.plateQ.draw(this.r); this.stats.ms = performance.now() - t0; return true;
   }
-  // آخر حاجة في الفريم
+  // آخر حاجة في الفريم. الـCSS بيتكتب هنا مش في الأول: أي قراية innerWidth بعد كتابته بتجبر المتصفح يحسب الصفحة من جديد في نص الفريم
   end() {
-    const r = this.r, t0 = performance.now(); if (!this.mode) return; if (this.mode === 1) this.film.draw(r);
+    const r = this.r, t0 = performance.now(); this.style(this.on); if (!this.mode) return; if (this.mode === 1) this.film.draw(r);
     else {
       r.getDrawingBufferSize(_s); let t = this.shot; if (!t || t.image.width !== _s.x || t.image.height !== _s.y) { t?.dispose(); t = this.shot = new THREE.FramebufferTexture(_s.x, _s.y); t.minFilter = t.magFilter = THREE.LinearFilter; this.S.uScene.value = t; }
       this.S.uPix.value.set(this.w / _s.x, this.h / _s.y); this.S.uSoft.value = clamp(.25 * r.getPixelRatio(), .2, .5); r.copyFramebufferToTexture(t); r.clear(); this.final.draw(r);
@@ -112,7 +112,7 @@ export class Cine {
   async tiles(w = 192, h = 108) {
     if (!this.mode || this.tiling) return null; this.tiling = true; const { r } = this, n = IDS.length, rt = this.tileRT ||= new THREE.WebGLRenderTarget(w, h * n, { depthBuffer: false }), was = r.getRenderTarget(), vw = this.v.videoWidth, vh = this.v.videoHeight, f = Math.max(w / vw, h / vh);
     this.tileQ ||= quad(TILE_F, { uRes: V2(w, h), uVid: U(this.tex), uFit: V2(), uOff: V2(), uRot: V2(1, 0), uScale: U(1), uLut: U(null), uWb: this.L.uWb, uGain: this.L.uGain, uMute: U(0), uDim: U(1), uPulse: U(0), uVig: U(0) }); const T = this.tileQ.u; T.uFit.value.set(vw * f, vh * f);
-    try { IDS.forEach((id, i) => { T.uLut.value = this.lut(id); T.uVig.value = LOOKS[id].vig; rt.viewport.set(0, i * h, w, h); r.setRenderTarget(rt); this.tileQ.draw(r); }); r.setRenderTarget(was); const d = new Uint8Array(w * h * n * 4); await r.readRenderTargetPixelsAsync(rt, 0, 0, w, h * n, d); return IDS.map((id, i) => { const o = new ImageData(w, h); for (let y = 0; y < h; y++) o.data.set(d.subarray((i * h + h - 1 - y) * w * 4, (i * h + h - y) * w * 4), y * w * 4); return { id, name: LOOKS[id].name, image: o }; }); }
+    try { IDS.forEach((id, i) => { T.uLut.value = this.lut(id); T.uVig.value = LOOKS[id].vig; rt.viewport.set(0, i * h, w, h); r.setRenderTarget(rt); this.tileQ.draw(r); }); r.setRenderTarget(was); const d = new Uint8Array(w * h * n * 4); const got = r.readRenderTargetPixelsAsync(rt, 0, 0, w, h * n, d), gl = r.getContext(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); await got; return IDS.map((id, i) => { const o = new ImageData(w, h); for (let y = 0; y < h; y++) o.data.set(d.subarray((i * h + h - 1 - y) * w * 4, (i * h + h - y) * w * 4), y * w * 4); return { id, name: LOOKS[id].name, image: o }; }); }
     finally { r.setRenderTarget(was); this.tiling = false; }
   }
 }

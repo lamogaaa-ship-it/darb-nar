@@ -39,9 +39,10 @@ export class RoomMap {
     const s = ease(.5), p = this.peak; this.dir.lerp(p.dir, s).normalize(); this.color.lerp(p.color, s); this.k += (p.k - this.k) * s;
     if (live && this.dirty && now - this.made > 420) { this.made = now; this.build(); }
   }
+  // three بتسيب الـbuffer مربوط لحد ما الكارت يرد، وأي readPixels من حد تاني ساعتها بيفشل، فبنفكّه على طول
   async read(now, live, pose) {
     const { r, v } = this, was = r.getRenderTarget(), vw = v.videoWidth, vh = v.videoHeight; this.busy = true; const q = live ? _q.copy(pose(now - LAG)).toArray() : null;
-    try { r.setRenderTarget(this.rt); this.small.draw(r); r.setRenderTarget(was); await r.readRenderTargetPixelsAsync(this.rt, 0, 0, W, H, this.px); this.stats.reads++; this.meter(this.px, W * H); if (q) this.add(q, vw, vh); }
+    try { r.setRenderTarget(this.rt); this.small.draw(r); r.setRenderTarget(was); const got = r.readRenderTargetPixelsAsync(this.rt, 0, 0, W, H, this.px), gl = r.getContext(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); await got; this.stats.reads++; this.meter(this.px, W * H); if (q) this.add(q, vw, vh); }
     catch (e) { if (!this.warned) { this.warned = true; console.warn('cine room', e); } } finally { r.setRenderTarget(was); this.busy = false; }
   }
   paint() {
