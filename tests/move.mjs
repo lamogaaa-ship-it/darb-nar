@@ -34,7 +34,7 @@ function play(D, M, c, ms) {
 }
 let Old = null; if (process.argv[2]) { const dir = mkdtempSync(join(tmpdir(), 'dnmv-')); mkdirSync(dir + '/js'); writeFileSync(dir + '/package.json', '{"type":"module"}'); for (const f of ['detect', 'lens', 'look', 'motion']) writeFileSync(`${dir}/js/${f}.js`, git(`${process.argv[2]}:js/${f}.js`)); const i = f => import(pathToFileURL(`${dir}/js/${f}.js`)); Old = [(await i('detect')).Detector, (await i('motion')).Motion]; rmSync(dir, { recursive: true }); }
 for (const [n, c] of Object.entries(CASES)) for (const ms of [50, 150, 250, 400]) {
-  const r = play(Detector, Motion, c, ms), o = Old && play(...Old, c, ms), slow = ms > 300, v = o ? { قبل: o, بعد: r } : r;
-  ok(`${n}، كشف ${ms}`, (c.on == null || slow && c.yaw || r.صح >= c.on) && (c.off == null || slow || r.غلط == null || r.غلط <= c.off) && (c.swap == null || slow || r['لغيره'] == null || r['لغيره'] <= c.swap), v);
+  const r = play(Detector, Motion, c, ms), o = Old && play(...Old, c, ms), slow = ms > 300, lim = (a, b) => a == null || a <= b, v = o ? { قبل: o, بعد: r } : r;
+  ok(`${n}، كشف ${ms}`, (c.on == null || slow && c.yaw || r.صح >= c.on) && (c.off == null || lim(r.غلط, c.off)) && (c.swap == null || lim(r['لغيره'], slow ? 10 : c.swap)), v);
 }
 console.log(bad ? `FAIL ${bad}` : 'كله تمام'); process.exit(bad ? 1 : 0);
