@@ -10,6 +10,7 @@ import { Motion } from './motion.js';
 import { LENS } from './lens.js';
 import { FX } from './fx.js';
 import { FRAG, SMOKE, STOCK, TEAMS, blast } from './gear.js';
+import { Anchors } from './anchors.js';
 import { enterPlay, leavePlay, onturn } from './ui/screen.js';
 import { bindControls } from './ui/controls.js';
 
@@ -93,7 +94,8 @@ const hidden = {}, seen = {}, v3 = () => new THREE.Vector3();
 function stock() { const g = STOCK[S.mode] || { frag: 0, smoke: 0 }; S.frag = g.frag; S.smk = g.smoke; gearUI(); }
 const gearUI = () => { for (const [id, n] of [['frag', S.frag], ['smk', S.smk]]) { $(id).lastElementChild.textContent = n; $(id).classList.toggle('no', !n); } };
 function unhide() { S.smoke = 0; $('fog').classList.remove('on'); if (drones) drones.blind = 0; }
-function clearGear() { unhide(); fx.clear(); sfx.heart(false); sfx.muffle(0); for (const o of [hidden, seen]) for (const k in o) delete o[k]; }
+const anchors = new Anchors(); let seenNow = []; // اللاعبين الظاهرين بنقط منعّمة، للرسم بس
+function clearGear() { anchors.clear(); seenNow = []; unhide(); fx.clear(); sfx.heart(false); sfx.muffle(0); for (const o of [hidden, seen]) for (const k in o) delete o[k]; }
 function shake(near = 1) { const s = $('stage'); s.classList.remove('shake'); void s.offsetWidth; s.classList.add('shake'); sfx.blast(near); buzz([120, 40, 80]); }
 const ready = () => S.live && S.alive;
 function frag() {
@@ -110,7 +112,8 @@ function smoke() {
 function hide(ms) { S.smoke = performance.now() + ms; $('fog').classList.add('on'); sfx.hiss(); }
 // الناس اللي شايفينهم دلوقتي: مكانهم للانفجار، والسحابة على اللي جوه الدخان
 function spot(now) {
-  if (S.mode !== 'duel') return; const q = worldAt(eye.at); for (const o of eye.people) { const r = eye.identify(o), who = r.who || r.ally; if (!who) continue; const p = v3().copy(eye.spot(o)).applyQuaternion(q); if (r.who) seen[who.id] = { p, t: now }; if (hidden[who.id] > now) fx.place(who.id, p); }
+  if (S.mode === 'lab') { const c = eye.people.length && eye.people.reduce((a, b) => Math.abs(a.sh.x - 128) < Math.abs(b.sh.x - 128) ? a : b); anchors.see(eye.people, eye.at, worldAt(eye.at), o => o === c ? { id: 'lab', conf: 1 } : null); return; }
+  if (S.mode !== 'duel') return; const q = worldAt(eye.at); anchors.see(eye.people, eye.at, q, o => { const r = eye.identify(o), p = r.who || r.ally; return p ? { id: p.id, ally: !!r.ally, conf: r.score } : null; }); for (const o of eye.people) { const r = eye.identify(o), who = r.who || r.ally; if (!who) continue; const p = v3().copy(eye.spot(o)).applyQuaternion(q); if (r.who) seen[who.id] = { p, t: now }; if (hidden[who.id] > now) fx.place(who.id, p); }
 }
 
 // أزرار اللعب: كل زرار بإصبعه (js/ui/controls.js)
@@ -248,6 +251,7 @@ function frame(now) {
   if (S.mode === 'solo' && drones && S.screen === 'hud') {
     aimCam(drones.cam); drones.update(dt); drones.render(); radar(); $('cross').className = $('cross').classList.contains('hit') ? 'hit' : '';
   }
+  if (S.screen === 'hud' && (S.mode === 'duel' || S.mode === 'lab')) { aimCam(fx.cam); seenNow = anchors.visible(now, fx.cam, innerWidth, innerHeight, dt); }
   if (S.screen === 'hud' && fx.busy) { aimCam(fx.cam); fx.update(dt); fx.render(); }
   if (S.smoke && S.smoke < now) unhide();
   if (S.screen === 'home' || S.screen === 'hud' && S.mode !== 'lab' && S.alive) { gun.update(dt); gun.render(); }
@@ -260,5 +264,5 @@ const now2 = () => performance.now();
 function aimUI() { const a = eye.aim, c = $('cross'), hit = c.classList.contains('hit'); c.className = (a ? a.status === 'ally' ? 'ally' : a.status === 'enemy' || S.mode === 'lab' && !labSig ? 'enemy' : 'stranger' : '') + (hit ? ' hit' : ''); $('tag').textContent = S.mode !== 'duel' || !a ? '' : a.ally ? a.ally.name + ' معاك' : a.who ? hidden[a.who.id] > now2() ? 'جوه الدخان' : `${a.who.name} ${Math.max(1, Math.round(a.dist))}م` : { stranger: 'مش معانا', mirror: 'دي صورتك', unsure: 'مش واضح' }[a.status] || ''; }
 
 size(); pick(); if (Q.get('r')) toast('صاحبك مستنيك في الغرفة. دوس «العب مع صحابك»', 5000);
-if (Q.has('debug')) window.__dn = { S, eye, gun, get drones() { return drones; }, get room() { return room; }, frame, scan, THREE, cam, mo, pc, size, fx, sfx, hidden, seen };
+if (Q.has('debug')) window.__dn = { S, eye, gun, get drones() { return drones; }, get room() { return room; }, frame, scan, THREE, cam, mo, pc, size, fx, sfx, hidden, seen, anchors, get seenNow() { return seenNow; } };
 requestAnimationFrame(frame);

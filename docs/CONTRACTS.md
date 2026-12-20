@@ -14,45 +14,37 @@
 ## 1. الملكية
 | ملفات | صاحبها |
 |---|---|
-| js/detect.js, eye-core.js, eye-worker.js, lens.js, look.js, camera.js, motion.js, js/eye/ | eye-engineer |
+| js/detect.js, eye-core.js, eye-worker.js, lens.js, look.js, camera.js | مقفولة على 0.4 |
+| js/motion.js، وjs/heading.js (بوصلة، موجة 4) | المدير يوزّعها |
 | js/gun.js, js/hands.js, js/viewmodel/, assets/weapons/, tools/assets/ | weapons-engineer |
 | js/fx.js (يتنقل لـjs/fx/), js/fx/, assets/fx/, js/drones.js | fx-artist |
 | index.html, css/, js/ui/ | ui-engineer |
 | js/net.js, js/rules/ | net-engineer |
 | js/audio.js, assets/audio/, tools/audio/ | audio-engineer |
 | tests/ | qa-tester (العامل ممكن يضيف ملف اختبار جديد باسم مجاله لو اتكتب في تكليفه) |
-| js/main.js, js/weapons.js, js/gear.js, docs/, STATE.md, README.md, vendor/ | المدير |
+| js/main.js, js/anchors.js, js/platform.js, js/weapons.js, js/gear.js, docs/, STATE.md, README.md, vendor/ | المدير |
 
-## 2. العين (`eye`)
-الموجود ويفضل شغال: `load(force)`, `step(now)`, `check()`, `onresult`, `people`, `aim`, `roster=[{id,name,sig,ally}]`, `me={sig}`, `zoom`, `drift`, `ms`, `fps`, `info`, `spot(o)`, `identify(o)`.
+## 2. العين (`eye`) ونقط التثبيت
+**قرار إسلام (2026-12-20):** حساب الضرب يفضل على كشف 0.4 زي ما هو. ملفات العين (detect, eye-core, eye-worker, look, lens, camera) **مقفولة**: محدش يعدّلها، ومفيش mask ولا موديل segmentation.
 
-### `eye.visible(now)` ← بتتنده كل فريم رسم
-بترجع مصفوفة منعّمة ومتوقّعة بين الكشفين:
+الموجود: `load(force)`, `step(now)`, `check()`, `onresult`, `people`, `aim`, `roster=[{id,name,sig,ally}]`, `me={sig}`, `zoom`, `drift`, `ms`, `fps`, `info`, `spot(o)`, `identify(o)`, و`shoot(w, spread)` → `{ who, status, zone, hits, dist }` أو null.
+
+### `js/anchors.js` (المدير): للرسم بس
+بياخد نقط الجسم اللي الكشف بيطلّعها أصلًا، ينعّمها (One Euro) ويتوقّعها بين الكشفين. `main.js` بينده `anchors.visible(...)` مرة كل فريم وبيدّي الناتج `visible` للكل:
 ```js
-{ key,              // رقم ثابت للشخص طول ما هو متتبّع، حتى لو مش معروف
-  id,               // رقم اللاعب في الغرفة، أو null
-  status,           // 'enemy' | 'ally' | 'stranger' | 'mirror' | 'unsure' | 'none'
-  conf,             // 0..1 ثقة التعرف المدمجة
-  dist,             // متر
-  age,              // مللي من آخر كشف حقيقي
-  fade,             // 0..1 ظهور واختفاء ناعم، اضربه في الشفافية
-  pts: { head:{x,y,r,v}, shL, shR, elL, elR, wrL, wrR, hipL, hipR, knL, knR, anL, anR }, // {x,y,v} شاشة، v=0..1 وضوح
-  box: {x,y,w,h},   // شاشة
-  mask }            // { src, rect:{x,y,w,h}, at } أو null. src صورة alpha فيها الشخص ده بس، وrect مكانها على الشاشة
+[{ id, key,          // رقم اللاعب في الغرفة. في «اختبار الكشف»: 'lab' للشخص الأقرب للنص
+   status,           // 'enemy' | 'ally'. اللي مش في الغرفة مابيظهرش هنا خالص
+   conf, dist,       // 0..1، متر
+   age, lost,        // مللي من آخر كشف، وlost=true يعني ده «آخر مكان» (بيفضل ثانيتين)
+   fade,             // 0..1 اضربه في الشفافية
+   pts: { head:{x,y,r,v}, shL, shR, elL, elR, wrL, wrR, hipL, hipR, knL, knR, anL, anR }, // {x,y,v} شاشة، v وضوح النقطة
+   chest: {x,y,r},   // نقطة تثبيت مؤثرات الإصابة والموت
+   box: {x,y,w,h},
+   mask: null }]     // دايمًا null
 ```
-ترتيب المصفوفة من الأقرب للأبعد. الكائنات بيتعاد استخدامها: ماتخزّنش reference بين الفريمات.
-
-### `eye.shoot(w, spread, t)` ← `t` وقت الضغط
-```js
-{ who, ally, status, key, zone:'head'|'body'|'limb', part:'head'|'chest'|'belly'|'armL'|'armR'|'legL'|'legR'|'phone', hits, dist, at:{x,y} }  // at: شاشة
-// أو null لو الطلقة مالمستش حد. وقتها eye.near = { who, miss (متر), side:-1|1 } لو عدّت أقرب من 0.6م من خصم معروف، وإلا null
-```
-### التسجيل: `eye.scan(onstep)` → `Promise<sig|null>`، `eye.cancelScan()`
-`onstep({ step:'front'|'side'|'back'|'phone', p:0..1, warn:null|'dark'|'far'|'near'|'out'|'many' })`. لحد ما تتعمل (موجة 2) التسجيل القديم في `main.js` يفضل.
-### البصمة `sig`
-كائن أرقام بس، أقصى 6KB كـJSON، فيه `v` رقم نسخة. `look.js: validSig(sig)` هي اللي الحَكَم بيتأكد بيها. مفيش أي حاجة من الوش.
-### البوصلة: `eye.heading()` → `{ deg: 0..360, acc: درجات, ok }`
-اتجاه الكاميرا المطلق. `ok=false` لو مش موثوقة، وساعتها محدش يرسم اتجاه.
+مرتّبة من الأقرب، والكائنات بيتعاد استخدامها فماتخزّنش reference.
+- **كارت الخصم** فوق `pts.head`. **سلاح الخصم** على `wrL/wrR` (ولو `v` قليل: على `chest`). **مؤثرات الإصابة والقتل والشبح** على `shL/shR/chest`.
+- النقط تقريبية: الرسم عليها مسموح، وأي قرار ضرب أو ضرر منها ممنوع.
 
 ## 3. السلاح
 ### `js/viewmodel/manifest.js` (بيتولّد من الـpipeline)
@@ -81,7 +73,7 @@ fx.muzzle({ x, y, w, own })                     // شاشة
 fx.tracer({ from, to, w })                      // شاشة
 fx.hit({ zone, at:{x,y}, key, w, shield })
 fx.shieldBreak({ key, at })
-fx.kill({ weapon, key, dir:{x,y} })             // بياخد الـmask من visible بالـkey
+fx.kill({ weapon, key, dir:{x,y} })             // بياخد الكتاف والصدر من visible بالـkey
 fx.ghost(id, on) ; fx.respawn(id)
 fx.hurt({ dir, zone, low })                     // dir: زاوية على الشاشة بالراديان أو null. low: 0..1
 fx.death(on) ; fx.smoke({ id|pos, ms }) ; fx.explosion({ pos, near }) ; fx.flash(power) ; fx.nearMiss(dir)
