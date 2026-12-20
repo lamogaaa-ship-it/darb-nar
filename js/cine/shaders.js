@@ -8,10 +8,11 @@ const HEAD = `precision highp float; precision highp int; precision highp sample
 const FIT = `uniform sampler2D uVid; uniform vec2 uFit, uOff, uRot; uniform float uScale;
 vec2 fit(vec2 p) { p -= uRes * .5 + uOff; p = vec2(uRot.x * p.x + uRot.y * p.y, uRot.x * p.y - uRot.y * p.x); return .5 + p / uScale / uFit; }`;
 
-// التلوين كله: أبيض وتعريض (المنحنى عمره ما بيحرق الأبيض)، جدول الشكل 32³ (وقت تغيير الشكل: خلط مع القديم)، ألوان الدم القليل، ونبضة القتل
-const LOOK = `uniform sampler3D uLut, uLutB; uniform vec3 uWb; uniform float uLutK, uGain, uMute, uDim, uPulse;
+// الأبيض والتعريض: على الكاميرا بس وهي بتترسم (المنحنى عمره ما بيحرق الأبيض). على الصورة كلها كان بيكبّر نور المؤثرات في الضلمة لحد 2.4 مرة، والومضة الصغيرة بتبقى كبيرة
+const EXPO = `uniform vec3 uWb; uniform float uGain; vec3 expo(vec3 c) { c = c * c * uWb; return sqrt(c * uGain / (1. + c * (uGain - 1.))); }`;
+// التلوين: جدول الشكل 32³ (وقت تغيير الشكل: خلط مع القديم)، ألوان الدم القليل، ونبضة القتل
+const LOOK = `uniform sampler3D uLut, uLutB; uniform float uLutK, uMute, uDim, uPulse;
 vec3 look(vec3 c) {
-  c = c * c * uWb; c = sqrt(c * uGain / (1. + c * (uGain - 1.)));
   vec3 t = clamp(c, 0., 1.) * (31. / 32.) + .5 / 32.; c = textureLod(uLut, t, 0.).rgb; if (uLutK < 1.) c = mix(textureLod(uLutB, t, 0.).rgb, c, uLutK);
   c += uPulse * c * (1. - c) * (c * 2. - 1.); float y = dot(c, vec3(.2126, .7152, .0722)); return mix(c, vec3(y), uMute) * uDim;
 }`;
@@ -31,15 +32,15 @@ float vig() { vec2 e = vP / uRes - .5; float f = dot(e, e) * 2.; return 1. - uVi
 float grain(float y) { return (texture(uNoise, gl_FragCoord.xy / (128. * uPx) + uJit).r - .5) * uGrain * (1.15 - .75 * y); }`;
 
 // الكاميرا، الجودة العالية: حدّة على التفاصيل بس، وتنضيف للتشويش اللي تحت حد uFloor. ألفا صفر = «دي كاميرا مش رسم»
-export const CAM2_F = `${HEAD} ${FIT} uniform vec2 uStep; uniform float uSharp, uFloor, uClean;
+export const CAM2_F = `${HEAD} ${FIT} ${EXPO} uniform vec2 uStep; uniform float uSharp, uFloor, uClean;
 void main() {
   vec2 u = fit(vP); vec3 c = texture(uVid, u).rgb, a = (texture(uVid, u + vec2(uStep.x, 0.)).rgb + texture(uVid, u - vec2(uStep.x, 0.)).rgb + texture(uVid, u + vec2(0., uStep.y)).rgb + texture(uVid, u - vec2(0., uStep.y)).rgb) * .25, d = c - a;
-  float e = smoothstep(uFloor * .6, uFloor * 1.8, abs(dot(d, vec3(.3, .6, .1)))); o = vec4(c + clamp(d * uSharp, -.07, .07) * e - d * uClean * (1. - e), 0.);
+  float e = smoothstep(uFloor * .6, uFloor * 1.8, abs(dot(d, vec3(.3, .6, .1)))); o = vec4(expo(max(c + clamp(d * uSharp, -.07, .07) * e - d * uClean * (1. - e), 0.)), 0.);
 }`;
 // uShow: ظهور ناعم فوق الـ<video> اللي تحت (أول ظهور، وتغيير الجودة)
 // الكاميرا، الجودة المتوسطة: قراية واحدة وتلوينها في نفس الأمر، من غير نسخ للشاشة
-export const CAM1_F = `${HEAD} ${FIT} uniform float uShow; vec3 tap(vec2 p) { return texture(uVid, fit(p)).rgb; } ${BEND} ${LOOK}
-void main() { vec2 P; o = vec4(look(bend(vP, tap(vP), P)), 1.) * uShow; }`;
+export const CAM1_F = `${HEAD} ${FIT} uniform float uShow; vec3 tap(vec2 p) { return texture(uVid, fit(p)).rgb; } ${BEND} ${EXPO} ${LOOK}
+void main() { vec2 P; o = vec4(look(expo(bend(vP, tap(vP), P))), 1.) * uShow; }`;
 // طبقة المتوسطة الأخيرة: ضرب في اللي مرسوم (2 × src × dst)، فالسلاح والكاميرا ياخدوا نفس الأطراف والحبيبات
 export const FILM1_F = `${HEAD} ${FILM} void main() { o = vec4(vec3(.5 * vig() * (1. + grain(.4) * 2.)), 1.); }`;
 
@@ -56,6 +57,6 @@ void main() {
 // نسخة صغيرة من الكادر الكامل: 16 قراية لكل خلية، عشان المتوسط يبقى متوسط بجد
 export const SMALL_F = `${HEAD} uniform sampler2D uVid; void main() { vec2 q = 1. / uRes / 4.; vec3 s = vec3(0.); for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) s += texture(uVid, (gl_FragCoord.xy - .5) / uRes + (vec2(x, y) + .5) * q).rgb; o = vec4(s / 16., 1.); }`;
 // صور المعرض الصغيرة: نفس كادر الكاميرا بشكل واحد. مقلوبة راسيًا، فالقراية بتطلع بترتيب ImageData على طول
-export const TILE_F = `${HEAD} ${FIT} ${LOOK} uniform float uVig; void main() { vec2 e = vP / uRes - .5; float f = dot(e, e) * 2.; o = vec4(look(texture(uVid, fit(vec2(vP.x, uRes.y - vP.y))).rgb) * (1. - uVig * f * f), 1.); }`;
+export const TILE_F = `${HEAD} ${FIT} ${EXPO} ${LOOK} uniform float uVig; void main() { vec2 e = vP / uRes - .5; float f = dot(e, e) * 2.; o = vec4(look(expo(texture(uVid, fit(vec2(vP.x, uRes.y - vP.y))).rgb)) * (1. - uVig * f * f), 1.); }`;
 // لوحة فوق الكاميرا وتحت المؤثرات (عروسة المعرض)
 export const PLATE_F = `${HEAD} uniform sampler2D uTex; void main() { o = texture(uTex, vP / uRes); }`;
