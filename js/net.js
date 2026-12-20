@@ -175,6 +175,7 @@ export class Room {
     if (t === 'mode') { if (id === 'host' && this.phase !== 'play') { this.mode = m.mode === 'teams' ? 'teams' : 'ffa'; this.duel = m.mode === 'duel'; this.lobby(); } return; }
     if (t === 'place') { const w = oneOf(m.place, PLACES); if (w && id === 'host' && this.phase !== 'play') { this.placePick = w; this.lobby(); } return; }
     if (t === 'team') { if (this.phase !== 'play') { const q = id === 'host' ? this.pl(m.target) : this.rules.swap && p; if (q && Object.values(this.players).filter(x => x.team !== q.team).length < MAX_TEAM) { q.team = 1 - q.team; this.lobby(); } } return; }
+    if (t === 'kick') { const q = this.pl(m.target); if (id === 'host' && this.phase !== 'play' && q?.away) this.drop(q.id); return; }   // صاحب الغرفة بيفضّي خانة حد النت قاطع عنده، وهو بس
     if (t === 'rules') { if (id === 'host' && this.phase !== 'play') { this.rules = cleanRules(m, this.rules, k => !LOCKED.includes(k)); if (EYE2.beam && flag(m.beam) !== null) this.wantBeam = m.beam; this.lobby(); } return; }
     if (t === 'rec') { const on = flag(m.on); if (on !== null && on !== p.rec) { p.rec = on; this.cast({ t: 'rec', id, on }); } return; }      // «بيسجّل»: الكل لازم يعرف
     if (t === 'saw') return this.onSaw(p, m, now);
