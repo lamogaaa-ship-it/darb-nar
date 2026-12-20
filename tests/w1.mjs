@@ -71,9 +71,9 @@ if (parts.includes('flow')) {
     await p.setViewportSize({ width: W, height: H }); await p.waitForTimeout(400); ok(!await turn(), 'flow: لف الموبايل ماختفتش بعد الرجوع'); ok((await st(p)).live, 'flow: الماتش وقف بعد اللفّة');
     await p.tap('#fire'); await p.waitForTimeout(200); r.afterRotate = await st(p);
     // شاشة الشكر
-    await quit(p); await p.waitForFunction(() => document.body.dataset.screen === 'home'); await p.tap('#go-credits'); await p.waitForFunction(() => document.body.dataset.screen === 'credits'); await p.waitForTimeout(500); await shot(p, 'credits'); await p.tap('#crback'); await p.waitForFunction(() => document.body.dataset.screen === 'home');
+    await quit(p); await p.waitForFunction(() => document.body.dataset.screen === 'home'); await p.tap('#go-set'); await p.tap('#go-credits'); await p.waitForFunction(() => document.body.dataset.screen === 'credits'); await p.waitForTimeout(500); await shot(p, 'credits'); await p.tap('#crback'); await p.waitForFunction(() => document.body.dataset.screen === 'home');
     // اختبار العين (go-lab) وراجع
-    await p.tap('#go-lab'); await p.waitForFunction(() => __dn.S.mode === 'lab' && __dn.eye.at > 0); await p.waitForTimeout(500); await shot(p, 'lab');
+    await p.tap('#go-set'); await p.tap('#go-lab'); await p.waitForFunction(() => __dn.S.mode === 'lab' && __dn.eye.at > 0); await p.waitForTimeout(500); await shot(p, 'lab');
   } catch (e) { bad.push('flow: ' + e.message.split('\n')[0]); } finally { await b.close(); }
 }
 

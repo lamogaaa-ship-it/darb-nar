@@ -137,7 +137,7 @@ async function teams() {
 async function gallery() {
   const { b, c } = await open('chromium', { w: W, h: H }), r = res.gallery = {};
   try {
-    const p = watch(await c.newPage(), 'gallery'); await p.goto(`${base}/?debug`); await p.waitForFunction(() => window.__dn); await p.tap('#go-lab'); await p.waitForFunction(() => __dn.S.mode === 'lab' && __dn.eye.at > 0); await sleep(600);
+    const p = watch(await c.newPage(), 'gallery'); await p.goto(`${base}/?debug`); await p.waitForFunction(() => window.__dn); await p.tap('#go-set'); await p.tap('#go-lab'); await p.waitForFunction(() => __dn.S.mode === 'lab' && __dn.eye.at > 0); await sleep(600);
     await shot(p, 'g_lab'); await p.tap('#labfx'); await p.waitForFunction(() => __dn.gallery.on); await sleep(500); await shot(p, 'g_open');
     const names = await p.evaluate(() => [...document.querySelectorAll('#fxgal .sc button')].map(x => x.textContent)); r.buttons = names.length; ok(names.length >= 30, 'gallery: عدد الزراير ' + names.length);
     let i = 0; const shots = new Set(['ضربة نار', 'كسر الدرع', 'قتل', 'شبح', 'رجوع', 'في الراس', 'على الدرع', 'دم قليل', 'موت', 'انفجار', 'دخان']);

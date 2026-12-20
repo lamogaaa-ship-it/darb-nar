@@ -1,5 +1,5 @@
 // الواجهة بالعرض: لقطات لكل الشاشات، «لف الموبايل» بتظهر وتختفي، الصباعين مع بعض، الشكر، والنسخة.
-// KIND=webkit بيشغّل لقطات الشاشات على WebKit (Safari). محتاج سطور الربط في main.js (docs/patches/ui-w1.patch). الصوت مكتوم والكاميرا وهمية.
+// KIND=webkit بيشغّل الشاشات والرئيسية والتجهيز على WebKit (Safari). محتاج سطور الربط في main.js (docs/patches/home-p5.patch). الصوت مكتوم والكاميرا وهمية.
 import { open } from './lib.mjs';
 const base = process.argv[2] || 'http://127.0.0.1:8080', out = process.env.OUT; let bad = 0;
 const ok = (cond, msg) => { if (!cond) bad++; console.log(cond ? 'OK  ' : 'FAIL', msg); return cond; };
@@ -9,11 +9,14 @@ const errs = []; const watch = p => { p.on('pageerror', e => errs.push(e.message
 
 // ---------- 1) كل الشاشات اللي قبل اللعب وبعده ----------
 const SCREENS = {
-  home: () => { document.body.dataset.screen = 'home'; },
+  home: () => { window.__sheet(); document.body.dataset.screen = 'home'; },
+  'home-full': () => { window.__sheet(); localStorage.setItem('dn-nick', 'محمد عبدالرحمن'); localStorage.setItem('dn-best', '12840'); localStorage.setItem('dn-won', '27'); __dn.ui.menu.ended({ title: 'الفريق البرتقالي كسب', big: '10 - 8' }); __dn.ui.menu.invite('48213'); document.body.dataset.screen = 'home'; },
+  'home-play': () => { window.__sheet(); document.getElementById('play').hidden = false; },
+  'home-me': () => { window.__sheet(); document.getElementById('me-sheet').hidden = false; },
+  ...Object.fromEntries(['main', 'side', 'kit', 'vest'].map(k => ['loadout-' + k, `() => { window.__sheet(); __dn.ui.loadout.open('${k}'); }`])),
   warn: () => { document.body.dataset.screen = 'warn'; },
-  'lobby-enter': () => { document.getElementById('enter').hidden = false; document.getElementById('room').hidden = true; document.body.dataset.screen = 'lobby'; },
   'lobby-room': () => {
-    document.getElementById('enter').hidden = true; document.getElementById('room').hidden = false; document.getElementById('code').textContent = '48213'; document.getElementById('qr').innerHTML = '<svg viewBox="0 0 10 10"><path d="M0 0h10v10H0z M2 2h2v2H2z M6 6h2v2H6z" fill="#17120e" fill-rule="evenodd"/></svg>';
+    window.__sheet(); document.getElementById('room').hidden = false; document.getElementById('code').textContent = '48213'; document.getElementById('qr').innerHTML = '<svg viewBox="0 0 10 10"><path d="M0 0h10v10H0z M2 2h2v2H2z M6 6h2v2H6z" fill="#17120e" fill-rule="evenodd"/></svg>';
     document.getElementById('tip').textContent = 'كل واحد يصوّر لبس التانيين، عشان اللعبة تعرفكم من الغُرب.'; document.querySelector('#mode button').classList.add('on');
     document.getElementById('plist').innerHTML = ['أنا (إنت)', 'سعيد', 'منى', 'كريم'].map((n, i) => `<li><span class="sw"><i style="background:oklab(.6 .1 .05)"></i><i style="background:oklab(.3 0 0)"></i></span><div><span>${n}</span><small>${i ? 'لسه ماصوّرتوش' : 'لبسك متسجّل'}</small></div><div class="act">${i ? '<button>صوّره</button>' : ''}</div></li>`).join('');
     const s = document.getElementById('start'); s.hidden = false; document.body.dataset.screen = 'lobby';
@@ -23,23 +26,35 @@ const SCREENS = {
   credits: () => { document.body.dataset.screen = 'credits'; },
 };
 // الأزرار اللي لازم تفضل باينة كاملة من غير سكرول في العرض
-const MUST = { home: ['go-duel', 'go-solo', 'go-lab', 'go-credits', 'prev', 'next'], warn: ['okwarn'], 'lobby-enter': ['mk', 'nick', 'rc'], 'lobby-room': ['start', 'share'], scan: ['sccancel'], done: ['again', 'dhome'], credits: ['crback'] };
+const HOME = ['go-duel', 'go-solo', 'go-set', 'me-card', 'show', 'strip'], LOAD = ['ld-ok', 'ld-tabs', 'ld-pick', 'ld-card'];
+const MUST = { home: HOME, 'home-full': [...HOME, 'last'], 'home-play': ['mk', 'nick', 'rc', 'play-x'], 'home-me': ['me-in', 'me-marks', 'me-x'], 'loadout-main': LOAD, 'loadout-side': LOAD, 'loadout-kit': LOAD, 'loadout-vest': LOAD, warn: ['okwarn'], 'lobby-room': ['start', 'share', 'lb-kit'], scan: ['sccancel'], done: ['again', 'dhome'], credits: ['crback'] };
 {
   const { b, c } = await open(process.env.KIND || 'chromium', { w: 568, h: 320 }), p = watch(await c.newPage());
   await p.goto(base + '/?debug'); await p.waitForFunction(() => window.__dn?.gun.gun);
+  await p.evaluate(() => { window.__sheet = () => { for (const i of ['play', 'me-sheet']) document.getElementById(i).hidden = true; localStorage.removeItem('dn-last'); __dn.ui.menu.invite(''); }; });
   for (const [name, land] of [['العرض', LAND], ['الطول', PORT]]) for (const [w, h] of land) {
     await p.setViewportSize({ width: w, height: h }); const bad0 = bad;
     for (const [sn, fn] of Object.entries(SCREENS)) {
-      await p.evaluate(fn); await p.waitForTimeout(60);
+      await (typeof fn === 'string' ? p.evaluate(`(${fn})()`) : p.evaluate(fn)); await p.waitForTimeout(60); await p.evaluate(() => { for (const a of document.getAnimations()) try { a.finish(); } catch { } });   // الأماكن النهائية، من غير حركة الدخول
       const r = await p.evaluate(({ must, sn, land }) => {
         const o = [], W = innerWidth, H = innerHeight, sc = document.scrollingElement;
         if (sc.scrollWidth > W + 1) o.push('سكرول أفقي');
-        const scr = document.querySelector('.screen[style],#' + (sn.split('-')[0] === 'lobby' ? 'lobby' : sn)) || document.getElementById(sn.split('-')[0]);
+        const scr = document.getElementById(sn.split('-')[0]);
         if (scr && scr.scrollWidth > scr.clientWidth + 1) o.push('محتوى أعرض من الشاشة');
-        for (const id of must) { const e = document.getElementById(id), r = e.getBoundingClientRect(); if (!r.width) { o.push(id + ' مش باين'); continue; } if (land && (r.top < -.5 || r.left < -.5 || r.right > W + .5 || r.bottom > H + .5)) o.push(id + ' بيقطع برّه الشاشة'); if (e.tagName === 'BUTTON' && Math.min(r.width, r.height) < 44 && id !== 'prev' && id !== 'next') o.push(id + ' أصغر من 44px'); }
+        // الرئيسية والتجهيز من غير أي سكرول، والعناصر مش راكبة على بعض ولا الكلام مقطوع
+        if (/^(home|loadout)/.test(sn)) {
+          const box = sel => [...document.querySelectorAll(sel)].map(e => [e.id, e.getBoundingClientRect()]).filter(([, r]) => r.width), L = box(sn.startsWith('home') ? '#home>header,#me-card,#go-set,#show,#go-duel,#go-solo,#last,#strip' : '#loadout>*');
+          if (scr.scrollHeight > scr.clientHeight + 1) o.push(`سكرول رأسي ${scr.scrollHeight - scr.clientHeight}`); for (const [id, r] of L) if (r.top < -.5 || r.left < -.5 || r.right > W + .5 || r.bottom > H + .5) o.push((id || 'العنوان') + ' برّه الشاشة');
+          L.forEach(([a, r], i) => { for (const [b, q] of L.slice(i + 1)) if (r.left < q.right - 1 && q.left < r.right - 1 && r.top < q.bottom - 1 && q.top < r.bottom - 1) o.push(`${a || 'العنوان'}×${b || 'العنوان'}`); });
+          const c = document.getElementById('ld-card'), cr = c.getBoundingClientRect(); if (cr.width) { if (c.scrollHeight > c.clientHeight + 1) o.push(`كارت السلاح مقطوع ${c.scrollHeight - c.clientHeight}`); for (const e of c.querySelectorAll('dd,dt,h3')) { const r = e.getBoundingClientRect(), q = e.parentElement.getBoundingClientRect(); if (r.left < q.left - .5 || r.right > q.right + .5) o.push('كلام طالع برّه مكانه في الكارت: ' + e.textContent); } const big = document.getElementById('ld-big').firstElementChild?.getBoundingClientRect(), st = document.getElementById('ld-stage').getBoundingClientRect(); if (big?.height && (big.top < st.top - 1 || big.bottom > st.bottom + 1)) o.push('الرسمة أكبر من مكانها'); }
+          const sh = document.getElementById(sn.startsWith('home') ? 'show' : 'ld-stage').getBoundingClientRect(); if (sh.height < 56 || sh.width < 180) o.push(`مكان السلاح صغير ${Math.round(sh.width)}x${Math.round(sh.height)}`);
+          for (const e of document.querySelectorAll('.paper:not([hidden]) :is(button,input),#home button,#loadout button')) { const r = e.getBoundingClientRect(); if (r.width && Math.min(r.width, r.height) < 43.5) o.push(`${e.id || e.textContent.trim()} أصغر من 44px (${Math.round(Math.min(r.width, r.height))})`); }
+          for (const e of document.querySelectorAll('.paper:not([hidden])')) if (land && e.scrollHeight > e.clientHeight + 1) o.push(`${e.id} فيها سكرول`);
+        }
+        for (const id of must) { const e = document.getElementById(id), r = e.getBoundingClientRect(); if (!r.width) { o.push(id + ' مش باين'); continue; } if (land && (r.top < -.5 || r.left < -.5 || r.right > W + .5 || r.bottom > H + .5)) o.push(id + ' بيقطع برّه الشاشة'); if (e.tagName === 'BUTTON' && Math.min(r.width, r.height) < 44) o.push(id + ' أصغر من 44px'); }
         for (const e of document.querySelectorAll('.screen button')) { const r = e.getBoundingClientRect(); if (r.width && e.scrollWidth > e.clientWidth + 2) o.push('نص بيفيض في زرار ' + (e.id || e.textContent.trim().slice(0, 10))); }
         return o;
-      }, { must: MUST[sn], sn, land: name === 'العرض' || sn !== 'lobby-room' && sn !== 'credits' });
+      }, { must: MUST[sn], sn, land: name === 'العرض' || !['lobby-room', 'credits', 'home-play', 'home-me'].includes(sn) });
       // «ابدأ» في اللوبي بـ4 لاعبين لازم تبقى باينة من غير سكرول حتى بالطول (sticky)
       const ss = sn === 'lobby-room' ? await p.evaluate(() => { const r = document.getElementById('start').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + .5 && r.height > 40; }) : true;
       if (!ss) r.push('زرار ابدأ مقطوع');
@@ -49,6 +64,29 @@ const MUST = { home: ['go-duel', 'go-solo', 'go-lab', 'go-credits', 'prev', 'nex
     console.log(bad === bad0 ? 'OK  ' : 'FAIL', `كل الشاشات ${name} ${w}x${h}`);
   }
   await b.close();
+}
+
+// ---------- 1ب) الرئيسية والتجهيز: الاختيار بيوصل للّعب وبيتحفظ، الأرقام من weapons.js، والأسامي كلام بس ----------
+{
+  const { b, c } = await open(process.env.KIND || 'chromium', { w: 667, h: 375, ui: 'clean' }), p = watch(await c.newPage()); await p.goto(base + '/?debug'); await p.waitForFunction(() => window.__dn?.gun.gun);
+  const shown = () => p.evaluate(() => { const g = __dn.gun.r.domElement, x = document.createElement('canvas'); x.width = 120; x.height = 54; __dn.frame(performance.now()); const q = x.getContext('2d'); q.drawImage(g, 0, 0, 120, 54); const d = q.getImageData(0, 0, 120, 54).data; let x0 = 120, x1 = 0, y0 = 54, y1 = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 60) { const X = i / 4 % 120, Y = i / 4 / 120 | 0; x0 = Math.min(x0, X); x1 = Math.max(x1, X + 1); y0 = Math.min(y0, Y); y1 = Math.max(y1, Y + 1); } const k = innerWidth / 120, h = innerHeight / 54; return x1 ? { l: x0 * k, r: x1 * k, t: y0 * h, b: y1 * h } : null; });
+  const inside = (g, sel) => p.evaluate(([g, sel]) => { const r = document.querySelector(sel).getBoundingClientRect(); return !!g && g.l > r.left - 8 && g.r < r.right + 8 && g.t > r.top - 10 && g.b < r.bottom + 10 && g.r - g.l > r.width * .4; }, [g, sel]);
+  await p.waitForFunction(() => document.body.classList.contains('gun3d')); ok(await inside(await shown(), '#show'), 'الرئيسية: السلاح مرسوم جوه مكانه'); ok(await p.evaluate(() => document.getElementById('last').hidden && document.getElementById('reels').hidden), '«آخر ماتش» و«لقطاتك» مخفيين وهما فاضيين');
+  await p.tap('#strip [data-slot=main]'); await p.waitForFunction(() => __dn.S.screen === 'loadout'); ok(await inside(await shown(), '#ld-stage'), 'التجهيز: السلاح مرسوم جوه مكانه');
+  const { WEAPONS, rows } = await p.evaluate(async () => {
+    const { WEAPONS, BARS, bars, damage } = await import('./js/weapons.js'), { VESTS } = await import('./js/gear.js'), { absorb } = await import('./js/rules/referee.js'), { killShots, shotsWord } = await import('./js/ui/loadout.js'), rows = [];
+    for (const w of WEAPONS) { __dn.ui.loadout.open(w.side ? 'side' : 'main'); if (!w.side) __dn.ui.loadout.set('main', w.id); const t = document.getElementById('ld-card'), n = z => { const q = { hp: 100, sh: 50 }; let k = 0; while (q.hp > 0) { absorb(q, damage(w, z, 0, w.pellets || 1), w.shieldK); k++; } return k; }, B = bars(w); rows.push([w.id, t.querySelector('h3').textContent === w.name, t.querySelectorAll('.ld-b dd').length === BARS.length && [...t.querySelectorAll('.ld-b i')].every((e, i) => e.style.width === B[i] + '%'), killShots(w) === n('body') && killShots(w, 'head') === n('head') && [...t.querySelectorAll('.ld-n dd')].map(e => e.textContent).join('|') === [shotsWord(n('body')), shotsWord(n('head')), w.mag, w.reload + ' ث'].join('|')]); }
+    __dn.ui.loadout.open('vest'); for (const k in VESTS) { __dn.ui.loadout.set('vest', k); rows.push([k, document.querySelector('#ld-card .ld-n dd').textContent === String(VESTS[k].sh)]); } return { WEAPONS: WEAPONS.length, rows };
+  }); const off = rows.filter(r => r.includes(false)); ok(WEAPONS === 6 && !off.length, 'كروت الـ6 أسلحة والـ3 سترات: الاسم والشرايط و«في كام طلقة» زي weapons.js وgear.js وحسبة الحكم ' + JSON.stringify(off));
+  await p.evaluate(() => __dn.ui.loadout.open('main')); await p.tap('#ld-pick button:nth-child(4)'); await p.tap('#ld-tabs [data-slot=kit]'); await p.tap('#ld-pick button:nth-child(2)'); await p.tap('#ld-tabs [data-slot=vest]'); await p.tap('#ld-pick button:nth-child(3)'); await p.tap('#ld-pick [role=switch]'); await p.tap('#ld-ok'); ok(await p.evaluate(() => document.body.dataset.screen === 'home'), '«تمام» بترجّع للرئيسية');
+  const want = JSON.stringify({ main: 'saqr', side: 'ladgha', kit: 'flash', vest: 'heavy', helmet: false }); ok(await p.evaluate(() => JSON.stringify(__dn.ui.loadout.v)) === want, 'الاختيار باللمس اتسجّل'); await p.reload(); await p.waitForFunction(() => window.__dn?.gun.gun); ok(await p.evaluate(() => JSON.stringify(__dn.ui.loadout.v)) === want && await p.evaluate(() => document.querySelector('#strip [data-slot=main] b').textContent === 'صقر'), 'ومحفوظ بعد قفل الصفحة وفتحها');
+  // أسامي فيها HTML، والكارت
+  await p.tap('#me-card'); await p.fill('#me-in', '<b id=x>هك</b>'.slice(0, 14)); await p.tap('#me-marks button:nth-child(5)'); await p.tap('#me-form .big'); await p.evaluate(() => __dn.ui.menu.ended({ title: '<img src=x onerror=1> كسب', big: '7', won: true })); ok(await p.evaluate(() => !document.querySelector('#home #x,#home img') && document.getElementById('me-name').textContent.startsWith('<b id=x>') && document.getElementById('last-t').textContent.startsWith('<img') && !document.getElementById('last').hidden && document.getElementById('me-best').textContent.includes('كسبت 1') && localStorage.getItem('dn-mark') === 'crown'), 'الاسم والشعار وآخر ماتش: بيتحفظوا، وأي HTML في الاسم بيتكتب كلام');
+  // ورقة «العب»
+  await p.tap('#go-duel'); ok(await p.evaluate(() => !document.getElementById('play').hidden && document.getElementById('nick').value.startsWith('<b')), '«العب» بتفتح الورقة وفيها اسمك'); await p.fill('#nick', ''); await p.tap('#mk'); await p.waitForTimeout(150); ok(await p.evaluate(() => document.body.dataset.screen === 'home' && !document.getElementById('play').hidden && /اسمك/.test(document.getElementById('toast').textContent)), 'من غير اسم: بيقولك اكتبه ومابيطلبش كاميرا'); await p.tap('#play-x');
+  await p.goto(base + '/?debug&r=48213'); await p.waitForFunction(() => window.__dn?.gun.gun); ok(await p.evaluate(() => document.getElementById('rc').value === '48213' && /مستنيك/.test(document.getElementById('go-duel').textContent)), 'رابط دعوة: الرقم مكتوب، وباين على زرار «العب»');
+  // أحجام ملفات العين المكتوبة في eyefiles.js هي الحقيقية، عشان النسبة تبقى حقيقية
+  const sz = await p.evaluate(async () => { const { FILES } = await import('./js/ui/eyefiles.js'), o = []; for (const [f, n] of FILES) { const k = (await (await fetch('./' + f)).arrayBuffer()).byteLength; if (k !== n) o.push(`${f}: ${k} مش ${n}`); } return o; }); ok(!sz.length, 'أحجام ملفات العين مظبوطة ' + sz.join('، ')); await b.close();
 }
 
 // ---------- 2) لعب حقيقي: لف الموبايل، قفل التطبيق، تنبيه iPhone، الصباعين ----------
@@ -109,9 +147,9 @@ const turn = p => p.evaluate(() => { const e = document.getElementById('turn'), 
 // ---------- 3) الشكر والنسخة ----------
 {
   const { b, c } = await open('chromium', { w: 844, h: 390 }), p = watch(await c.newPage()); await p.goto(base + '/?debug'); await p.waitForFunction(() => window.__dn?.gun.gun);
-  const { VERSION } = await p.evaluate(() => import('./js/ui/version.js'));
+  await p.tap('#go-set'); const { VERSION } = await p.evaluate(() => import('./js/ui/version.js'));
   ok(await p.evaluate(v => document.getElementById('ver').textContent === 'نسخة ' + v, VERSION), `#ver بيقرا من version.js (${VERSION})`);
-  await p.tap('#go-credits'); await p.waitForTimeout(100); ok(await p.evaluate(() => document.body.dataset.screen === 'credits'), 'زرار الشكر بيفتح الشاشة');
+  await p.tap('#go-credits'); await p.waitForTimeout(100); ok(await p.evaluate(() => document.body.dataset.screen === 'credits' && document.getElementById('settings').hidden), 'زرار الشكر في الإعدادات بيفتح الشاشة');
   const t = await p.evaluate(() => ({ n: document.querySelectorAll('#crlist li').length, txt: document.getElementById('credits').textContent, bad: [...document.querySelectorAll('#crlist a')].filter(a => !/^https:/.test(a.href) || a.rel !== 'noopener noreferrer').length }));
   const { CREDITS } = await p.evaluate(() => import('./js/ui/credits.js'));
   ok(t.n === CREDITS.length && t.n > 0, `كل ${CREDITS.length} مصدر ظاهر`); ok(['DJMaesen', 'Cransh', 'Vincent Sevedge', 'Quaternius', 'three.js', 'MediaPipe', 'Lalezar', 'Readex', 'CC BY 4.0', 'CC BY 3.0', 'اتعدّلت'].every(s => t.txt.includes(s)), 'الأسامي والرخص وجملة التعديل موجودة');

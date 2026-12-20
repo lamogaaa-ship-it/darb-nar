@@ -61,15 +61,15 @@ export const settings = {
 
 // ---------- الشاشة ----------
 function mount() {
-  if (panel) return; panel = document.getElementById('settings'); const list = panel.querySelector('.st-list');
+  if (panel) return; panel = document.getElementById('settings'); const list = panel.querySelector('.st-list'), more = document.getElementById('st-more'), add = e => list.insertBefore(e, more);
   for (const [k, title, opts, note] of ROWS) {
     const row = document.createElement('div'); row.className = 'st-row'; row.dataset.k = k; const id = 'st-' + k; row.innerHTML = `<div class="st-t"><b id="${id}"></b></div><div class="st-seg" role="radiogroup" aria-labelledby="${id}"></div>`; row.querySelector('b').textContent = title;
     if (note) { const s = document.createElement('small'); s.textContent = note; row.firstChild.append(s); }
     for (const [val, label, color] of opts) { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'radio'); b.dataset.val = val; b.textContent = label; if (color) { const s = document.createElement('span'); for (const c of color) s.append(Object.assign(document.createElement('i'), { style: `background:rgb(${c.map(x => Math.round(x * 255)).join(' ')})` })); b.prepend(s); } b.onclick = () => settings.set(k, val); row.lastChild.append(b); }
-    if (k === 'view') row.id = 'view'; list.append(row);
+    if (k === 'view') row.id = 'view'; add(row);
   }
-  const mv = document.createElement('button'); mv.id = 'st-move'; mv.type = 'button'; mv.innerHTML = icon('move', 'ic'); mv.append('غيّر أماكن الزراير'); mv.onclick = () => { panel.hidden = true; edit(() => { panel.hidden = false; }); }; list.append(mv);
-  document.getElementById('st-close').onclick = () => settings.close();
+  const mv = document.createElement('button'); mv.id = 'st-move'; mv.type = 'button'; mv.innerHTML = icon('move', 'ic'); mv.append('غيّر أماكن الزراير'); mv.onclick = () => { panel.hidden = true; edit(() => { panel.hidden = false; }); }; add(mv);
+  document.getElementById('st-close').onclick = () => settings.close(); for (const b of more?.querySelectorAll('button') || []) b.addEventListener('click', () => settings.close());
 }
 function paint() { if (!panel) return; for (const row of panel.querySelectorAll('.st-row')) { const k = row.dataset.k, cur = String(k === 'calm' ? settings.calm : v[k]); for (const b of row.lastChild.children) { const on = b.dataset.val === cur; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); } } }
 
