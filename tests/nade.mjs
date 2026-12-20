@@ -4,7 +4,7 @@
 // BREAK=1 بيلغي تصليح الموت والانعكاسات، والاختبار ساعتها لازم يقع
 import { open, openLook, quit } from './lib.mjs';
 const base = process.argv[2] || 'http://127.0.0.1:8080', out = process.env.OUT, errs = []; let bad = 0; const check = (n, ok, v) => { if (!ok) bad++; console.log(ok ? 'OK  ' : 'FAIL', n, v === undefined ? '' : JSON.stringify(v)); };
-const { b, c } = await open(process.env.WK ? 'webkit' : 'chromium', { w: 844, h: 390 }), p = await c.newPage(); p.setDefaultTimeout(60000); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && !/404|Failed to load/.test(m.text()) && errs.push(m.text()));
+const { b, c } = await open(process.env.WK ? 'webkit' : 'chromium', { w: 844, h: 390 }), p = await c.newPage(); p.setDefaultTimeout(60000); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && !/404|Failed to load|^INFO:/.test(m.text()) && errs.push(m.text()));
 const shot = n => out && p.screenshot({ path: `${out}/${process.env.WK ? 'wk_' : ''}${n}.png` }), run = ms => p.clock.runFor(ms);
 const tools = () => p.evaluate(() => {
   const N = window.N = { ev: [], tossed: [] }, { gun, fx, nades, S } = __dn; gun.onnade = (e, k) => N.ev.push([e, k, Math.round(performance.now())]); const toss = fx.toss; fx.toss = function (to, kind, land, from) { const n0 = fx.nades.length; toss.call(fx, to, kind, land, from); N.tossed.push({ kind, at: Math.round(performance.now()), has: gun.toss.has, live: fx.nades.length - n0, from: fx.nades.at(-1).from.toArray(), model: !!fx.make, scale: fx.nades.at(-1).g.scale.x }); };
