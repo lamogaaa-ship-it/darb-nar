@@ -6,6 +6,8 @@
 # الفئات: all (صالح) · sit قاعد · touch جنبه حد لازق · hidden نقط جسمه مستخبية · part باين منه جزء بس · phone ماسك موبايل
 import json, sys, os, math, random
 import numpy as np, cv2
+ONLY = next((set(a[7:].split(',')) for a in sys.argv if a.startswith('--only=')), None); TAG = next((a[6:] for a in sys.argv if a.startswith('--tag=')), '')   # --only=furn,occ,vis --tag=v2: الأنواع دي بس، في cases-v2.json
+want = lambda k: ONLY is None or k in ONLY
 D = sys.argv[1]; OUT = D + '/pixel'; os.makedirs(OUT + '/lab', exist_ok=True)
 LENS = 65 * math.pi / 180; F = 1280 / 2 / math.tan(LENS / 2); DIST = (3, 6, 11); FRAC = (.3, .5, .7, .9)
 ins = json.load(open(D + '/instances_val2017.json')); cat = {c['name']: c['id'] for c in ins['categories']}
@@ -28,7 +30,7 @@ for o in cases:
     lab = lab.astype(np.int32); L = lab.copy()
     for a in by.get(o['id'], []):                                  # العفش الأول وبعده الحاجة المشالة فوقه. الناس والموبايلات بتغلب الاتنين
         m = raster(a, h, w) > 0; L[m & (lab == 0) & (a['category_id'] in FURN)] = 201; L[m & (lab == 0) & (a['category_id'] in CARRY) & (L != 202)] = 202
-    cv2.imwrite(f"{OUT}/lab/{o['id']:012d}.png", L.astype(np.uint8))
+    if not TAG: cv2.imwrite(f"{OUT}/lab/{o['id']:012d}.png", L.astype(np.uint8))
     rng = random.Random(o['id']); people = []; shots = []
     anyp = ((L >= 1) & (L < 100)) | ((L > 100) & (L < 200))
     for p in o['people']:
@@ -54,8 +56,9 @@ for o in cases:
         body = [(int(x), int(y)) for y, x in zip(*np.where(m))]; phone = [(int(x), int(y)) for y, x in zip(*np.where(L == 100 + n))]
         bodyS = pick(rng, body, 5); phoneS = pick(rng, phone, 3)
         for d, s in scales:
-            def add(kind, pts, **kw): shots.extend(dict(n=n, k=kind, x=x, y=y, d=d, s=round(s, 4), **kw) for x, y in pts)
-            add('body', bodyS); add('phone', phoneS) if good else None
+            def add(kind, pts, **kw):
+                if want(kind): shots.extend(dict(n=n, k=kind, x=x, y=y, d=d, s=round(s, 4), **kw) for x, y in pts)
+            add('body', bodyS); add('phone', phoneS) if good else None  # ملحوظة: العفش والساتر برّه سماح المغناطيس (0.45°) بس، وإلا الحكم عليهم «إصابة» صح
             ok = lambda xx, yy: True
             # حلقة: خلفية صافية 0.7 لـ2° من أي جسم. وبعيد: أكتر من 4° من أي حد
             e = np.degrees(np.arctan(da * s / F)); bg = (L == 0)
@@ -63,21 +66,21 @@ for o in cases:
             add('ring', [(int(x), int(y)) for y, x in pick(rng, ring.tolist(), 2)], deg=0) if len(ring) else None
             add('far', [(int(x), int(y)) for y, x in pick(rng, far.tolist(), 1)]) if len(far) else None
             en = np.degrees(np.arctan(dn * s / F))
-            fu = np.argwhere((L == 201) & (en <= 1.0)); ca = np.argwhere((L == 202) & (en <= 1.0))
+            fu = np.argwhere((L == 201) & (en >= .5) & (en <= 1.5)); ca = np.argwhere((L == 202) & (en <= 1.0))
             if len(fu): add('furn', [(int(x), int(y)) for y, x in pick(rng, fu.tolist(), 3)])
             if len(ca): add('carry', [(int(x), int(y)) for y, x in pick(rng, ca.tolist(), 3)])
         # ساتر مصنوع: صالح بس، على 6 م، 4 نسب. بيتقطع من تحت (زي ترابيزة) أو من الجنب (زي باب). بنسبة من مساحة الجسم الباينة
-        if good and 6 in [d for d, _ in scales]:
+        if good and (want('occ') or want('vis')) and 6 in [d for d, _ in scales]:
             s6 = dict(scales)[6]; ys, xs = np.where(m); x0, x1, y0, y1 = xs.min(), xs.max(), ys.min(), ys.max(); side = n % 2 == 0
             for f in FRAC:
                 if side: cs = [x for x in range(x0, x1 + 1)]; cover = lambda c: m[:, c:].sum() / area; c = min(range(x0, x1 + 1), key=lambda c: abs(cover(c) - f)); r = [c, max(0, y0 - 8), min(w, x1 + 24), min(h, y1 + 8)]; rm = np.zeros_like(m); rm[r[1]:r[3], r[0]:r[2]] = True
                 else: cover = lambda c: m[c:, :].sum() / area; c = min(range(y0, y1 + 1), key=lambda c: abs(cover(c) - f)); r = [max(0, x0 - 24), c, min(w, x1 + 24), min(h, y1 + 24)]; rm = np.zeros_like(m); rm[r[1]:r[3], r[0]:r[2]] = True
-                vis = np.argwhere(m & ~rm); occ = np.argwhere(m & rm)
+                vm = m & ~rm; dv = cv2.distanceTransform((~vm).astype(np.uint8), cv2.DIST_L2, 3); vis = np.argwhere(vm); occ = np.argwhere(m & rm & (np.degrees(np.arctan(dv * s6 / F)) >= .5))
                 if len(vis) < 20 or len(occ) < 20: continue
                 real = round(float((m & rm).sum() / area), 2)
                 for kind, pts in (('vis', vis), ('occ', occ)): shots.extend(dict(n=n, k=kind, x=int(x), y=int(y), d=6, s=round(s6, 4), frac=f, real=real, rect=[int(v) for v in r]) for y, x in pick(rng, pts.tolist(), 2))
     if people: out.append(dict(id=o['id'], file=o['file'], w=w, h=h, set=o['set'], people=people, shots=shots))
-json.dump(out, open(OUT + '/cases.json', 'w'))
+json.dump(out, open(OUT + (f'/cases-{TAG}.json' if TAG else '/cases.json'), 'w'))
 from collections import Counter
 C = Counter(); K = Counter()
 for o in out:
