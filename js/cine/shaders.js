@@ -20,7 +20,7 @@ vec3 look(vec3 c) {
 const BEND = `uniform vec4 uWarp; uniform vec2 uDir; uniform float uWide, uAmt, uBlur, uEdge;
 vec3 bend(vec2 p, vec3 v, out vec2 P) {
   P = p; float lift = 0.;
-  if (uWarp.w != 0.) { vec2 d = p - uWarp.xy; float r = length(d) + .01, e = (r - uWarp.z) / uWide, f = exp(-e * e); P -= d / r * uWarp.w * f; lift = f * (.5 - .5 * e) * uWarp.w * .0035; v = tap(P); }
+  if (uWarp.w != 0.) { vec2 d = p - uWarp.xy; float r = length(d) + .01, e = (r - uWarp.z) / uWide, f = exp(-e * e); P -= d / r * uWarp.w * f; lift = clamp(f * (.5 - .5 * e) * uWarp.w * .0035, -.02, .03); v = tap(P); } // النور على حرف الموجة محدود: الحلقة بتعدّي على الشاشة كلها مع كل قنبلة، وكانت لوحدها بتعدّي 3 وميضات على حيطة فاتحة
   vec2 c = (p - uRes * .5) / uRes.y, s = uDir * uAmt + c * (uAmt * 1.1 + dot(c, c) * uEdge) + (P - p) * .12;
   if (dot(s, s) > .01) { v.r = tap(P + s).r; v.b = tap(P - s).b; }
   if (uBlur > 0.) { vec3 b = v; for (int i = 1; i < 6; i++) { float k = float(i) / 5.; b += tap(uRes * .5 + (p - uRes * .5) * (1. - k * .09 * uBlur) + s * (k - .5)); } v = mix(v, b / 6., min(1., uBlur * 1.4)); }
