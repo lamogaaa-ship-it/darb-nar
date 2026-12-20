@@ -23,7 +23,12 @@
 | `js/net.js` | الغرف، وموبايل صاحب الغرفة هو الحَكَم |
 | `js/hands.js` | الإيدين اللي ماسكة السلاح، هندسة بالكود |
 | `js/gear.js` | أرقام القنابل والدخان والفرق |
-| `js/fx.js` | الانفجار والدخان فوق صورة الكاميرا |
+| `js/fx/` | كل المؤثرات ومعرضها |
+| `js/anchors.js` | نقط منعّمة على جسم اللاعب للرسم بس |
+| `js/rules/` | قواعد الحَكَم وفحص الرسايل |
+| `js/viewmodel/` | السلاح والإيدين وحركاتهم |
+| `js/ui/` | الشاشة والزراير والشكر ورقم النسخة |
+| `js/platform.js` | الفرق بين الرابط والتطبيق |
 | `js/drones.js` | طور التدريب |
 | `js/main.js` | الشاشات وربط كل حاجة |
 
@@ -52,6 +57,7 @@
 | حركة رمي القنابل (اتعدّلت) | ["Fps Arms throwing" by DJMaesen](https://sketchfab.com/3d-models/fps-arms-throwing-99ff0b0e5b144cbfbf67cb34f8ce83bb) | CC BY 4.0 |
 | موديلات الأسلحة الاحتياطي (لو التحميل فشل) | Quaternius، Ultimate Guns Pack | CC0 1.0 |
 | meshoptimizer 1.3.0 (فك ضغط الموديلات) | Arseny Kapoulkine | MIT |
+| صور المؤثرات: نار ودخان وشرر (اتعدّلت) | [Brackeys VFX Bundle](https://brackeysgames.itch.io/brackeys-vfx-bundle): Picster, Kenney, Thomas Iche, CodeManu | CC0 1.0 |
 | three.js 0.170 | three.js authors | MIT |
 | PeerJS 1.5.4 | PeerJS | MIT |
 | qrcode-generator 1.4.4 | Kazuhiko Arase | MIT |

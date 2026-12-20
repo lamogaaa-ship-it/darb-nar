@@ -61,6 +61,8 @@ export const GUNS = { kaser: {
 ### `GunView`
 الموجود يفضل: `set(w, showcase)`, `fire()`, `reload(sec)`, `throwing(sec)`, `adsTo`, `ads`, `resize`, `update(dt)`, `render()`.
 يتضاف: `view: 'shoulder'|'first'`، `point('muzzle'|'port')` → `{ x, y, world:[x,y,z] }`، `oncue(name)` بيتنده وقت `magOut/magIn/bolt/pump`.
+### القنابل في الإيد
+`gun.throwing(sec, kind)` حيث kind = `'frag'|'smoke'|'flash'`: حركة الرمي من `THROW` بموديل القنبلة مربوط بعضمة الكف. `gun.hand()` → مكان القنبلة على الشاشة لحظة الرمي `{x,y}` أو null.
 ### سلاح الخصم: `js/viewmodel/held.js`
 `held.update(visible, gunOf, dt)` حيث `gunOf(id)` → معرّف السلاح، `held.fire(id)`, `held.point(id,'muzzle')` → شاشة أو null، `held.render()`.
 
@@ -78,6 +80,15 @@ fx.ghost(id, on) ; fx.respawn(id)
 fx.hurt({ dir, zone, low })                     // dir: زاوية على الشاشة بالراديان أو null. low: 0..1
 fx.death(on) ; fx.smoke({ id|pos, ms }) ; fx.explosion({ pos, near }) ; fx.flash(power) ; fx.nearMiss(dir)
 ```
+### الرمي بالسحب: `js/fx/throw.js` (fx-artist)
+```js
+const t = new Throw(fx, { cam, hand })                  // بيترسم مساره مع fx.front()
+t.bind(button, kind, { can, throw })                    // لمس الزرار والسحب منه = تصويب بمسار، رفع الصباع = throw({ kind, to:Vector3, power })، لمسة سريعة = رمية قدام
+t.cancel()                                              // موت، خروج، لف الشاشة، أو الرجوع للزرار
+```
+`fx.toss(to, kind, onland)`، `fx.explode(pos)`، `fx.smoke({ id|pos, ms })`، `fx.flash(power)`.
+أرقام القنابل كلها في `js/gear.js` (FRAG, SMOKE, FLASH, blast, dazzle).
+
 مفيش مؤثر بيقرا بكسلات الكاميرا بـ`getImageData`، ولا بيأخّر حساب الضرب.
 
 ## 5. الصوت (`sfx` من js/audio.js)
