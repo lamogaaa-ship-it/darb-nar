@@ -190,7 +190,7 @@ export class GunView {
   }
   shine(u, dt) {
     this.hot -= dt; const on = this.hot > 0; this.lit += ((on ? 1 : 0) - this.lit) * (1 - Math.exp(-dt * (on ? GLOW.rise : GLOW.fall))); if (!on && this.lit < .02) this.lit = 0;
-    this.glow.intensity = this.show || !this.q ? 0 : this.lit * (GLOW.near + GLOW.long * u.muzzle.z ** 2) * (document.body.classList.contains('calm') ? .5 : 1); if (!this.glow.intensity) return; this.glow.distance = .3 - GLOW.far * u.muzzle.z;
+    if (!(this.lit > 0) || this.show || !this.q) { this.glow.intensity = 0; return; } this.glow.intensity = this.lit * (GLOW.near + GLOW.long * u.muzzle.z ** 2) * (document.body.classList.contains('calm') ? .5 : 1); this.glow.distance = .3 - GLOW.far * u.muzzle.z;
     u.joint.updateWorldMatrix(true, false); this.glow.position.copy(u.muzzle).applyMatrix4(u.joint.matrixWorld); this.glow.position.y += GLOW.up;
   }
   render() { this.r.clearDepth(); if (!this.show) this.scope.render(this.r, this.cam); this.r.render(this.scene, this.cam); }
