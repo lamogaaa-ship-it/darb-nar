@@ -23,6 +23,7 @@ export const CREDITS = [
   // خطوط
   { what: 'خط Lalezar', by: 'The Lalezar Project Authors', url: 'https://github.com/BornaIz/Lalezar', license: 'OFL 1.1', changed: false },
   { what: 'خط Readex Pro', by: 'The Readex Pro Project Authors', url: 'https://github.com/ThomasJockin/readexpro', license: 'OFL 1.1', changed: false },
+  { what: 'مؤثرات النار والدخان والشرر: Brackeys VFX Bundle', by: 'Picster وKenney وThomas Iche وCodeManu', url: 'https://brackeysgames.itch.io/brackeys-vfx-bundle', license: 'CC0 1.0', changed: true },
 ];
 
 export const NOTE = 'الموديلات والأصوات اتعدّلت عشان تناسب اللعبة: اتقصّت واتقسّمت واتلوّنت واتجمّعت، وبعضها اتبدّلت أجزاؤه. التعديلات من عندنا، والحقوق الأصلية لأصحابها.';
