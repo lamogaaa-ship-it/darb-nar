@@ -46,6 +46,10 @@ export function boneMap(raw) {
     for (const S of ['L', 'R']) { out[S + '_arm'] = find('UpArm_' + S); out[S + '_elbow'] = find('BoneTwist_03.' + S); out[S + '_wrist'] = find('Hand_' + S); out[S + '_twista'] = find('BoneTwist_02.' + S); out[S + '_twistb'] = find('BoneTwist_01.' + S); out[S + '_clav'] = find('Arm_' + S); out[S + '_order'] = raw.nodes.filter(n => strip(n.getName()).startsWith('Bone_' + S + '.') && !/_end/.test(n.getName())); }
     return out;
   }
+  const any = k => raw.nodes.find(n => n.getName().replace(/_\d+$/, '') === k); // الهياكل التانية: نفس العضم بأسامي مختلفة
+  const alt = any('RightForeArm') ? (S, b, i) => (S === 'L' ? 'Left' : 'Right') + (i ? 'Hand' + { thumb: 'Thumb', point: 'Index', middle: 'Middle', ring: 'Ring', pink: 'Pinky' }[b] + i : { arm: 'Arm', elbow: 'ForeArm', wrist: 'Hand' }[b])
+    : any('r_upperarm') ? (S, b, i) => S.toLowerCase() + '_' + (i ? ({ point: 'index', pink: 'pinky' }[b] || b) + '_' + ['low', 'mid', 'tip', 'end'][i - 1] : { arm: 'upperarm', elbow: 'forearm', wrist: 'wrist' }[b]) : null;
+  if (alt) { for (const S of ['L', 'R']) { for (const b of ['arm', 'elbow', 'wrist']) out[`${S}_${b}`] = any(alt(S, b)); for (const f of FING) for (const i of [1, 2, 3, 4]) out[`${S}_${f}${i}`] = any(alt(S, f, i)); } return out; }
   for (const S of ['L', 'R']) {
     for (const b of ['arm', 'elbow', 'wrist']) out[`${S}_${b}`] = find(`${S}_${b}`);
     for (const f of FING) for (const i of [1, 2, 3, 4]) out[`${S}_${f}${i}`] = find(`${S}_${f}${i}`) || find(i === 1 ? `${S}_${f}` : `${S}_${f}_${i}`) || (i === 4 ? find(`${S}_${f}`) || out[`${S}_${f}3`]?.listChildren()[0] : null);
