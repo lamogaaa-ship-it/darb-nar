@@ -28,7 +28,8 @@ if (arg('k')) { const K = JSON.parse(arg('k')), L = [(await import(pathToFileURL
 const CUE = arg('cue'), ONLY = flag('only'), SIDE = +arg('side', 0), MERGE = arg('merge', 'all'), LAZY = arg('lazy')?.split(',').map(Number), USE = arg('crops', '0,1,2').split(',').map(Number), cues = {}; if (CUE) for (const f of parts(arg('cuedir', new URL('./data/coco/cue-06', import.meta.url).pathname))) for (const r of JSON.parse(readFileSync(f))) cues[r.id + '/' + r.n] = r.conds;
 const all = parts(file).flatMap(f => JSON.parse(readFileSync(f))), R = all.filter(r => (set === 'all' || r.set === set) && (!CUE || cues[r.id + '/' + r.n]));
 let T = 1e5; Object.defineProperty(globalThis, 'performance', { value: { now: () => T }, configurable: true });
-let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647; Math.random = rnd;
+// العشوائية مربوطة بالشخص والحالة ورقم الطلقة، مش سلسلة واحدة ماشية: فنفس الطلقة بتاخد نفس التشتيت ونفس «أنا» ونفس الناس في كل إعداد وكل نداء، ومفيش طلقة بتغيّر اللي بعدها
+let seed = 0; const rnd = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }, fix = (...k) => { seed = 2166136261; for (const v of k) seed = Math.imul(seed ^ v, 16777619) ^ seed >>> 13; }; Math.random = rnd;
 
 const NEED = [0, 7, 8, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
 // ناس القصّة متسجّلين ببكسل الكادر، فبيتحوّلوا لمساحة القصّة الأساسية عشان الحكم يبقى واحد
@@ -42,10 +43,10 @@ const sigOf = r => { const of = L => L.map(f => people(f, mapOf(f)).find(o => sa
 for (const r of all) r.sig = sigOf(r);
 
 // الشخص اللي بنضرب عليه: الخصم في الدويل، وواحد من تلاتة في الكل ضد الكل، وفي الفرق نص المرات زميلي. «أنا» شخص تاني من المجموعة
-const pool = all.filter(r => r.sig), one = ban => { let q; do q = pool[Math.floor(rnd() * pool.length)]; while (ban.includes(q)); return q; };
+const pool = all.filter(r => r.sig && (set === 'all' || r.set === set)), one = ban => { let q; do q = pool[Math.floor(rnd() * pool.length)]; while (ban.includes(q)); return q; };
 function run(r, c, ci) {
   const cue = cues[r.id + '/' + r.n]?.[ci]; if (CUE && (cue?.dist !== c.dist || cue.light !== c.light || cue.phone !== c.phone)) throw new Error('تسجيل القصّات مش لنفس الحالة ' + r.id);
-  const det = new Detector({ videoWidth: VW, videoHeight: VH }), me = one([r]), ally = MODE === 'teams' && rnd() < .5, more = MODE === 'duel' ? [] : [one([r, me]), one([r, me])]; det.mode = MODE; det.me = { sig: me.sig };
+  fix(r.id, r.n, ci, -1); const det = new Detector({ videoWidth: VW, videoHeight: VH }), me = one([r]), ally = MODE === 'teams' && rnd() < .5, more = MODE === 'duel' ? [] : [one([r, me]), one([r, me])]; det.mode = MODE; det.me = { sig: me.sig };
   det.roster = [{ id: 'foe', name: 'foe', sig: r.sig, ally }, ...more.map((q, i) => ({ id: 'm' + i, name: 'm' + i, sig: q.sig, ally: MODE === 'teams' && !ally && i === 0 }))];
   const at = [], res = [], V = MOVE * F / c.dist / 1000 * (rnd() < .5 ? -1 : 1); let aim = null, cur = 0; const t0 = T += 5000; // V: سرعة الهدف بالعرض، بكسل في المللي
   det.drift = t => { let i = 0; while (i < cur && at[i] < t - .01) i++; const f = c.rec[i], [x, y] = aim ? px(f, aim[0], aim[1]) : px(f, c.at[0], c.at[1]); return { x: (x + (aim ? V * (T - t0) : 0) - VW / 2) / F, y: -(y - VH / 2) / F, z: -1 }; };
@@ -58,7 +59,7 @@ function run(r, c, ci) {
       const base = [det.people, det.tracks], sides = CUE === 'truth' ? cue.truth[i - c.rec.length + 3] : CUE === 'aim' ? cue.aim[n][SIDE] : null; let o, h, led1 = false, used = 0;
       const shot = extra => {
         if (CUE) { const uniq = MERGE === 'all' ? extra : extra.filter((o, i) => !extra.slice(0, i).some(q => twin(q, o))); det.people = ONLY ? uniq : MERGE === 'new' ? [...base[0], ...uniq.filter(o => !base[0].some(q => twin(q, o)))] : MERGE === 'swap' ? [...base[0].filter(q => !uniq.some(o => twin(q, o))), ...uniq] : [...base[0], ...uniq]; det.tracks = [...base[1], ...extra.flatMap(o => { const t = base[1].find(t => twin(t.o, o)); return t ? [{ ...t, o }] : []; })]; }
-        const h = det.shoot(gun, gun.spread * (ads ? .45 : 1), { first: !AUTO, ads }); [det.people, det.tracks] = base; return h;
+        fix(r.id, r.n, ci, n); const h = det.shoot(gun, gun.spread * (ads ? .45 : 1), { first: !AUTO, ads }); [det.people, det.tracks] = base; return h;
       }, mine = L => L.some(o => same(o, f, r.truth, V * i * FR)), geo = h => h && (h.result ? h.result === 'hit' : true);
       // lazy: الكشف العادي الأول. مالقاش حد تحت العلامة؟ قصّة ورا قصّة بالترتيب المكتوب لحد ما واحدة تلاقي. used = كام كشف زيادة
       if (LAZY && sides) { h = shot([]); const got = []; for (const k of LAZY) { if (geo(h)) break; used++; got.push(...led(sides.map((q, j) => j === k ? q : []), det.map, V * i * FR)); h = shot(got); } led1 = mine(got); }
