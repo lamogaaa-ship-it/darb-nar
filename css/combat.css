@@ -31,13 +31,13 @@
 .pm{display:flex;align-items:center;gap:4px;margin:-11px 0 0 -11px;font:600 11px/20px Readex,system-ui,sans-serif;padding:0 8px 0 6px;white-space:nowrap;will-change:transform,opacity}.pm-i{width:12px;height:12px;color:var(--c)}
 
 /* ===== بانر القتل والسلسلة ===== */
-#kb{position:absolute;left:0;right:0;top:calc(46px + var(--t));display:grid;justify-items:center;gap:4px;opacity:0;pointer-events:none;text-align:center}
-.kb-main{display:flex;align-items:center;gap:9px;padding:2px 14px 0;color:var(--sun);max-width:56vw;height:28px}
+#kb{position:absolute;left:0;right:0;top:calc(45px + var(--t));display:grid;justify-items:center;gap:3px;opacity:0;pointer-events:none;text-align:center}
+.kb-main{display:flex;align-items:center;gap:9px;padding:2px 14px 0;color:var(--sun);max-width:calc(42vw - 32px - 2*max(var(--l),var(--r)));height:26px}
 .kb-main .gi{width:34px;height:13px}
 .kb-t{font:400 clamp(18px,calc(var(--vh1)*5.6),24px)/1.1 Lalezar,Readex,sans-serif;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kb-d{font-weight:600;font-size:13px;white-space:nowrap}
 .kb-m{display:flex;flex-wrap:nowrap;justify-content:center;gap:6px}
-.md{background:var(--fire,#ff5a1f);color:var(--ink,#17120e);font:400 clamp(14px,calc(var(--vh1)*4.2),17px)/18px Lalezar,Readex,sans-serif;border-radius:99px;padding:1px 10px 0;text-shadow:none;animation:md .32s backwards;border:1px solid #ffffff73}
+.md{background:var(--fire,#ff5a1f);color:var(--ink,#17120e);font:400 clamp(14px,calc(var(--vh1)*4.2),16px)/17px Lalezar,Readex,sans-serif;border-radius:99px;padding:1px 10px 0;text-shadow:none;animation:md .32s backwards;border:1px solid #ffffff73}
 .md-head{background:var(--hot);color:#fff}.md-far{background:var(--ice)}.md-revenge{background:var(--sun,#ffc42e)}.md-streak{background:#fff}
 @keyframes md{from{transform:scale(1.6);opacity:0}}
 #streak{display:flex;align-items:baseline;gap:6px;padding:2px 12px 1px}
@@ -59,7 +59,7 @@
 .dc-r{grid-area:r;text-align:center;font-weight:600;font-size:14px;border-top:1px solid #ffffff2b;padding-top:4px;margin-top:2px}.dc-r b{font:400 22px/1 Lalezar,Readex,sans-serif;color:var(--sun,#ffc42e);margin-inline-start:4px}
 
 /* ===== وميض أقل ===== */
-.calm .md,.calm .pc.lo .pc-hp .f{animation:none}.calm .pc-hp .g{box-shadow:none}
-@media(prefers-reduced-motion:reduce){.md,.pc.lo .pc-hp .f{animation:none}}
+.calm .md,.calm .pc.lo .pc-ln .f{animation:none}.calm .pc-ln .g{box-shadow:none}
+@media(prefers-reduced-motion:reduce){.md,.pc.lo .pc-ln .f{animation:none}}
 /* رسمة الجسم نسخة الواجهة (#bodyfig). نسخة المؤثرات بتتشال مع دمج القنابل */
 #fxdoll{display:none}
