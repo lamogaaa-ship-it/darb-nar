@@ -145,7 +145,7 @@ void main() {
 
 // التفتّت: شبكة مثلثات على الخيال، كل واحد بيفك لوحده وبيطير. الحركة كلها في الـvertex shader
 export const SHATTER_V = `
-precision highp float; precision highp int; ${SS} in vec3 position; uniform vec2 uRes, uDir, uHit, uShift; uniform vec4 uRect, uGrid; uniform float uS, uT, uAlong, uSpeed, uSpread, uDrag, uGrav, uSwirl, uImplode, uStretch, uSize, uWave, uLife, uTop;
+precision highp float; precision highp int; ${SS} in vec3 position; uniform vec2 uRes, uDir, uHit, uShift; uniform vec4 uRect, uGrid; uniform float uS, uT, uAlong, uSpeed, uSpread, uDrag, uGrav, uSwirl, uImplode, uStretch, uSize, uWave, uLife, uTop, uBig;
 out vec3 vB; out vec2 vP; flat out vec4 vI;       // vI: عشوائي، وقت من ساعة ما فكّت، عمر، لمعة
 ${BODY}
 void main() {
@@ -163,20 +163,20 @@ void main() {
     float e = (1. - exp(-uDrag * t2)) / uDrag; vec2 dir = normalize(mix(away, uDir, uAlong) + (vec2(r2, r3) - .5) * uSpread + .0001);
     pos += dir * uSpeed * uS * (.35 + 1. * r3) * e + vec2(0., .5 * uGrav * uS * t2 * t2);
     if (uSwirl != 0.) { float an = uSwirl * e * (.4 + r1) * .6; vec2 rel = pos - uHit; pos = uHit + mat2(cos(an), sin(an), -sin(an), cos(an)) * rel; }
-    float sp = (r1 - .5) * 22. * t2, ti = cos((6. + 14. * r2) * t + r3 * 6.), k = clamp(1. - t / life, 0., 1.); glint = abs(ti);
-    off *= uSize * mix(1., 1.25, r3) * ss(0., .35, k); off.x *= mix(1., ti, ss(0., .12, t)); off = mat2(cos(sp), sin(sp), -sin(sp), cos(sp)) * off;
+    float sp = (r1 - .5) * 22. * t2, ti = cos((6. + 14. * r2) * t + r3 * 6.), k = clamp(1. - t / life, 0., 1.); glint = mix(abs(ti), .5, uBig); ti = mix(ti, .8, uBig);             // uBig: جسم مالي الشاشة، القطع مابتلمعش وهي بتلف، وبتطير شظايا صغيرة
+    off *= uSize * mix(1., 1.25, r3) * ss(0., .35, k); off.x *= mix(1., ti, ss(0., .12, t)); off *= mix(1., .2, uBig * ss(0., .1, t)); off = mat2(cos(sp), sin(sp), -sin(sp), cos(sp)) * off;
     if (uStretch > 1.) { float s = mix(1., uStretch, ss(0., .1, t)); vec2 n = vec2(-uDir.y, uDir.x); off = uDir * dot(off, uDir) * s + n * dot(off, n) / sqrt(s); }
   }
   vP = ctr + (v - m) * cs; vI = vec4(r1, t, life, glint); vec2 q = pos + off + uShift; gl_Position = vec4(q.x / uRes.x * 2. - 1., 1. - q.y / uRes.y * 2., 0., 1.);
 }`;
 export const SHATTER_F = `
-precision highp float; precision highp int; ${SS} in vec3 vB; in vec2 vP; flat in vec4 vI; out vec4 o; uniform vec3 uCol, uHot; uniform float uT, uReal, uCalm;
+precision highp float; precision highp int; ${SS} in vec3 vB; in vec2 vP; flat in vec4 vI; out vec4 o; uniform vec3 uCol, uHot; uniform float uT, uReal, uCalm, uBig;
 ${BODY}
 void main() {
   float e = min(vB.x, min(vB.y, vB.z)), w = fwidth(e), edge = 1. - ss(w * .4, w * 1.8, e), t = vI.y; vec3 c; float a, ad;
   if (t <= 0.) {                                    // لسه ماسكة: الجسم بقى زجاج منوّر
     float bone, d = body(vP, bone), in_ = ss(1., -1., d), up = ss(0., .03, uReal); c = mix(uCol, uHot, vI.x * .75 + edge * .5); a = in_ * up * (.66 + .24 * vI.x + edge * .3) * mix(1., .65, uCalm); ad = .15;
-  } else { float k = clamp(1. - t / vI.z, 0., 1.), hot = exp(-t * 5.); c = mix(uCol * (.72 + .28 * vI.w), uHot, clamp(hot * .7 + edge * .3 + pow(vI.w, 8.) * .6, 0., 1.)); a = (.78 + .22 * edge) * ss(0., .45, k) * (.75 + .25 * vI.w); ad = .12 + .3 * hot; }
+  } else { float k = clamp(1. - t / vI.z, 0., 1.), hot = exp(-t * 5.); c = mix(uCol * (.72 + .28 * vI.w), uHot, clamp(hot * .7 + edge * .3 + pow(vI.w, 8.) * .6, 0., 1.)); a = (.78 + .22 * edge) * ss(0., .45, k) * (.75 + .25 * vI.w); ad = .12 + .3 * hot; a *= 1. - .3 * uBig * ss(0., .12, t); }
   if (a < .004) discard; o = vec4(c * a, a * (1. - ad));
 }`;
 
