@@ -24,7 +24,7 @@ export class Toss {
     this.onevent = null; this.cur = { n: V(), q: new Quaternion(), open: 0 }; this.from = { n: V(), q: new Quaternion(), open: 0 }; this.point = V(); this.side = 1; this.reset();
   }
   reset() { this.state = ''; this.t = this.k = this.k0 = this.len = 0; this.kind = 'frag'; this.has = this.pulled = false; this.thumb = 0; this.g.visible = false; for (const f of this.fly) { f.life = 0; f.o.visible = false; } }
-  // model: مجموعة فيها body وfuse وlever وring وsmoke وflash (js/viewmodel/rig.js)
+  // model: نسخة لوحدها (القطع بتتنقل منها) فيها body وfuse وlever وring وsmoke وflash (js/viewmodel/rig.js)
   use(model) { this.parts = {}; for (const o of [...model.children]) { this.parts[o.name] = o; this.g.add(o); } for (const f of this.fly) { const p = this.parts[f.name]; f.home = p.position.clone(); const m = p.clone(); m.position.set(0, 0, 0); m.visible = true; f.o.add(m); } this.dress(); }
   dress() { const P = this.parts; if (!P) return; P.body.visible = this.kind === 'frag'; P.smoke.visible = this.kind === 'smoke'; P.flash.visible = this.kind === 'flash'; P.ring.visible = !this.pulled; P.lever.visible = P.fuse.visible = true; }
   get on() { return this.k > .001 || this.state !== ''; }
