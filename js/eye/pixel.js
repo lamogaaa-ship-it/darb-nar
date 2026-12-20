@@ -8,7 +8,7 @@ import { CW, focalOf } from '../lens.js';
 export const PIX = {
   magnet: .45,                        // نصف قطر الطلقة بالدرجات، لو السلاح مالوش magnet
   ask: [36, 18], scope: 2.5,          // زاوية قصّة الكاشف ثم الأضيق. من تقريب scope وفوق كل زاوية بتبقى نصها
-  fit: 1.25, min: 96, max: 720, keep: .4,   // قصّة الشخص: كام مرة قد الصندوق، وحدودها، والعلامة ماتبعدش عن نصها أكتر من keep من الضلع
+  fit: 1.25, min: 96, max: Infinity, keep: .4,   // قصّة الشخص: كام مرة قد الصندوق، وحدودها (max فوق أكبر ضلع في الكادر = الصندوق كله دايمًا)، والعلامة ماتبعدش عن نصها أكتر من keep من الضلع
   yes: .5, no: .2, lone: .9,          // الماسكين: شخص، وخلفية. lone: حد الماسك الصغير لوحده (المستوى الخفيف)
   hair: .5, top: 1 / 3,               // راس من غير هيكل: شعر أو وش عند النقطة، وفي الجزء ده الفوقاني من الصندوق
   tall: 1.7, wide: .5, close: .5,     // مسافة تقريبية من الصندوق: طول واقف، عرض كتاف، وأقل مسافة بالمتر
@@ -21,12 +21,13 @@ export const radius = (w, f) => (w?.magnet ?? PIX.magnet) * RAD * f;
 export function rays(w, spread, f, rnd = Math.random) {
   return Array.from({ length: w.pellets || 1 }, () => { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * spread * f; return { x: Math.cos(a) * d, y: Math.sin(a) * d }; });
 }
-const square = (cx, cy, s, vw, vh) => ({ sx: clamp(cx - s / 2, 0, vw - s), sy: clamp(cy - s / 2, 0, vh - s), w: s, h: s, k: s / CW, H: CW, vw, vh });
+// أكبر من الكادر؟ الزيادة بتطلع برّه من الناحيتين، وCore.paint بيمد الحواف فيها
+const square = (cx, cy, s, vw, vh) => ({ sx: clamp(cx - s / 2, Math.min(0, vw - s), Math.max(0, vw - s)), sy: clamp(cy - s / 2, Math.min(0, vh - s), Math.max(0, vh - s)), w: s, h: s, k: s / CW, H: CW, vw, vh });
 // القصّات اللي الكاشف بيدوّر فيها، حوالين العلامة، بالترتيب
-export const asks = (vw, vh, zoom = 1) => PIX.ask.map(a => square(vw / 2, vh / 2, Math.min(vw, vh, 2 * focalOf(vw, vh) * Math.tan((zoom >= PIX.scope ? a / 2 : a) * RAD / 2)), vw, vh));
+export const asks = (vw, vh, zoom = 1) => [...PIX.ask.map(a => Math.min(vw, vh, 2 * focalOf(vw, vh) * Math.tan((zoom >= PIX.scope ? a / 2 : a) * RAD / 2))), Math.max(vw, vh)].map(s => square(vw / 2, vh / 2, s, vw, vh));   // والكادر كله في الآخر: القريب قوي بيبان في الأضيق بطن بس
 // قصّة على مقاس الصندوق، والعلامة جواها
-export function bodyCut(b, aim, vw, vh) {
-  const s = Math.min(vw, vh, clamp(Math.max(b.x1 - b.x0, b.y1 - b.y0) * PIX.fit, PIX.min, PIX.max)), g = s * PIX.keep;
+export function bodyCut(b, aim, vw, vh, max = PIX.max) {
+  const s = clamp(Math.max(b.x1 - b.x0, b.y1 - b.y0) * PIX.fit, PIX.min, Math.min(max, Math.max(vw, vh))), g = s * PIX.keep;
   return square(clamp((b.x0 + b.x1) / 2, aim.x - g, aim.x + g), clamp((b.y0 + b.y1) / 2, aim.y - g, aim.y + g), s, vw, vh);
 }
 const inside = (b, x, y, r = 0) => x >= b.x0 - r && x <= b.x1 + r && y >= b.y0 - r && y <= b.y1 + r, area = b => (b.x1 - b.x0) * (b.y1 - b.y0);

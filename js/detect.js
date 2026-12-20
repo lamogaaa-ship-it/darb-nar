@@ -31,11 +31,12 @@ export class Detector {
   }
   ask(m, move) { return new Promise((ok, no) => { this.w.onmessage = ({ data }) => data.t === 'err' ? no(new Error(data.msg)) : ok(data); this.w.onerror = e => no(new Error(e.message || 'worker error')); this.w.postMessage(m, move || []); }); }
   // بعد الرجوع من الخلفية كارت الشاشة ممكن يكون وقع. نتأكد، ولو وقع نحمّل من جديد.
-  async check() {
+  // lost: الـcontext مات فعلًا، فمفيش داعي للاختبار
+  async check(lost) {
     if (!this.info?.ok || this.checking) return; this.checking = true;
     while (this.busy) await new Promise(r => setTimeout(r, 30));
     this.busy = true; let ok = false;
-    try { ok = (this.w ? await wait(this.ask({ t: 'test' }), 5000, 'test timeout') : this.core.test()).ok; } catch (e) { console.warn(e); }
+    if (!lost) try { const r = this.w ? await wait(this.ask({ t: 'test' }), 5000, 'test timeout') : this.core.test(); ok = r.ok; if (ok && r.lost?.length) this.cue?.fell?.(r.lost); } catch (e) { console.warn(e); }
     if (!ok) { this.w?.terminate(); this.w = this.core = null; this.loading = null; try { await this.load(); } catch (e) { console.warn(e); } }
     this.busy = this.checking = false;
   }
@@ -58,7 +59,7 @@ export class Detector {
       } else { this.core.fit(m.H); this.core.x.drawImage(this.v, m.sx, m.sy, m.w, m.h, 0, 0, CW, m.H); res = this.core.run(this.core.c, m); }
       this.fail = 0;
     } catch (e) { console.warn(e); this.busy = false; if ((this.fail = (this.fail || 0) + 1) >= 3) { this.fail = 0; this.check(); } return; }
-    this.busy = false; this.take(res.people, m, shot, performance.now() - t0); this.onresult?.(performance.now()); this.cue?.pump();
+    this.busy = false; if (res.lost?.includes('pose')) { console.warn('eye context lost'); this.check(true); return; } if (res.lost?.length) this.cue?.fell?.(res.lost); this.take(res.people, m, shot, performance.now() - t0); this.onresult?.(performance.now()); this.cue?.pump();
   }
   take(people, m, shot, ms) {
     // الوسط من آخر 5، مش المتوسط: أول لقطة فيها تسخين الموديل وممكن تاخد ثانية، ومش لازم تخلّي اللعبة فاكرة الموبايل بطيء

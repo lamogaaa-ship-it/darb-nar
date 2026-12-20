@@ -20,6 +20,8 @@ import { resolve } from 'path';
 if (process.argv[2] === 'rec' || process.argv[2] === 'cue') { await record(process.argv[2] === 'cue'); process.exit(0); }
 if (process.argv[2] === 'rules') process.exit(await rules());
 if (process.argv[2] === 'pixel') { await (await import('./hit-pixel.mjs')).record(process.argv.slice(3)); process.exit(0); }
+if (process.argv[2] === 'game') { await (await import('./hit-game.mjs')).record(process.argv.slice(3)); process.exit(0); }
+if (process.argv[2] === 'game-judge') process.exit((await import('./hit-game.mjs')).judge(process.argv.slice(3)));
 if (process.argv[2] === 'pixel-judge') process.exit((await import('./hit-pixel.mjs')).judge(process.argv.slice(3)));
 const arg = (k, d) => process.argv.find(a => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d, flag = k => process.argv.includes('--' + k);
 const dir = resolve(arg('js', new URL('../js', import.meta.url).pathname)), file = process.argv.slice(2).find(a => !a.startsWith('--')) || new URL('./data/coco/rec-04', import.meta.url).pathname;

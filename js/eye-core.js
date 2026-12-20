@@ -8,15 +8,19 @@ const TORSO_M = .52;                     // متوسط المسافة من ال�
 const inWorker = typeof document === 'undefined';
 const makeCanvas = (w, h) => { if (inWorker) return new OffscreenCanvas(w, h); const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 
+// المتصفح بيسيب 4 WebGL contexts بس في الـworker الواحد، والخامس بيموّت واحد قديم من غير أي error (متقاس على WebKit وChromium بتوع الماك).
+// فكل موديل ليه كانفاس ثابت بيتعاد استعماله في أي تحميل، وكارت أو معالج: الهيكل هنا، والتلاتة التانيين في js/eye/models.js. ماتعملش context جديد في الـworker.
+export const dead = c => !!c?.getContext('webgl2')?.isContextLost();
+
 export class Core {
-  constructor() { this.c = makeCanvas(CW, 384); this.x = this.c.getContext('2d', { willReadFrequently: true }); }
+  constructor() { this.gl = inWorker ? new OffscreenCanvas(1, 1) : undefined; this.c = makeCanvas(CW, 384); this.x = this.c.getContext('2d', { willReadFrequently: true }); }
 
   // بيجرّب كارت الشاشة ثم المعالج، وياخد اللي بيشوف صح وأسرع. force: 'GPU' أو 'CPU' للتجربة.
   async load(force) {
     const files = await FilesetResolver.forVisionTasks(new URL('../vendor/mediapipe', import.meta.url).href);
     const make = delegate => PoseLandmarker.createFromOptions(files, {
       baseOptions: { modelAssetPath: new URL('../assets/models/pose_landmarker_lite.task', import.meta.url).href, delegate },
-      ...(inWorker ? { canvas: new OffscreenCanvas(1, 1) } : {}),
+      ...(inWorker ? { canvas: this.gl } : {}),
       runningMode: 'IMAGE', numPoses: 3, minPoseDetectionConfidence: .45, minPosePresenceConfidence: .45,
     });
     const tried = []; let lastErr;
@@ -42,7 +46,7 @@ export class Core {
     return { people, ms: performance.now() - t };
   }
   // نفس اللي فوق على خطوات، للحكم بالبكسل (js/eye/models.js): القصّة من الكادر كله، ثم القراية والتفتيح، ثم الهيكل
-  paint(frame, m) { this.fit(m.H); this.x.drawImage(frame, m.sx, m.sy, m.w, m.h, 0, 0, CW, m.H); }
+  paint(frame, m) { this.fit(m.H); padded(this.x, frame, m, CW, m.H); }
   read(H) { this.px = this.x.getImageData(0, 0, CW, H).data; this.lift(H); }
   find(m) {
     const res = this.lm.detect(this.c), people = res.landmarks.map(l => this.shape(l.map(p => ({ x: p.x * CW, y: p.y * m.H, s: p.visibility ?? 1 })), m)).filter(Boolean);
@@ -87,6 +91,12 @@ export class Core {
   }
 }
 const LIN = Float32Array.from({ length: 256 }, (_, i) => Math.pow(i / 255, 2.2));
+// قصّة ممكن تبقى أكبر من الكادر: اللي برّه بيتملي بمدّ آخر صف أو عمود، عشان الموديل مايشوفش حافة سودا ولا صورة قديمة
+export function padded(x, src, m, W, H) {
+  const u = W / m.w, v = H / m.h, l = Math.max(0, -m.sx), t = Math.max(0, -m.sy), w = Math.min(m.vw, m.sx + m.w) - Math.max(0, m.sx), h = Math.min(m.vh, m.sy + m.h) - Math.max(0, m.sy), sx = Math.max(0, m.sx), sy = Math.max(0, m.sy), X = l * u, Y = t * v, w1 = w * u, h1 = h * v;
+  if (w1 < W - .5) { x.drawImage(src, sx, sy, 1, h, 0, Y, X + 1, h1); x.drawImage(src, sx + w - 1, sy, 1, h, X + w1 - 1, Y, W - X - w1 + 1, h1); } if (h1 < H - .5) { x.drawImage(src, sx, sy, w, 1, X, 0, w1, Y + 1); x.drawImage(src, sx, sy + h - 1, w, 1, X, Y + h1 - 1, w1, H - Y - h1 + 1); }
+  x.drawImage(src, sx, sy, w, h, X, Y, w1, h1);
+}
 export function mannequin(x, W, H, { shirt = '#2f5f9e', jean = '#2b2f3a', skin = '#c99270' } = {}) {
   const u = H / 384, cx = W / 2, line = (c, w, ...p) => { x.strokeStyle = c; x.lineWidth = w * u; x.lineCap = x.lineJoin = 'round'; x.beginPath(); p.forEach(([a, b], i) => x[i ? 'lineTo' : 'moveTo'](cx + a * u, b * u)); x.stroke(); };
   const dot = (c, a, b, r, q = r) => { x.fillStyle = c; x.beginPath(); x.ellipse(cx + a * u, b * u, r * u, q * u, 0, 0, 7); x.fill(); };
