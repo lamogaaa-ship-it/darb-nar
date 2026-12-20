@@ -59,6 +59,8 @@
 | جسم منظور الكتف (`assets/weapons/v2/body.glb`) | معمول للعبة: متولّد بالكود من `tools/assets/body.mjs`، من غير أصل خارجي | بتاعنا |
 | meshoptimizer 1.3.0 (فك ضغط الموديلات) | Arseny Kapoulkine | MIT |
 | صور المؤثرات: نار ودخان وشرر (اتعدّلت) | [Brackeys VFX Bundle](https://brackeysgames.itch.io/brackeys-vfx-bundle): Picster, Kenney, Thomas Iche, CodeManu | CC0 1.0 |
+| صور الأماكن في اختبار الصورة ولقطاته بس (مش في اللعبة ولا في المستودع) | Poly Haven: [Urban Street 04](https://polyhaven.com/a/urban_street_04) (Andreas Mischok)، [Lebombo](https://polyhaven.com/a/lebombo) و[Lythwood Lounge](https://polyhaven.com/a/lythwood_lounge) و[Rooitou Park](https://polyhaven.com/a/rooitou_park) (Greg Zaal) | CC0 1.0 |
+| أشكال الألوان الخمسة وحبيبات الفيلم (`js/cine/`) | متولّدين بالكود من أرقام اللعبة، من غير أي LUT خارجي | بتاعنا |
 | three.js 0.170 | three.js authors | MIT |
 | Capacitor 9 وإضافاته: app وhaptics وshare وscreen-orientation (في التطبيق بس) | Ionic | MIT |
 | keep-awake 9.0.0 (في التطبيق بس) | Capacitor Community | MIT |
