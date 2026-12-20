@@ -5,7 +5,7 @@
 import { focalOf } from '../lens.js';
 import { decide } from '../look.js';
 import { Cue, CUE, place, twin } from './cue.js';
-import { PIX, rays, radius, pick, judge, stand, level } from './pixel.js';
+import { PIX, rays, radius, pick, disc, judge, stand, level } from './pixel.js';
 
 export const SHARP = {
   every: 120, join: 120, stale: 400,   // مللي: حكم جاهز عمره أقل من every بيتستخدم تاني، وطلقة بتلحق حكم شغّال لحد join، وأقدم حكم ينفع لما الميزانية تخلص
@@ -118,9 +118,9 @@ export class Sharp extends Cue {
     const at = this.at(h.p, s.t), base = { zone: h.zone, hits: h.hits, dist: body.dist, at, cue: true, by: P.tier }; if (h.cover) { this.stat.cover++; return s.done({ who: undefined, status: 'none', ...base, why: 'cover' }); }
     const v = this.whose(body, here, s.snap); this.give(s, { who: v.who, ally: v.ally, status: v.status, ...base, ...v.lock && { lock: v.lock }, ...v.why && { why: v.why } }, P.tier);
   }
-  // البكسل قال مفيش. لو العين السريعة شايفة جسم عند النقطة نفسها (من غير سماح) يبقى فيه حاجة قدامه: «ورا ساتر»، حتى لو الكاشف مالقاش صندوق. غير كده: في الهوا
+  // البكسل قال مفيش. لو العين السريعة شايفة جسم عند النقطة نفسها (من غير سماح) يبقى فيه حاجة قدامه: «ورا ساتر»، حتى لو الكاشف مالقاش صندوق. الماسك الصغير شايف شخص هناك: مانقولش ساتر. غير كده: في الهوا
   none(s, P) {
-    const d = this.det; for (const { o, X, Y } of s.snap.fast) if (!d.odd(o)) for (const p of s.pts) { const zone = d.zoneAt(o, (X + p.x - o.m.sx) / o.m.k, (Y + p.y - o.m.sy) / o.m.k); if (zone) { this.stat.cover++; return s.done({ who: undefined, status: 'none', zone, hits: 0, dist: o.dist, at: this.at(p, s.t), cue: true, by: P.box ? P.tier : 'full', why: 'cover' }); } }
+    const d = this.det; for (const { o, X, Y } of s.snap.fast) if (!d.odd(o)) for (const p of s.pts) { if (P.box && disc(P.sel, P.map, P.vw / 2 + s.o.x + p.x, P.vh / 2 + s.o.y + p.y, s.r) >= PIX.yes) continue; const zone = d.zoneAt(o, (X + p.x - o.m.sx) / o.m.k, (Y + p.y - o.m.sy) / o.m.k); if (zone) { this.stat.cover++; return s.done({ who: undefined, status: 'none', zone, hits: 0, dist: o.dist, at: this.at(p, s.t), cue: true, by: P.box ? P.tier : 'full', why: 'cover' }); } }
     this.stat.none++; s.done(null);
   }
   give(s, h, by) { this.stat.by[by]++; s.done(h); }
