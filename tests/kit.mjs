@@ -1,6 +1,6 @@
 // التجهيز والفلاش في ماتش حقيقي بين متصفحين: اللي مكتوب في شاشة التجهيز بيحصل فعلًا. محاكاة على العروسة المرسومة، مش موبايلات.
 // node tests/kit.mjs [url]   PORT=بورت PeerServer   OUT=فولدر الصور
-import { open } from './lib.mjs';
+import { open, openLook } from './lib.mjs';
 import { VESTS, FLASH, dazzle } from '../js/gear.js';
 import { byId, damage } from '../js/weapons.js';
 import { PeerServer } from 'peer';
@@ -18,6 +18,10 @@ try {
   await a.tap('#start'); for (const p of [a, b]) await p.waitForFunction(() => __dn.S.live); await a.waitForFunction(() => __dn.eye.aim?.who); await b.waitForFunction(() => __dn.eye.aim?.who);
   const me = p => p.evaluate(() => ({ main: __dn.S.main, cur: __dn.S.cur, sh: __dn.S.sh, bar: document.getElementById('shbar').style.transform, aim: +(14 / __dn.gun.adsRate).toFixed(3), sway: __dn.gun.lean.kit })), ma = await me(a), mb = await me(b);
   check('كل واحد بدرع سترته وسلاحه وسرعة تصويبه', ma.sh === VESTS.light.sh && mb.sh === VESTS.heavy.sh && ma.cur === 'kaser' && mb.cur === 'saqr' && mb.aim === VESTS.heavy.ads && mb.sway === VESTS.heavy.sway && ma.aim === VESTS.light.ads && ma.sway === VESTS.light.sway && mb.bar === 'scaleX(1)' && ma.bar === 'scaleX(1)', [ma, mb]);
+  // رقمي: التجهيز على الشارة بس، ومفيش كود رسم على الجسم اتحمّل
+  const marks = (p, vest, helm) => p.waitForFunction(([v, h]) => { const c = document.querySelector('#cards'), vs = c?.querySelector('.vs'), hm = c?.querySelector('.hm'); return vs?.classList.contains('on') && +vs.dataset.r === v && hm.classList.contains('on') === h; }, [vest, helm], { timeout: 15000 }).then(() => true, () => false), m1 = await marks(a, 3, true), m2 = await marks(b, 1, false);
+  check('الشارة بتقول تجهيز الخصم: سترة تقيلة وخوذة، وخفيفة من غير خوذة', m1 && m2 && await a.evaluate(() => !__dn.held && !__dn.armor), [m1, m2]); await shot(a, 'kit_card_heavy');
+  for (const p of [a, b]) await openLook(p); // الباقي بيختبر الكود المقفول نفسه
   const worn = (p, id) => p.evaluate(id => { const m = __dn.armor.men.get(id); return m?.kit && { vest: m.kit.vest, helmet: m.on.helmet > .5 }; }, id); await a.waitForFunction(id => { const m = __dn.armor.men.get(id); return m?.kit?.vest === 3 && m.on.helmet > .5; }, id); await b.waitForFunction(() => __dn.armor.men.get('host')?.kit?.vest === 1);
   check('القطع على الخصم زي تجهيزه: تقيلة بخوذة، وخفيفة من غير', (await worn(a, id)).vest === 3 && (await worn(b, 'host')).vest === 1 && !(await worn(b, 'host')).helmet, [await worn(a, id), await worn(b, 'host')]); await shot(a, 'kit_sees_heavy'); await shot(b, 'kit_sees_light');
   // الزوم والسلاح بيوصلوا مع بعض: نفس النسبة في كل فريم وهو بيرفع التصويب
@@ -28,7 +32,7 @@ try {
   await b.evaluate(() => __dn.room.send({ t: 'arm', kind: 'frag', on: false })); const g3 = await a.waitForFunction(id => !__dn.held.slots.find(s => s.id === id)?.nade, id, { timeout: 5000 }).then(() => true, () => false); check('الخصم بيجهّز قنبلة: السلاح في إيده التانية، وبعد ما يستخبى ويرجع، وبترجع عادي لما يلغي', g1 && g2 && g3, [g1, g2, g3]);
   // ضربة راس بالرسالة نفسها: اللي بيتفحص هنا الحَكَم والعرض، مش العين
   await a.waitForTimeout(1100); const head = () => a.evaluate(id => { __dn.room.send({ t: 'hit', target: id, w: 'kaser', zone: 'head', part: 'head', n: 1, dist: 3, hd: null, last: false, ads: false }); const p = __dn.room.players[id]; return { sh: p.sh, hp: p.hp, helm: p.helm }; }, id);
-  const h1 = await head(); await b.waitForFunction(() => __dn.room.list.find(p => p.id === __dn.room.id).helm === false); await a.waitForFunction(id => __dn.armor.men.get(id)?.on.helmet < .1, id); const f1 = await b.evaluate(() => document.getElementById('feed').textContent); await a.waitForTimeout(300); const h2 = await head();
+  const h1 = await head(); await b.waitForFunction(() => __dn.room.list.find(p => p.id === __dn.room.id).helm === false); await a.waitForFunction(id => __dn.armor.men.get(id)?.on.helmet < .1, id); check('الخوذة راحت من على الشارة كمان', await marks(a, 3, false)); const f1 = await b.evaluate(() => document.getElementById('feed').textContent); await a.waitForTimeout(300); const h2 = await head();
   check('أول ضربة راس الخوذة بتمتصها وبتطير عند الاتنين، والتانية راس', h1.sh === VESTS.heavy.sh - damage(byId.kaser, 'body', 3) && !h1.helm && f1.includes('خوذتك طارت') && h1.sh - h2.sh === damage(byId.kaser, 'head', 3), [h1, h2, f1]); await shot(a, 'kit_helmet_gone');
   // الفلاش من الزرار: رمية حقيقية على الخصم الظاهر
   await b.evaluate(() => { const F = __dn.fx, L = F.lens, f = F.flash.bind(F), g = L.light.bind(L); window.__fl = []; window.__lit = []; F.flash = (p, ms) => { window.__fl.push({ p, ms }); f(p, ms); }; L.light = () => { const ok = g(); if (ok) window.__lit.push(L.now); return ok; }; // __fl: رسايل وصلت من الشبكة. __lit: أنوار نوّرت فعلًا على الشاشة

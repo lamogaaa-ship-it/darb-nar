@@ -24,13 +24,15 @@ export const quit = async p => { await p.tap('#pause'); await p.tap('#quit'); };
 export const onBody = p => p.evaluate(async () => {
   window.__hold = true; await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const { gun, seenNow } = __dn, r = gun.r, gl = r.getContext(), v = seenNow.find(v => !v.lost && v.fade > .5), draw = gun.render; let out = { px: -1, calls: -1 };
   if (v) {
-    gun.render = () => { }; r.info.autoReset = false; r.info.reset(); __dn.frame(performance.now()); const k = r.getPixelRatio(), b = v.box, m = b.w * .4, W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, x = Math.max(0, (b.x - m) * k | 0), w = Math.min(W, (b.x + b.w + m) * k | 0) - x, y1 = Math.min(H, (b.y + b.h + m / 2) * k | 0), y0 = Math.max(0, (b.y - m) * k | 0), d = new Uint8Array(w * (y1 - y0) * 4);
-    gl.readPixels(x, H - y1, w, y1 - y0, gl.RGBA, gl.UNSIGNED_BYTE, d); let px = 0; for (let i = 3; i < d.length; i += 4) px += d[i] > 3; out = { px, calls: r.info.render.calls, of: d.length / 4 }; r.info.autoReset = true; gun.render = draw;
+    const C = __dn.cine; if (C) C.begin = C.end = () => { }; /* الكاميرا والتلوين بيترسموا على اللوحة كلها، ومش على الجسم */ gun.render = () => { }; r.info.autoReset = false; r.info.reset(); __dn.frame(performance.now()); const k = r.getPixelRatio(), b = v.box, m = b.w * .4, W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, x = Math.max(0, (b.x - m) * k | 0), w = Math.min(W, (b.x + b.w + m) * k | 0) - x, y1 = Math.min(H, (b.y + b.h + m / 2) * k | 0), y0 = Math.max(0, (b.y - m) * k | 0), d = new Uint8Array(w * (y1 - y0) * 4);
+    gl.readPixels(x, H - y1, w, y1 - y0, gl.RGBA, gl.UNSIGNED_BYTE, d); let px = 0; for (let i = 3; i < d.length; i += 4) px += d[i] > 3; out = { px, calls: r.info.render.calls, of: d.length / 4 }; r.info.autoReset = true; gun.render = draw; if (C) { delete C.begin; delete C.end; }
   }
   window.__hold = false; requestAnimationFrame(__dn.frame); return out;
 });
 // أي ملف من ملفات الرسم على الجسم: لازم مايتطلبش غير لما «هيئة الخصم» تتفتح
-export const BODYFILES = /viewmodel\/(held|armor|closet|frames)\.js|armor\.glb|-low\.glb/;
+export const BODYFILES = /viewmodel\/(held|armor|closet|frames)\.js|armor\.glb|(?<!grenade)-low\.glb/; // grenade-low: القنبلة الطايرة، مش اللي في إيده
+// كود الرسم على جسم الخصم مقفول في اللعب، ولسه بيتختبر: بيتفتح جوه الاختبار بس
+export const openLook = (p, keys = ['held', 'armor']) => p.evaluate(async keys => { for (const k of keys) __dn.LOOK[k] = true; await __dn.dress(); }, keys);
 // ماتش بخصم مرسوم في الكاميرا: p1 بيتضاف للغرفة من غير شبكة، والحَكَم هو الحقيقي، وبيتعرف من لون لبسه اللي العين شافته. الصفحة مفتوحة على ?debug&ps=...
 export async function foe(p) {
   await p.tap('#go-duel'); await p.tap('#mk'); await p.waitForFunction(() => __dn.room?.list?.length === 1); await p.evaluate(() => { const r = __dn.room; r.add('p1', 'كريم'); r.players.p1.gun = 'kaser'; r.handle('host', { t: 'start' }); });

@@ -1,6 +1,6 @@
 // الوصلة بين متصفحين حقيقيين (WebRTC على نفس الجهاز، مش موبايلات): رسالة النسخة، القطع والرجوع، الاتجاه، والقنبلة في الإيد.
 // node tests/link.mjs [url]   PORT=بورت PeerServer   OUT=فولدر الصور
-import { open } from './lib.mjs';
+import { open, openLook } from './lib.mjs';
 import { PeerServer } from 'peer';
 const base = process.argv[2] || 'http://127.0.0.1:8080', PORT = +(process.env.PORT || 9197), out = process.env.OUT, sv = PeerServer({ port: PORT, path: '/', host: '127.0.0.1' }), errs = [];
 let bad = 0; const check = (n, ok, v) => { if (!ok) bad++; console.log(ok ? 'OK  ' : 'FAIL', n, v === undefined ? '' : JSON.stringify(v)); };
@@ -21,7 +21,8 @@ try {
   for (const p of [a, b]) { await p.tap('#plist button'); await p.waitForFunction(() => Object.keys(__dn.room.list.find(x => x.id !== __dn.room.id).sigs).length > 0); } await b.tap('#ready'); await a.waitForFunction(() => !document.getElementById('start').disabled); check('البصمات وصلت للاتنين من غير lobby، وقايمة اللوبي اتحدّثت', await b.evaluate(() => __dn.room.list.every(p => Object.keys(p.sigs).length === 1) && !document.getElementById('tip').textContent.includes('يصوّر')));
   await a.tap('#start'); for (const p of [a, b]) await p.waitForFunction(() => __dn.S.live); await a.waitForFunction(() => __dn.eye.aim?.who); await b.waitForFunction(() => __dn.eye.aim?.who);
   await a.waitForFunction(id => __dn.room.aim(id), id); await b.waitForFunction(() => __dn.room.aim('host')); check('اتجاه الموبايل واصل للناحيتين', true, await a.evaluate(id => __dn.room.aim(id), id));
-  // 3) القنبلة في إيده وهي لسه بتتجهّز، وبعدها الرمية والانفجار
+  // 3) القنبلة في إيده وهي لسه بتتجهّز، وبعدها الرمية والانفجار (الرسم في إيده مقفول في اللعب، وبيتفتح هنا)
+  await openLook(a, ['held']);
   const box = await b.locator('#frag').boundingBox(), x = box.x + box.width / 2, y = box.y + box.height / 2; await a.evaluate(() => { const r = __dn.room, f = r.on; window.__got = []; r.on = m => { if (['arm', 'toss', 'boom'].includes(m.t)) window.__got.push(structuredClone(m)); f(m); }; });
   await b.mouse.move(x, y); await b.mouse.down(); await b.mouse.move(x + 60, y - 60, { steps: 4 }); await a.waitForFunction(id => __dn.fx.arms.get(id)?.on, id); await shot(a, 'link_arm'); check('بدأ يجهّز: القنبلة في إيده عند الخصم', true); await b.mouse.up(); await a.waitForFunction(() => window.__got.some(m => m.t === 'boom')); const g = await a.evaluate(() => window.__got); check('الرمية والانفجار بالمكان، والقنبلة اتشالت من إيده', g.map(m => m.t).join() === 'arm,toss,boom' && g[1].d > 0 && g[2].d === g[1].d && await a.evaluate(id => !__dn.fx.arms.get(id)?.on, id), g);
   // 4) النت بيموت من غير ما حد يقفل: الوصلة نفسها بتتقتل من تحت
