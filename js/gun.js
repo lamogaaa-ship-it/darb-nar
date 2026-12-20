@@ -11,7 +11,7 @@ import { Shoulder, armsOf } from './viewmodel/shoulder.js';
 import { VIEW, GLOW } from './viewmodel/view.js';
 import { RECOIL, Recoil } from './viewmodel/recoil.js';
 import { Sway } from './viewmodel/sway.js';
-import { stand, jolt, seat, tame } from './viewmodel/pose.js';
+import { stand, jolt, seat, tame, phase } from './viewmodel/pose.js';
 import { hotBarrel, heatable } from './viewmodel/barrel.js';
 
 const cache = {}, AIM_Z = -.57;
@@ -165,7 +165,7 @@ export class GunView {
       this.rel = Math.max(0, this.rel - dt); this.thr = Math.max(0, this.thr - dt); const r = this.relT ? Math.sin(Math.PI * Math.min(1, this.rel / this.relT)) : 0, rr = Math.min(1, r * 1.8);
       const land = this.cam.aspect > 1, hip = land ? .108 : Math.min(.19, hw * .62), low = w.side && !u.act ? -.17 : w.side ? -.225 : -.25, up = land ? .06 : 0; // بالعرض: أقرب للنص عشان الزراير اليمين ماتغطيهوش
       if (u.act) {
-        const B = this.back, H = this.hold, f = RECOIL[w.id] || RECOIL.kaser; stand(H, w.id, { a, rr, body: B.w || 0, hip, y: low + up, aimY: u.aimY }); this.animate(dt); tame(g, u.joint, u.seat, 1 - u.act.fire.getEffectiveWeight() * (1 - f.clip * (1 - a * (1 - f.ads))));
+        const B = this.back, H = this.hold, f = RECOIL[w.id] || RECOIL.kaser; stand(H, w.id, { a, rr, ph: rr ? phase(1 - this.rel / this.relT, u.rig.data.cues[this.now?.name]) : 0, body: B.w || 0, hip, y: low + up, aimY: u.aimY }); this.animate(dt); tame(g, u.joint, u.seat, 1 - u.act.fire.getEffectiveWeight() * (1 - f.clip * (1 - a * (1 - f.ads))));
         B.update(dt, a, land, R.back / .03, w.scope); if (B.w > .002) { // ورا الكتف: السلاح قدام كتفه اليمين وماسورته رايحة لنص الشاشة
           const p = _p.copy(B.gun); p.y += rr * .02 + (w.side ? .05 * (1 - a) : 0); const aim = _s.set(0, 0, -9).sub(p), yaw = Math.atan2(-aim.x, -aim.z), pitch = Math.atan2(aim.y, -aim.z); H.position.lerp(p, B.w);
           H.rotation.x += (pitch - (1 - a) * .02 - H.rotation.x) * B.w; H.rotation.y += (yaw - H.rotation.y) * B.w;
