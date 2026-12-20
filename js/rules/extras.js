@@ -10,7 +10,6 @@ export function cleanRules(m, old, can = () => true) { const out = { ...old }; f
 
 export const STREAKS = { 3: 'scout', 5: 'armor', 7: 'raid' };
 export const SCOUT_MS = 5000, SCOUT_STEP = 1000;   // الرادار بيتحدّث كل ثانية لمدة 5
-export const FULL_ARMOR = 100;
 export const RAID = { wait: 15000, warn: 2500, dmg: 90 };   // بتستنى خصم يبان لحد 15 ثانية، وبتنبّهه ثانيتين ونص. الدخان بينجّي
 // اتجاه الخصوم من مكان p: اللي شايفني وبوصلته شغّالة ييجي من عكس اتجاهه، واللي أنا شايفه في اتجاه موبايلي. الباقي مش معروف
 export function radar(p, list, now, mates) {
@@ -20,8 +19,10 @@ export function radar(p, list, now, mates) {
   } return l;
 }
 
-// الإنعاش: العلامة على الزميل الواقع 3 ثواني من غير ما تتشال. TEAM_WAIT: الرجوع العادي في الفرق بيطول، وإلا الإنعاش مالوش لازمة
-export const REVIVE = { ms: 3000, gap: 900, hp: 50, safe: 1000 }, TEAM_WAIT = 7000;
+// الإنعاش: العلامة على الزميل الواقع 3 ثواني من غير ما تتشال. TEAM_WAIT: الرجوع العادي في الفرق بيطول، وإلا الإنعاش مالوش لازمة.
+// 2 ضد 2: زميل واحد قريب فخمس ثواني. أكبر فريق 3 أو أكتر: سبعة للناحيتين. الإنعاش مقفول: RESPAWN العادي
+export const REVIVE = { ms: 3000, gap: 900, hp: 50, safe: 1000 }, TEAM_WAIT = { two: 5000, big: 7000 };
+export const teamWait = list => Math.max(...[0, 1].map(t => list.filter(p => p.team === t).length)) > 2 ? TEAM_WAIT.big : TEAM_WAIT.two;
 // نداء كل نص ثانية. بترجع true لما المدة تكمل. الثانية الزيادة (slack) عشان رعشة الشبكة
 export function reviveStep(p, id, now, slack = 150) {
   const r = p.rv; if (!r || r.id !== id || now - r.at > REVIVE.gap) { p.rv = { id, t0: now, at: now }; return false; }

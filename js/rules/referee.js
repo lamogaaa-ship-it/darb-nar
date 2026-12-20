@@ -99,6 +99,11 @@ export function seenCounts(list, now, mates) {
   }
   return n;
 }
+// آخر مرة كل لاعب كان باين: sees القايمة دلوقتي، وspot وقت خروج كل واحد منها. القنبلة مابتأذيش غير حد كان باين قريب.
+// الواجهة بتحسب القريبين من آخر 1500 مللي (closeTo)، والنص ثانية الزيادة لتأخير see والشبكة
+export const SPOT_MS = 2000;
+export function look(p, ids, now) { const s = p.spot ||= Object.create(null); for (const id of p.sees || []) if (!ids.includes(id)) s[id] = now; p.sees = ids; }
+export const spotted = (p, id, now) => !!p.sees?.includes(id) || now - (p.spot?.[id] ?? -Infinity) <= SPOT_MS;
 export const cleanSees = (v, p, has) => idList(v, MAX - 1, id => id !== p.id && has(id));
 
 // الاستخبا بيداوي: بيرجع كام دم يتضاف دلوقتي (صحيح، 0 لو لسه)

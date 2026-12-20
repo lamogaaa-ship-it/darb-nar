@@ -14,5 +14,7 @@ export function cleanKit(m) {
 }
 export const owns = (p, id) => id === p.kit.main || id === p.kit.side || (RARE.includes(id) && p.rare === id);
 
-// اللي اللاعب بيبدأ بيه كل حياة: الدرع من السترة، والخوذة، والقنابل. الدخان والفلاش من عدد واحد (tac) زي عجلة المعدّات عنده
+// معاه من النوع ده؟ القنبلة من عددها، والدخان أو الفلاش بس لو ده اللي اختاره في تجهيزه (خانة واحدة، PLAY_PLAN 3.1)
+export const stocked = (p, kind) => kind === 'frag' ? p.frag > 0 : p.kit.kit === kind && p.tac > 0;
+// اللي اللاعب بيبدأ بيه كل حياة: الدرع من السترة، والخوذة، والقنابل. tac عدد المعدّة اللي اختارها
 export const outfit = k => ({ sh: VESTS[k.vest].sh, helm: k.helmet, gun: k.main, frag: STOCK.duel.frag, tac: STOCK.duel[k.kit] });

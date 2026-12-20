@@ -4,6 +4,7 @@ import { byId, damage } from '../js/weapons.js';
 import { VESTS, dazzle } from '../js/gear.js';
 import { Room, PROTO } from '../js/net.js';
 import { unpack } from '../js/rules/pulse.js';
+import { validSig } from '../js/look.js';
 let off = 0; const real = Date.now.bind(Date); Date.now = () => real() + off;
 let bad = 0; const check = (n, ok, v) => { if (!ok) bad++; console.log(ok ? 'OK  ' : 'FAIL', n, v === undefined ? '' : JSON.stringify(v)); };
 const wait = ms => new Promise(r => setTimeout(r, ms)), until = async (f, ms = 3000) => { const t = real(); while (!f()) { if (real() - t > ms) return false; await wait(10); } return true; };
@@ -60,7 +61,8 @@ const KH = damage(byId.kaser, 'head', 8); const hp = cl.ev.find(m => m.t === 'hp
 check('وعند صاحب الغرفة كمان', hev.some(m => m.t === 'hp' && m.id === 'host' && m.sh === 50 - KH) && cl.list.find(p => p.id === 'host').sh === 50 - KH);
 room.send({ t: 'see', ids: [cl.id] }); await until(() => cl.ev.some(m => m.t === 'seen')); check('seen: وصلت للمشوف بس', cl.ev.find(m => m.t === 'seen')?.n === 1);
 cl.send({ t: 'near', target: 'host', miss: .25, hd: 10, side: 1 }); await until(() => hev.some(m => m.t === 'near')); check('near: وصلت لصاحب الغرفة', hev.find(m => m.t === 'near')?.miss === .25);
-// الفلاش من صاحب الغرفة للضيف والعكس
+// الفلاش من صاحب الغرفة للضيف والعكس. كل واحد بلّغ إنه شايف التاني
+cl.send({ t: 'see', ids: ['host'] }); await until(() => room.players[cl.id].sees.includes('host'));
 room.send({ t: 'toss', kind: 'flash', hd: 20 }); cl.send({ t: 'toss', kind: 'flash', hd: 200 }); await until(() => cl.ev.some(m => m.t === 'toss') && hev.some(m => m.t === 'toss')); off += 1000; room.seen[cl.id] = Date.now();
 room.send({ t: 'boom', kind: 'flash', hits: [{ target: cl.id, d: 2 }] }); cl.send({ t: 'boom', kind: 'flash', hits: [{ target: 'host', d: 3 }] }); await until(() => cl.ev.some(m => m.t === 'flash' && m.id === cl.id) && hev.some(m => m.t === 'flash' && m.id === 'host')); const pw = d => Math.round(dazzle(d) * 100) / 100;
 check('الفلاش: بيعمي الضيف وصاحب الغرفة بقوة المسافة', cl.ev.find(m => m.t === 'flash' && m.id === cl.id)?.power === pw(2) && hev.find(m => m.t === 'flash' && m.id === 'host')?.power === pw(3));
@@ -92,4 +94,12 @@ for (const [n, back] of [['من غير مفتاح', { id: id0 }], ['بمفتاح
 { const key = cl.key; cl.closed = true; cl.up.close(); await until(() => pl()?.away > 0); cl.closed = false; off += 10000; room.seen[id0] = Date.now(); await wait(300); check('بعد 10 ثواني: لسه مستنيينه', !!pl()); off += 11000; check('بعد 20 ثانية: خرج والماتش بيقفل', await until(() => !pl() && seenBy.some(m => m.t === 'left' && m.id === id0) && room.phase === 'lobby')); const o = raw(code, { t: 'hello', v: PROTO, back: { id: id0, key } }); await until(() => o.got.length); check('ومكانه القديم مابقاش موجود', o.got[0]?.why === 'gone'); }
 // صاحب الغرفة قفل بقصد: lost على طول، من غير محاولات رجوع
 { const ev = [], x = new Room(m => ev.push(m.t)); await x.join(code, 'تالت'); await until(() => x.list?.length === 2); room.bye(); check('صاحب الغرفة خرج: lost على طول', await until(() => ev.includes('lost'), 500) && !ev.includes('cut'), ev); x.close(); }
-const w0 = room.waits.size; room.close(); check('close(): مؤقتات الـhello اتلغت', room.waits.size === 0 && w0 >= 0); cl.close(); process.exit(bad ? 1 : 0);
+const w0 = room.waits.size; room.close(); check('close(): مؤقتات الـhello اتلغت', room.waits.size === 0 && w0 >= 0); cl.close();
+// 11) البصمة عمرها ماتش واحد. traces بتلف على كل حاجة جوه Room (لاعيبة، قايمة، كتاب البصمات، طوابير) وبتعدّ أي بصمة. الوصلة الوهمية وev برّه: دول سجل الاختبار نفسه
+{ const traces = x => { const seen = new Set([x.peer, x.up, x.ev, ...Object.values(x.conns)]); let n = 0; const walk = o => { if (!o || typeof o !== 'object' || seen.has(o)) return; seen.add(o); if (Array.isArray(o.up) && validSig(o)) n++; for (const v of o instanceof Map ? o.values() : Object.values(o)) walk(v); }; walk(x); return n; };
+  const h = new Room(() => { }), hc = await h.host('سلمى'), g = []; for (const name of ['نور', 'كريم']) { const x = new Room(m => x.ev.push(m)); x.ev = []; await x.join(hc, name); g.push(x); } const all = [h, ...g]; await until(() => all.every(x => x.list?.length === 3)); const scan = async () => { for (const a of all) for (const b of all) if (a !== b) a.send({ t: 'sig', target: b.id, sig: structuredClone(SIG) }); return until(() => all.every(x => x.list.every(p => Object.keys(p.sigs).length === 2))); };
+  check('قبل الماتش: البصمات عند الكل (والعدّاد بيشوفها)', await scan() && all.every(x => traces(x) >= 6), all.map(traces)); h.send({ t: 'start' }); await until(() => g.every(x => x.ev.some(m => m.t === 'start'))); off += 6000; for (const x of all) { x.heard = Date.now(); x.lap = Date.now(); } for (const x of g) h.seen[x.id] = Date.now(); check('في الماتش: لسه موجودة', all.every(x => traces(x) >= 6));
+  // واحد النت قاطع عنده لحظة النهاية: رسالة end مش هتوصله
+  const net = reg.get('darb-nar-v2-' + hc), far = g[1]; reg.delete('darb-nar-v2-' + hc); far.up.close(); await until(() => h.players[far.id].away > 0); h.end(); await until(() => g[0].ev.some(m => m.t === 'end')); check('بعد end: مفيش بصمة في أي مكان، عند صاحب الغرفة وعند الضيف', traces(h) === 0 && traces(g[0]) === 0, [traces(h), traces(g[0])]); reg.set('darb-nar-v2-' + hc, net);
+  check('واللي كان مقطوع وقتها: بتتمسح أول ما يرجع', await until(() => far.ev.some(m => m.t === 'sync' && m.phase === 'lobby'), 4000) && traces(far) === 0 && !far.ev.some(m => m.t === 'end'), traces(far)); check('الريماتش: التصوير من الأول بيوصّلها تاني للكل', await scan() && all.every(x => traces(x) >= 6)); for (const x of all) x.close(); check('وقفل الغرفة بيمسحها برضه', all.every(x => traces(x) === 0), all.map(traces)); }
+process.exit(bad ? 1 : 0);

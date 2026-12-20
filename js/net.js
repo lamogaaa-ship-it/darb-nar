@@ -3,16 +3,16 @@
 import { damage } from './weapons.js';
 import { validSig } from './look.js';
 import { EYE2 } from './eye/flags.js';
-import { FLASH, SMOKE, blast, dazzle } from './gear.js';
+import { FLASH, SMOKE, VESTS, blast, dazzle } from './gear.js';
 import { PROTO, VERSION_WHY, helloOk } from './rules/proto.js';
 import { allow, flag, heading, int, isNum, num, oneOf, sane, text } from './rules/limits.js';
-import { DEF_KIT, cleanKit, owns } from './rules/kit.js';
+import { DEF_KIT, cleanKit, owns, stocked } from './rules/kit.js';
 import { Box, FULL_PIPE, PULSE, unpack } from './rules/pulse.js';
 import { AGAIN, AWAY_PLAY, BACK_SAFE, MUTE, TRY, keyOk, newKey, tooLong } from './rules/link.js';
 import { BEAM, KEEP, LOCK_MS, askOf, cleanLock, cleanSaw, litOf, median, onceOnly, pick, tally } from './rules/light.js';
 import { cleanMark, cleanOpen } from './rules/slots.js';
-import { LOCKED, RAID, REVIVE, RULES, SCOUT_MS, SCOUT_STEP, FULL_ARMOR, STREAKS, TEAM_WAIT, cleanRules, countHit, newStats, radar, reviveStep, statsOf } from './rules/extras.js';
-import { AIR, ARMS, BLIND, FLOOD, LATEST, LIMITS, MAX, MAX_CAMS, NADES, RESPAWN_MS, SAFE_MS, UPS, absorb, cleanHit, cleanSees, cleanSway, fireGate, fresh, goalOf, helmet, hitsOf, hostLimit, logHit, medals, regen, seenCounts, spotOf, weaponOf } from './rules/referee.js';
+import { LOCKED, RAID, REVIVE, RULES, SCOUT_MS, SCOUT_STEP, STREAKS, cleanRules, countHit, newStats, radar, reviveStep, statsOf, teamWait } from './rules/extras.js';
+import { AIR, ARMS, BLIND, FLOOD, LATEST, LIMITS, MAX, MAX_CAMS, NADES, RESPAWN_MS, SAFE_MS, UPS, absorb, cleanHit, cleanSees, cleanSway, fireGate, fresh, goalOf, helmet, hitsOf, hostLimit, logHit, look, medals, regen, seenCounts, spotOf, spotted, weaponOf } from './rules/referee.js';
 export { PROTO };
 const PREFIX = 'darb-nar-v2-', LEN = 180, RESPAWN = RESPAWN_MS, SHIELD = SAFE_MS, HELLO_MS = 5000;
 const opts = () => { const q = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('ps'); if (!q) return { debug: 1 }; const [host, port] = q.split(':'); return { host, port: +port, path: '/', debug: 1, config: { iceServers: [] } }; };
@@ -51,7 +51,7 @@ export class Room {
         c.on('open', () => c.send({ t: 'hello', v: PROTO, ...hi }));
         c.on('data', m => {
           if (!m || typeof m !== 'object') return; if (this.up === c) return this.hear(m); if (done) return;
-          if (m.t === 'welcome') { if (m.v !== PROTO) return stale(m.v); this.up = c; this.id = m.id; this.key = m.key; this.heard = Date.now(); end(ok); }   // 0.4 ماكانتش بتبعت v
+          if (m.t === 'welcome') { if (m.v !== PROTO) return stale(m.v); this.up = c; this.id = m.id; this.key = m.key; this.heard = Date.now(); this.book = Object.create(null); end(ok); }   // 0.4 ماكانتش بتبعت v
           else if (m.t === 'full') m.why === VERSION_WHY ? stale(m.v) : fail(new Error(text(m.why, 12) || 'full'));
         });
         c.on('close', () => { if (this.up === c) this.cut(); else fail(new Error('closed')); }); c.on('error', () => { if (this.up === c) this.cut(); });
@@ -93,7 +93,7 @@ export class Room {
     this.pend[m.t] = m; if (this.pt[m.t]) return;
     this.pt[m.t] = setTimeout(() => { this.pt[m.t] = 0; const x = this.pend[m.t]; this.pend[m.t] = null; if (x && !this.closed && !(x.t === 'gun' && x.w === this.gunSent)) this.send(x); }, 520);
   }
-  close() { this.closed = true; clearInterval(this.timer); clearInterval(this.beats); for (const id in this.box) this.box[id].stop(); this.up1.stop(); clearTimeout(this.jt); for (const k in this.pt) clearTimeout(this.pt[k]); for (const w of this.waits) clearTimeout(w); this.waits.clear(); this.bye(); const p = this.peer; if (p) { const t = setTimeout(() => quiet(() => p.destroy()), 250); t.unref?.(); } }
+  close() { this.closed = true; this.book = Object.create(null); for (const p of [...Object.values(this.players), ...this.list || []]) p.sigs = {}; clearInterval(this.timer); clearInterval(this.beats); for (const id in this.box) this.box[id].stop(); this.up1.stop(); clearTimeout(this.jt); for (const k in this.pt) clearTimeout(this.pt[k]); for (const w of this.waits) clearTimeout(w); this.waits.clear(); this.bye(); const p = this.peer; if (p) { const t = setTimeout(() => quiet(() => p.destroy()), 250); t.unref?.(); } }
   // خروج بقصد: الباقي يعرف على طول بدل ما يستنى الرجوع. الـdestroy بعدها بربع ثانية عشان الرسالة تلحق تطلع
   bye() { const m = { t: 'bye' }; if (this.isHost) for (const c of Object.values(this.conns)) quiet(() => c.open && c.send(m)); else quiet(() => this.up?.open && this.up.send(m)); }
 
@@ -131,7 +131,7 @@ export class Room {
   // الوصلة اتقفلت من غير bye: اللاعب بيفضل مكانه «بعيد» لحد ما يرجع أو وقته يخلص (tick). المصوّر بيخرج على طول
   gone(c) { const id = c.pid; if (!id || this.closed || this.conns[id] !== c) return; const p = this.players[id]; if (!p) return this.drop(id); this.box[id].stop(); delete this.conns[id]; delete this.box[id]; this.away(p, Date.now()); }
   // بعيد: مابيتشافش ومابيتضربش ومابيضربش. عند الباقيين زي اللي في الدخان (null)، مش زي اللي خرج
-  away(p, now) { if (p.away) return; p.away = now; p.sees = []; p.sw = null; p.rv = null; this.disarm(p); this.box[p.id]?.stop(); this.cast({ t: 'away', id: p.id, on: true }, p.id); this.reseen(now); }
+  away(p, now) { if (p.away) return; p.away = now; look(p, [], now); p.sw = null; p.rv = null; this.disarm(p); this.box[p.id]?.stop(); this.cast({ t: 'away', id: p.id, on: true }, p.id); this.reseen(now); }
   back(p, now) {
     p.gone += now - p.away; p.away = 0; if (p.alive) p.safe = Math.max(p.safe, now + BACK_SAFE); p.lastHurt = Math.max(p.lastHurt, now);   // الدم مايرجعش من وقت القطع
     this.to(p.id, this.snap(now)); this.cast({ t: 'away', id: p.id, on: false, shield: Math.max(0, p.safe - now) }, p.id); this.reseen(now);
@@ -188,31 +188,33 @@ export class Room {
       case 'arm': return this.onArm(p, m);
       case 'revive': return this.onRevive(p, m, now);
       case 'toss': return this.onToss(p, m, now);
-      case 'smoke': if (p.alive && p.tac > 0) { p.tac--; p.hidden = now + SMOKE.ms; this.cast({ t: 'smoke', id, ms: SMOKE.ms }); this.reseen(now); } return;
+      case 'smoke': if (p.alive && stocked(p, 'smoke')) { p.tac--; p.hidden = now + SMOKE.ms; this.cast({ t: 'smoke', id, ms: SMOKE.ms }); this.reseen(now); } return;
       case 'unsmoke': this.unsmoke(p, now); return;
       case 'boom': return this.boom(p, m, now);
       case 'hit': return this.onHit(p, m, now);
       case 'shot': return this.onShot(p, m);
       case 'near': return this.onNear(p, m);
       case 'sway': { const w = this.rules.sway && p.alive && cleanSway(m); if (w) { p.sw = w; p.swT = now; if (id !== 'host' && now >= p.hidden) this.apply({ t: 'sway', l: [[p.slot, w.hd, w.pt, w.rl, w.a, w.s]] }); } return; }
-      case 'see': p.sees = cleanSees(m.ids, p, k => !!this.pl(k)); { const f = p.sees.filter(k => !this.mates(p, this.players[k])).at(-1); if (f) p.foe = f; } this.reseen(now); return;
+      case 'see': look(p, p.alive ? cleanSees(m.ids, p, k => !!this.pl(k)) : [], now); { const f = p.sees.filter(k => !this.mates(p, this.players[k])).at(-1); if (f) p.foe = f; } this.reseen(now); return;
     }
   }
   // بدأ يجهّز رمية (القنبلة بتبان في كفّه عند الباقيين)، أو سابها. لو وقع أو بِعد أو خرج: النهاية بتطلع من هنا لوحدها
   onArm(p, m) {
     const on = flag(m.on), kind = oneOf(m.kind, ARMS); if (on === null || !kind) return; if (!on) return this.disarm(p);
-    if (!p.alive || p[kind === 'frag' ? 'frag' : 'tac'] < 1) return; p.arm = kind; this.cast({ t: 'arm', id: p.id, kind, on: true }, p.id);
+    if (!p.alive || !stocked(p, kind)) return; p.arm = kind; this.cast({ t: 'arm', id: p.id, kind, on: true }, p.id);
   }
   disarm(p) { if (!p.arm) return; const kind = p.arm; p.arm = null; this.cast({ t: 'arm', id: p.id, kind, on: false }, p.id); }
   // رمية: frag من عددها، والفلاش من عدد المعدّة. الدخان مالوش رمية (بيقع تحت رجل صاحبه) ورسالته smoke. hd وd: هتقع فين من عند الرامي
   onToss(p, m, now) {
-    const kind = oneOf(m.kind, NADES), box = kind === 'frag' ? 'frag' : 'tac'; if (!kind || !p.alive || p[box] < 1) return;
-    p[box]--; p.air[kind] = now; p.arm = null; this.cast({ t: 'toss', id: p.id, kind, ...spotOf(m) }, p.id);              // toss نفسها نهاية «بيجهّز»
+    const kind = oneOf(m.kind, NADES); if (!kind || !p.alive || !stocked(p, kind)) return;
+    p[kind === 'frag' ? 'frag' : 'tac']--; p.air[kind] = now; p.arm = null; this.cast({ t: 'toss', id: p.id, kind, ...spotOf(m) }, p.id);              // toss نفسها نهاية «بيجهّز»
   }
+  // الهدف لازم يكون الرامي أو زميله بلّغ إنه شايفه قريب (spotted)، وإلا بيتشال من الانفجار كله.
   // الرامي بيقول مين كان قريب من الانفجار وعلى كام متر، والضرر وقوة العمى بيتحسبوا هنا. مرة واحدة لكل قنبلة، ومن غير زميل ولا لاعب لسه راجع
   boom(p, m, now) {
     const kind = oneOf(m.kind, NADES), at = kind && p.air[kind], dt = now - at; if (!at || dt <= AIR[0] || dt >= AIR[1] || !Array.isArray(m.hits)) return; p.air[kind] = 0;
-    const near = new Map(m.hits.slice(0, MAX).map(h => [h?.target, h])); this.cast({ t: 'boom', id: p.id, kind, ...spotOf(m.at), ids: [...near.keys()].filter(k => this.pl(k)) }, p.id);   // ids: دول بيجيلهم hp أو flash، فمايرسموش انفجارين
+    const team = Object.values(this.players).filter(r => r === p || this.mates(p, r)), near = new Map(m.hits.slice(0, MAX).map(h => [h?.target, h]).filter(([k]) => k === p.id || team.some(r => spotted(r, k, now))));
+    this.cast({ t: 'boom', id: p.id, kind, ...spotOf(m.at), ids: [...near.keys()].filter(k => this.pl(k)) }, p.id);   // ids: دول بيجيلهم hp أو flash، فمايرسموش انفجارين
     for (const k of near.values()) {
       const q = this.pl(k?.target), d = num(k?.d, 0, 99, 99); if (!q || q === p || !q.alive || q.away || now < q.safe || this.mates(p, q)) continue;
       if (kind === 'frag') this.hurt(p, q, blast(d), 'frag', 'body', now, { part: 'chest' }); else this.blind(p, q, dazzle(d), now);
@@ -228,8 +230,8 @@ export class Room {
     if (p.gun && p.gun !== w.id) return;                                  // مش السلاح اللي في إيده
     const h = cleanHit(m, w); if (!h) return; const k = this.glow().beam ? cleanLock(m) : { age: 0 }; if (!k) return;
     // ضربة معلّقة لحد ما النور قال ده مين: بتتحسب بوقت الطلقة نفسها. ميت أو محمي وقتها = مرفوضة، ونفس الطلقة ماتتحسبش مرتين
-    const at = now - k.age, book = k.age ? this.late : this.last; if (at < q.safe || at < this.t0) return;
-    const g = fireGate(book[p.id], w, at); if (g === null || (this.glow().beam && !onceOnly(p, at, 60000 / w.rpm))) return; book[p.id] = g;   // يمنع الضرب الأسرع من السلاح
+    const at = now - k.age; if (at < q.safe || at < this.t0) return;
+    const g = fireGate(this.last[p.id], w, at); if (g === null || (this.glow().beam && !onceOnly(p, at, 60000 / w.rpm))) return; this.last[p.id] = g;   // يمنع الضرب الأسرع من السلاح. حساب واحد للمباشر والمعلّق، وإلا المعلّق يبقى سلاح تاني
     if (h.part === 'phone' && k.lock === 'beam' && this.beams.some(b => b.slot === k.slot && b.id === q.id && b.seen.get(p.id))) h.zone = 'head';   // الموبايل قدام الوش: الضربة على مكان الومضة راس
     countHit(p.st, h); this.unsmoke(p, now); const { zone, popped } = helmet(q, h.zone);
     this.hurt(p, q, damage(w, zone, h.dist, h.n), w.id, zone, now, { ...h, popped });
@@ -258,7 +260,7 @@ export class Room {
     if (!q.hp) this.kill(p, q, w, zone, now, { part, hd, dist, last: x.last, ads: x.ads, via: x.via });
   }
   kill(p, q, w, zone, now, x) {
-    q.alive = false; q.deaths++; p.kills++; p.streak = (p.streak || 0) + 1; p.st.best = Math.max(p.st.best, p.streak); q.streak = 0; const teams = this.mode === 'teams', wait = teams && this.rules.revive ? TEAM_WAIT : RESPAWN; q.back = now + wait; q.sees = []; q.hidden = 0; q.scout = 0; q.raid = null; this.disarm(q);
+    q.alive = false; q.deaths++; p.kills++; p.streak = (p.streak || 0) + 1; p.st.best = Math.max(p.st.best, p.streak); q.streak = 0; const teams = this.mode === 'teams', wait = teams && this.rules.revive ? teamWait(Object.values(this.players)) : RESPAWN; q.back = now + wait; look(q, [], now); q.hidden = 0; q.scout = 0; q.raid = null; this.disarm(q);
     const revenge = this.rules.revenge && p.nemesis === q.id; if (revenge) { p.nemesis = null; p.st.revenge++; } q.nemesis = p.id;       // التار: اللي وقّعك يتعلّم
     this.cast({ t: 'kill', from: p.id, to: q.id, w, zone, part: x.part, dist: x.dist, hd: x.hd, left: p.alive ? p.hp : 0, kills: p.kills, streak: p.streak, medals: this.rules.medals ? medals({ w, zone, dist: x.dist, last: x.last, ads: x.ads }, p.streak, revenge) : [], wait, hits: hitsOf(q), ...x.via && { via: x.via } });
     this.reseen(now); this.reward(p, now);
@@ -282,7 +284,7 @@ export class Room {
   reward(p, now) {
     const kind = this.rules.streaks && p.alive && STREAKS[p.streak]; if (!kind) return;
     if (kind === 'raid') { p.raid = { till: now + RAID.wait }; return this.raid(p, now); }
-    if (kind === 'armor') { p.sh = FULL_ARMOR; this.cast({ t: 'hp', id: p.id, hp: p.hp, sh: p.sh, heal: true }); } else { p.scout = now + SCOUT_MS; p.ping = now; }
+    if (kind === 'armor') { p.sh = VESTS[p.kit.vest].sh; this.cast({ t: 'hp', id: p.id, hp: p.hp, sh: p.sh, heal: true }); } else { p.scout = now + SCOUT_MS; p.ping = now; }
     this.cast({ t: 'streak', id: p.id, kind, ms: kind === 'scout' ? SCOUT_MS : 0 });
   }
   raid(p, now) {
@@ -296,11 +298,12 @@ export class Room {
     Object.assign(q, { alive: true, hp: REVIVE.hp, sh: 0, safe: now + REVIVE.safe, log: [], sees: [], n: 0, unseenAt: now, lastHurt: now, rg: 0 }); p.st.revives++; this.cast({ t: 'revived', id: q.id, by: p.id, hp: q.hp, sh: 0, shield: REVIVE.safe }); this.reseen(now);
   }
   begin() {
-    if (!this.enough()) return; this.phase = 'play'; this.t0 = Date.now() + 4000; this.t1 = this.t0 + LEN * 1000; this.last = {}; this.late = {}; this.calls = []; this.goal = goalOf(this.mode, Object.keys(this.players).length);
-    for (const p of Object.values(this.players)) { Object.assign(p, { kills: 0, deaths: 0, streak: 0, nemesis: null, sw: null, swT: 0, gone: 0, st: newStats(), foe: null, scout: 0, raid: null, fired: [], locks: {} }); fresh(p, this.t0 + 1000); }
+    if (!this.enough()) return; this.phase = 'play'; this.t0 = Date.now() + 4000; this.t1 = this.t0 + LEN * 1000; this.last = {}; this.calls = []; this.goal = goalOf(this.mode, Object.keys(this.players).length);
+    for (const p of Object.values(this.players)) { Object.assign(p, { kills: 0, deaths: 0, streak: 0, nemesis: null, spot: null, sw: null, swT: 0, gone: 0, st: newStats(), foe: null, scout: 0, raid: null, fired: [], locks: {} }); fresh(p, this.t0 + 1000); }
     this.cast({ t: 'start', wait: 4000, len: LEN, mode: this.mode, rules: this.rules, ...this.glow(), goal: this.goal, players: this.view() });
   }
-  end() { if (this.phase !== 'play') return; this.phase = 'lobby'; for (const p of Object.values(this.players)) { p.ready = false; if (p.want) { p.kit = p.want; p.want = null; } } this.cast({ t: 'end', mode: this.mode, players: this.view().map(v => ({ ...v, st: statsOf(this.players[v.id].st) })) }); }
+  // البصمة عمرها ماتش واحد: بتتمسح هنا وعند كل لاعب مع رسالة end (apply)، والريماتش بيعدّي على التصوير من الأول
+  end() { if (this.phase !== 'play') return; this.phase = 'lobby'; for (const p of Object.values(this.players)) { p.sigs = {}; p.ready = false; if (p.want) { p.kit = p.want; p.want = null; } } this.cast({ t: 'end', mode: this.mode, players: this.view().map(v => ({ ...v, st: statsOf(this.players[v.id].st) })) }); }
   tick() {
     const now = Date.now(), dt = Math.min(1000, Math.max(0, now - (this.tt || now))); if (now - (this.tt || now) > 1500) for (const id in this.seen) this.seen[id] = Math.max(this.seen[id], now - MUTE + 1000); this.tt = now;   // صفحتي كانت نايمة: رسايلهم لسه في السكة
     for (const id in this.conns) if (now - this.seen[id] > MUTE) { const p = this.players[id]; if (p) this.away(p, now); else { const c = this.conns[id]; this.drop(id); quiet(() => c.close()); } }
@@ -314,6 +317,7 @@ export class Room {
   // نسخة اللعبة اللي على كل موبايل. القايمة بتتحدّث بالأرقام المطلقة بس، عشان main.js يكمّل زي ما هو.
   apply(m) {
     if (m.t === 'sig') { if (!validSig(m.sig)) return; (this.book[m.of] ||= Object.create(null))[m.by] = m.sig; }
+    if (m.t === 'end') this.book = Object.create(null);
     if (m.t === 'left') { delete this.book[m.id]; delete this.aims[m.id]; for (const k in this.book) delete this.book[k][m.id]; }
     if (m.t === 'sway') { const now = performance.now(); for (const [slot, hd, pt, rl, a, s] of m.l) { const q = this.list?.find(p => p.slot === slot); if (q) this.aims[q.id] = { hd, pt, rl, a, ads: !!(s & 1), reload: !!(s & 2), at: now }; } }
     if (m.players) this.list = m.players.map(p => ({ ...p, sigs: this.book[p.id] ||= Object.create(null) })); if (m.mode) this.mode = m.mode; if (m.rules && !this.isHost) this.rules = m.rules; if (m.players) this.beam = m.beam === true; if (m.cams) this.crew = m.cams;
