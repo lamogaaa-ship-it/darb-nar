@@ -29,6 +29,7 @@ export const CREDITS = [
   { what: 'خط Lalezar', by: 'The Lalezar Project Authors', url: 'https://github.com/BornaIz/Lalezar', license: 'OFL 1.1', changed: false },
   { what: 'خط Readex Pro', by: 'The Readex Pro Project Authors', url: 'https://github.com/ThomasJockin/readexpro', license: 'OFL 1.1', changed: false },
   { what: 'مؤثرات النار والدخان والشرر: Brackeys VFX Bundle', by: 'Picster وKenney وThomas Iche وCodeManu', url: 'https://brackeysgames.itch.io/brackeys-vfx-bundle', license: 'CC0 1.0', changed: true },
+  { what: 'خلفيات القوايم (الرئيسية واختيار السلاح)', by: 'صاحب اللعبة', url: 'https://github.com/lamogaaa-ship-it/darb-nar', license: 'ملك اللعبة', changed: true },
   ...(KIT ? [{ license: 'رخصة الصانع', ...KIT.credit }] : []), // ملحقات التطبيق. في الرابط مش موجودة
 ];
 
