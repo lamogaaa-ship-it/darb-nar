@@ -92,7 +92,7 @@ export function seenCounts(list, now, mates) {
   const n = {};
   for (const p of list) if (p.alive) for (const id of p.sees || []) {
     const q = list.find(z => z.id === id);
-    if (q && q !== p && q.alive && !(now < q.hidden) && !mates(p, q)) n[id] = (n[id] || 0) + 1;
+    if (q && q !== p && q.alive && !q.away && !(now < q.hidden) && !mates(p, q)) n[id] = (n[id] || 0) + 1;
   }
   return n;
 }

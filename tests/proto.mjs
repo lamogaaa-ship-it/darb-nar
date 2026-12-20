@@ -13,7 +13,7 @@ const reg = new Map();
 class Ev { on(e, f) { (this.h ||= {})[e] = f; return this; } emit(e, ...a) { this.h?.[e]?.(...a); } }
 class Conn extends Ev {
   constructor() { super(); this.open = false; this.log = []; }
-  send(m) { const o = this.other; if (!this.open || !o) return; this.log.push(...unpack(m, 'up')); const c = structuredClone(m); setTimeout(() => o.emit('data', c), 1); }
+  send(m) { const o = this.other; if (!this.open || !o || this.dead || o.dead) return; this.log.push(...unpack(m, 'up')); const c = structuredClone(m); setTimeout(() => o.emit('data', c), 1); }
   close() { if (!this.open) return; this.open = false; const o = this.other; setTimeout(() => { this.emit('close'); if (o?.open) { o.open = false; o.emit('close'); } }, 1); }
 }
 class Peer extends Ev {
@@ -39,7 +39,7 @@ for (const [n, v] of [['نسخة أقدم (4)', 4], ['نسخة 0.7 (5)', 5], ['�
 // 2) وصلة ساكتة بتتقفل ومابتاخدش مكان
 { const p = new Peer(), c = p.connect('darb-nar-v2-' + code); let closed = false; c.on('close', () => { closed = true; }); await until(() => c.open); c.send({ t: 'ping' }); c.send({ t: 'hit', target: 'host' }); await wait(60); check('وصلة من غير hello: رسايلها بتتتجاهل ومابتاخدش مكان', P().length === 1 && Object.keys(room.conns).length === 0); c.close(); }
 // 3) رسالة باظة قبل hello ماتكسرش حاجة
-{ const o = raw(code, 'hello'); const o2 = raw(code, { t: 'hello', name: { toString: 1 }, v: PROTO }); await until(() => o2.got.length); check('hello باسم مش نص: بيدخل باسم افتراضي', o2.got[0]?.t === 'welcome' && P().some(p => p.name === 'لاعب'), P().map(p => p.name)); o2.c.close(); await until(() => P().length === 1); }
+{ const o = raw(code, 'hello'); const o2 = raw(code, { t: 'hello', name: { toString: 1 }, v: PROTO }); await until(() => o2.got.length); check('hello باسم مش نص: بيدخل باسم افتراضي', o2.got[0]?.t === 'welcome' && P().some(p => p.name === 'لاعب'), P().map(p => p.name)); o2.c.send({ t: 'bye' }); check('bye: بيخرج على طول', await until(() => P().length === 1)); }
 // 4) المصافحة السليمة
 const cl = new Room(m => cl.ev.push(m)); cl.ev = []; await cl.join(code, 'نور');
 check('نسخة جديدة: بتدخل، والـwelcome فيه v', cl.id && room.players[cl.id]?.name === 'نور', cl.id);
@@ -76,4 +76,20 @@ check('الفلاش: بيعمي الضيف وصاحب الغرفة بقوة ال
 { const fake = new Peer('darb-nar-v2-88888'); fake.on('connection', c => c.on('data', () => c.send({ t: 'full', why: 'version', v: 99 }))); const evs = []; const x = new Room(m => evs.push(m.t)); let err = null; await x.join('88888', 'ن').catch(e => { err = e; }); await wait(60); check('full why=version عند العميل: الخطأ version ومعاه نسخة صاحب الغرفة، ومفيش lost', err?.message === 'version' && err.v === 99 && !evs.includes('lost'), [err?.message, evs]); x.close(); }
 // 9) غرفة مش موجودة
 { const x = new Room(() => { }); let err = null; await x.join('11111', 'ن').catch(e => { err = e; }); check('غرفة مش موجودة: peer-unavailable', err?.type === 'peer-unavailable', err?.type); x.close(); }
+// 10) النت قطع ورجع في نص الماتش: نفس المكان والدم والنتيجة
+const SIG = { up: Array(46).fill(.1), mid: Array(46).fill(.2), low: null }, pl = () => room.players[cl.id], seenBy = [], c3raw = []; room.seen[cl.id] = Date.now();
+room.goal = 99; pl().sigs.host = SIG; Object.assign(pl(), { kills: 4, deaths: 2, hp: 64, sh: 10, hidden: 0 }); const id0 = cl.id, n0 = cl.ev.length; room.on = m => seenBy.push(m); const net0 = reg.get('darb-nar-v2-' + code); reg.delete('darb-nar-v2-' + code); cl.up.close();   // السيرفر واقع: أول محاولة رجوع بتفشل
+check('القطع: اللاعب بيفضل في الغرفة «بعيد» مش «خرج»', await until(() => pl()?.away > 0) && cl.ev.some(m => m.t === 'cut') && seenBy.some(m => m.t === 'away' && m.id === id0 && m.on) && !seenBy.some(m => m.t === 'left') && room.list.find(p => p.id === id0).away === true);
+{ room.last.host = 0; const before = [pl().hp, pl().sh]; room.handle('host', { t: 'gun', w: 'dabbour' }); room.handle('host', { t: 'hit', target: id0, w: 'dabbour', zone: 'body', n: 1, dist: 3 }); check('وهو بعيد مابيتضربش', pl().hp === before[0] && pl().sh === before[1]); }
+await wait(50); check('المحاولة الأولى فشلت، ولسه بيحاول ومفيش lost', pl().away > 0 && !cl.up && !cl.ev.some(m => m.t === 'lost')); reg.set('darb-nar-v2-' + code, net0);
+check('رجع لوحده لنفس المعرّف', await until(() => cl.ev.slice(n0).some(m => m.t === 'sync'), 4000) && cl.id === id0 && pl().away === 0 && Object.keys(room.conns).length === 1, cl.id);
+{ const E = cl.ev.slice(n0), y = E.find(m => m.t === 'sync'), me = y.players.find(p => p.id === id0); check('sync: دمه ونتيجته والوقت الباقي، من غير ساعة جهاز', me.hp === 64 && me.sh === 10 && me.kills === 4 && me.deaths === 2 && me.shield > 0 && me.shield <= 1500 && y.phase === 'play' && y.len > 0 && y.len < 180 && y.goal === 99 && !('sigs' in me), { ...me, len: Math.round(y.len) }); check('والبصمات وصلت قبل sync', E.findIndex(m => m.t === 'sig') >= 0 && E.findIndex(m => m.t === 'sig') < E.findIndex(m => m.t === 'sync') && cl.list.find(p => p.id === id0).sigs.host.up.length === 46); check('ومفيش lost، والباقي عرفوا إنه رجع ومحمي', !E.some(m => m.t === 'lost') && seenBy.some(m => m.t === 'away' && m.on === false && m.shield > 0)); check('المفتاح السري مش في أي رسالة للكل', !JSON.stringify([seenBy, cl.ev]).includes(cl.key) && cl.key.length === 24); }
+// قطع ساكت: الوصلة شكلها مفتوح ومفيش حاجة بتعدّي
+{ const n1 = cl.ev.length; cl.up.dead = true; off += 3500; check('قطع ساكت: الاتنين بيلاحظوه من غير close', await until(() => cl.ev.slice(n1).some(m => m.t === 'cut'), 4000)); check('وبيرجع', await until(() => cl.ev.slice(n1).some(m => m.t === 'sync'), 5000) && pl().away === 0 && cl.id === id0); }
+// حد تاني بيحاول ياخد مكانه بالمعرّف (المعرّف معروف للكل)
+for (const [n, back] of [['من غير مفتاح', { id: id0 }], ['بمفتاح غلط', { id: id0, key: 'x'.repeat(24) }], ['مكان صاحب الغرفة', { id: 'host', key: room.players.host.key }], ['__proto__', { id: '__proto__', key: '' }], ['back نص', 'x']]) { const o = raw(code, { t: 'hello', name: 'حرامي', v: PROTO, back }); await until(() => o.got.length); check('سرقة المكان ' + n + ': مرفوضة', o.got[0]?.why === 'gone' && pl().away === 0 && room.conns[id0]?.open, o.got[0]); }
+// غاب كتير: بيخرج، ولو رجع بعدها بيعرف إن مكانه راح
+{ const key = cl.key; cl.closed = true; cl.up.close(); await until(() => pl()?.away > 0); cl.closed = false; off += 10000; room.seen[id0] = Date.now(); await wait(300); check('بعد 10 ثواني: لسه مستنيينه', !!pl()); off += 11000; check('بعد 20 ثانية: خرج والماتش بيقفل', await until(() => !pl() && seenBy.some(m => m.t === 'left' && m.id === id0) && room.phase === 'lobby')); const o = raw(code, { t: 'hello', v: PROTO, back: { id: id0, key } }); await until(() => o.got.length); check('ومكانه القديم مابقاش موجود', o.got[0]?.why === 'gone'); }
+// صاحب الغرفة قفل بقصد: lost على طول، من غير محاولات رجوع
+{ const ev = [], x = new Room(m => ev.push(m.t)); await x.join(code, 'تالت'); await until(() => x.list?.length === 2); room.bye(); check('صاحب الغرفة خرج: lost على طول', await until(() => ev.includes('lost'), 500) && !ev.includes('cut'), ev); x.close(); }
 const w0 = room.waits.size; room.close(); check('close(): مؤقتات الـhello اتلغت', room.waits.size === 0 && w0 >= 0); cl.close(); process.exit(bad ? 1 : 0);

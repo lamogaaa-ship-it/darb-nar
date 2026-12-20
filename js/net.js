@@ -7,6 +7,7 @@ import { PROTO, VERSION_WHY, helloOk } from './rules/proto.js';
 import { allow, flag, heading, isNum, num, oneOf, sane, text } from './rules/limits.js';
 import { DEF_KIT, cleanKit, owns } from './rules/kit.js';
 import { Box, FULL_PIPE, PULSE, unpack } from './rules/pulse.js';
+import { AGAIN, AWAY_PLAY, BACK_SAFE, MUTE, TRY, keyOk, newKey, tooLong } from './rules/link.js';
 import { AIR, BLIND, FLOOD, LATEST, LIMITS, MAX, MAX_CAMS, RESPAWN_MS, SAFE_MS, UPS, absorb, cleanHit, cleanSees, cleanSway, fireGate, fresh, goalOf, helmet, hitsOf, hostLimit, logHit, medals, regen, seenCounts, weaponOf } from './rules/referee.js';
 export { PROTO };
 const PREFIX = 'darb-nar-v2-', LEN = 180, RESPAWN = RESPAWN_MS, SHIELD = SAFE_MS, HELLO_MS = 5000;
@@ -23,34 +24,51 @@ export class Room {
     return new Promise((ok, no) => {
       const p = this.peer = new Peer(PREFIX + this.code, opts());
       p.on('open', () => { this.id = 'host'; this.add('host', name); this.timer = setInterval(() => this.tick(), 250); this.beats = setInterval(() => this.beat(), PULSE); ok(this.code); });
-      p.on('error', e => { if (e.type === 'unavailable-id') { p.destroy(); this.host(name).then(ok, no); } else if (!this.id) no(e); });
-      p.on('disconnected', () => { if (!this.closed) p.reconnect(); });
+      p.on('error', e => { if (e.type === 'unavailable-id' && !this.id) { p.destroy(); this.host(name).then(ok, no); } else if (!this.id) no(e); });
+      p.on('disconnected', () => setTimeout(() => { if (!this.closed) quiet(() => p.reconnect()); }, 500));   // سيرفر التعارف بس. اللي جوه الغرفة شغّالين من غيره
       p.on('connection', c => {
         // اللي مابيقولش hello في 5 ثواني (نسخة قديمة أو حاجة تانية) بيتقفل ومايفضلش معلّق
         const wait = setTimeout(() => { this.waits.delete(wait); if (!c.pid) quiet(() => c.close()); }, HELLO_MS); this.waits.add(wait);
-        c.on('data', m => this.fromClient(c, m)); c.on('close', () => { clearTimeout(wait); this.waits.delete(wait); this.drop(c.pid); }); c.on('error', () => this.drop(c.pid));
+        c.on('data', m => this.fromClient(c, m)); c.on('close', () => { clearTimeout(wait); this.waits.delete(wait); this.gone(c); }); c.on('error', () => this.gone(c));
       });
     });
   }
-  join(code, name) {
-    this.code = code; this.isHost = false;
+  async join(code, name) {
+    this.code = code; this.isHost = false; await this.dial({ name }, 15000);
+    this.beats = setInterval(() => this.alive(), PULSE); return code;
+  }
+  // اتصال واحد لحد الـwelcome. hi: أول مرة { name }، والرجوع { back: { id, key } }. بعدها كل اللي ييجي بيروح لـhear
+  dial(hi, ms) {
     return new Promise((ok, no) => {
-      const t = this.jt = setTimeout(() => no(new Error('timeout')), 15000), fail = e => { clearTimeout(t); no(e); }, stale = v => fail(Object.assign(new Error(VERSION_WHY), { v }));   // v: نسخة صاحب الغرفة، عشان نعرف مين فينا يحدّث
-      const p = this.peer = new Peer(opts());
-      p.on('error', e => this.id ? null : fail(e));
-      p.on('open', () => {
-        const c = this.up = p.connect(PREFIX + code, { reliable: true });
-        c.on('open', () => c.send({ t: 'hello', name, v: PROTO }));
+      let c = null, done = false; const end = (f, v) => { if (done) return; done = true; clearTimeout(t); this.oops = null; f(v); }, fail = e => { end(no, e); if (c && this.up !== c) quiet(() => c.close()); };
+      const t = this.jt = setTimeout(() => fail(new Error('timeout')), ms), stale = v => fail(Object.assign(new Error(VERSION_WHY), { v })); this.oops = fail;   // v: نسخة صاحب الغرفة، عشان نعرف مين فينا يحدّث
+      const call = () => {
+        if (c || done) return; c = p.connect(PREFIX + this.code, { reliable: true }); if (!c) return fail(new Error('closed'));
+        c.on('open', () => c.send({ t: 'hello', v: PROTO, ...hi }));
         c.on('data', m => {
-          if (!m || typeof m !== 'object') return;
-          if (m.t === 'welcome') {
-            if (m.v !== PROTO) { quiet(() => c.close()); return stale(m.v); }   // صاحب الغرفة على نسخة تانية (0.4 ماكانتش بتبعت v)
-            this.id = m.id; clearTimeout(t); this.beats = setInterval(() => this.up1.beat(), PULSE); ok(code);
-          } else if (m.t === 'full') m.why === VERSION_WHY ? stale(m.v) : fail(new Error(text(m.why, 12) || 'full')); else if (this.id) for (const x of unpack(m)) this.apply(x);
+          if (!m || typeof m !== 'object') return; if (this.up === c) return this.hear(m); if (done) return;
+          if (m.t === 'welcome') { if (m.v !== PROTO) return stale(m.v); this.up = c; this.id = m.id; this.key = m.key; this.heard = Date.now(); end(ok); }   // 0.4 ماكانتش بتبعت v
+          else if (m.t === 'full') m.why === VERSION_WHY ? stale(m.v) : fail(new Error(text(m.why, 12) || 'full'));
         });
-        c.on('close', () => { if (!this.closed && this.id) this.on({ t: 'lost' }); });   // قبل الـwelcome (رفض: النسخة أو مليانة) الرفض هو الرسالة، مش «lost»
-      });
+        c.on('close', () => { if (this.up === c) this.cut(); else fail(new Error('closed')); }); c.on('error', () => { if (this.up === c) this.cut(); });
+      };
+      const old = this.peer, p = this.peer = new Peer(opts()); quiet(() => old?.destroy());   // Peer جديد كل مرة: لو النت اتبدّل، القديم بيبان شغّال وهو ميت
+      p.on('error', e => this.oops?.(e)); p.on('open', call);
     });
+  }
+  hear(m) { this.heard = Date.now(); for (const x of unpack(m)) { if (x.t === 'bye') return this.lost(); this.apply(x); } }
+  // بتتنده كل 100ms. لو الصفحة نفسها كانت نايمة (مكالمة، قفل الشاشة) بنستنى لفّة قبل ما نحكم إن الوصلة ماتت
+  alive() { const now = Date.now(), slept = now - (this.lap || now) > 1500; this.lap = now; if (slept) this.heard = Math.max(this.heard, now - MUTE + 1000); if (this.up && now - this.heard > MUTE) return this.cut(); this.up1.beat(now); }
+  lost() { if (this.closed || this.over) return; this.over = true; this.up = null; this.on({ t: 'lost' }); }
+  // الوصلة قطعت من غير ما حد يقفل: cut للشاشة، ونفضل نحاول نرجع لنفس مكاننا. النجاح بييجي رسالة sync من الحَكَم
+  async cut() {
+    const old = this.up; if (!old || this.closed || this.over) return; this.up = null; this.up1.stop(); this.sw = null; this.gunSent = null; quiet(() => old.close()); this.on({ t: 'cut' });
+    const until = Date.now() + AWAY_PLAY - 1000;
+    while (!this.closed && Date.now() < until) {
+      try { await this.dial({ back: { id: this.id, key: this.key } }, TRY); return; } catch (e) { if (['gone', VERSION_WHY].includes(e.message)) break; }
+      await new Promise(f => setTimeout(f, AGAIN));
+    }
+    this.lost();
   }
   // الحدود دي بيلتزم بيها العميل نفسه عشان مايبعتش أكتر من العقد. الحالة (LATEST) بتتأجّل لآخر قيمة، والباقي بيتسيب.
   send(m) {
@@ -68,12 +86,14 @@ export class Room {
     this.pend[m.t] = m; if (this.pt[m.t]) return;
     this.pt[m.t] = setTimeout(() => { this.pt[m.t] = 0; const x = this.pend[m.t]; this.pend[m.t] = null; if (x && !this.closed && !(x.t === 'gun' && x.w === this.gunSent)) this.send(x); }, 520);
   }
-  close() { this.closed = true; clearInterval(this.timer); clearInterval(this.beats); for (const id in this.box) this.box[id].stop(); this.up1.stop(); clearTimeout(this.jt); for (const k in this.pt) clearTimeout(this.pt[k]); for (const w of this.waits) clearTimeout(w); this.waits.clear(); try { this.peer?.destroy(); } catch { } }
+  close() { this.closed = true; clearInterval(this.timer); clearInterval(this.beats); for (const id in this.box) this.box[id].stop(); this.up1.stop(); clearTimeout(this.jt); for (const k in this.pt) clearTimeout(this.pt[k]); for (const w of this.waits) clearTimeout(w); this.waits.clear(); this.bye(); const p = this.peer; if (p) { const t = setTimeout(() => quiet(() => p.destroy()), 250); t.unref?.(); } }
+  // خروج بقصد: الباقي يعرف على طول بدل ما يستنى الرجوع. الـdestroy بعدها بربع ثانية عشان الرسالة تلحق تطلع
+  bye() { const m = { t: 'bye' }; if (this.isHost) for (const c of Object.values(this.conns)) quiet(() => c.open && c.send(m)); else quiet(() => this.up?.open && this.up.send(m)); }
 
   // ---- الحَكَم ----
   // لاعب بالمعرّف ده، من غير ما '__proto__' أو 'constructor' يعدّوا
   pl(id) { return typeof id === 'string' && Object.hasOwn(this.players, id) ? this.players[id] : null; }
-  add(id, name) { this.players[id] = { id, name: text(name, 14) || 'لاعب', kills: 0, deaths: 0, streak: 0, sigs: {}, team: 0, rate: {}, kit: DEF_KIT, want: null, ready: false, slot: this.free() }; fresh(this.players[id], 0); const n = t => Object.values(this.players).filter(p => p.id !== id && p.team === t).length; this.players[id].team = n(1) < n(0) ? 1 : 0; this.lobby(); }
+  add(id, name, c) { this.players[id] = { id, name: text(name, 14) || 'لاعب', kills: 0, deaths: 0, streak: 0, sigs: {}, team: 0, rate: {}, kit: DEF_KIT, want: null, ready: false, slot: this.free(), key: newKey(), away: 0, gone: 0 }; fresh(this.players[id], 0); const n = t => Object.values(this.players).filter(p => p.id !== id && p.team === t).length; this.players[id].team = n(1) < n(0) ? 1 : 0; if (c) { c.send({ t: 'welcome', id, v: PROTO, key: this.players[id].key }); this.plug(id, c); } this.lobby(); }
   // رقم صغير 0..7 لكل لاعب: قايمة الاتجاهات بتستخدمه بدل المعرّف الطويل
   free() { const used = Object.values(this.players).map(p => p.slot); let k = 0; while (used.includes(k)) k++; return k; }
   // في الفرق لازم الناحيتين فيهم ناس
@@ -90,15 +110,31 @@ export class Room {
     if (m.t === 'hello') {
       if (c.pid) return;
       if (!helloOk(m)) return this.refuse(c, VERSION_WHY);
+      if (m.back !== undefined) return this.welcomeBack(c, m.back);
       // المصوّر (role: 'cam') مش لاعب: بيتفرّج بس، ليه عدد لوحده، وبيدخل حتى والماتش شغّال
       const cam = oneOf(m.role, ['cam']) !== null, why = cam ? Object.keys(this.cams).length >= MAX_CAMS ? 'full' : null : Object.keys(this.players).length >= MAX ? 'full' : this.phase === 'play' ? 'playing' : null; if (why) return this.refuse(c, why);
-      const id = c.pid = (cam ? 'c' : 'p') + Math.random().toString(36).slice(2, 8); c.send({ t: 'welcome', id, v: PROTO }); this.plug(id, c);
-      if (cam) { this.cams[id] = { id, name: text(m.name, 14) || 'مصوّر' }; this.lobby(); } else this.add(id, m.name); return;
+      const id = c.pid = (cam ? 'c' : 'p') + Math.random().toString(36).slice(2, 8); if (!cam) this.add(id, m.name, c); else { c.send({ t: 'welcome', id, v: PROTO }); this.plug(id, c); } if (cam) { this.cams[id] = { id, name: text(m.name, 14) || 'مصوّر' }; this.lobby(); } return;
     }
-    if (!c.pid) return; const now = Date.now(); this.seen[c.pid] = now;
+    if (!c.pid || this.conns[c.pid] !== c) return; const now = Date.now(); this.seen[c.pid] = now;
+    if (m.t === 'bye') { const id = c.pid; this.drop(id); quiet(() => c.close()); return; }
+    if (this.players[c.pid]?.away) { this.plug(c.pid, c); this.back(this.players[c.pid], now); }                          // نفس الوصلة فاقت لوحدها
     if (m.t !== 'up') return this.handle(c.pid, m);
     if (allow(c.ups ||= {}, 'up', now, UPS[0], UPS[1])) for (const x of unpack(m, 'up', 16)) this.handle(c.pid, x);
   }
+  // الوصلة اتقفلت من غير bye: اللاعب بيفضل مكانه «بعيد» لحد ما يرجع أو وقته يخلص (tick). المصوّر بيخرج على طول
+  gone(c) { const id = c.pid; if (!id || this.closed || this.conns[id] !== c) return; const p = this.players[id]; if (!p) return this.drop(id); this.box[id].stop(); delete this.conns[id]; delete this.box[id]; this.away(p, Date.now()); }
+  // بعيد: مابيتشافش ومابيتضربش ومابيضربش. عند الباقيين زي اللي في الدخان (null)، مش زي اللي خرج
+  away(p, now) { if (p.away) return; p.away = now; p.sees = []; p.sw = null; this.box[p.id]?.stop(); this.cast({ t: 'away', id: p.id, on: true }, p.id); this.reseen(now); }
+  back(p, now) {
+    p.gone += now - p.away; p.away = 0; if (p.alive) p.safe = Math.max(p.safe, now + BACK_SAFE); p.lastHurt = Math.max(p.lastHurt, now);   // الدم مايرجعش من وقت القطع
+    this.to(p.id, this.snap(now)); this.cast({ t: 'away', id: p.id, on: false, shield: Math.max(0, p.safe - now) }, p.id); this.reseen(now);
+  }
+  welcomeBack(c, b) {
+    const p = b && typeof b === 'object' ? this.pl(b.id) : null; if (!p || p.id === 'host' || !keyOk(p, b.key)) return this.refuse(c, 'gone');
+    const old = this.conns[p.id], now = Date.now(); c.pid = p.id; if (!p.away) this.away(p, now); c.send({ t: 'welcome', id: p.id, v: PROTO, key: p.key }); this.plug(p.id, c); if (old) quiet(() => old.close()); this.back(p, now);
+  }
+  // الصورة كاملة للي رجع: المدد الباقية مش ساعة الجهاز
+  snap(now) { const play = this.phase === 'play', L = this.view(); if (play) for (const v of L) { const p = this.players[v.id], left = { smoke: p.hidden - now, shield: p.safe - now, wait: p.alive ? 0 : p.back - now }; for (const k in left) if (left[k] > 0) v[k] = left[k]; } return { t: 'sync', phase: this.phase, mode: this.mode, goal: this.goal, ...play && { wait: Math.max(0, this.t0 - now), len: Math.max(0, this.t1 - Math.max(now, this.t0)) / 1000 }, players: L, cams: Object.values(this.cams) }; }
   // وصلة لاعب: نبضته، وكل البصمات اللي اتسجّلت قبله. البصمات بتطلع قبل أي حالة، فالعين عمرها ما تحكم من غيرها
   plug(id, c) {
     this.conns[id] = c; this.seen[id] = Date.now(); this.box[id]?.stop(); this.box[id] = new Box(m => c.open && c.send(m), now => this.sways(id, c, now));
@@ -107,18 +143,18 @@ export class Room {
   }
   // نبضة الغرفة: مؤقّت واحد لكل الوصلات
   beat() { const now = Date.now(); for (const id in this.box) this.box[id].beat(now); }
-  post(id, m) { const b = this.box[id]; if (!b) return; if (m.t === 'lobby') b.q = b.q.filter(x => x.t !== 'lobby'); b.push(m, hot(m, id)); }   // اللوبي حالة كاملة: آخر واحدة بس
+  post(id, m) { const b = this.box[id]; if (!b || this.players[id]?.away) return; if (m.t === 'lobby') b.q = b.q.filter(x => x.t !== 'lobby'); b.push(m, hot(m, id)); }   // اللوبي حالة كاملة: آخر واحدة بس
   // اتجاهات الباقيين اللي اتغيّرت من آخر نبضة ليه. الميت واللي في الدخان مابيتبعتش اتجاههم، واللي النت عنده بطيء بياخد الأحداث بس
   sways(id, c, now) {
     if (this.phase !== 'play' || c.dataChannel?.bufferedAmount > FULL_PIPE) return null; const b = this.box[id], from = b.swAt || 0; if (now - from < PULSE * .6) return null;
-    const l = Object.values(this.players).filter(p => p.id !== id && p.sw && p.swT > from && p.alive && now >= p.hidden).map(({ slot, sw }) => [slot, sw.hd, sw.pt, sw.rl, sw.a, sw.s]); if (!l.length) return null;
+    const l = Object.values(this.players).filter(p => p.id !== id && p.sw && p.swT > from && p.alive && !p.away && now >= p.hidden).map(({ slot, sw }) => [slot, sw.hd, sw.pt, sw.rl, sw.a, sw.s]); if (!l.length) return null;
     b.swAt = now; return { t: 'sway', l };
   }
   // except: معرّف اللي ماينفعش يرجعله حاجته (اللي عملها). 'host' يعني الحَكَم نفسه ماياخدهاش.
   cast(m, except) { for (const id in this.conns) if (id !== except) this.post(id, m); if (except !== 'host') this.apply(m); }
   to(id, m) { if (id === 'host') this.apply(m); else this.post(id, m); }
   lobby() { this.cast({ t: 'lobby', phase: this.phase, mode: this.mode, players: this.view(), cams: Object.values(this.cams) }); }
-  view() { return Object.values(this.players).map(({ id, slot, name, hp, sh, kills, deaths, alive, team, gun, kit, helm, ready }) => ({ id, slot, name, hp, sh, kills, deaths, alive, team, gun, kit, helm, ready })); }   // البصمات مش هنا: رسالة sig لوحدها
+  view() { return Object.values(this.players).map(({ id, slot, name, hp, sh, kills, deaths, alive, team, gun, kit, helm, ready, away }) => ({ id, slot, name, hp, sh, kills, deaths, alive, team, gun, kit, helm, ready, away: !!away })); }   // البصمات مش هنا: رسالة sig لوحدها
   handle(id, m) {
     const p = this.players[id], now = Date.now(); if (!p || !sane(m)) return;
     const t = m.t; if (!allow(p.rate, '*', now, FLOOD[0], FLOOD[1])) return;                  // أي حد بيغرق الرسايل بيتتجاهل
@@ -155,7 +191,7 @@ export class Room {
   boom(p, m, now) {
     const kind = oneOf(m.kind, ['frag', 'flash']), at = kind && p.air[kind], dt = now - at; if (!at || dt <= AIR[0] || dt >= AIR[1] || !Array.isArray(m.hits)) return; p.air[kind] = 0;
     for (const k of new Map(m.hits.slice(0, MAX).map(h => [h?.target, h])).values()) {
-      const q = this.pl(k?.target), d = num(k?.d, 0, 99, 99); if (!q || q === p || !q.alive || now < q.safe || this.mates(p, q)) continue;
+      const q = this.pl(k?.target), d = num(k?.d, 0, 99, 99); if (!q || q === p || !q.alive || q.away || now < q.safe || this.mates(p, q)) continue;
       if (kind === 'frag') this.hurt(p, q, blast(d), 'frag', 'body', now, { part: 'chest' }); else this.blind(p, q, dazzle(d), now);
     }
   }
@@ -165,7 +201,7 @@ export class Room {
     const m = { t: 'flash', id: q.id, from: p.id, power: Math.round(power * 100) / 100, ms: FLASH.ms }; this.to(q.id, m); this.to(p.id, m);
   }
   onHit(p, m, now) {
-    const q = this.pl(m.target), w = weaponOf(m.w); if (!q || !w || q === p || !p.alive || !q.alive || now < q.safe || now < q.hidden || this.mates(p, q)) return;
+    const q = this.pl(m.target), w = weaponOf(m.w); if (!q || !w || q === p || !p.alive || !q.alive || q.away || now < q.safe || now < q.hidden || this.mates(p, q)) return;
     if (p.gun && p.gun !== w.id) return;                                  // مش السلاح اللي في إيده
     const h = cleanHit(m, w); if (!h) return;
     const g = fireGate(this.last[p.id], w, now); if (g === null) return; this.last[p.id] = g;   // يمنع الضرب الأسرع من السلاح
@@ -204,17 +240,18 @@ export class Room {
   }
   begin() {
     if (!this.enough()) return; this.phase = 'play'; this.t0 = Date.now() + 4000; this.t1 = this.t0 + LEN * 1000; this.last = {}; this.goal = goalOf(this.mode, Object.keys(this.players).length);
-    for (const p of Object.values(this.players)) { Object.assign(p, { kills: 0, deaths: 0, streak: 0, nemesis: null, sw: null, swT: 0 }); fresh(p, this.t0 + 1000); }
+    for (const p of Object.values(this.players)) { Object.assign(p, { kills: 0, deaths: 0, streak: 0, nemesis: null, sw: null, swT: 0, gone: 0 }); fresh(p, this.t0 + 1000); }
     this.cast({ t: 'start', wait: 4000, len: LEN, mode: this.mode, goal: this.goal, players: this.view() });
   }
   end() { if (this.phase !== 'play') return; this.phase = 'lobby'; for (const p of Object.values(this.players)) { p.ready = false; if (p.want) { p.kit = p.want; p.want = null; } } this.cast({ t: 'end', mode: this.mode, players: this.view() }); }
   tick() {
-    const now = Date.now(), dt = Math.min(1000, Math.max(0, now - (this.tt || now))); this.tt = now;
-    for (const id in this.conns) if (now - this.seen[id] > 9000) { this.conns[id].close(); this.drop(id); }
+    const now = Date.now(), dt = Math.min(1000, Math.max(0, now - (this.tt || now))); if (now - (this.tt || now) > 1500) for (const id in this.seen) this.seen[id] = Math.max(this.seen[id], now - MUTE + 1000); this.tt = now;   // صفحتي كانت نايمة: رسايلهم لسه في السكة
+    for (const id in this.conns) if (now - this.seen[id] > MUTE) { const p = this.players[id]; if (p) this.away(p, now); else { const c = this.conns[id]; this.drop(id); quiet(() => c.close()); } }
+    for (const p of Object.values(this.players)) if (p.away && tooLong(p, now, this.phase === 'play')) { const c = this.conns[p.id]; this.drop(p.id); quiet(() => c?.close()); }
     if (this.phase !== 'play') return; if (now > this.t1) return this.end();
-    for (const p of Object.values(this.players)) if (!p.alive && now > p.back) { fresh(p, now + SHIELD); this.cast({ t: 'spawn', id: p.id, hp: p.hp, sh: p.sh, shield: SHIELD, team: p.team, kit: p.kit }); }
+    for (const p of Object.values(this.players)) if (!p.alive && !p.away && now > p.back) { fresh(p, now + SHIELD); this.cast({ t: 'spawn', id: p.id, hp: p.hp, sh: p.sh, shield: SHIELD, team: p.team, kit: p.kit }); }
     this.reseen(now);
-    if (now >= this.t0) for (const p of Object.values(this.players)) { const g = regen(p, now, dt); if (g) { p.hp += g; this.cast({ t: 'hp', id: p.id, hp: p.hp, sh: p.sh, heal: true, regen: true }); } }
+    if (now >= this.t0) for (const p of Object.values(this.players)) { const g = p.away ? 0 : regen(p, now, dt); if (g) { p.hp += g; this.cast({ t: 'hp', id: p.id, hp: p.hp, sh: p.sh, heal: true, regen: true }); } }
   }
   // نسخة اللعبة اللي على كل موبايل. القايمة بتتحدّث بالأرقام المطلقة بس، عشان main.js يكمّل زي ما هو.
   apply(m) {
@@ -223,7 +260,7 @@ export class Room {
     if (m.t === 'sway') { const now = performance.now(); for (const [slot, hd, pt, rl, a, s] of m.l) { const q = this.list?.find(p => p.slot === slot); if (q) this.aims[q.id] = { hd, pt, rl, a, ads: !!(s & 1), reload: !!(s & 2), at: now }; } }
     if (m.players) this.list = m.players.map(p => ({ ...p, sigs: this.book[p.id] ||= Object.create(null) })); if (m.mode) this.mode = m.mode; if (m.cams) this.crew = m.cams;
     const q = this.list?.find(p => p.id === m.id);
-    if (q) { if (m.t === 'hp') { q.hp = m.hp; q.sh = m.sh ?? q.sh; if (m.pop) q.helm = false; } else if (m.t === 'gun') q.gun = m.w; else if (m.t === 'kit') q.kit = m.kit; else if (m.t === 'ready') q.ready = m.on; else if (m.t === 'spawn') { q.alive = true; q.hp = m.hp ?? 100; q.sh = m.sh ?? q.sh; q.kit = m.kit; q.helm = m.kit.helmet; q.gun = m.kit.main; } }
+    if (q) { if (m.t === 'away') q.away = m.on; else if (m.t === 'hp') { q.hp = m.hp; q.sh = m.sh ?? q.sh; if (m.pop) q.helm = false; } else if (m.t === 'gun') q.gun = m.w; else if (m.t === 'kit') q.kit = m.kit; else if (m.t === 'ready') q.ready = m.on; else if (m.t === 'spawn') { q.alive = true; q.hp = m.hp ?? 100; q.sh = m.sh ?? q.sh; q.kit = m.kit; q.helm = m.kit.helmet; q.gun = m.kit.main; } }
     const k = m.t === 'kill' && this.list?.find(p => p.id === m.from); if (k) k.streak = m.streak;
     this.on(m);
   }
