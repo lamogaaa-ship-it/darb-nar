@@ -17,14 +17,14 @@ export class Lens {
     this.lu = { uRes: res, uRect: rect, uDir: V2(), uMiss: V2(), uT: U(0), uHurt: U(0), uHasDir: U(0), uLow: U(0), uHead: U(0), uShield: U(0), uDeath: U(0), uMissA: U(0), uFine: U(1), uBlind: U(0), uSoft: U(0) };
     this.under = quad(SPLIT_F, this.su, true); this.over = quad(LENS_F, this.lu); this.low = 0; this.reset();
   }
-  reset() { this.x = this.y = this.r = this.vx = this.vy = this.vr = 0; this.punch = 0; this.split = 9; this.amt = 0; this.blur = 0; this.hurt = this.head = this.shield = this.miss = 0; this.dead = false; this.death = 0; this.lowA = 0; this.quake = 0; this.sh = 9; this.shLen = 0; this.fl = 9; this.flLen = 0; this.blind = 0; this.still = true; this.look(''); if (this.v?.style) { this.v.style.translate = this.v.style.rotate = this.v.style.scale = ''; } }
+  reset() { this.x = this.y = this.r = this.vx = this.vy = this.vr = 0; this.punch = 0; this.split = 9; this.amt = 0; this.blur = 0; this.hurt = this.head = this.shield = this.miss = 0; this.dead = false; this.death = 0; this.lowA = 0; this.quake = 0; this.sh = 9; this.shLen = 0; this.fls = []; this.blind = 0; this.still = true; this.look(''); if (this.v?.style) { this.v.style.translate = this.v.style.rotate = this.v.style.scale = ''; } }
   look(f) { if (this.filter === f || !this.v?.style) return; this.filter = f; this.v.style.transition = f ? 'filter .9s linear' : 'filter .35s'; this.v.style.filter = f; }
   kick(x, y, r = 0) { this.vx += x; this.vy += y; this.vr += r; this.still = false; }
   // موجة ضغط بتشوّه صورة الكاميرا نفسها: نفس طريقة انفصال الألوان (الفيديو texture لأقل من نص ثانية، ومفيش قراية بكسلات)
   shock(x, y, size, power) { this.sh = 0; this.shLen = .46; this.shX = x; this.shY = y; this.shR = size; this.shP = power; }
-  // فلاش: power من 0 لـ1 بيحدد البياض ومدته
-  flash(power, ms) { power = Math.max(0, Math.min(1, power)); if (power <= 0 || power * .6 < this.blind * .5) return; this.fl = 0; this.flP = power; this.flLen = ms / 1000 * (.4 + .6 * power); }
-  get busy() { return this.quake > .01 || this.sh < this.shLen || this.fl < this.flLen || !this.still || this.punch > .0005 || this.split < SPLIT || this.hurt > 0 || this.head > 0 || this.shield > 0 || this.miss > 0 || this.death > 0 || this.dead || this.low > 0 || this.lowA > .01; }
+  // فلاش: power من 0 لـ1 بيحدد البياض ومدته. كذا فلاش ورا بعض: كل واحد بمنحناه، والظاهر هو الأعلى فيهم، فالتاني مابيعيدش الأول ولا بيقصّره
+  flash(power, ms) { power = Math.max(0, Math.min(1, power)); if (power <= 0) return; const L = this.fls; if (L.length > 3) L.splice(L.reduce((a, f, i) => f.len - f.t < L[a].len - L[a].t ? i : a, 0), 1); L.push({ t: 0, p: power, len: ms / 1000 * (.4 + .6 * power) }); }
+  get busy() { return this.quake > .01 || this.sh < this.shLen || this.fls.length > 0 || !this.still || this.punch > .0005 || this.split < SPLIT || this.hurt > 0 || this.head > 0 || this.shield > 0 || this.miss > 0 || this.death > 0 || this.dead || this.low > 0 || this.lowA > .01; }
   // ضربة فيك. d: اتجاه على الشاشة أو null
   strike(d, power, { head, shield, calm, q }) {
     const k = calm ? .3 : 1; if (d) { this.lu.uDir.value.set(d.x, d.y); this.kick(-d.x * 420 * power * k, -d.y * 420 * power * k, (d.x || .3) * -1.1 * power * k); } else this.kick((Math.random() - .5) * 300 * power * k, 260 * power * k, (Math.random() - .5) * power * k);
@@ -41,7 +41,7 @@ export class Lens {
     if (on) { const z = wave ? this.sh / this.shLen : 1, ease = 1 - (1 - z) * (1 - z); S.uShock.value.set(this.shX || 0, this.shY || 0, this.shR * (.1 + .9 * ease), wave ? this.shP * (1 - z) * Math.min(1, z * 9) : 0); S.uWide.value = Math.max(12, this.shR * (.1 + .12 * ease)); const k = cut ? 1 - this.split / SPLIT : 0, vw = this.v.videoWidth, vh = this.v.videoHeight, f = Math.max(w / vw, h / vh) * zoom; S.uFit.value.set(vw * f, vh * f); S.uOff.value.set(this.x, this.y); S.uScale.value = sc; S.uAmt.value = this.amt * k * k; S.uBlur.value = this.blur * k; S.uGray.value = this.dead ? .5 : this.lowA * .35; this.tex.needsUpdate = true; }
     const fall = (v, s) => v > .004 ? Math.max(0, v - dt * s * (.35 + v)) : 0; this.hurt = fall(this.hurt, 2); this.head = fall(this.head, 2.6); this.shield = fall(this.shield, 2.3); this.miss = fall(this.miss, 3.4);
     // البياض: طلوع فوري وثبات قصير وبعدين بيخف. مع calm بيطلع بالراحة ومايوصلش للآخر
-    this.fl += dt; if (this.fl < this.flLen) { const z = this.fl / this.flLen, f = Math.min(1, Math.max(0, (z - .2) / .8)); this.blind = (calm ? .62 * Math.min(1, this.fl / .3) : 1) * Math.min(1, .24 + this.flP * .82) * (1 - f * f * (3 - 2 * f)); } else this.blind = 0; L.uBlind.value = this.blind; L.uSoft.value = calm ? 1 : 0;
+    this.blind = 0; for (let i = this.fls.length; i--;) { const e = this.fls[i]; e.t += dt; if (e.t >= e.len) { this.fls.splice(i, 1); continue; } const f = Math.min(1, Math.max(0, (e.t / e.len - .2) / .8)); this.blind = Math.max(this.blind, (calm ? .62 * Math.min(1, e.t / .3) : 1) * Math.min(1, .24 + e.p * .82) * (1 - f * f * (3 - 2 * f))); } L.uBlind.value = this.blind; L.uSoft.value = calm ? 1 : 0;
     this.lowA += (this.low - this.lowA) * Math.min(1, dt * 4); if (this.lowA < .01 && !this.low) this.lowA = 0; this.death = this.dead ? Math.min(1, this.death + dt * .55) : fall(this.death, 3);
     this.look(this.dead ? 'saturate(.05) brightness(.82)' : this.low > 0 ? `saturate(${(1 - this.low * .62).toFixed(1)})` : '');
     const beat = calm ? .75 : .62 + .38 * Math.pow(.5 + .5 * Math.sin(now / 1000 * 6.283 * (1.05 + this.low * .5)), 3);
