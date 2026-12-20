@@ -59,7 +59,7 @@ function run(r, c, ci) {
     c.shots.forEach((s, n) => {
       if (n % 3 !== i % 3 || CUE && !cue.aim[n] || ALONE && s[0] !== 'other') return; aim = [s[1], s[2]];
       // 0.4: إزاحة عشوائية حتى في أول طلقة. الجديد بيصفّرها لوحده لما first تبقى true
-      const base = [det.people, det.tracks], sides = CUE === 'truth' ? cue.truth[i - c.rec.length + 3] : CUE === 'aim' ? cue.aim[n][SIDE] : null; let o, h, led1 = false, used = 0;
+      const base = [det.people, det.tracks], sides = CUE === 'truth' ? cue.truth[i - c.rec.length + 3] : CUE === 'aim' ? cue.aim[n][SIDE] : null; let o, h, led1 = false, used = 0, stage = '';
       const shot = extra => {
         if (CUE) { const uniq = MERGE === 'all' ? extra : extra.filter((o, i) => !extra.slice(0, i).some(q => twin(q, o))); det.people = ONLY ? uniq : MERGE === 'new' ? [...base[0], ...uniq.filter(o => !base[0].some(q => twin(q, o)))] : MERGE === 'swap' ? [...base[0].filter(q => !uniq.some(o => twin(q, o))), ...uniq] : [...base[0], ...uniq]; det.tracks = [...base[1], ...extra.flatMap(o => { const t = base[1].find(t => twin(t.o, o)); return t ? [{ ...t, o }] : []; })]; }
         fix(r.id, r.n, ci, n); const h = det.shoot(gun, gun.spread * (ads ? .45 : 1), { first: !AUTO, ads }); [det.people, det.tracks] = base; return h;
@@ -68,16 +68,17 @@ function run(r, c, ci) {
       // game: نفس اللي بيحصل في js/eye/cue.js: قصّة ورا قصّة حوالين العلامة، والحكم من judge نفسها
       if (GAME) {
         h = shot([]); const b = det.cue.off(det.at), snap = det.cue.snap(), got = [], src = { 3: 0, 6: 1, 12: 2 };
-        if (!det.look()) for (const d of GAME.CUE.at) {
+        stage = det.look() ? h ? 'عادي: هوية' : 'عادي: التشتيت' : 'مفيش حد في القصّات'; if (!det.look()) for (const d of GAME.CUE.at) {
           const m = GAME.cut(d, VW, VH); used++; for (const q of cue.aim[n][SIDE][src[d]]) { const p = Array.from({ length: 33 }, () => ({ x: 0, y: 0, s: 0 })); NEED.forEach((j, z) => p[j] = { x: (q.p[z * 3] + V * i * FR - b.x - m.sx) / m.k, y: (q.p[z * 3 + 1] - b.y - m.sy) / m.k, s: q.p[z * 3 + 2] }); const o = Core.prototype.shape.call({}, p, m); if (o) { o.sig = q.sig; got.push(o); } }
-          fix(r.id, r.n, ci, n); h = det.cue.judge(got, snap, gun, gun.spread * (ads ? .45 : 1)); if (h) { if (h.miss) h = null; break; }
+          fix(r.id, r.n, ci, n); h = det.cue.judge(got, snap, gun, gun.spread * (ads ? .45 : 1)); if (h) { stage = h.miss ? 'قصّة: التشتيت' : 'قصّة: هوية'; if (h.miss) h = null; break; }
         }
+        if (stage === 'مفيش حد في القصّات' && got.length) stage = got.some(o => !snap.on.some(t => GAME.twin(t, GAME.place(o)))) ? 'قصّة: شخص جنب العلامة' : 'قصّة: الكشف العادي شايفه بس العلامة برّه شكله';
         const [X, Y] = px(f, (r.truth.S[0] + r.truth.H[0]) / 2, (r.truth.S[1] + r.truth.H[1]) / 2), size = r.truth.T * f.t[0]; led1 = got.some(o => { const p = GAME.place(o), z = p.size / size; return z > .5 && z < 2 && Math.hypot(p.x + b.x - X - V * i * FR, p.y + b.y - Y) < size * .5; });
       } else if (LAZY && sides) { h = shot([]); const got = []; for (const k of LAZY) { if (geo(h)) break; used++; got.push(...led(sides.map((q, j) => j === k ? q : []), det.map, V * i * FR)); h = shot(got); } led1 = mine(got); }
       else { const extra = sides ? led(sides, det.map, V * i * FR) : []; led1 = mine(extra); h = shot(extra); used = sides ? USE.length : 0; }
       if (h && h.result) o = { hit: h.result === 'hit' && !!h.who, id: h.who?.id, geo: h.result === 'hit', near: h.result === 'near', zone: h.zone, part: h.part, why: h.why || h.status }; else o = { hit: !!h?.who, id: h?.who?.id, geo: !!h, near: false, zone: h?.zone, cue: !!h?.cue, why: h ? h.status : 'none' };
       if (flag('diag') && found) { const q = det.people.find(o => same(o, f, r.truth, V * i * FR)); if (q?.ev) { const [x, y] = px(f, s[1], s[2]), X = (x - f.m.sx) / f.m.k, Y = (y - f.m.sy) / f.m.k, d = q.ev.map(e => [away(e, X, Y), e]).sort((a, b) => a[0] - b[0])[0]; o.gapU = d[0] / q.u; o.gapDeg = Math.atan(d[0] * f.m.k / F) * 57.3; o.by = d[1].zone + ':' + d[1].part; } }
-      res.push({ k: s[0], dist: c.dist, light: c.light, phone: c.phone, front: r.front, held: r.held, want: s[4], deg: s[3], found: (!ONLY && found) || led1, used, ally, id0: r.id + '/' + r.n, ...o });
+      res.push({ k: s[0], dist: c.dist, light: c.light, phone: c.phone, front: r.front, held: r.held, want: s[4], deg: s[3], found: (!ONLY && found) || led1, used, ally, id0: r.id + '/' + r.n, stage, ...o });
     });
   });
   return res;
@@ -102,6 +103,7 @@ const p = (v, n = 6) => String(v ?? '-').padStart(n); console.log(`${arg('name',
 console.log('حالة'.padEnd(20), ['صح', 'شكل', 'راس', 'جسم', 'طرف', 'أي', 'موبايل', 'غلط', 'حلقة', 'قريبة', 'منطقة', 'راس=راس', 'راس غلط', 'غريب', '|كشف', 'حكم', 'هوية', 'شايفه', 'لغيره', 'زميل', '|ضايع كشف'].map(s => s.padStart(7)).join(''));
 for (const k in out) { const o = out[k]; console.log(k.padEnd(20), [o.right, o.geo, o.head, o.body, o.limb, o.any, o.phone, o.wrong, o.ring, o.ringNear, o.zone, o.headZone, o.headFalse, o.bystander, o.lostDetect, o.lostShape, o.lostWho, o.seen, o.swap, o.mate, o.miss].map(v => p(v, 7)).join('')); }
 if (CUE) { const m = L => +(L.reduce((s, q) => s + q.used, 0) / (L.length || 1)).toFixed(2), g = all2.filter(s => on.has(s.k)), w = all2.filter(s => !on.has(s.k)); console.log(`كشوف زيادة لكل طلقة: على حد ${m(g)} · في الهوا أو على غيره ${m(w)}`); }
+if (GAME) for (const ph of [0, 1]) { const L = all2.filter(s => on.has(s.k) && !s.ally && s.phone === ph), T = {}; for (const s of L) if (!s.hit) T[s.stage] = (T[s.stage] || 0) + 1; console.log(`الضايع بعد القصّات، ${ph ? 'موبايل' : 'عادي'} (% من ${L.length}): ` + Object.entries(T).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${pc(v, L.length)}`).join(' · ')); }
 if (arg('out')) { const f = arg('out'), db = existsSync(f) ? JSON.parse(readFileSync(f)) : {}; db[`${arg('name', 'now')} ${set} ${gun.id}${ads ? ' ads' : ''}${AUTO ? ' auto' : ''}${MOVE ? ' move' + MOVE : ''}${MODE === 'duel' ? '' : ' ' + MODE}`] = out; writeFileSync(f, JSON.stringify(db, null, 1) + '\n'); }
 if (arg('dump')) writeFileSync(arg('dump'), JSON.stringify(all2.map(s => [s.id0, s.k, s.dist, s.light, s.phone, +!!s.found, +!!s.geo, +!!s.hit, +s.deg || 0]))); // كل طلقة لوحدها، لتحليل الأسباب
 // بوابة الرجوع لورا: أقل من آخر رقم متسجّل بهامش بسيط = فشل

@@ -6,7 +6,7 @@ import { score, decide } from '../look.js';
 
 export const CUE = {
   at: [12, 3], fit: 1.25,            // مسافة كل قصّة بالمتر، وطول الشخص فيها
-  min: 2, gap: .8, teams: false,     // هوية اللي القصّة بس لقته: أشد من RULE. teams: ينفع يتحسب في الفرق من غير تتبّع؟
+  min: 2, gap: .8, own: -99, teams: false, // هوية اللي القصّة بس لقته: أشد من RULE. own: أقل درجة للقصّة نفسها لو كان متتبّع. teams: ينفع يتحسب في الفرق من غير تتبّع؟
   keep: 700, fresh: 400, join: 160,  // مللي: ذاكرة التتبّع، وعمر نتيجة القصّة، والطلقة اللي بتلحق قصّة شغالة
   share: .1, burst: 2, stuck: 900,   // جزء من الوقت للقصّات، ورصيد البداية (عدد قصّات)، وأقصى انتظار للطلقة
 };
@@ -46,7 +46,7 @@ export class Cue {
   who(o, here, snap) {
     const d = this.det, all = d.known(), t = snap.lost.find(t => twin(t, here)), old = t?.id != null ? t : null;
     const v = decide(all.map(r => { const s = score(o.sig, r.sig), q = old?.sum[r.id]; return { id: r.id, self: r.self, s: q?.sig === r.sig ? q.s + (s - q.s) / (old.w + 1) : s }; }), old ? undefined : CUE);
-    if (v.status !== 'enemy') return v; if (snap.on.some(q => q.id === v.id)) return { ...v, status: 'stranger' };
+    if (v.status !== 'enemy') return v; if (old && score(o.sig, all.find(r => r.id === v.id).sig) < CUE.own) return { ...v, status: 'unsure' }; if (snap.on.some(q => q.id === v.id)) return { ...v, status: 'stranger' };
     const r = d.roster.find(r => r.id === v.id); if (r?.ally) return { ...v, status: 'ally', ally: r };
     if (!old && !CUE.teams && d.roster.some(r => r.ally)) return { ...v, status: 'unsure' }; return { ...v, who: r };
   }
@@ -69,7 +69,8 @@ export class Cue {
     const d = this.det, j = this.jobs.find(j => !j.end); if (!j || d.busy || d.checking) return; d.busy = true;
     try {
       for (let i = 0; i < j.maps.length && j.shots.length && now() - j.at < CUE.stuck; i++) {
-        const bmp = await j.pics[i], t = now(), res = await wait(d.ask({ t: 'run', bmp, map: j.maps[i] }, [bmp]), 4000), ms = now() - t; j.pics[i] = null;
+        const bmp = await j.pics[i].catch(() => null); if (!bmp) break; // الفيديو مش جاهز (راجع من الخلفية): مش غلطة worker
+        const t = now(), res = await wait(d.ask({ t: 'run', bmp, map: j.maps[i] }, [bmp]), 4000), ms = now() - t; j.pics[i] = null;
         this.ms = this.ms ? this.ms * .8 + ms * .2 : ms; this.tank -= ms; this.stat.crops++; j.people.push(...res.people);
         j.shots = j.shots.filter(s => { const h = this.judge(j.people, s.snap, s.w, s.spread, s.o); if (h) s.done(h); return !h; });
       }
