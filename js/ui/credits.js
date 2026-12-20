@@ -18,6 +18,7 @@ export const CREDITS = [
   { what: 'أصوات التعمير وسحب أجزاء السلاح', by: 'SpringySpringo وzer0_sol', url: 'https://opengameart.org', license: 'CC0 1.0', changed: true },
   // مكتبات
   { what: 'three.js 0.170', by: 'three.js authors', url: 'https://threejs.org', license: 'MIT', changed: false },
+  { what: 'meshoptimizer 1.3 (فك ضغط الموديلات)', by: 'Arseny Kapoulkine', url: 'https://github.com/zeux/meshoptimizer', license: 'MIT', changed: false },
   { what: 'PeerJS 1.5.4', by: 'PeerJS', url: 'https://peerjs.com', license: 'MIT', changed: false },
   { what: 'qrcode-generator 1.4.4', by: 'Kazuhiko Arase', url: 'https://github.com/kazuhikoarase/qrcode-generator', license: 'MIT', changed: false },
   { what: 'MediaPipe Tasks Vision 0.10.21 وموديل Pose Landmarker Lite', by: 'Google', url: 'https://ai.google.dev/edge/mediapipe', license: 'Apache 2.0', changed: false },
