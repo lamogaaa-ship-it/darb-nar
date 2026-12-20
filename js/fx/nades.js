@@ -28,9 +28,9 @@ export class Nades {
   }
   resize(w, h, fov) { this.cam.aspect = w / h; this.cam.fov = fov; this.cam.updateProjectionMatrix(); }
   // make(kind, { held, q }) بترجّع نسخة جديدة. أو ('frag'|'smoke'|'flash', object3D) لموديل واحد
-  setNade(kind, object) { if (typeof kind !== 'function') { this.models[kind] = object; return; } this.make = kind; this.warm(kind).catch(() => { }); }
+  setNade(kind, object) { if (typeof kind !== 'function') { this.models[kind] = object; return; } this.make = kind; this.warmNade(kind).catch(() => { }); }
   // تجهيز الرسم من بدري، خطوة في الفريم: لو اتعمل مرة واحدة بيوقّف اللعبة لحظة في نص التدريب
-  async warm(make) { const frame = () => new Promise(ok => requestAnimationFrame(ok)), seen = new Set(); for (const held of [false, true]) for (const k in TINT) { const g = make(k, { held, q: 2 }), maps = []; let fresh = false; g.traverse(o => { if (!o.isMesh || seen.has(o.material)) return; seen.add(o.material); fresh = true; if (o.material.map) maps.push(o.material.map); }); if (!fresh) continue; await frame(); await this.r.compileAsync(g, this.cam, this.scene); for (const m of maps) { await frame(); this.r.initTexture(m); } } }
+  async warmNade(make) { const frame = () => new Promise(ok => requestAnimationFrame(ok)), seen = new Set(); for (const held of [false, true]) for (const k in TINT) { const g = make(k, { held, q: 2 }), maps = []; let fresh = false; g.traverse(o => { if (!o.isMesh || seen.has(o.material)) return; seen.add(o.material); fresh = true; if (o.material.map) maps.push(o.material.map); }); if (!fresh) continue; await frame(); await this.r.compileAsync(g, this.cam, this.scene); for (const m of maps) { await frame(); this.r.initTexture(m); } } }
   // فيه موديل طاير ومحتاج update() وrender()
   get busy() { return this.nades.length > 0 || this.arms.size > 0; }
   clear() { for (const n of this.nades) this.scene.remove(n.g); this.nades.length = 0; for (const id of [...this.arms.keys()]) this.drop(id); }
