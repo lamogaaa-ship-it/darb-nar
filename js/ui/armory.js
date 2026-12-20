@@ -78,11 +78,11 @@ export class Armory {
   // مقاس السلاح الحقيقي (من غير الإيدين)، وبيتقاس تاني لو الملحقات اتغيّرت
   measure(o) {
     const g = o.g, b = new THREE.Box3(), q = new THREE.Box3(), list = []; g.removeFromParent(); g.position.set(0, 0, 0); g.quaternion.identity(); g.scale.setScalar(1); g.updateMatrixWorld(true); g.traverse(m => { if (m.isMesh && m !== o.u.hands && m.visible) { b.expandByObject(m, true); list.push(m); } });
-    o.box = b; o.len = b.max.z - b.min.z; o.key = o.u.kitKey; b.getCenter(o.seat.position).negate();
+    o.len = b.max.z - b.min.z; o.key = o.u.kitKey; b.getCenter(o.seat.position).negate();
     // حدوده الحقيقية وهو في وضع العرض: منها المقاس ونصّه بالظبط، فالخزنة الطويلة مابتقصّوش
     const seat = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(PITCH, HERO, 0, 'YXZ')).multiply(new THREE.Matrix4().makeTranslation(o.seat.position)), v = new THREE.Vector3();
     for (const m of list) { const M = new THREE.Matrix4().multiplyMatrices(seat, m.matrixWorld), n = m.geometry.attributes.position.count; for (let i = 0; i < n; i += 3) q.expandByPoint(m.getVertexPosition(i, v).applyMatrix4(M)); }
-    o.w = q.max.x - q.min.x; o.h = q.max.y - q.min.y; o.mid = (q.max.y + q.min.y) / 2;
+    o.list = list; o.w = q.max.x - q.min.x; o.h = q.max.y - q.min.y; o.mid = (q.max.y + q.min.y) / 2;
   }
   drop(o) { if (o.g.parent === o.seat) o.g.removeFromParent(); o.rig.removeFromParent(); }
   rest() { if (!this.room && !this.cur) return; for (const o of [...this.old, this.cur]) if (o) this.drop(o); this.old = []; this.cur = null; this.room = this.spot = this.want = null; this.hands.clear(); for (const k in this.env) { this.env[k].dispose(); delete this.env[k]; } this.scene.environment = null; this.dirty = true; }
@@ -145,7 +145,7 @@ export class Armory {
     r.render(this.back, this.cam); if (live) r.render(this.scene, this.cam);
   }
   bounds() {
-    const o = this.cur; if (!o) return null; o.rig.updateWorldMatrix(true, true); const v = new THREE.Vector3(), b = o.box, q = { l: 1e9, r: -1e9, t: 1e9, b: -1e9 };
-    for (let i = 0; i < 8; i++) { v.set(i & 1 ? b.min.x : b.max.x, i & 2 ? b.min.y : b.max.y, i & 4 ? b.min.z : b.max.z).applyMatrix4(o.seat.matrixWorld).project(this.cam); const x = (v.x + 1) / 2 * this.W, y = (1 - v.y) / 2 * this.H; q.l = Math.min(q.l, x); q.r = Math.max(q.r, x); q.t = Math.min(q.t, y); q.b = Math.max(q.b, y); } return q;
+    const o = this.cur; if (!o) return null; o.rig.updateWorldMatrix(true, true); const v = new THREE.Vector3(), q = { l: 1e9, r: -1e9, t: 1e9, b: -1e9 };
+    for (const m of o.list) for (let i = 0, n = m.geometry.attributes.position.count; i < n; i += 3) { m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld).project(this.cam); const x = (v.x + 1) / 2 * this.W, y = (1 - v.y) / 2 * this.H; q.l = Math.min(q.l, x); q.r = Math.max(q.r, x); q.t = Math.min(q.t, y); q.b = Math.max(q.b, y); } return q;
   }
 }

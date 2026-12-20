@@ -23,7 +23,8 @@ export function spotOf(room, W, H) {
   const o = { img: { x, y, w, h }, cx, floor, ring: null, pod: null };
   if (room === 'home') {
     // الدايرة واقفة على الأرض دايمًا: على الموبايل بطول الشاشة تقريبًا، وعلى التابلت على قد العرض
-    const r = Math.min(floor * .505, (tall ? W * .44 : W * .25)), near = Math.min(W - cx, tall ? cx : cx - W * .28) * 2;
+    const r = Math.min(floor * .505, (tall ? W * .44 : W * .25)), left = tall ? 0 : (W < 620 ? 200 : mid(W * .27, 206, 262) + 18) + 6;   // آخر زراير الأوضاع (--nav في home.css)
+    const gx = tall ? cx : cx + mid((left + W - 10) / 2 - cx, -r * .16, r * .16), near = Math.min(W - gx, gx - left) * 2; o.cx = gx;   // السلاح في نص المساحة الفاضية، قريب من نص الدايرة
     o.ring = { x: cx, y: floor - r * .992, r }; o.w = Math.min(near * .92, r * 3.05); o.h = r * 1.34; o.cy = o.ring.y + r * .06;
   } else {
     const [px, py, pa, pb] = R.pod; o.pod = { x: x + px * w, y: y + py * h, a: pa * w, b: pb * h }; const up = tall ? Math.min(floor - 132, W * .62) : floor - 4;
