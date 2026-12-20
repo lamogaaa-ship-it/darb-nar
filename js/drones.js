@@ -47,10 +47,12 @@ export class Drones {
     }
     for (const s of [...this.shots]) {
       s.life -= dt; s.g.position.copy(s.from).multiplyScalar(Math.max(0, s.life / s.dur)); s.g.scale.setScalar(1 + Math.sin(s.life * 30) * .15);
-      if (s.life <= .06) { this.scene.remove(s.g); this.shots.splice(this.shots.indexOf(s), 1); if (!this.blind) this.on({ t: 'hurt', dmg: s.dmg }); }
+      if (s.life <= .06) { this.scene.remove(s.g); this.shots.splice(this.shots.indexOf(s), 1); if (!this.blind) this.on({ t: 'hurt', dmg: s.dmg, dir: this.bearing(s.from) }); }
     }
     for (const b of this.bits) if (b.visible) { const u = b.userData; u.life -= dt; u.v.y -= 3 * dt; b.position.addScaledVector(u.v, dt); b.rotation.x += dt * 9; b.material.opacity = Math.max(0, u.life); if (u.life <= 0) b.visible = false; }
   }
+  // اتجاه نقطة حواليك بزاوية الشاشة: -π/2 قدامك، 0 يمين، π/2 وراك
+  bearing(p) { const a = Math.atan2(p.x, -p.z) - this.yaw(); return Math.atan2(-Math.cos(a), Math.sin(a)); }
   bolt(d) { const g = new THREE.Mesh(new THREE.IcosahedronGeometry(.17, 1), new THREE.MeshBasicMaterial({ color: '#ff3a12' })); g.add(new THREE.Mesh(new THREE.IcosahedronGeometry(.27, 1), new THREE.MeshBasicMaterial({ color: '#ffb03a', transparent: true, opacity: .4, blending: THREE.AdditiveBlending }))); const dur = 1.1 + d.r * .11; this.shots.push({ g, from: d.g.position.clone(), life: dur, dur, dmg: d.k.dmg }); g.position.copy(d.g.position); this.scene.add(g); sfx.bolt2(this.pan(g.position)); }
   burst(p, n, size = 1) { for (let i = 0; i < n; i++) { const b = this.bits[this.bi++ % this.bits.length]; b.visible = true; b.position.copy(p); b.scale.setScalar(size * rnd(.6, 1.7)); b.material.color.set(['#ff8a2a', '#ffd36b', '#ff3a12', '#3a3330'][i % 4]); b.userData.v.set(rnd(-1, 1), rnd(-.4, 1.2), rnd(-1, 1)).multiplyScalar(2.6 * size); b.userData.life = rnd(.5, 1); } }
   shoot(w, spread) {
@@ -61,8 +63,8 @@ export class Drones {
       if (near) { const b = best.get(near) || { n: 0, eye: false, d: nd }; b.n++; b.eye ||= eye; best.set(near, b); }
     }
     for (const [o, b] of best) {
-      if (!o.k) { this.burst(o.g.position, 6, .6); this.scene.remove(o.g); this.shots.splice(this.shots.indexOf(o), 1); this.score += 25; hit ||= { zone: 'body', dmg: 25 }; continue; }
-      const zone = b.eye ? 'head' : 'body', dmg = damage(w, zone, b.d, b.n); hit = { zone, dmg }; if (this.wound(o, dmg, zone)) killed++;
+      if (!o.k) { this.burst(o.g.position, 6, .6); this.scene.remove(o.g); this.shots.splice(this.shots.indexOf(o), 1); this.score += 25; hit ||= { zone: 'body', dmg: 25, at: o.g.position.clone(), size: .6 }; continue; }
+      const zone = b.eye ? 'head' : 'body', dmg = damage(w, zone, b.d, b.n); hit = { zone, dmg, at: o.g.position.clone(), size: Math.min(1.8, o.k.size * 14 / b.d), down: this.wound(o, dmg, zone) }; if (hit.down) killed++;
     }
     if (killed && !this.list.length) this.on({ t: 'clear', n: this.wave });
     return hit && { ...hit, killed };

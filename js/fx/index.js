@@ -1,0 +1,171 @@
+// واجهة المؤثرات (العقد رقم 4). رسم بس: مفيش هنا أي قرار ضرب أو دم.
+// الترتيب كل فريم بعد renderer.clear(): frame() ثم المشهد ثم back() ثم السلاح ثم front().
+// الإحداثيات CSS px. زاوية dir بالراديان زي الشاشة: 0 يمين، π/2 تحت، ‎-π/2 فوق (= قدامك).
+import * as THREE from 'three';
+import { Nades } from './nades.js';
+import { ATLAS } from './atlas.js';
+import { Batch, Particles, RING, STREAK, SHARD, ARC, SHELL, HEX, GLYPH, GLOW, TOOTH } from './quads.js';
+import { Bodies } from './body.js';
+import { Lens } from './lens.js';
+import { Cracks } from './cracks.js';
+import { DeathCard, Doll } from './death.js';
+import { recipe, ZONES } from './recipes.js';
+
+const R = Math.random, rnd = (a, b) => a + R() * (b - a), NONE = [], PALE = [1, .95, .86], WHITE = [1, 1, 1], INK = [.06, .05, .04], SMOKE = [1.35, 1.32, 1.28], DUST = [1.75, 1.6, 1.4], BRASS = [.86, .62, .24], EMBER = [1, .55, .16], TURQ = ZONES.shield;
+const QK = [.4, .7, 1];                       // نصيب الجسيمات في كل مستوى جودة
+const MARK = { limb: .15, body: .19, shield: .24, head: .3, broke: .42, kill: .62 }, RANK = { limb: 0, body: 1, shield: 2, head: 3, broke: 4, kill: 5 };
+
+export class FX extends Nades {
+  constructor(renderer, { video, dom } = {}) {
+    super(renderer); this.video = video || globalThis.document?.getElementById('cam'); this.host = dom || globalThis.document?.getElementById('hud');
+    this.now = 0; this.w = this.vw = 1; this.h = this.vh = 1; this.visible = NONE; this.q = 2; this.calm = false; this.stats = { calls: 0, live: 0, ms: 0 }; this.numbers = true; this.lowHp = 0;
+    this.motion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)'); this.pq = new THREE.Quaternion(); this.hasQ = false; this.tq = new THREE.Quaternion(); this.tv = new THREE.Vector3(); this.yaw = 0; this.stop = 0;
+    this.mark = { type: '', t: 9, c: WHITE, n: 0 }; this.arcs = Array.from({ length: 4 }, () => ({ t: 9, a: 0, yaw: 0, p: 1, c: WHITE })); this.nums = Array.from({ length: 6 }, () => ({ t: 9, x: 0, y: 0, v: 0, key: null, c: WHITE, big: 0 }));
+    this.find = id => { if (id == null) return null; for (const v of this.visible) if ((v.id === id || v.key === id) && !v.lost && v.fade > .05) return v; return null; };
+  }
+
+  // بيتنده لوحده أول فريم. الأحسن يتنده بدري (وقت «بنجهّز السلاح») عشان تجهيز الـshaders مايقعش وسط ماتش
+  load() { return this.loading ||= this.build(); }
+  async build() {
+    const res = this.res = { value: new THREE.Vector2(1, 1) }, blank = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); blank.needsUpdate = true;
+    this.glyph = this.digits(); this.tex = { uRes: res, uAtlas: { value: blank }, uGlyph: { value: this.glyph }, uReady: { value: 0 } };
+    this.scenes = Array.from({ length: 3 }, () => { const s = new THREE.Scene(); s.matrixWorldAutoUpdate = false; return s; }); const [under, back, front] = this.scenes; this.ortho = new THREE.Camera();
+    this.B = new Batch(760, this.tex); this.F = new Batch(620, this.tex); this.P = new Particles(460); this.lens = new Lens(this.video, res); this.cracks = new Cracks(); this.bodies = new Bodies(back, res);
+    under.add(this.lens.under); back.add(this.B.mesh); this.B.mesh.renderOrder = 3; this.lens.over.renderOrder = 1; this.F.mesh.renderOrder = 2; front.add(this.lens.over, this.F.mesh); this.kit = true; this.lens.low = this.lowHp;
+    this.warm(); try {
+      const img = new Image(); img.src = ATLAS.url; await img.decode(); const t = new THREE.Texture(img); t.flipY = false; t.premultiplyAlpha = true; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; this.r.initTexture(t); this.tex.uAtlas.value = t; this.tex.uReady.value = 1; return true;
+    } catch (e) { console.warn('fx atlas', e); return false; }      // من غير الصور: كله بيتحوّل لنور ناعم
+  }
+  // تجهيز كل الـshaders مرة واحدة بدل ما أول ضربة تقطّع
+  warm() { const all = [this.lens.under, this.lens.over, this.B.mesh, this.F.mesh, ...this.bodies.slots.map(s => s.mesh), ...this.bodies.cuts.map(c => c.mesh)], was = all.map(m => m.visible); for (const m of all) m.visible = true; for (const s of this.scenes) this.r.compile(s, this.ortho); all.forEach((m, i) => { m.visible = was[i]; }); }
+  digits() {
+    const c = document.createElement('canvas'); c.width = 560; c.height = 72; const t = new THREE.CanvasTexture(c); t.flipY = false; t.premultiplyAlpha = true; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter;
+    const draw = () => { const x = c.getContext('2d'); x.clearRect(0, 0, 560, 72); x.font = '62px Lalezar, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; x.lineWidth = 11; x.strokeStyle = '#17120e'; x.fillStyle = '#fff'; for (let i = 0; i < 10; i++) { x.strokeText(i, 28 + i * 56, 38); x.fillText(i, 28 + i * 56, 38); } t.needsUpdate = true; };
+    draw(); document.fonts?.load('62px Lalezar', '0123456789').then(draw, () => { }); return t;
+  }
+  resize(w, h, fov) { super.resize(w, h, fov); this.w = w; this.h = h; }
+  clear() { super.clear(); this.lowHp = 0; this.stop = 0; this.mark.t = 9; for (const a of this.arcs) a.t = 9; for (const n of this.nums) n.t = 9; this.card?.hide(); this.doll?.hide(); if (!this.kit) return; this.P.clear(); this.cracks.clear(); this.bodies.clear(); this.lens.low = 0; this.lens.reset(); this.B.begin(); this.B.end(); this.F.begin(); this.F.end(); this.hasQ = false; }
+  // الحواف والألوان الباهتة مع الدم القليل: 0 مفيش، 1 على الآخر
+  set low(v) { this.lowHp = Math.max(0, Math.min(1, v || 0)); if (this.kit) this.lens.low = this.lowHp; }
+  get low() { return this.lowHp; }
+  get active() { return !!this.kit && (this.P.live > 0 || this.bodies.live || this.cracks.live || this.lens.busy || this.mark.t < 1 || this.arcs.some(a => a.t < 2) || this.nums.some(n => n.t < 1.2)); }
+  count(n) { return Math.max(1, Math.round(n * QK[this.q])); }
+
+  // ---------- كل فريم ----------
+  frame({ now, dt, visible, w, h, cam }) {
+    if (!this.kit) this.load(); const t0 = performance.now(); this.now = now; this.visible = visible || NONE; this.w = w; this.h = h; this.res.value.set(w, h); const b = document.body, q = b.dataset.q; this.q = q === '0' ? 0 : q === '1' ? 1 : 2; this.calm = b.classList.contains('calm') || !!this.motion?.matches; this.stats.calls = 0;
+    let sx = 0, sy = 0; const zoom = cam?.zoom || 1; // لفّة الموبايل من الفريم اللي فات: الشرر بيفضل على الحيطة مش على الشاشة
+    if (cam) { const k = h / 2 / Math.tan(cam.fov * Math.PI / 360) * zoom; if (this.hasQ) { const v = this.tv.set(0, 0, -1).applyQuaternion(this.pq).applyQuaternion(this.tq.copy(cam.quaternion).invert()); if (v.z < -.5) { sx = k * v.x / -v.z; sy = -k * v.y / -v.z; } } this.pq.copy(cam.quaternion); this.hasQ = true; const f = this.tv.set(0, 0, -1).applyQuaternion(cam.quaternion); if (Math.abs(f.x) + Math.abs(f.z) > .05) this.yaw = Math.atan2(f.x, -f.z); }
+    if (!this.active) { if (this.was) { this.B.begin(); this.B.end(); this.F.begin(); this.F.end(); this.lens.step(now, dt, w, h, zoom, this.calm, this.q); this.was = false; } this.stats.live = 0; this.stats.ms = 0; return; } this.was = true;
+    this.stop = Math.max(0, this.stop - dt); const kdt = this.stop > 0 ? dt * .12 : dt; // الوقفة بتبطّأ المؤثرات بس
+    this.B.begin(); this.F.begin(); this.bodies.step(now, dt, kdt, sx, sy, this.find, this.calm, this.q); this.lens.step(now, dt, w, h, zoom, this.calm, this.q);
+    this.cracks.step(dt, this.F, this.calm ? .45 : 1); this.P.step(kdt, sx, sy, this.B, this.F); this.drawArcs(dt); this.drawNums(dt, sx, sy); this.drawMark(dt); this.B.end(); this.F.end(); this.stats.live = this.P.live;
+    if (this.lens.under.visible) this.pass(0); this.stats.ms = performance.now() - t0;
+  }
+  pass(i) { this.r.render(this.scenes[i], this.ortho); this.stats.calls += this.r.info.render.calls; }
+  back() { if (this.kit && this.was && (this.B.n || this.bodies.live)) this.pass(1); }
+  front() { if (this.kit && this.was && (this.F.n || this.lens.over.visible)) this.pass(2); }
+
+  // ---------- عند الضارب ----------
+  // own: سلاحك إنت (فوق السلاح). غيرك: من الجنب بزاوية dir وحجم size. port: مكان خروج الفارغ لو متاح
+  muzzle({ x = this.w * .6, y = this.h * .66, w = 'kaser', own = true, dir, size, port } = {}) {
+    if (!this.kit) return; const id = w?.id || w, r = recipe(id), f = r.flash, P = this.P, L = own ? 1 : 0, s = (size ?? this.h * .36) * f.size, calm = this.calm ? .4 : 1, hot = r.trace.col, a = dir ?? Math.atan2(this.h / 2 - y, this.w / 2 - x), cx = Math.cos(a), cy = Math.sin(a); let o;
+    o = P.next(GLOW, x, y, s * 2.2, .075, EMBER); o.a = .5 * calm; o.add = .85; o.layer = L; P.put();
+    o = P.next(f.side, x + cx * s * .34, y + cy * s * .34, s * .95, .055, hot); o.w = o.w1 = s * .7; o.rot = a + Math.PI / 2; o.a = calm; o.add = .45; o.fall = 6; o.layer = L; P.put();
+    o = P.next(f.star, x, y, s * .8, .05, [1, .9, .66]); o.rot = R() * 6.28; o.a = calm; o.add = .4; o.fall = 6; o.layer = L; P.grow(1.25); P.put(); o = P.next(GLOW, x, y, s * .34, .05, WHITE); o.a = calm; o.add = .1; o.layer = L; P.put();
+    if (f.brake) for (const k of [-1, 1]) { o = P.next('muzzleC', x - cy * k * s * .3, y + cx * k * s * .3, s * .75, .065, hot); o.w = o.w1 = s * .42; o.rot = a + (k > 0 ? Math.PI : 0); o.a = calm * .9; o.add = .45; o.fall = 5; o.layer = L; P.put(); }
+    if (f.fire && this.q) { o = P.next('fire', x + cx * s * .3, y + cy * s * .3, s * .42, .12); o.hz = 60; o.rot = R() * 6; o.a = .8 * calm; o.add = .75; o.layer = L; P.grow(1.7); P.put(); }
+    for (let i = this.count(id === 'dabbour' ? 3 : 5 * f.size); i--;) { const b = a + rnd(-.7, .7), v = rnd(260, 900) * s / 150; o = P.next(STREAK, x, y, rnd(16, 34), rnd(.09, .2), hot); o.h = o.h1 = 2.6; o.vx = Math.cos(b) * v; o.vy = Math.sin(b) * v; o.g = 500; o.align = 2; o.add = .5; o.layer = L; P.put(); }
+    if (R() < f.smoke + .2) for (let i = this.count(f.smoke * 3); i--;) { o = P.next('wisp', x + rnd(-6, 6), y + rnd(-6, 6), s * .3, rnd(.4, .75), SMOKE); o.vx = cx * rnd(10, 46) + rnd(-14, 14); o.vy = cy * rnd(10, 46) - rnd(16, 44); o.rot = R() * 6; o.vr = rnd(-.8, .8); o.a = .34 * (own ? 1 : .8); o.add = 0; o.wait = .055; o.rise = .12; o.fall = 1; o.layer = L; P.grow(rnd(2.4, 3.6)); P.put(); }
+    if (port) { o = P.next(SHELL, port.x, port.y, this.h * (id === 'hoga' ? .075 : id === 'saqr' ? .07 : .048), .62, id === 'hoga' ? [.85, .22, .12] : BRASS); o.h = o.h1 = o.w * .34; o.vx = rnd(200, 330); o.vy = rnd(-420, -300); o.g = 1500; o.vr = rnd(9, 20); o.rot = R() * 3; o.add = 0; o.fall = 9; o.layer = L; P.put(); }
+    if (own) { const k = (id === 'hoga' || id === 'saqr' ? 2.4 : id === 'gabbar' ? 1.2 : .85) * (this.calm ? .35 : 1); this.lens.kick(rnd(-22, 22) * k, 62 * k, rnd(-.5, .5) * k); }
+  }
+  tracer({ from, to, w = 'kaser' }) {
+    if (!this.kit || !from || !to) return; const r = recipe(w?.id || w).trace, P = this.P, n = r.fan ? this.count(r.fan) : 1;
+    for (let i = 0; i < n; i++) {
+      const tx = to.x + (r.fan ? rnd(-.07, .07) * this.h : 0), ty = to.y + (r.fan ? rnd(-.07, .07) * this.h : 0), dx = tx - from.x, dy = ty - from.y, l = Math.hypot(dx, dy) || 1, len = l * r.len, a = Math.atan2(dy, dx), v = (l - len * .5) / r.life; let o;
+      if (r.wake) { o = P.next(STREAK, (from.x + tx) / 2, (from.y + ty) / 2, l, r.life, r.col); o.h = r.w * 2.2; o.h1 = r.w * .3; o.rot = a; o.p = .55; o.a = .85; o.add = .35; o.fall = 1.3; o.layer = 1; P.put(); o = P.next(STREAK, (from.x + tx) / 2, (from.y + ty) / 2, l, .07, WHITE); o.h = o.h1 = r.w; o.rot = a; o.p = 1; o.add = .2; o.layer = 1; P.put(); continue; }
+      o = P.next(STREAK, from.x + dx / l * len * .5, from.y + dy / l * len * .5, len, r.life, r.col); o.h = r.w * 2.6; o.h1 = r.w; o.w1 = len * .5; o.vx = dx / l * v; o.vy = dy / l * v; o.rot = a; o.add = .4; o.fall = 5; o.layer = 1; P.put();
+    }
+  }
+  // علامة في نص الشاشة دايمًا. أثر على جسم الخصم بس لو ظاهر دلوقتي، أو لو مفيش لاعب أصلًا وat معروفة (الطيارات)
+  hit({ zone = 'body', at, key, w = 'kaser', shield = false, dmg, size } = {}) {
+    if (!this.kit) return; const type = shield ? 'shield' : zone, v = this.find(key), c = ZONES[type] || ZONES.body; this.stamp(type, c); const p = v ? at || (zone === 'head' ? v.pts.head : v.chest) : key == null && at ? at : null;
+    if (dmg > 0) this.number(p || { x: this.w / 2 + this.h * .13, y: this.h / 2 - this.h * .07 }, dmg, key ?? 'x', c, zone === 'head'); if (!p) return;
+    const s = v ? Math.max(.45, Math.min(1.9, v.chest.r / 34)) : size || 1; if (v) { const b = this.bodies.slot(v.id), m = b.u.uHitC.value; this.bodies.touch(b, v, p); b.hit = 0; m.fromArray(c); if (shield) b.brk = Math.min(b.brk, BREAK_SOFT); } this.impact(p.x, p.y, s, type, w?.id || w);
+  }
+  impact(x, y, s, type, w) {
+    const P = this.P, head = type === 'head', sh = type === 'shield', c = sh ? TURQ : head ? [1, .62, .22] : [1, .86, .6], calm = this.calm ? .5 : 1; let o;
+    o = P.next(GLOW, x, y, (head ? 120 : 84) * s, .12, c); o.a = .75 * calm; o.add = .6; P.put(); o = P.next(head ? 'star' : sh ? 'arcsB' : 'pop', x, y, (head ? 170 : sh ? 96 : 120) * s, head ? .16 : .2, head ? PALE : sh ? TURQ : PALE); o.rot = R() * 6; o.add = .35; o.a = calm; P.grow(1.3); P.put();
+    o = P.next(RING, x, y, 18 * s, head ? .3 : .22, c); o.p = .14; o.w1 = o.h1 = (head ? 150 : 92) * s; o.a = .9; o.add = .35; P.put();
+    for (let i = this.count(head ? 16 : sh ? 12 : 10); i--;) { const a = R() * 6.283, v = rnd(120, head ? 620 : 460) * s; o = P.next(sh ? SHARD : STREAK, x, y, (sh ? rnd(7, 16) : rnd(14, 30)) * s, rnd(.18, .46), sh ? TURQ : R() < .4 ? PALE : c); if (!sh) { o.align = 2; o.h = o.h1 = 4 * s; } else { o.vr = rnd(-14, 14); o.p = .55; o.u0 = rnd(-.2, .2); } o.vx = Math.cos(a) * v; o.vy = Math.sin(a) * v - 60 * s; o.g = 780 * s; o.drag = 2.2; o.add = .4; P.put(); }
+    if (!sh) { for (let i = this.count(w === 'hoga' ? 5 : 3); i--;) { const a = R() * 6.283; o = P.next('dust', x, y, rnd(26, 40) * s, rnd(.4, .7), DUST); o.vx = Math.cos(a) * rnd(20, 70) * s; o.vy = Math.sin(a) * rnd(20, 60) * s - 26 * s; o.rot = R() * 6; o.a = .42; o.add = 0; o.wait = .05; o.rise = .25; o.fall = 1.2; P.grow(2.6); P.put(); } o = P.next('chips', x, y, 34 * s, .34, DUST); o.rot = R() * 6; o.a = .75; o.add = 0; o.wait = .03; P.grow(3.6); P.put(); }
+  }
+  shieldBreak({ key, at } = {}) {
+    if (!this.kit) return; this.stamp('broke', TURQ); const v = this.find(key), p = v ? at || v.chest : key == null ? at : null; if (!p) return; const s = v ? Math.max(.45, Math.min(1.9, v.chest.r / 34)) : 1, P = this.P; let o;
+    if (v) { const b = this.bodies.slot(v.id); this.bodies.touch(b, v, p); b.brk = 0; b.hit = 0; b.u.uHitC.value.fromArray(TURQ); } o = P.next(HEX, p.x, p.y, 60 * s, .34, TURQ); o.p = .1; o.w1 = o.h1 = 330 * s; o.add = .35; P.put(); o = P.next('arcs', p.x, p.y, 190 * s, .2, TURQ); o.rot = R() * 6; o.add = .5; P.put(); o = P.next(GLOW, p.x, p.y, 260 * s, .16, TURQ); o.a = .7; P.put();
+    for (let i = this.count(30); i--;) { const a = R() * 6.283, d = rnd(10, 60) * s, u = rnd(130, 560) * s; o = P.next(SHARD, p.x + Math.cos(a) * d * .7, p.y + Math.sin(a) * d * 1.3, rnd(10, 27) * s, rnd(.4, .85), R() < .3 ? WHITE : TURQ); o.vx = Math.cos(a) * u; o.vy = Math.sin(a) * u - 90 * s; o.g = 900 * s; o.drag = 1.8; o.vr = rnd(-12, 12); o.p = .5; o.u0 = rnd(-.3, .3); o.u1 = rnd(-.2, .2); o.add = .3; P.put(); }
+  }
+  // بترجّع مدة الوقفة بالمللي: السلاح بس هو اللي يقف، الحساب مايقفش
+  kill({ weapon = 'kaser', key, dir, at } = {}) {
+    const id = weapon?.id || weapon, st = recipe(id); if (!this.kit) return st.stop; this.stamp('kill', st.col); this.stop = st.stop / 1000; this.lens.punch = this.calm ? .012 : .038; const v = this.find(key), l = dir ? Math.hypot(dir.x, dir.y) : 0; let d = l > .01 ? { x: dir.x / l, y: dir.y / l } : null;
+    const p = v ? v.chest : key == null ? at : null; if (!p) { if (this.q) this.lens.miss = 0; return st.stop; } d ||= { x: p.x >= this.w / 2 ? .94 : -.94, y: -.34 }; const h = v ? this.bodies.shatter(v, at || p, d, st, this.q) : null; this.burst(id, st, at || p, h, h ? h.s : 1, d); return st.stop;
+  }
+  burst(id, st, p, h, s, d) {
+    const P = this.P, w = st.stop / 1000 * .1, c = st.col, ang = Math.atan2(d.y, d.x), calm = this.calm ? .45 : 1; let o; const ring = (size, life, thick, col, wait = 0, gaps = 0) => { o = P.next(RING, p.x, p.y, size * .12 * s, life, col); o.p = thick; o.w1 = o.h1 = size * s; o.add = .35; o.wait = w + wait; if (gaps) { o.u0 = gaps; o.u1 = R(); o.u2 = .3; } P.put(); };
+    const spray = (n, v0, v1, spread, col, life, len = 26) => { for (let i = this.count(n); i--;) { const a = ang + (R() + R() - 1) * spread, v = rnd(v0, v1) * s, bx = h ? h.cx + (R() - .5) * h.u * 1.8 : p.x, by = h ? h.cy + (R() - .4) * h.u * 2 : p.y; o = P.next(STREAK, bx, by, rnd(.6, 1.3) * len * s, rnd(.5, 1) * life, R() < .3 ? st.hot : col); o.h = o.h1 = rnd(3.4, 6) * s; o.vx = Math.cos(a) * v; o.vy = Math.sin(a) * v; o.g = 640 * s; o.drag = 1.6; o.align = 2; o.wait = w + R() * .08; o.add = .4; P.put(); } };
+    o = P.next(GLOW, p.x, p.y, 340 * s, .22, c); o.a = .8 * calm; P.put(); o = P.next('starA', p.x, p.y, 210 * s, .17, st.hot); o.rot = R() * 6; o.a = calm; o.add = .4; P.grow(1.6); P.put();
+    if (id === 'saqr') { const L = Math.hypot(this.w, this.h) * 1.5; for (const [hh, life, a, col, k] of [[30, .5, .75, c, .55], [9, .42, 1, WHITE, 1]]) { o = P.next(STREAK, p.x, p.y, L, life, col); o.h = hh * s; o.h1 = 1.5; o.rot = ang; o.p = k; o.a = a * calm; o.add = .3; o.fall = 1.4; P.put(); } for (let i = 0; i < 3; i++) { o = P.next(RING, p.x + d.x * (40 + i * 75) * s, p.y + d.y * (40 + i * 75) * s, 20 * s, .36 + i * .06, c); o.w1 = (44 + i * 14) * s; o.h1 = (190 - i * 34) * s; o.rot = ang; o.p = .16; o.wait = w + i * .045; o.add = .35; P.put(); } spray(18, 500, 1500, .22, c, .5, 46); }
+    else if (id === 'hoga' || id === 'frag') { ring(520, .42, .2, c); ring(360, .5, .07, st.hot, .05); o = P.next('boom', p.x, p.y, 330 * s, .62); o.rot = R() * 6; o.add = .25; o.a = .95; P.grow(1.35); P.put(); for (let i = this.count(6); i--;) { const a = i * 1.05 + R(); o = P.next('dust', p.x + Math.cos(a) * 34 * s, p.y + Math.sin(a) * 40 * s, 90 * s, rnd(.7, 1.1), DUST); o.vx = Math.cos(a) * 190 * s; o.vy = Math.sin(a) * 150 * s; o.drag = 2.5; o.rot = R() * 6; o.a = .6; o.add = 0; o.wait = w + .04; o.fall = 1.2; P.grow(2); P.put(); } spray(34, 300, 1200, 3.1, c, .6, 30); }
+    else if (id === 'dabbour') { ring(250, .3, .1, c, 0, 9); for (let i = this.count(58); i--;) { const a = R() * 6.283, v = rnd(160, 620) * s; o = P.next(STREAK, h ? h.cx + (R() - .5) * h.u * 2 : p.x, h ? h.cy + (R() - .35) * h.u * 2.6 : p.y, rnd(18, 34) * s, rnd(.5, 1.1), R() < .35 ? st.hot : c); o.h = o.h1 = rnd(4, 7) * s; o.vx = Math.cos(a) * v; o.vy = Math.sin(a) * v; o.swirl = (R() < .5 ? -1 : 1) * rnd(5, 13); o.drag = .9; o.align = 2; o.wait = w + R() * .22; o.add = .35; P.put(); } }
+    else if (id === 'gabbar') { for (let i = 0; i < 4; i++) ring(230 + i * 75, .34, .13, i % 2 ? st.hot : c, i * .085); const top = h ? h.y : p.y - 90 * s; for (let i = this.count(22); i--;) { o = P.next('dust', (h ? h.cx : p.x) + rnd(-.9, .9) * 46 * s, top + R() * (h ? h.h : 170 * s), rnd(50, 80) * s, rnd(.6, 1.05), [1.2, 1.1, 1.02]); o.vy = rnd(30, 150) * s; o.vx = rnd(-50, 50) * s; o.rot = R() * 6; o.a = .5; o.add = 0; o.wait = w + R() * .4; o.fall = 1.1; P.grow(1.9); P.put(); } spray(26, 120, 520, 2.2, c, .8, 22); }
+    else if (id === 'ladgha') { o = P.next('twirl', p.x, p.y, 300 * s, .24, c); o.w1 = o.h1 = 20 * s; o.vr = 26; o.add = .4; P.put(); o = P.next(RING, p.x, p.y, 250 * s, .22, c); o.w1 = o.h1 = 12 * s; o.p = .1; o.add = .35; P.put(); ring(330, .34, .16, c, .24); o = P.next('star', p.x, p.y, 290 * s, .24, st.hot); o.wait = w + .22; o.add = .35; o.a = calm; P.put(); for (let i = this.count(26); i--;) { const a = R() * 6.283, v = rnd(200, 640) * s; o = P.next(GLOW, p.x, p.y, rnd(8, 18) * s, rnd(.4, .8), R() < .3 ? st.hot : c); o.vx = Math.cos(a) * v; o.vy = Math.sin(a) * v; o.g = 620 * s; o.drag = 1.8; o.wait = w + .24; o.add = .25; P.put(); } }
+    else { ring(380, .36, .15, c, 0, 5); ring(250, .4, .07, st.hot, .05); spray(34, 260, 1100, .8, c, .65); for (let i = this.count(3); i--;) { o = P.next('dust', p.x, p.y, 70 * s, .7, DUST); o.vx = d.x * rnd(60, 200) * s; o.vy = d.y * rnd(60, 200) * s; o.rot = R() * 6; o.a = .45; o.add = 0; o.wait = w; P.grow(2.4); P.put(); } }
+  }
+  ghost(id, on = true) { if (!this.kit) return; const g = this.bodies.ghosts, e = g.get(id); if (on) { if (!e || e.off) g.set(id, { at: this.now + 260, off: 0 }); } else if (e && !e.off) e.off = this.now || 1; }
+  respawn(id, ms = 2000) { if (!this.kit) return; this.ghost(id, false); const v = this.find(id); if (!v) return; const b = this.bodies.slot(v.id), P = this.P, s = Math.max(.4, Math.min(1.9, v.chest.r / 34)); b.sweep = 0; b.shell = ms / 1000; let o; for (let i = this.count(18); i--;) { o = P.next(GLOW, v.box.x + R() * v.box.w, v.box.y + v.box.h * rnd(.5, 1), rnd(6, 13) * s, rnd(.5, .95), [1, .8, .32]); o.vy = -rnd(140, 420) * s; o.wait = R() * .35; o.add = .35; P.put(); } o = P.next(RING, v.chest.x, v.box.y + v.box.h, 40 * s, .6, [1, .8, .32]); o.w1 = 250 * s; o.h = 12 * s; o.h1 = 62 * s; o.p = .16; o.add = .35; P.put(); }
+
+  // ---------- عند المضروب ----------
+  hurt({ dir = null, zone = 'body', part, low, shield = false, power = 1 } = {}) {
+    if (low != null) this.low = low; if (!this.kit) return; const has = Number.isFinite(dir), d = has ? { x: Math.cos(dir), y: Math.sin(dir) } : null, head = zone === 'head', { w, h, calm, q } = this; power = Math.max(.6, Math.min(1.6, power)) * (head ? 1.25 : 1); this.lens.strike(d, power, { head, shield, calm, q });
+    if (has) { let a = this.arcs[0]; for (const e of this.arcs) { if (e.t < .9 && Math.abs(Math.atan2(Math.sin(e.a - dir), Math.cos(e.a - dir))) < .3) { a = e; break; } if (e.t > a.t) a = e; } a.p = a.t < .9 ? Math.min(2, a.p + .25) : power; a.t = 0; a.a = dir; a.yaw = this.yaw; a.c = shield ? TURQ : head ? ZONES.head : [1, .36, .1]; }
+    // من غير اتجاه: الشرخ تحت في النص، عشان مايدّيش اتجاه غلط
+    const x = d ? w / 2 + d.x * w * .4 : w * (.5 + rnd(-.08, .08)), y = d ? h / 2 + d.y * h * .38 : h * .93; if (shield) this.glass(x, y, d); else this.cracks.add(x, y, h * (head ? .5 : .36) * Math.min(1.2, power), { q: calm ? 0 : q }); this.body().show(part || zone, shield);
+  }
+  glass(x, y, d) { const P = this.P; for (let i = this.count(26); i--;) { const a = R() * 6.283, v = rnd(160, 760), o = P.next(SHARD, x + rnd(-40, 40), y + rnd(-40, 40), rnd(16, 46), rnd(.4, .8), R() < .3 ? WHITE : TURQ); o.vx = Math.cos(a) * v - (d ? d.x * 340 : 0); o.vy = Math.sin(a) * v - (d ? d.y * 240 : 160); o.g = 1300; o.drag = 1.4; o.vr = rnd(-9, 9); o.p = .35; o.u0 = rnd(-.3, .3); o.u2 = rnd(-.2, .2); o.add = .3; o.layer = 1; P.put(); } const o = P.next(HEX, x, y, 60, .34, TURQ); o.w1 = o.h1 = 380; o.p = .08; o.add = .3; o.layer = 1; P.put(); }
+  // on: true، أو بيانات الكارت { name, weapon, dist, left, hits, dir, wait }. false: رجعت
+  death(on = true) {
+    if (!this.kit) return; if (!on) { this.lens.dead = false; this.cracks.heal(); this.card?.hide(); return; } const { w, h } = this; if (!this.lens.dead) { const c = this.cracks.add(w * .5, h * .46, Math.max(w, h) * .62, { keep: true, q: this.calm ? 0 : this.q }); c.warm = false; this.lens.strike(null, 1.4, { head: true, calm: this.calm, q: this.q }); } this.lens.dead = true; this.low = 0; this.doll?.hide();
+    if (typeof on === 'object') (this.card ||= new DeathCard(this.host)).show(on);
+  }
+  body() { return this.doll ||= new Doll(this.host); }
+  // طلقة عدّت جنبك. dir زي hurt، أو null
+  nearMiss(dir = null) {
+    if (!this.kit) return; const has = Number.isFinite(dir), a = has ? dir : R() < .5 ? 0 : Math.PI, x = Math.cos(a), y = Math.sin(a), { w, h, P } = this, L = this.lens; L.miss = this.calm ? .3 : .7; L.lu.uMiss.value.set(x, y); if (!has) return; L.kick(-x * 70 * (this.calm ? .3 : 1), -y * 50 * (this.calm ? .3 : 1)); const px = w / 2 + x * w * .41, py = h / 2 + y * h * .36, t = Math.atan2(h / 2 - py, w / 2 - px) + (R() < .5 ? 1 : -1) * 1.25;
+    for (let i = 0; i < 2; i++) { const o = P.next(STREAK, px - Math.cos(t) * h * .4, py - Math.sin(t) * h * .4, h * (i ? 1.1 : .8), .16, i ? [.75, .85, 1] : WHITE); o.h = i ? 44 : 11; o.h1 = i ? 10 : 3; o.vx = Math.cos(t) * h * 6; o.vy = Math.sin(t) * h * 6; o.rot = t; o.a = i ? .4 : 1; o.add = .35; o.fall = 3; o.layer = 1; P.put(); }
+  }
+
+  // ---------- الواجهة المرسومة ----------
+  stamp(type, c) { const m = this.mark; if (m.t < .12 && RANK[type] < RANK[m.type]) return; m.n = m.type === type && m.t < .25 ? m.n + 1 : 0; m.type = type; m.t = 0; m.c = c; }
+  drawMark(dt) {
+    const m = this.mark, T = MARK[m.type]; if (!T || m.t >= T) { m.t = 9; return; } m.t += dt; const k = Math.min(1, m.t / T), F = this.F, x = this.w / 2, y = this.h / 2, u = Math.max(.8, Math.min(1.3, this.h / 412)), snap = 1 - Math.pow(1 - Math.min(1, m.t / .06), 3), a = 1 - Math.pow(k, 3), c = m.c;
+    // قوسين بيقفلوا على العلامة. العدد واللون والشكل بيقولوا ضربت إيه
+    const bow = (r, th, n, ph, gap, col, al) => { const s = r * 2 * u; F.put(x, y, s + 4, s + 4, 0, 0, RING, (th + 2.6) / r, n, ph, gap, 0, INK[0], INK[1], INK[2], al * .5); F.put(x, y, s, s, 0, .15, RING, th / r, n, ph, gap, 0, col[0], col[1], col[2], al); };
+    const tooth = (an, r, l, wd, col, al) => F.put(x + Math.cos(an) * r * u, y + Math.sin(an) * r * u, l * u, wd * u, an, .15, TOOTH, 0, 0, 0, 0, 0, col[0], col[1], col[2], al);
+    if (m.type === 'limb') bow(34 - 9 * snap, 2.4, 2, 0, .72, c, a * .85);
+    else if (m.type === 'body') bow(44 - 18 * snap + m.n % 2 * 2, 3.8, 2, 0, .5, c, a);
+    else if (m.type === 'shield') { const s = (74 - 14 * snap) * u, j = Math.sin(m.t * 90) * 2 * (1 - k); F.put(x + j, y, s + 4, s + 4, .5236, 0, HEX, .16, 0, 0, 0, 0, INK[0], INK[1], INK[2], a * .5); F.put(x + j, y, s, s, .5236, .15, HEX, .11, 0, 0, 0, 0, c[0], c[1], c[2], a); }
+    else if (m.type === 'broke') { const s = (60 + 70 * k) * u; F.put(x, y, s, s, .5236 + k * .5, .2, HEX, .1 * (1 - k) + .03, .72 - k * .4, 0, 0, 0, c[0], c[1], c[2], a); for (let i = 0; i < 6; i++) tooth(i * 1.0472 + k * .5, 30 + 44 * k, 13 * (1 - k * .5), 9, c, a); }
+    else if (m.type === 'head') { bow(46 - 18 * snap, 4.6, 4, 0, .42, c, a); for (let i = 0; i < 4; i++) tooth(i * 1.5708 + .7854, 34 + 22 * Math.sqrt(k), 15, 7, [1, .82, .3], a); const s = 60 * u * (1 - k * .4); F.spr('star', 0, x, y, s, s, .785, .4, PALE, (1 - k) * .9); }
+    else { const q = Math.min(1, m.t / .11), z = Math.max(0, (m.t - .11) / (T - .11)), e = 1 - (1 - z) * (1 - z); if (q < 1) bow(52 - 24 * q, 5, 2, 0, .5 * (1 - q), WHITE, 1); else { bow(28 + 46 * e, 5 * (1 - z) + .8, 8, z * .12, .12 + z * .5, c, 1 - z); for (let i = 0; i < 8; i++) tooth(i * .7854 + .3927 + z * .35, 22 + 58 * e, 24 * (1 - z * .6), 11 * (1 - z * .5), i % 2 ? c : WHITE, 1 - z * z); } }
+  }
+  drawArcs(dt) {
+    const s = Math.min(this.h * 1.24, this.w * .8), T = 1.15; for (const e of this.arcs) { if (e.t >= T) { e.t = 9; continue; } e.t += dt; const k = Math.min(1, e.t / T), in_ = Math.min(1, e.t / .07), a = e.a - (this.yaw - e.yaw), al = in_ * (1 - k * k * k), z = s * (1.12 - .12 * in_); this.F.put(this.w / 2, this.h / 2, z, z, a, 0, ARC, .71, .5, 7, .6 + .5 * e.p * (1 - k), 0, INK[0], INK[1], INK[2], al * .35); this.F.put(this.w / 2, this.h / 2, z, z, a, .2, ARC, .715, .46, 7, .5 + .5 * e.p * (1 - k), 0, e.c[0], e.c[1], e.c[2], al); }
+  }
+  // الضربات القريبة من بعض بتتجمع في رقم واحد بدل ما الشاشة تتملي
+  number(p, v, key, c, big) { if (!this.numbers || document.body.dataset.nums === '0') return; let n = this.nums[0]; for (const e of this.nums) { if (e.t < .45 && e.key === key) { n = e; break; } if (e.t > n.t) n = e; } if (n.t < .45 && n.key === key) { n.v += v; n.c = big ? c : n.c; n.big = Math.max(n.big, big ? 1 : 0); } else { n.v = v; n.c = c; n.big = big ? 1 : 0; } n.key = key; n.x = p.x + this.h * .11; n.y = Math.max(this.h * .24, p.y - this.h * .09); n.t = 0; }
+  drawNums(dt, sx, sy) {
+    for (const n of this.nums) { if (n.t >= .95) { n.t = 9; continue; } n.t += dt; n.x += sx; n.y += sy - dt * 40 * (n.t > .12 ? 1 : 0); const pop = 1 + .55 * Math.max(0, 1 - n.t / .1), H = this.h * (n.big ? .12 : .088) * pop, W = H * .62, a = 1 - Math.pow(Math.max(0, n.t - .35) / .6, 2); let v = Math.round(n.v), len = v > 99 ? 3 : v > 9 ? 2 : 1; for (let i = len - 1; i >= 0; i--) { const d = v % 10; v = v / 10 | 0; this.F.put(n.x + (i - (len - 1) / 2) * W * .86, n.y, H * .778, H, 0, 0, GLYPH, 0, d / 10, 0, .1, 1, n.c[0], n.c[1], n.c[2], a); } }
+  }
+}
+const BREAK_SOFT = .3; // إصابة درع: خلايا حوالين المكان من غير كسر كامل

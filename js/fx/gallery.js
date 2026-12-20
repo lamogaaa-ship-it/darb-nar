@@ -1,0 +1,60 @@
+// معرض المؤثرات: زرار لكل مؤثر، على الشخص الظاهر ('lab') أو على عروسة مرسومة بالكود.
+// الربط: const gallery = new Gallery(fx) مرة، وفي كل فريم visible = gallery.people(seenNow, now, w, h).
+import { WEAPONS } from '../weapons.js';
+import { sfx } from '../audio.js';
+
+const CSS = `
+#fxgal{position:absolute;top:calc(60px + var(--t,0px));bottom:calc(10px + var(--b,0px));left:calc(12px + var(--l,0px));width:min(300px,38vw);display:none;flex-direction:column;gap:8px;background:#17120ee6;border-radius:16px;padding:10px;pointer-events:auto;text-shadow:none;z-index:3}
+body.fxgal #fxgal{display:flex}body.fxgal #labui,body.fxgal #over,body.fxgal #tag{display:none!important}
+#fxgal .sc{overflow-y:auto;touch-action:pan-y;display:grid;gap:8px;min-height:0;flex:1;align-content:start}#fxgal .row{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:6px}
+#hud #fxgal button{position:static;min-height:44px;border-radius:10px;background:#ffe9cf;color:#17120e;text-shadow:none;font-size:13px;line-height:1.2;padding:2px 6px;touch-action:pan-y}#hud #fxgal button.on{background:#ff5a1f}#hud #fxgal button.x{background:none;color:#ffe9cf;min-height:44px;min-width:44px}#hud #fxgal button:active{transform:scale(.96)}
+#fxgal h3{font:400 22px/1 Lalezar,Readex,sans-serif}#fxgal .top{display:flex;justify-content:space-between;align-items:center}#fxgal p{font-size:12px;line-height:1.35;opacity:.85}#fxgal .row+p,#fxgal p+.row{margin-top:-2px}
+body.fxgal #fxcard{left:66%}
+#hud #labfx{background:#ffc42e!important}#fxman{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}`;
+
+// مفاصل العروسة بوحدات الرسم نفسها (eye-core.js: الارتفاع 384 والنص صفر). يمين العروسة على شمال الشاشة
+const JOINT = { head: [0, 52], shR: [-27, 100], shL: [27, 100], elR: [-40, 138], elL: [40, 138], wrR: [-48, 204], wrL: [48, 204], hipR: [-13, 190], hipL: [13, 190], knR: [-16, 268], knL: [16, 268], anR: [-17, 336], anL: [17, 336] };
+const NAMES = Object.keys(JOINT);
+
+export class Gallery {
+  constructor(fx, { labui = document.getElementById('labui'), hud = document.getElementById('hud'), stage = document.getElementById('stage') } = {}) {
+    this.fx = fx; this.hud = hud; this.stage = stage; this.on = false; this.gun = 'kaser'; this.useDoll = true; this.ghost = false; this.low = false; this.dead = false; this.real = false; this.timers = new Set();
+    this.man = { id: 'lab', key: 'lab', status: 'enemy', conf: 1, dist: 4, age: 0, lost: false, fade: 1, mask: null, pts: {}, chest: { x: 0, y: 0, r: 0 }, box: { x: 0, y: 0, w: 0, h: 0 } }; for (const n of NAMES) this.man.pts[n] = { x: 0, y: 0, v: 1 }; this.list = [this.man];
+    const st = document.createElement('style'); st.textContent = CSS; document.head.append(st); const b = document.createElement('button'); b.id = 'labfx'; b.textContent = 'معرض المؤثرات'; b.onclick = () => this.open(); labui?.lastElementChild?.append(b); this.build();
+  }
+  build() {
+    const el = this.el = document.createElement('div'); el.id = 'fxgal'; const top = document.createElement('div'); top.className = 'top'; top.innerHTML = '<h3>معرض المؤثرات</h3>'; const x = document.createElement('button'); x.className = 'x'; x.textContent = 'قفل'; x.onclick = () => this.close(); top.append(x); const sc = document.createElement('div'); sc.className = 'sc'; this.note = document.createElement('p'); el.append(top, this.note, sc);
+    const row = (title, items) => { const p = document.createElement('p'), r = document.createElement('div'); p.textContent = title; r.className = 'row'; for (const [t, fn, tog] of items) { const b = document.createElement('button'); b.textContent = t; b.onclick = () => { const v = fn(); if (tog) b.classList.toggle('on', !!v); if (tog === 2) for (const c of r.children) c.classList.toggle('on', c === b); }; r.append(b); } sc.append(p, r); return r; };
+    const guns = row('السلاح', WEAPONS.map(w => [w.name, () => { this.gun = w.id; return true; }, 2])); guns.firstChild.classList.add('on');
+    row('إنت بتضرب', [['ضربة نار', () => this.shot()], ['جسم', () => this.shot('body')], ['راس', () => this.shot('head')], ['دراع', () => this.shot('limb')], ['درع', () => this.shot('body', true)], ['كسر الدرع', () => { this.shot(null); this.fx.shieldBreak({ key: 'lab' }); sfx.shield?.(); }]]);
+    row('القتل والرجوع', [['قتل', () => this.kill()], ['شبح', () => { this.ghost = !this.ghost; this.fx.ghost('lab', this.ghost); return this.ghost; }, 1], ['رجوع', () => { this.ghost = false; this.fx.respawn('lab'); sfx.respawn?.(); }]]);
+    const H = (dir, o = {}) => () => { this.fx.hurt({ dir, ...o }); sfx.hurt?.(); };
+    row('إنت بتتضرب', [['من اليمين', H(0)], ['من الشمال', H(Math.PI)], ['من قدام', H(-Math.PI / 2)], ['من ورا', H(Math.PI / 2)], ['من غير اتجاه', H(null)], ['في الراس', H(0, { zone: 'head' })], ['على الدرع', H(Math.PI, { shield: true })], ['عدّت جنبك', () => { this.fx.nearMiss(R() < .5 ? 0 : Math.PI); sfx.whizz?.(0); }], ['دم قليل', () => { this.low = !this.low; this.fx.low = this.low ? .85 : 0; return this.low; }, 1], ['موت', () => { this.dead = !this.dead; this.fx.death(this.dead && { name: 'كريم', weapon: this.gun, dist: 7, left: 42, dir: -2.2, wait: 4000, hits: [{ part: 'chest', dmg: 60 }, { part: 'armL', dmg: 19 }, { part: 'head', dmg: 34 }] }); return this.dead; }, 1]]);
+    row('القنابل (الشكل القديم)', [['انفجار', () => this.fx.explode(this.ahead(5))], ['دخان', () => { this.fx.cloud('gal', 4000); this.fx.place('gal', this.ahead(4)); }]]);
+    const q = row('الجودة', [['خفيف', () => this.q(0), 2], ['متوسط', () => this.q(1), 2], ['عالي', () => this.q(2), 2]]); q.lastChild.classList.add('on'); row('إعدادات', [['وميض أقل', () => document.body.classList.toggle('calm'), 1], ['أرقام الضرر', () => (this.fx.numbers = !this.fx.numbers), 1], ['شخص حقيقي', () => { this.useDoll = !this.useDoll; return !this.useDoll; }, 1]]); sc.lastChild.children[1].classList.add('on'); this.hud?.append(el);
+  }
+  q(n) { document.body.dataset.q = n; return true; }
+  ahead(d) { const v = this.fx.cam.position.clone().set(0, -.3, -d); return v.applyQuaternion(this.fx.cam.quaternion); }
+  // الجودة والوميض والأرقام بيرجعوا زي ما كانوا بعد القفل، وزرايرهم بتبان بالحالة الفعلية
+  sync() { const b = document.body, q = { 'خفيف': '0', 'متوسط': '1', 'عالي': '2' }; for (const e of this.el.querySelectorAll('button')) { const t = e.textContent; if (t in q) e.classList.toggle('on', (b.dataset.q ?? '2') === q[t]); else if (t === 'وميض أقل') e.classList.toggle('on', b.classList.contains('calm')); else if (t === 'أرقام الضرر') e.classList.toggle('on', this.fx.numbers); else if (t === 'شخص حقيقي') e.classList.toggle('on', !this.useDoll); else if (/^(شبح|دم قليل|موت)$/.test(t)) e.classList.remove('on'); } }
+  open() { if (this.on) return; this.was = { q: document.body.dataset.q ?? '2', calm: document.body.classList.contains('calm'), numbers: this.fx.numbers }; this.sync(); this.on = true; document.body.classList.add('fxgal'); this.fx.load(); this.doll(); }
+  close() { if (!this.on) return; this.on = false; document.body.dataset.q = this.was.q; document.body.classList.toggle('calm', this.was.calm); this.fx.numbers = this.was.numbers; document.body.classList.remove('fxgal'); for (const t of this.timers) clearTimeout(t); this.timers.clear(); this.fx.clear(); this.ghost = this.low = this.dead = false; this.canvas?.remove(); }
+  // العروسة من غير خلفيتها، فوق صورة الكاميرا وتحت المؤثرات
+  async doll() {
+    if (!this.canvas) { this.canvas = document.createElement('canvas'); this.canvas.id = 'fxman'; const { mannequin } = await import('../eye-core.js'); this.draw = (w, h) => { const c = this.canvas; c.width = w; c.height = h; const x = c.getContext('2d'); x.fillRect = () => { }; mannequin(x, w, h); delete x.fillRect; this.size = w + 'x' + h; }; }
+    if (this.on) this.stage?.insertBefore(this.canvas, this.stage.querySelector('#gl')); this.size = '';
+  }
+  // اللي المؤثرات بتتركب عليه الفريم ده
+  people(seen, now, w, h) {
+    if (!this.on) return seen; const lab = seen.find(v => v.id === 'lab' && !v.lost && v.fade > .3); this.real = !this.useDoll; if (this.canvas) this.canvas.style.display = this.real ? 'none' : ''; const t = this.real ? lab ? 'المؤثرات على الشخص اللي قدام الكاميرا.' : 'مفيش حد ظاهر: المؤثر هيبان في الواجهة بس.' : 'المؤثرات على العروسة.', s = `${t} أوامر رسم: ${this.fx.stats.calls}`; if (now - (this.told || 0) > 300) { this.told = now; this.note.textContent = s; }
+    if (this.real) return seen; if (this.draw && this.size !== w + 'x' + h) this.draw(w, h); return this.pose(w, h);
+  }
+  pose(w, h) { const u = h / 384, m = this.man, p = m.pts; for (const n of NAMES) { p[n].x = w / 2 + JOINT[n][0] * u; p[n].y = JOINT[n][1] * u; } p.head.r = 24 * u; m.chest.x = w / 2; m.chest.y = 125 * u; m.chest.r = 31 * u; m.box.x = w / 2 - 56 * u; m.box.w = 112 * u; m.box.y = 20 * u; m.box.h = 330 * u; return this.list; }
+  later(fn, ms) { const t = setTimeout(() => { this.timers.delete(t); if (this.on) fn(); }, ms); this.timers.add(t); }
+  shot(zone, shield) {
+    const { fx } = this, w = fx.w * .62, h = fx.h * .74, v = fx.find('lab'), part = zone === 'head' ? v?.pts.head : zone === 'limb' ? v?.pts.elR : v?.chest, to = part ? { x: part.x, y: part.y } : { x: fx.w / 2, y: fx.h / 2 }; fx.muzzle({ x: w, y: h, w: this.gun, port: { x: w + 70, y: h + 34 } }); fx.tracer({ from: { x: w, y: h }, to, w: this.gun }); sfx.gun?.(this.gun); if (!zone) return;
+    this.later(() => { fx.hit({ zone, key: 'lab', at: part && to, w: this.gun, shield, dmg: zone === 'head' ? 34 : zone === 'limb' ? 14 : 19 }); shield ? sfx.shield?.() : zone === 'head' ? sfx.head?.() : sfx.hit?.(); }, 70);
+  }
+  kill() { const { fx } = this, v = fx.find('lab'); this.shot(null); this.later(() => { fx.kill({ weapon: this.gun, key: 'lab', dir: { x: -.94, y: -.34 }, at: v && { x: v.chest.x, y: v.chest.y } }); sfx.killShot?.(this.gun); if (!this.ghost) { fx.ghost('lab', true); this.later(() => { if (!this.ghost) { fx.respawn('lab'); sfx.respawn?.(); } }, 2600); } }, 70); }
+}
+const R = Math.random;

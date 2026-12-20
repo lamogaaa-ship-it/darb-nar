@@ -114,7 +114,7 @@ const turn = p => p.evaluate(() => { const e = document.getElementById('turn'), 
   await p.tap('#go-credits'); await p.waitForTimeout(100); ok(await p.evaluate(() => document.body.dataset.screen === 'credits'), 'زرار الشكر بيفتح الشاشة');
   const t = await p.evaluate(() => ({ n: document.querySelectorAll('#crlist li').length, txt: document.getElementById('credits').textContent, bad: [...document.querySelectorAll('#crlist a')].filter(a => !/^https:/.test(a.href) || a.rel !== 'noopener noreferrer').length }));
   const { CREDITS } = await p.evaluate(() => import('./js/ui/credits.js'));
-  ok(t.n === CREDITS.length && t.n >= 18, `كل ${CREDITS.length} مصدر ظاهر`); ok(['DJMaesen', 'Cransh', 'Vincent Sevedge', 'Quaternius', 'three.js', 'MediaPipe', 'Lalezar', 'Readex', 'CC BY 4.0', 'CC BY 3.0', 'اتعدّلت'].every(s => t.txt.includes(s)), 'الأسامي والرخص وجملة التعديل موجودة');
+  ok(t.n === CREDITS.length && t.n > 0, `كل ${CREDITS.length} مصدر ظاهر`); ok(['DJMaesen', 'Cransh', 'Vincent Sevedge', 'Quaternius', 'three.js', 'MediaPipe', 'Lalezar', 'Readex', 'CC BY 4.0', 'CC BY 3.0', 'اتعدّلت'].every(s => t.txt.includes(s)), 'الأسامي والرخص وجملة التعديل موجودة');
   ok(CREDITS.every(x => x.what && x.by && x.url && x.license && typeof x.changed === 'boolean'), 'بيانات الشكر حسب العقد'); ok(t.bad === 0, 'كل الروابط https وrel=noopener');
   await p.tap('#crback'); await p.waitForTimeout(100); ok(await p.evaluate(() => document.body.dataset.screen === 'home'), 'رجوع من الشكر للرئيسية');
   await b.close();

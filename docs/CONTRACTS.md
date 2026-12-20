@@ -104,13 +104,13 @@ bindControls({ fire:{down,up}, aim:{down,up}, reload, swap, frag, smoke, med, vi
 بطاقة الخصم (موجة 2): `cards.update(visible, playerOf, now)` حيث `playerOf(id)` → `{ name, hp, sh, gun, ally, down, back }`.
 
 ## 7. الشبكة
-كل الرسائل أرقام ونصوص قصيرة. ممنوع أي صورة أو جزء من كادر الكاميرا. `PROTO` رقم البروتوكول: `hello {name, v}`، والمختلف يترفض بـ`full {why:'version'}`. الاتجاهات `hd` درجات البوصلة (0..360) أو `null`.
+كل الرسائل أرقام ونصوص قصيرة. ممنوع أي صورة أو جزء من كادر الكاميرا. `PROTO` رقم البروتوكول (دلوقتي 5، في js/rules/proto.js، ويزيد مع أي تغيير بيكسر التوافق): `hello {name, v}`، والمختلف يترفض بـ`full {why:'version'}`. الاتجاهات `hd` درجات البوصلة (0..360) أو `null`.
 
 | من اللاعب للحَكَم | الحقول |
 |---|---|
 | hello / ping / sig / start / mode / team / heal / unsmoke | زي الموجود |
 | gun | `{ w }` السلاح اللي في الإيد دلوقتي |
-| hit | `{ target, w, zone, part, n, dist, hd }` |
+| hit | `{ target, w, zone, part, n, dist, hd, last, ads }` (last: آخر طلقة في الخزنة، ads: كان مصوّب. للميداليات بس) |
 | shot | `{ w, hd }` بحد أقصى 4 في الثانية، للصوت ونار سلاح الخصم |
 | near | `{ target, miss, hd, side }` |
 | see | `{ ids }` لما القايمة تتغير، أقصى مرتين في الثانية |
@@ -122,10 +122,11 @@ bindControls({ fire:{down,up}, aim:{down,up}, reload, swap, frag, smoke, med, vi
 |---|---|
 | welcome / full / lobby / start / end / left / spawn / smoke | زي الموجود، واللاعب فيه `{id,name,hp,sh,kills,deaths,alive,team,gun,sigs}` |
 | gun | `{ id, w }` |
-| hp | `{ id, hp, sh, from, dmg, sdmg, zone, part, w, hd, dist, heal }` |
-| shot / near / toss / boom | نفس الحقول + `id` اللي عمله |
+| hp | `{ id, hp, sh, from, dmg, sdmg, zone, part, w, hd, dist, heal, regen }` (dmg اللي نزل من الدم بس، وsdmg اللي نزل من الدرع) |
+| shot / toss / boom | نفس الحقول + `id` اللي عمله |
+| near | نفس الحقول + `id`، للمستهدف بس |
 | kill | `{ from, to, w, zone, part, dist, hd, left, kills, streak, medals:[...], wait, hits:[{part,dmg}] }` |
-| seen | `{ id, n }` كام خصم شايف اللاعب |
+| seen | `{ id, n }` كام خصم شايف اللاعب، ليه هو بس |
 | streak | `{ id, kind:'scout'|'armor'|'raid', ms }` |
 | revived | `{ id, by }` |
 
