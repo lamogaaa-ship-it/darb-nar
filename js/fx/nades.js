@@ -36,6 +36,7 @@ export class Nades {
   // النداء المتكرر بيمدّ left بس. age (طور النبض) مابيرجعش من الأول أبدًا، ولا لما النوع يتغيّر، عشان الضوء مايومضش مع الشبكة
   hold(id, kind, on) {
     let a = this.arms.get(id); if (!on) { if (a) a.on = false; return; } if (!known(kind)) return;
+    const who = this.who?.(id); if (this.who && (who === undefined || who?.down)) return; // خرج أو واقع: مايتعملش موديل مع كل نداء
     if (!a) this.arms.set(id, a = { kind: '', g: null, a: 0, age: 0, side: 0, set: false, p: new THREE.Vector3(), goal: new THREE.Vector3() });
     if (a.kind !== kind) { if (a.g) this.scene.remove(a.g); a.kind = kind; a.g = this.model(kind); a.g.visible = false; this.scene.add(a.g); } a.on = true; a.left = HOLD;
   }
