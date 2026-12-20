@@ -1,6 +1,6 @@
 // قطع الحماية على الخصم: خوذة وواقي وسترة بثلاث درجات وكتّافات. رسم بس، مالهاش دعوة بحكم الضرب.
 // main.js: armor.resize(w, h)؛ كل فريم: armor.update(visible, kitOf, dt, cam) ثم held.update(..., armor) ثم armor.render() ثم held.render(armor.busy).
-// kitOf(id) → { vest: 0|1|2|3, helmet: bool, color, face?: bool } أو null. armor.hit(id, part)، armor.drop(id, 'helmet')، armor.clear(id?).
+// kitOf(id) → { vest: 0|1|2|3, helmet: bool, color, face?: bool } أو null. color: '#hex' أو مصفوفة من COLORS (js/fx/colors.js) وبتتغيّر لوحدها مع عمى الألوان. armor.hit(id, part)، armor.drop(id, 'helmet')، armor.clear(id?).
 // رسمة واحدة (InstancedMesh) لكل نوع قطعة مهما كان عدد اللاعبين. العمق مشترك: كبسولات الجسم الأول، وبعدها القطع، وبعدها السلاح.
 import * as THREE from 'three';
 import { fetchGlb } from './rig.js';
@@ -160,7 +160,7 @@ export class Armor {
   }
   // تغيير الطقم: القديم يبهت وبعدين الجديد يطلع
   wear(m, kit, dt) {
-    if (!kit) { m.gap = (m.gap || 0) + dt; if (m.gap > .25) m.reset(); } else { m.gap = 0; if (kit.color !== m.hex) { m.hex = kit.color; m.team.set(kit.color || HOT); } }
+    if (!kit) { m.gap = (m.gap || 0) + dt; if (m.gap > .25) m.reset(); } else { m.gap = 0; const c = kit.color || HOT, arr = typeof c !== 'string', key = arr ? c[0] + c[1] * 8 + c[2] * 64 : c; if (key !== m.hex) { m.hex = key; arr ? m.team.setRGB(c[0], c[1], c[2], THREE.SRGBColorSpace) : m.team.set(c); } }
     const K = m.kit, same = K && kit && K.vest === kit.vest; if (!K) m.kit = kit && { vest: kit.vest, helmet: false, face: false }; else if (!same && m.on.vest < .03 && m.on.pads < .03) { m.kit = kit && { ...m.kit, vest: kit.vest }; }
     const w = m.kit; if (w) { const ok = kit && kit.vest === w.vest; if (kit) { w.helmet = !!kit.helmet || w.helmet && m.on.helmet > .03; w.face = (kit.face ?? kit.vest === 3) && !!kit.helmet; } if (!m.tint || m.tv !== w.vest) { m.tv = w.vest; m.tint = new THREE.Color(TINT[w.vest] || TINT[0]); }
       const to = (k, on, r = 9) => { m.on[k] = clamp(m.on[k] + (on ? dt * 6 : -dt * r), 0, 1); }; to('vest', ok && w.vest > 0); to('pads', ok && w.vest > 1); to('helmet', kit?.helmet && !m.lost, m.lost ? 99 : 9); to('face', w.face && kit?.helmet && !m.lost, m.lost ? 99 : 9); if (!kit && !m.on.vest && !m.on.helmet) m.kit = null; if (kit && !kit.helmet) m.lost = false; }

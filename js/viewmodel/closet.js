@@ -3,7 +3,7 @@
 // closet.kitOf(id) وcloset.gunOf(id) بيرجّعوا undefined لأي لاعب مش في اللوحة.
 import * as THREE from 'three';
 import { WEAPONS } from '../weapons.js';
-import { TEAMS } from '../gear.js';
+import { COLORS } from '../fx/colors.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 // مفاصل عروسة بالمتر: الأصل نص الكتاف، وشّها -z، و+x يمينها
@@ -37,7 +37,7 @@ body.closet #closet{display:flex}body.closet #labui,body.closet #over,body.close
 
 export class Closet {
   constructor(armor, held, { labui = document.getElementById('labui'), hud = document.getElementById('hud') } = {}) {
-    this.armor = armor; this.held = held; this.hud = hud; this.on = false; this.kit = { vest: 2, helmet: true, face: undefined, color: TEAMS[0].color }; this.gun = 'kaser'; this.real = false; this.yaw = 0; this.spin = true; this.d = 2.6; this.n = 1; this.pose = 'aim'; this.sway = false; this.t = 0; this.dolls = Array.from({ length: 7 }, (_, i) => new Doll(i ? 'd' + i : 'lab'));
+    this.armor = armor; this.held = held; this.hud = hud; this.on = false; this.kit = { vest: 2, helmet: true, face: undefined, color: COLORS.foe }; this.gun = 'kaser'; this.real = false; this.yaw = 0; this.spin = true; this.d = 2.6; this.n = 1; this.pose = 'aim'; this.sway = false; this.t = 0; this.dolls = Array.from({ length: 7 }, (_, i) => new Doll(i ? 'd' + i : 'lab'));
     const st = document.createElement('style'); st.textContent = CSS; document.head.append(st); const b = document.createElement('button'); b.id = 'labkit'; b.textContent = 'هيئة الخصم'; b.onclick = () => this.open(); labui?.lastElementChild?.append(b); this.build();
   }
   build() {
@@ -47,7 +47,7 @@ export class Closet {
     const K = this.kit, ids = () => this.n > 1 && !this.real ? this.dolls.slice(0, this.n).map(d => d.v.id) : ['lab'];
     row('السترة والكتّافات', [['من غير', () => K.vest = 0], ['خفيفة', () => K.vest = 1], ['متوسطة', () => K.vest = 2], ['تقيلة', () => K.vest = 3]], 'one', 2);
     const r = row('الراس', [['خوذة', () => K.helmet = !K.helmet], ['واقي وش', () => K.face = !(K.face ?? K.vest === 3)]], 'flip'); r.firstChild.classList.add('on');
-    row('لون الفريق', [...TEAMS.map(t => [t.name, () => K.color = t.color]), ['زميل', () => { for (const d of this.dolls) d.v.status = d.v.status === 'ally' ? 'enemy' : 'ally'; }]], 'one');
+    row('لونه', [['خصم', 'foe', 'enemy'], ['زميل', 'mate', 'ally']].map(([t, c, s]) => [t, () => { K.color = COLORS[c]; for (const d of this.dolls) d.v.status = s; }]), 'one');
     row('السلاح', [...WEAPONS.map(w => [w.name, () => this.gun = w.id]), ['من غير', () => this.gun = null]], 'one');
     row('بيعمل إيه', [['ضرب', () => ids().forEach(i => this.held.fire(i))], ['تعمير', () => ids().forEach(i => this.held.act(i, 'reload'))], ['تبديل', () => ids().forEach(i => this.held.act(i, 'swap'))]]);
     row('موبايله', [['تصويب', () => { this.ads = !this.ads; ids().forEach(i => this.held.act(i, 'ads', this.ads)); return this.ads; }], ['بيتحرك', () => this.sway = !this.sway]], 'flip');
