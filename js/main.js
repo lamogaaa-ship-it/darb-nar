@@ -138,7 +138,8 @@ function shoot(now) {
   if (w.heat) { S.heat += w.heat; if (S.heat >= 1) { S.overheated = true; toast(w.name + ' سخن، استنى يبرد'); setTimeout(() => { S.overheated = false; S.heat = 0; }, 2200); } }
   if (S.mode === 'solo') { const h = drones.shoot(w, spread); if (h) { const at = onScreen(h.at, drones.cam); landed({ zone: h.zone, at, w, dmg: h.dmg, size: h.size }); if (h.down) felled({ weapon: w.id, at }); } }
   else if (S.mode === 'duel') {
-    const first = eye.shoot(w, spread), hd = heading(), last = S.ammo[w.id] === 0, ads = S.ads; room.send({ t: 'shot', w: w.id, hd });
+    const sharp = eye.cue?.on; // الحكم بالبكسل (EYE2.pixel) جاهز: كل الطلقات عليه، في أي وضع
+    const first = sharp ? null : eye.shoot(w, spread), hd = heading(), last = S.ammo[w.id] === 0, ads = S.ads; room.send({ t: 'shot', w: w.id, hd });
     const pass = first ? null : passedBy(), verdict = h => {
       const by = h ? null : pass; if (by) { room.send({ t: 'near', target: by.id, miss: by.miss, hd, side: by.side }); reticle.mark('near', by.side); }
       if (h?.who && hidden[h.who.id] > now) reticle.why(P(h.who.id)?.away ? 'away' : 'smoke');
@@ -146,7 +147,7 @@ function shoot(now) {
       else if (!by && !ghostOf(eye.aim?.o)) reticle.why(h ? h.why || (h.status === 'none' ? 'unscanned' : h.status) : 'none');
     };
     // مالقاش حد والقصّات مفتوحة: الحكم بييجي بعد كشف أو اتنين على لقطة لحظة الضغط نفسها
-    if (first || !cueOn() || !eye.cue?.fire(w, spread, h => { if (S.live && S.alive && room && S.mode === 'duel') verdict(h); })) verdict(first);
+    if (first || !(sharp || cueOn()) || !eye.cue?.fire(w, spread, h => { if (S.live && S.alive && room && S.mode === 'duel') verdict(h); })) verdict(first);
   }
   if (!S.ammo[w.id]) setTimeout(reload, 220);
 }
