@@ -98,6 +98,8 @@ RECOIL[id] = { mass, back, up, roll, side, spring, damp, clip, ads, scope, heat,
 **ملحقات التطبيق** (`js/viewmodel/kit.js`): `mods.slots(id)`, `mods.list(id, slot)`, `mods.get(id)`, `mods.set(id, slot, name|null)`, `mods.on(fn)`. الخانات `sight, muzzle, side, charm`. شكل بس، من غير أي أثر في الأرقام. `gun.quiet` = على السلاح كاتم منهم.
 ملفاتها للتطبيق بس: `tools/assets/kit.mjs` بيطلّعها في `assets-private/kit` (متجاهل من git)، و`tools/app/sync.mjs` وحده بيحطها في `app/www`. في المستودع والرابط `manifest-kit.js` فيه `KIT = null`، فمفيش طلب ليها ولا لوحتها (`kit-ui.js`). ممنوع أي ملف أو صورة منها في commit.
 `gun.kit({ ads = 1, sway = 1 })` من السترة: `ads` مضروب في وقت رفع التصويب و`sway` في قوة التمايل. `gun.adsRate` سرعة الرفع، عشان تكبير الكاميرا يمشي معاها.
+### شكل الخصم رقمي: `js/viewmodel/look.js` (0.8.2، HIT_PLAN 1)
+`LOOK = { held, armor, shield }` وكله `false`: مفيش أي حاجة بتترسم على جسم الخصم. `held`: سلاحه و`fx.arming`. `armor`: الخوذة والسترة. `shield`: حافة الفريق ودرع الطاقة على الجسم. وهو مقفول مفيش تحميل ولا شغل كل فريم، و`held`/`armor`/`closet` في `main.js` بـ`null` لحد ما «هيئة الخصم» تتفتح (`dress()`، بـ`import()`)، فأي نداء جديد ليهم لازم يبقى `held?.` أو ورا `worn('held')`.
 ### سلاح الخصم: `js/viewmodel/held.js`
 `held.update(visible, gunOf, dt, cam, armor)` حيث `gunOf(id)` → معرّف السلاح، `held.fire(id)`, `held.point(id,'muzzle')` → شاشة أو null، `held.render()`.
 
@@ -188,7 +190,8 @@ bindControls({ fire:{down,up}, aim(on), reload, swap, frag, smoke, med, look }) 
 
 ids «نضيف» الجديدة: `dres ed-ok ed-reset editbar gear go-set hint lock mag magarc mark pause pill pts rep resume ring-a ring-f set settings sh-n sh-t sheet st-close tl wheel why`. `mid` اتشال، `view` بقى صف في الإعدادات، و`quit` جوه ورقة الإيقاف.
 
-بطاقة الخصم: `cards.update(visible, playerOf, now, { aim, ppd, muzzle })` (aim: الـid اللي العلامة عليه، فالشارة تفتح. ppd: بكسل لكل درجة. muzzle(id): مكان ماسورة سلاحه عشان الشارة ماتركبش عليه) حيث `playerOf(id)` → `{ name, hp, sh, gun, ally, down, back }`.
+بطاقة الخصم: `cards.update(visible, playerOf, now, { aim, ppd, muzzle })` (aim: الـid اللي العلامة عليه، فالشارة تفتح. ppd: بكسل لكل درجة. muzzle(id): مكان ماسورة سلاحه عشان الشارة ماتركبش عليه) حيث `playerOf(id)` → `{ name, hp, sh, gun, ally, down, back, vest, helm }`. `vest`: درجة السترة 1..3 أو 0 مش معروفة. `helm`: true عليه، false طارت، null مش معروفة (بروتوكول 5): من غير علامة. `cards.fire(id)`: ضرب طلقة.
+اللاعب نفسه: `combat.vitals({ sh, vest, helm })` بنفس المعنى، وعلاماته في `#wear` جوه `#vit`.
 
 ## 7. الشبكة
 كل الرسائل أرقام ونصوص قصيرة. ممنوع أي صورة أو جزء من كادر الكاميرا. الحَكَم = موبايل صاحب الغرفة، وبيفحص النوع والمدى والمعدّل والحالة قبل أي حاجة. أرقام القواعد في `js/rules/` بس.

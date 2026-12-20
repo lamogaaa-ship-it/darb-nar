@@ -33,15 +33,23 @@ export function build(html = read('index.html')) {
   const imports = p => [...read(p).matchAll(/(?:^|[;\n])\s*(?:import|export)\s*(?:[^'";]*?\sfrom\s*)?['"]([^'"]+)['"]/g)].map(([, s]) => { if (s === 'three') return normalize(three); if (s.startsWith('.')) return normalize(join(dirname(p), s)); throw new Error(`${p}: import مش معروف ${s}`); });
   const walk = (p, d, seen) => { if (seen.has(p) && seen.get(p) <= d) return seen; seen.set(p, d); for (const q of imports(p)) walk(q, d + 1, seen); return seen; };
   for (const r of MAIN) walk(r, 0, depth);
-  const js = readdirSync(join(root, 'js'), { recursive: true, withFileTypes: true }).filter(f => f.isFile() && f.name.endsWith('.js')).map(f => relative(root, join(f.parentPath, f.name))).sort();
+  const js = readdirSync(join(root, 'js'), { recursive: true, withFileTypes: true }).filter(f => f.isFile() && f.name.endsWith('.js')).map(f => relative(root, join(f.parentPath, f.name))).filter(p => !p.startsWith('js/lab/')).sort();
   const first = [...depth].filter(([p]) => !MAIN.includes(p)).sort((a, b) => a[1] - b[1] || (a[0] < b[0] ? -1 : 1)).map(([p]) => p), worker = [...new Set(['js/eye-worker.js', ...walk('js/eye-core.js', 0, new Map()).keys()])].filter(p => p.startsWith('js/')).sort();
   const map = `{"imports":{"three":"${three}",\n` + js.map(p => `"./${p}":"./${p}?v=${v}"`).join(',\n') + '\n}}', list = a => '[\n' + a.map(p => `'${p}',`).join('\n') + '\n]';
   const block = `${A}\n<script type="importmap">${map}</script>\n<script>\n(${boot})(${list(first)}, ${list(worker)}, ${JSON.stringify(MAIN).replaceAll('"', "'")});\n</script>\n${B}`;
   html = html.replace(/<html([^>]*?)(?: data-build="[^"]*")?>/, `<html$1 data-build="${v}">`).replace(/(<link rel="stylesheet" href="css\/[^"?]+)(?:\?v=[^"]*)?"/g, `$1?v=${v}"`);
   const i = html.indexOf(A), j = html.indexOf(B); if (i < 0 || j < i) throw new Error('علامات boot مش موجودة في index.html'); return { html: html.slice(0, i) + block + html.slice(j + B.length), n: first.length, js: js.length, v };
 }
-export const stale = () => { const h = read('index.html'); return build(h).html !== h; };
+// صفحات القياس (js/lab/): مش في الرئيسية ولا في اللعب. كل صفحة بتاخد رقم النسخة على ملف كودها وملف الرقم، عشان نفس مشكلة الكاش مايحصلش فيها
+const LAB = { 'models.html': { main: 'js/lab/models.js', imports: ['js/ui/version.js'] } };
+export function buildLab(file, html = read(file)) {
+  const v = read('js/ui/version.js').match(/VERSION = '([^']+)'/)[1], { main, imports } = LAB[file]; html = html.replace(/<html([^>]*?)(?: data-build="[^"]*")?>/, `<html$1 data-build="${v}">`);
+  const i = html.indexOf(A), j = html.indexOf(B); if (i < 0 || j < i) throw new Error(`علامات boot مش موجودة في ${file}`);
+  const block = `${A}\n<script type="importmap">{"imports":{${imports.map(p => `"./${p}":"./${p}?v=${v}"`).join(',')}}}</script>\n<script type="module" src="${main}?v=${v}"></script>\n${B}`;
+  return html.slice(0, i) + block + html.slice(j + B.length);
+}
+export const stale = () => { const h = read('index.html'); return build(h).html !== h || Object.keys(LAB).some(f => buildLab(f) !== read(f)); };
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const h = read('index.html'), r = build(h); if (process.argv[2] === '--check') { if (r.html !== h) { console.log('FAIL بداية الصفحة قديمة: node tools/preload.mjs'); process.exit(1); } } else writeFileSync(page, r.html);
+  const h = read('index.html'), r = build(h); if (process.argv[2] === '--check') { if (r.html !== h || Object.keys(LAB).some(f => buildLab(f) !== read(f))) { console.log('FAIL بداية الصفحة قديمة: node tools/preload.mjs'); process.exit(1); } } else { writeFileSync(page, r.html); for (const f of Object.keys(LAB)) writeFileSync(join(root, f), buildLab(f)); }
   console.log(`OK   نسخة ${r.v}: ${r.n} ملف في الأول، و${r.js} ملف كود عنوانهم فيه رقم النسخة`);
 }

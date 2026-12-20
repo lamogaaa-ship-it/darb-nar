@@ -1,12 +1,14 @@
 // الشارة: اسم الخصم ودمه فوق راسه، بشكل زجاجي صغير. للرسم بس: المكان من نقط الجسم المنعّمة (anchors.visible) والدم من الحَكَم.
 //   cards.update(visible, playerOf, now, { aim, ppd, muzzle })   كل فريم بعد anchors.visible
-//     aim: الـid اللي العلامة عليه. ppd: بكسل لكل درجة (للـ6 درجات). muzzle(id): مكان ماسورة سلاحه على الشاشة، عشان الشارة ماتركبش عليه
+//     aim: الـid اللي العلامة عليه. ppd: بكسل لكل درجة (للـ6 درجات). muzzle(id): مكان ماسورة سلاحه على الشاشة لو بيترسم (LOOK.held)، عشان الشارة ماتركبش عليه
 //   cards.clear()
-// playerOf(id) -> { name, hp, sh, gun, ally, down, back } أو null (مفيش شارة).
+// playerOf(id) -> { name, hp, sh, gun, ally, down, back, vest, helm } أو null (مفيش شارة).
+//   vest: درجة السترة 1..3، وhelm: الخوذة لسه عليه. لو مش معروفين (0 وnull) علامتهم مابتبانش.
+//   cards.fire(id)   ضرب طلقة: أيقونة سلاحه بترد لورا
 //   down: true، أو وقت الرجوع (performance.now)، أو { until, total }. back: نفس الشكل (حماية الرجوع).
 // الأشكال: mini (نقطة وخط دم)، open (الاسم والسلاح، لما تبص عليه أو يتضرب، و3 بالكتير)، far (معيّن وقوس دم)، ring (وقع، دايرة العدّ).
 // كل فريم: transform وopacity بس، ومن غير أي object جديد في الحساب. النص textContent وبيتكتب لما يتغيّر بس.
-import { icon, installIcons } from './icons.js';
+import { gearMark, icon, installIcons, setMark } from './icons.js';
 
 export const SIZE = { open: [92, 24], mini: [40, 10], far: [18, 18], ring: [26, 26] };   // مقاس التصميم قبل المقياس
 const KEEP = ['pill', 'pts', 'gear', 'rel', 'med', 'life', 'feed', 'score', 'streak', 'fire', 'aim', 'swp', 'frag', 'smk'];
@@ -17,7 +19,7 @@ const num = (v, d) => typeof v === 'number' && isFinite(v) ? v : d;
 const untilOf = v => v == null || v === false ? 0 : v === true ? Infinity : typeof v === 'number' ? v : num(v.until, Infinity);
 
 const LINE = '<div class="pc-ln"><i class="s"></i><i class="f"></i><i class="g"></i></div>';
-const MARKUP = `<div class="pc-cap glass"><i class="pc-d"></i><b class="pc-n"></b><svg class="pc-gi" viewBox="0 0 64 24" aria-hidden="true"><use href="#gi-kaser"/></svg><small class="pc-dn">وقع</small>${icon('shield', 'pc-bk')}${LINE}</div>
+const MARKUP = `<div class="pc-cap glass"><i class="pc-d"></i><b class="pc-n"></b><span class="pc-kit"><svg class="pc-gi" viewBox="0 0 64 24" aria-hidden="true"><use href="#gi-kaser"/></svg><span class="pc-ar">${gearMark('helmet', 'hm')}${gearMark('vest', 'vs')}</span></span><small class="pc-dn">وقع</small>${icon('shield', 'pc-bk')}${LINE}</div>
 <div class="pc-mini"><i class="pc-d"></i>${LINE}</div>
 <div class="pc-far"><svg viewBox="0 0 36 36" aria-hidden="true"><circle class="t" cx="18" cy="18" r="15"/><circle class="a" cx="18" cy="18" r="15" pathLength="100"/><path d="M18 9.500 26.500 18 18 26.500 9.500 18z"/></svg></div>
 <div class="pc-ring glass round"><svg viewBox="0 0 36 36" aria-hidden="true"><circle class="t" cx="18" cy="18" r="14"/><circle class="a" cx="18" cy="18" r="14" pathLength="100"/></svg><span class="dnn"></span></div>`;
@@ -48,7 +50,7 @@ export class Cards {
     const q = s => el.querySelector(s), all = s => [...el.querySelectorAll(s)];
     return { id, el, line, name: null, gun: null, ally: null, hp: -1, sh: -1, hs: null, lo: false, bk: 0, dn: 0, dnAt: 0, dnT: 0, ring: -1, cnt: -1, late: false, gTop: 0, gAt: 0, hitAt: -1e9,
       shape: '', open: false, far: false, pr: 0, side: 0, s: 1, w: 92, h: 24, gx: 0, gy: 0, x: 0, y: 0, ok: false, placed: false, shown: false, tx: NaN, ty: NaN, ts: NaN, ta: -1, z: 0, la: -1, lv: false, seenAt: 0,
-      nm: q('.pc-n'), use: q('.pc-gi use'), f: all('.f'), g: all('.g'), shb: all('.s'), arc: q('.pc-far .a'), rarc: q('.pc-ring .a'), dnn: q('.dnn'), pm: null, pmShown: false, pa: -1, pmx: NaN, pmy: NaN };
+      nm: q('.pc-n'), use: q('.pc-gi use'), gi: q('.pc-gi'), hm: q('.hm'), vs: q('.vs'), gr: false, shotAt: 0, f: all('.f'), g: all('.g'), shb: all('.s'), arc: q('.pc-far .a'), rarc: q('.pc-ring .a'), dnn: q('.dnn'), pm: null, pmShown: false, pa: -1, pmx: NaN, pmy: NaN };
   }
   get(id) { let c = this.m.get(id); if (!c) this.m.set(id, c = this.make(id)); return c; }
 
@@ -70,6 +72,8 @@ export class Cards {
     }
     if (sh !== c.sh) { c.sh = sh; for (const s of c.shb) s.style.transform = `scaleX(${sh / Math.max(num(p.shMax, 50), sh)})`; }
     const hs = sh > 0; if (hs !== c.hs) { c.hs = hs; cl.toggle('hs', hs); }
+    // التجهيز تحت السلاح: السترة طول ما فيها درع، والخوذة لو معروفة.
+    const helm = typeof p.helm === 'boolean' ? p.helm : null; setMark(c.hm, helm); setMark(c.vs, hs, sh < (num(p.shMax, 50) || 50) / 2, num(p.vest, 0)); const gr = hs || !!helm; if (gr !== c.gr) { c.gr = gr; cl.toggle('gr', gr); }
     // وقع: دايرة عدّ. لو وقت الرجوع عدّى ومفيش رسالة، الشارة تختفي بدل ما تقف على صفر
     const du = untilOf(p.down), down = !!du; if (down && du !== c.dnT) { c.dnT = du; c.dnAt = now; c.late = false; c.ring = c.cnt = -1; }
     if (down !== !!c.dn) { c.dn = down ? 1 : 0; cl.toggle('dn', down); if (!down) { c.dnT = 0; c.late = false; c.dnn.textContent = ''; } }
@@ -78,6 +82,10 @@ export class Cards {
       const r = du === Infinity ? 0 : Math.round((1 - left / total) * 100), n = du === Infinity ? 0 : Math.ceil(left / 1000); if (r !== c.ring) { c.ring = r; c.rarc.style.strokeDashoffset = r; } if (n !== c.cnt) { c.cnt = n; c.dnn.textContent = n ? String(n) : ''; }
     }
     const b = untilOf(p.back), bk = !down && b > now; if (bk !== !!c.bk) { c.bk = bk ? 1 : 0; cl.toggle('bk', bk); }
+  }
+  fire(id) {
+    const c = this.m.get(id), now = performance.now(); if (!c?.shown || !c.open || now - c.shotAt < 90 || !c.gi.animate) return; c.shotAt = now;
+    c.gi.animate([{ translate: '0 0' }, { translate: '3px 0', offset: .25 }, { translate: '0 0' }], { duration: 130, easing: 'ease-out' });
   }
   show(c, on) { if (c.shown !== on) { c.shown = on; c.el.style.display = on ? '' : 'none'; if (!on) { c.ta = -1; c.tx = NaN; c.placed = false; } } if (!on) this.leader(c, false); }
   reshape(c, s) { if (s === c.shape) return; c.shape = s; c.el.dataset.s = s; }

@@ -3,7 +3,7 @@
 // أي حقل ناقص (undefined) بيتعامل معاه بقيمة معقولة.
 import { byId } from '../weapons.js';
 import { FRAG } from '../gear.js';
-import { PART_NAMES, ZONE_PARTS, bodySVG, gunSVG, icon, installIcons } from './icons.js';
+import { PART_NAMES, ZONE_PARTS, bodySVG, gearMark, icon, installIcons, setMark, weaponSVG } from './icons.js';
 
 export const MEDALS = { head: 'في الراس', far: 'من بعيد', revenge: 'تار', last: 'آخر طلقة', noscope: 'من غير سكوب', streak: 'سلسلة' };
 export const STREAKS = { 3: 'كشّاف', 5: 'درع', 7: 'غارة' };         // مكافآت السلسلة (GAME_PLAN ل6)
@@ -14,11 +14,11 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const calm = () => document.body.classList.contains('calm');
 const HOT = '#ff3d1c', ICE = '#7fd0ff';
 
-let hud = null, fig = null, shield = null, shbar = null, kb = null, sk = null, dc = null, mounted = false, deadline = 0, tick = 0, kbAnim = null, last = { sh: -1 };
+let hud = null, fig = null, shield = null, shbar = null, wear = null, kb = null, sk = null, dc = null, mounted = false, deadline = 0, tick = 0, kbAnim = null, last = { sh: -1 };
 
 function mount() {
   if (mounted) return true; hud = $('hud'); if (!hud) return false; installIcons(); mounted = true;
-  const f = $('bodyfig'); if (f) { f.innerHTML = bodySVG('fig'); fig = f; } shield = $('shield'); shbar = $('shbar');
+  const f = $('bodyfig'); if (f) { f.innerHTML = bodySVG('fig'); fig = f; } shield = $('shield'); shbar = $('shbar'); wear = $('wear'); if (wear) wear.innerHTML = gearMark('helmet', 'hm') + gearMark('vest', 'vs');
   kb = el('div'); kb.id = 'kb'; kb.setAttribute('aria-live', 'polite'); hud.append(kb);
   sk = el('div', 'glass round'); sk.id = 'streak'; sk.hidden = true; ($('tl') || hud).append(sk);
   dc = el('section'); dc.id = 'dc'; dc.hidden = true; hud.append(dc);
@@ -32,9 +32,10 @@ function lit(root, part, zone) { const ids = part && PART_NAMES[part] ? [part] :
 
 export const combat = {
   // اللاعب نفسه: الدرع بعد كل تغيير في الدم أو الرجوع. sh من 0 لـ100، وmax درع سترته (25 أو 50 أو 75)
-  vitals({ sh, max = 50 } = {}) {
-    if (!mount()) return; const v = Math.max(0, Math.min(100, Math.round(num(sh, 0)))); if (v === last.sh) return; last.sh = v;
-    if (shbar) shbar.style.transform = `scaleX(${v / Math.max(num(max, 50), v)})`; if (shield) { shield.classList.toggle('on', v > 0); shield.setAttribute('aria-label', 'الدرع ' + v); }
+  // جنب الدم علامتين: السترة طول ما فيها درع (vest درجتها 1..3 لو معروفة، وبتتشرخ تحت نص درعها)، والخوذة (helm) لو الشبكة بعتتها بس
+  vitals({ sh, max = 50, vest = 0, helm = null } = {}) {
+    if (!mount()) return; const v = Math.max(0, Math.min(100, Math.round(num(sh, 0)))), top = num(max, 50) || 50; if (wear) { setMark(wear.children[0], helm); setMark(wear.children[1], v > 0, v < top / 2, vest); } if (v === last.sh) return; last.sh = v;
+    if (shbar) shbar.style.transform = `scaleX(${v / Math.max(top, v)})`; if (shield) { shield.classList.toggle('on', v > 0); shield.setAttribute('aria-label', 'الدرع ' + v); }
   },
   // اتضربت: zone/part من hp، shield=true لو الدرع هو اللي اتخصم منه
   hit({ zone, part, shield: sh } = {}) {
@@ -47,7 +48,7 @@ export const combat = {
   // { w, name, dist, zone, medals:[...], streak }
   kill({ w, name, dist, zone, medals, streak } = {}) {
     if (!mount()) return; kb.textContent = '';
-    const row = el('div', 'kb-main glass strong round'); row.insertAdjacentHTML('beforeend', gunSVG(byId[w] ? w : 'kaser', 'gi'));
+    const row = el('div', 'kb-main glass strong round'); row.insertAdjacentHTML('beforeend', weaponSVG(w));
     row.append(el('b', 'kb-t', 'وقّعت ' + (name || 'خصمك')), el('small', 'kb-d', Number.isFinite(dist) ? Math.round(dist) + ' م' : '')); kb.append(row);
     const list = (Array.isArray(medals) ? medals : []).slice(0, 4); if (!list.length && zone === 'head') list.push('head');
     if (list.length) { const m = el('div', 'kb-m'); list.forEach((k, i) => { const t = k === 'streak' && streak ? 'سلسلة ' + streak : MEDALS[k] || String(k); const s = el('span', 'md md-' + k, t); s.style.animationDelay = i * 90 + 'ms'; m.append(s); }); kb.append(m); }
@@ -64,7 +65,7 @@ export const combat = {
   // قايمة القتل (فوق ناحية اليمين). me: رقمي، عشان أميّز اللي وقّعته واللي وقّعني
   feed({ from, to, w, zone, fromName, toName, me } = {}) {
     const ul = $('feed'); if (!ul) return; installIcons(); const li = el('li', 'glass k' + (from === me ? ' mine' : '') + (to === me ? ' died' : ''));
-    li.append(el('b', '', fromName || 'لاعب')); li.insertAdjacentHTML('beforeend', gunSVG(byId[w] ? w : 'kaser', 'gi') + (zone === 'head' ? icon('target', 'ic hs') : '')); li.append(el('b', '', toName || 'لاعب'));
+    li.append(el('b', '', fromName || 'لاعب')); li.insertAdjacentHTML('beforeend', weaponSVG(w) + (zone === 'head' ? icon('target', 'ic hs') : '')); li.append(el('b', '', toName || 'لاعب'));
     ul.append(li); while (ul.children.length > 3) ul.firstChild.remove();
   },
 
@@ -74,7 +75,7 @@ export const combat = {
   death({ by, w, dist, left, hits, hd, facing, wait, zone } = {}) {
     if (!mount()) return; hud.classList.add('dead'); clearInterval(tick); dc.textContent = ''; kbAnim?.cancel(); kb.classList.remove('on'); this.streak(0);
     const card = el('div', 'dc-in glass strong'), t = el('div', 'dc-t'); t.append(el('small', '', 'وقّعك'), el('b', 'dc-n', by || 'خصمك')); card.append(t);
-    const wr = el('div', 'dc-w'); wr.insertAdjacentHTML('beforeend', gunSVG(byId[w] ? w : 'kaser', 'gi')); wr.append(el('span', '', gunName(w) || 'سلاح')); if (Number.isFinite(dist)) wr.append(el('span', 'dc-d', Math.round(dist) + ' م')); card.append(wr);
+    const wr = el('div', 'dc-w'); wr.insertAdjacentHTML('beforeend', weaponSVG(w)); wr.append(el('span', '', gunName(w) || 'سلاح')); if (Number.isFinite(dist)) wr.append(el('span', 'dc-d', Math.round(dist) + ' م')); card.append(wr);
     if (Number.isFinite(left)) card.append(el('div', 'dc-l', left > 0 ? `كان فاضله ${Math.round(left)} دم` : 'كان آخر طلقة فيه'));
     // رسمة الجسم بأماكن الإصابات، وكل مكان بقد الضرر اللي نزل منه
     const fg = el('div', 'dc-f'); fg.innerHTML = bodySVG('fig'); const L = (Array.isArray(hits) ? hits : []).filter(h => h && PART_NAMES[h.part]);
@@ -93,7 +94,7 @@ export const combat = {
   },
   // رجعت: بيقفل كارت الوقعة وبيرجّع رسمة الجسم والسلسلة
   alive() { if (!mounted) return; clearInterval(tick); dc.hidden = true; dc.textContent = ''; hud.classList.remove('dead'); this.streak(0); },
-  reset() { if (!mounted) return; this.alive(); kb.textContent = ''; kb.classList.remove('on'); kbAnim?.cancel(); last.sh = -1; this.vitals({ sh: 0 }); clearTimeout(this._bt); $('life')?.classList.remove('struck'); if (fig) for (const a of fig.getAnimations?.({ subtree: true }) || []) a.cancel(); },
+  reset() { if (!mounted) return; this.alive(); kb.textContent = ''; kb.classList.remove('on'); kbAnim?.cancel(); last.sh = -1; if (wear) for (const e of wear.children) setMark(e, null); this.vitals({ sh: 0 }); clearTimeout(this._bt); $('life')?.classList.remove('struck'); if (fig) for (const a of fig.getAnimations?.({ subtree: true }) || []) a.cancel(); },
 };
 
 if (typeof document !== 'undefined') { if (document.readyState === 'loading') addEventListener('DOMContentLoaded', mount, { once: true }); else mount(); }

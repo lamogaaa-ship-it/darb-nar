@@ -6,6 +6,7 @@ import { Throw } from './throw.js';
 import { dazzle } from '../gear.js';
 import { PALETTES } from './colors.js';
 import { SHMAX } from './body.js';
+import { LOOK } from '../viewmodel/look.js';
 
 const FULL = 3.1, EYE = .3;       // العروسة بمقاسها الكامل كأنها على 3.1 متر، وخط الأفق من فوق
 const CSS = `
@@ -39,10 +40,11 @@ export class Gallery {
     row('إنت بتضرب', [['ضربة نار', () => this.shot()], ['جسم', () => this.shot('body')], ['راس', () => this.shot('head')], ['دراع', () => this.shot('limb')], ['درع', () => this.shot('body', true)], ['كسر الدرع', () => { this.shot(null); this.fx.shieldBreak({ key: 'lab' }); sfx.shield?.(); }]]);
     row('القتل والرجوع', [['قتل', () => this.kill()], ['شبح', () => { this.ghost = !this.ghost; this.fx.ghost('lab', this.ghost); return this.ghost; }, 1], ['رجوع', () => { this.ghost = false; this.fx.respawn('lab'); sfx.respawn?.(); }]]);
     const st = this.state, sh = v => () => { const was = st.sh; st.sh = v; if (!v && was) { this.fx.shieldBreak({ key: 'lab' }); sfx.shield?.(); } return true; };
-    row('درع الخصم', [['كامل', sh(SHMAX), 2], ['شرخ أول', sh(30), 2], ['شرخ تاني', sh(12), 2], ['من غير درع', sh(0), 2], ['درع زيادة', sh(SHMAX * 2), 2]]); row('الفريق', [['خصم', () => { st.ally = false; return true; }, 2], ['زميل', () => { st.ally = true; return true; }, 2], ['4 ضد 4', () => { this.crowd = !this.crowd; this.size = ''; return this.crowd; }, 1]]);
+    if (LOOK.shield) row('درع الخصم', [['كامل', sh(SHMAX), 2], ['شرخ أول', sh(30), 2], ['شرخ تاني', sh(12), 2], ['من غير درع', sh(0), 2], ['درع زيادة', sh(SHMAX * 2), 2]]);
+    row('الفريق', [['خصم', () => { st.ally = false; return true; }, 2], ['زميل', () => { st.ally = true; return true; }, 2], ['4 ضد 4', () => { this.crowd = !this.crowd; this.size = ''; return this.crowd; }, 1]]);
     row('ألوان الفريقين', Object.entries(PALETTES).map(([k, p]) => [p.name, () => { this.fx.colors = k; return true; }, 2]));
     const hold = k => () => { this.fx.arming('lab', this.arm || k, false); this.arm = this.arm === k ? '' : k; if (this.arm) { this.fx.arming('lab', k); sfx.pin?.(); } return !!this.arm; }, his = (d, x) => () => { const k = this.arm || 'frag', to = this.ahead(d, -1.2); to.x += x; this.arm = ''; this.sync(); this.fx.toss(to, k, p => { if (this.on) this.land[k](p); }, 'lab'); };
-    row('القنبلة في إيده', [['ماسك قنبلة', hold('frag')], ['ماسك فلاش', hold('flash')], ['ماسك دخان', hold('smoke')], ['يرميها عليك', his(1.8, .3)], ['يرميها بعيد', his(6, 2)]]);
+    row('قنبلة الخصم', [...LOOK.held ? [['ماسك قنبلة', hold('frag')], ['ماسك فلاش', hold('flash')], ['ماسك دخان', hold('smoke')]] : [], ['يرميها عليك', his(1.8, .3)], ['يرميها بعيد', his(6, 2)]]);
     const H = (dir, o = {}) => () => { this.fx.hurt({ dir, ...o }); sfx.hurt?.(); };
     row('إنت بتتضرب', [['من اليمين', H(0)], ['من الشمال', H(Math.PI)], ['من قدام', H(-Math.PI / 2)], ['من ورا', H(Math.PI / 2)], ['من غير اتجاه', H(null)], ['في الراس', H(0, { zone: 'head' })], ['على الدرع', H(Math.PI, { shield: true })], ['عدّت جنبك', () => { this.fx.nearMiss(R() < .5 ? 0 : Math.PI); sfx.whizz?.(0); }], ['دم قليل', () => { this.low = !this.low; this.fx.low = this.low ? .85 : 0; return this.low; }, 1], ['موت', () => { this.dead = !this.dead; this.fx.death(this.dead); return this.dead; }, 1]]);
     const boom = d => () => sfx.blast?.(this.fx.explode(this.ahead(d, -1.1)));

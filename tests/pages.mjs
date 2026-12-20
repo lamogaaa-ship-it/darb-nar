@@ -37,6 +37,10 @@ try {
   await p.goto(url + '?debug'); await p.waitForFunction(() => window.__dn?.gun.gun); await p.waitForLoadState('networkidle');
   stage = 'أول لعب'; await p.tap('#go-solo'); await p.tap('#okwarn'); await p.waitForFunction(() => __dn.S.live && __dn.drones.list.length > 0); await p.waitForLoadState('networkidle');
   if (await p.locator('#pause').isVisible().catch(() => false)) await p.tap('#pause'); await p.tap('#quit'); stage = 'اختبار الكشف'; await p.tap('#go-set'); await p.tap('#go-lab'); await p.waitForFunction(() => __dn.S.mode === 'lab' && __dn.eye.map && __dn.eye.ms > 0); await p.waitForLoadState('networkidle');
+  // الرئيسية واللعب واختبار الكشف مايحمّلوش موديلات القياس الجديدة. وصفحة القياس نفسها بتتفتح من غير ما تنزّلها (بتنزّلها لما حد يدوس «ابدأ القياس»)
+  const gameModels = [...sent.keys()].filter(f => /efficientdet|selfie_/.test(f)); if (gameModels.length) bad.push('اللعبة حمّلت موديل قياس: ' + gameModels.join('، '));
+  stage = 'صفحة قياس الموديلات'; await p.goto(url + 'models.html'); await p.waitForSelector('#go'); await p.waitForFunction(() => document.documentElement.classList.contains('ready')); await p.waitForLoadState('networkidle');
+  if ([...sent.keys()].some(f => /efficientdet|selfie_|\.task$/.test(f) && !/eye|pose/.test(f) && sent.has(f) && f.includes('models/') && f !== 'assets/models/pose_landmarker_lite.task')) bad.push('صفحة القياس نزّلت موديل قبل «ابدأ القياس»');
   console.log('النسخة:', await p.evaluate(async () => (await import('./js/ui/version.js')).VERSION));
 } catch (e) { bad.push('test: ' + e.message.split('\n')[0]); } finally { await b.close(); srv.close(); }
 let all = 0; for (const k in size) { all += size[k].bytes; console.log(`${k}: ${size[k].files} ملف، ${(size[k].bytes / 1e6).toFixed(2)}MB`); } console.log(`الإجمالي: ${(all / 1e6).toFixed(2)}MB`);
