@@ -19,6 +19,8 @@ export const hud = {
     if (me) { const a = span(me.n, me.color || 'var(--accent)'); a.className = 'me'; p.append(a); } if (top) { const b = span(top.n, top.color || '#ffffff99'); p.append(b); }
     p.setAttribute('aria-label', rows.map(r => `${r.name} ${r.n}`).join('، '));
   },
+  // مين بيسجّل دلوقتي. بتفضل باينة طول ما التسجيل شغّال
+  rec(names) { const e = $('recs'); if (!e) return; e.hidden = !names.length; const t = names.length > 2 ? `${names.length} بيسجّلوا` : names.join(' و') + (names.length > 1 ? ' بيسجّلوا' : ' بيسجّل'); if (names.length && e.lastElementChild.textContent !== t) e.lastElementChild.textContent = t; },
   note(t) { const p = $('pts'); if (p && p.textContent !== t) p.textContent = t; },
   ads(on) { body.classList.toggle('ads', !!on); },
   get paused() { return !$('sheet').hidden; },
