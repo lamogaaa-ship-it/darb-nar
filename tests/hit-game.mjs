@@ -32,7 +32,7 @@ export async function record(a) {
   const part = file + '.part', had = existsSync(part) ? readFileSync(part, 'utf8').split('\n').slice(0, -1).map(l => JSON.parse(l)) : [], did = new Set(had.map(h => h.id)), cases = load(a).filter(c => !did.has(c.id)); if (had.length) console.log('مكمّل بعد', had.length, 'صورة'); const { open } = await import('./lib.mjs'), t0 = Date.now();
   const shard = async i => {
     const { b, c } = await open('chromium', { w: 800, h: 800 }), p = await c.newPage(); await p.exposeFunction('__save', l => appendFileSync(part, l + '\n')); p.on('pageerror', e => console.log('ERR', e.message)); p.on('console', m => (m.type() === 'warning' && /sharp|worker|failed|stuck|lost/.test(m.text()) || /^#/.test(m.text())) && console.log(i, m.text().slice(0, 200), ((Date.now() - t0) / 1000).toFixed(0) + 's')); await p.goto(url + '/css/style.css');
-    await p.evaluate(async ({ cases, light, blur, near, grain, RAD }) => {
+    await p.evaluate(async ({ cases, light, blur, near, grain, img, RAD }) => {
       const { EYE2 } = await import('/js/eye/flags.js'); EYE2.pixel = true; const { Detector } = await import('/js/detect.js'), { focalOf } = await import('/js/lens.js'), X = await import('/js/eye/pixel.js'), { SHARP } = await import('/js/eye/sharp.js'), { Cue } = await import('/js/eye/cue.js'), { byId } = await import('/js/weapons.js');
       const VW = 1280, VH = 720, F = focalOf(VW, VH), gun = byId.kaser, rd = v => v === null ? null : +v.toFixed(3), random = Math.random; let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
       const canvas = (w, h, o) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d', o)]; }, [V, x] = canvas(VW, VH), [T, tx] = canvas(VW, VH); V.videoWidth = VW; V.videoHeight = VH;
@@ -69,7 +69,7 @@ export async function record(a) {
       const wipe = () => { Object.assign(cue, { plate: null, lastBig: null, jobs: [], tank: null, dwell: null }); }, fire = async (spread, a, q) => { for (let i = 0; !cue.on || det.busy || det.checking; i++) { if (i > 3000) throw new Error('الحكم مش جاهز: ' + JSON.stringify([cue.tier, Object.keys(cue.have), [...cue.ban], det.busy, det.checking, cue.bad])); cue.pump(); await new Promise(r => setTimeout(r, 10)); } return new Promise((ok, no) => { const dog = setTimeout(() => no(new Error('طلقة من غير رد: ' + JSON.stringify([cue.tier, cue.jobs.length, det.busy, det.checking, cue.bad, cue.stat]))), 15000); const Q = [a / 6.283, q]; Math.random = () => Q.length ? Q.shift() : 0; const t = performance.now(); raw = null; cue.fire(gun, spread, h => { clearTimeout(dog); const w = h && (h.why === 'cover' ? 'cover' : h.who ? 'hit' : h.status); ok([w || 'none', h?.zone ?? null, h ? rd(h.dist) : null, raw, Math.round(performance.now() - t), h?.by ?? null]); }); Math.random = random; }); };
       let n = 0, done = 0; for (const o of cases) {
         const out = [];
-        const im = await createImageBitmap(await (await fetch(`/tests/data/coco/img/${o.file}`)).blob()), phones = {}; let px = null;
+        const im = await createImageBitmap(await (await fetch(`${img}/${o.file}`)).blob()), phones = {}; let px = null;
         for (const s of o.shots) {
           seed = (o.id * 31 + s.x * 7 + s.y * 13 + (s.d * 10 | 0)) % 2147483646 + 1; for (let z = 0; z < 4; z++) rnd(); let src = im; if (s.phone) { if (!px) { px = canvas(im.width, im.height, { willReadFrequently: true })[1]; px.drawImage(im, 0, 0); } src = phones[s.n] ||= held(im, o.people.find(p => p.n === s.n), px); }
           const an = rnd() * 6.283, q = rnd(), way = rnd() * Math.PI, turns = 6 + (rnd() * 6 | 0); paint(src, s.s, s.x, s.y, s.rect, grain ? way : 0); while (det.busy) await new Promise(r => setTimeout(r, 2));
@@ -84,7 +84,7 @@ export async function record(a) {
         }
         im.close(); n += out.length; await window.__save(JSON.stringify({ id: o.id, out })); if (++done % 5 === 0) console.log(`# ${done}/${cases.length} صور، ${n} طلقة`);
       }
-    }, { cases: cases.filter((_, n) => n % pages === i), light: o('light', 'normal'), blur: +o('blur', 0), near: a.includes('--near'), grain: a.includes('--grain'), RAD }); await b.close();
+    }, { cases: cases.filter((_, n) => n % pages === i), light: o('light', 'normal'), blur: +o('blur', 0), near: a.includes('--near'), grain: a.includes('--grain'), img: '/' + o('data', 'tests/data/coco').replace(/^\.?\//, '').replace(/\/$/, '') + '/img', RAD }); await b.close();
   };
   await Promise.all(Array.from({ length: pages }, (_, i) => shard(i))); const all = readFileSync(part, 'utf8').split('\n').slice(0, -1).flatMap(l => JSON.parse(l).out); writeFileSync(file + '.tmp', JSON.stringify(all)); renameSync(file + '.tmp', file); rmSync(part); console.log(file, 'طلقات', all.length, Math.round((Date.now() - t0) / 1000) + 's');
 }
