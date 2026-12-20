@@ -179,8 +179,8 @@ function play(path, { gain = 1, pan = 0, lp = 0, at = 0, rate = 1, wet = 0, prio
   if (wet) { const wg = ac.createGain(); wg.gain.value = wet; g.connect(wg).connect(verb); nodes.push(wg); }
   const v = reg(s, prio, b.duration / rate + at, nodes, g, others); s.start(t); return v;
 }
-// صوت الإصابة (assets/audio/hits). بيتأخر 30 مللي عن الطلقة عشان يتسمع لوحده مش جوّاها. false = الملف لسه ماوصلش: شغّل المتولّد
-function tick(kind, gain, rate = 1) { const a = man?.hits?.[kind]?.filter(p => bufs[p]); if (!a?.length) return false; play(pick(a, 'hit-' + kind), { gain, rate, at: .03, prio: PRIO.ui }); return true; }
+// صوت الإصابة (assets/audio/hits). بيتأخر 45 مللي عن الطلقة عشان يتسمع لوحده مش جوّاها. false = الملف لسه ماوصلش: شغّل المتولّد
+function tick(kind, gain, rate = 1) { const a = man?.hits?.[kind]?.filter(p => bufs[p]); if (!a?.length) return false; play(pick(a, 'hit-' + kind), { gain, rate, at: .045, prio: PRIO.ui }); return true; }
 function fadeOut(v, ms = 60) { if (!v) return; try { v.g.gain.setTargetAtTime(0, ac.currentTime, ms / 3000); v.src.stop(ac.currentTime + ms / 1000 + .05); } catch { } }
 
 function gun(id, { own = true, dist = 0, pan = 0 } = {}) {
@@ -250,8 +250,8 @@ export const sfx = {
   magIn(gen) { if (!gen && curId && haveMech(curId, 'magIn')) return cue(curId, 'magIn'); burst('bandpass', 1300, 2600, .06, .55, { q: 3 }); tone('square', 120, 90, .05, .1); },
   bolt(gen) { if (!gen && curId && haveMech(curId, 'bolt')) return cue(curId, 'bolt'); burst('bandpass', 2600, 1600, .05, .5, { q: 3 }); burst('bandpass', 1500, 3000, .05, .5, { q: 3, at: .09 }); },
   swap() { burst('bandpass', 900, 2200, .09, .3, { q: 2 }); },
-  hit(limb) { if (!tick('body', limb ? .55 : .75, limb ? .86 : 1)) tone('square', 1500, 1100, .05, .12, 0, 0, PRIO.ui); },
-  head() { if (tick('head', .85)) return; tone('square', 2100, 1500, .06, .16, 0, 0, PRIO.ui); tone('sine', 3200, 2600, .16, .16, .04, 0, PRIO.ui); },
+  hit(limb) { if (!tick('body', limb ? .95 : 1.25, limb ? .86 : 1)) tone('square', 1500, 1100, .05, .12, 0, 0, PRIO.ui); },
+  head() { if (tick('head', 1.15)) return; tone('square', 2100, 1500, .06, .16, 0, 0, PRIO.ui); tone('sine', 3200, 2600, .16, .16, .04, 0, PRIO.ui); },
   kill() { [660, 880, 1320].forEach((f, i) => tone('triangle', f, f * .98, .16, .22, i * .07, 0, PRIO.ui)); },
   hurt(pan = 0) { burst('lowpass', 700, 120, .18, .8, { pan, prio: PRIO.big }); tone('sine', 120, 45, .2, .6, 0, pan, PRIO.big); },
   dead() { tone('sawtooth', 260, 50, .9, .25, 0, 0, PRIO.big); burst('lowpass', 900, 60, .8, .5, { wet: true, prio: PRIO.big }); },
@@ -274,15 +274,15 @@ export const sfx = {
   },
   gun, cue,
   use(id) { curId = id; },                  // السلاح اللي في الإيد (بيستخدمه magOut/magIn/bolt القدام)
-  crack() { if (!tick('crack', .9)) sfx.shield(); },   // درعه اتكسر
+  crack() { if (!tick('crack', 1.05)) sfx.shield(); },   // درعه اتكسر
   shield(mine) {                            // mine: درعي أنا اللي اتضرب، وصوته غير تأكيد إصابتي لغيري
-    if (!mine && tick('shield', .75)) return;
+    if (!mine && tick('shield', 1.05)) return;
     burst('highpass', 3500, 1800, .14, .5, { prio: PRIO.ui }); tone('triangle', 2400, 700, .35, .22, 0, 0, PRIO.ui);
     tone('sawtooth', 1900, 300, .28, .12, .03, 0, PRIO.ui); tone('sine', 5200, 2600, .22, .1, .06, 0, PRIO.ui);
   },
   killShot(w) {                             // ضربة القتل: ping التأكيد + دقّة تقيلة حسب وزن السلاح
     const id = typeof w === 'string' ? w : w && w.id, heavy = id === 'saqr' || id === 'hoga' ? 1 : id === 'gabbar' ? .8 : .55;
-    if (!tick('kill', 1)) [880, 1320, 1760].forEach((f, i) => tone('triangle', f, f * .98, .15, .2, i * .06, 0, PRIO.ui));
+    if (!tick('kill', 1.1)) [880, 1320, 1760].forEach((f, i) => tone('triangle', f, f * .98, .15, .2, i * .06, 0, PRIO.ui));
     tone('sine', 150, 45, .22, .55 * heavy, 0, 0, PRIO.ui); burst('lowpass', 900, 150, .12, .35 * heavy, { prio: PRIO.ui });
   },
   respawn() {

@@ -162,7 +162,7 @@ t.cancel()                                              // موت، خروج، �
 sfx.load()                                      // تحميل متأخر بعد أول لمسة. لو الملف ماوصلش: الصوت المتولّد بالكود
 sfx.gun(id, { own=true, dist=0, pan=0 })        // طلقة: قريب + ذيل + ميكانيكا. غيرك: مسافة واتجاه وكتم
 sfx.cue(id, 'magOut'|'magIn'|'bolt'|'pump')     // تعمير متزامن
-sfx.hit(limb), sfx.head(), sfx.shield(mine), sfx.crack()  // تأكيد إصابتي (assets/audio/hits)، بعد الطلقة بـ30 مللي. mine: درعي أنا اتضرب
+sfx.hit(limb), sfx.head(), sfx.shield(mine), sfx.crack()  // تأكيد إصابتي (assets/audio/hits)، بعد الطلقة بـ45 مللي. mine: درعي أنا اتضرب
 sfx.killShot(w), sfx.respawn(), sfx.whizz(pan), sfx.flashbang(), sfx.heart(on), sfx.muffle(0..1)
 ```
 الحجم الكلي لـ`assets/audio` ≤ 1.5MB.
