@@ -34,17 +34,19 @@ export const loading = {
   // النت قطع. بيكمّل لوحده لو النت رجع
   async fail(note) { stop(); $('load').classList.add('on', 'bad'); this.title('النت قطع'); $('lo-note').textContent = note || 'شوف النت ودوس «جرّب تاني»'; $('lo-again').hidden = $('lo-back').hidden = false; return choice(); },
   async run(title, fn) {
-    for (;;) { this.show(title); eyeFiles.hold(true); try { await fn(); this.hide(); return true; } catch (e) { console.warn(e); } finally { eyeFiles.hold(false); } if (await this.fail() === 'back') { this.hide(); return false; } }
+    for (;;) { this.show(title); try { await fn(); this.hide(); return true; } catch (e) { console.warn(e); } if (await this.fail() === 'back') { this.hide(); return false; } }
   },
   async eye(o) { let free; waiting = new Promise(ok => { free = ok; }); try { return await this.wait(o); } finally { waiting = null; free(); } },
   async wait({ camera, load }) {
     const TITLE = 'بننزّل عين اللعبة', get = () => { if (eyeFiles.done) return Promise.resolve(); this.show(TITLE); follow(); const p = eyeFiles.need(); p.catch(() => { }); return p; };
     this.show('بنشغّل عين اللعبة'); let files = get(); if (!await camera()) { this.hide(); return 'camera'; }
-    for (; ;) {
+    for (let again = false; ;) {
       let gone = false; const leave = new Promise(ok => { back = () => { gone = true; ok(); }; }); if (!eyeFiles.done) $('lo-back').hidden = false;
       try {
         await Promise.race([files, leave]); if (gone) { this.hide(); return 'back'; }
-        this.show('بنشغّل عين اللعبة'); try { await load(); this.hide(); return 'ok'; } catch (e) { if (await eyeFiles.reachable()) { console.error(e); this.hide(); return 'broken'; } throw e; }
+        this.show('بنشغّل عين اللعبة'); try { await load(); this.hide(); return 'ok'; } catch (e) {
+          if (!await eyeFiles.reachable()) throw e; if (again) { console.error(e); this.hide(); return 'broken'; } again = true; console.warn('eye load failed, trying once more', e); continue;   // ممكن تكون زنقة ذاكرة أو كارت الشاشة لحظتها
+        }
       } catch (e) { console.warn(e); const p = Math.floor(eyeFiles.pct * 100); if (await this.fail(p > 0 && !eyeFiles.done ? `${p}% نزل واتحفظ. شوف النت ودوس «جرّب تاني»` : '') === 'back') { this.hide(); return 'back'; } files = get(); }
     }
   },

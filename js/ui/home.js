@@ -7,6 +7,7 @@
 //   menu.onopen = () => {}          صوت خفيف مع فتح أي ورقة
 // الأسامي جاية من اللاعبين: textContent بس.
 import { icon, markSVG, MARKS } from './icons.js';
+import { eyeFiles } from './eyefiles.js';
 
 const $ = id => document.getElementById(id), body = document.body, html = document.documentElement;
 const store = { get: (k, d) => { try { return localStorage.getItem('dn-' + k) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem('dn-' + k, v); } catch { } } };
@@ -21,8 +22,8 @@ export const menu = {
     const n = store.get('nick', '').trim(), best = +store.get('best', 0) || 0, won = +store.get('won', 0) || 0, l = last(); $('me-name').textContent = n || 'اكتب اسمك'; $('me-badge').innerHTML = markSVG(mark);
     $('me-best').textContent = [best && `تدريب ${best}`, won && `كسبت ${won}`].filter(Boolean).join(' · ') || 'لسه مالعبتش'; $('last').hidden = !l; if (l) { $('last-t').textContent = l.title; $('last-n').textContent = l.big ?? ''; $('last-at').textContent = ago(l.at); }
   },
-  play(on = true) { if (on) { const i = $('nick'); i.value = store.get('nick', ''); this.onopen?.(); } $('play').hidden = !on; },
-  invite(code) { $('rc').value = code || ''; $('go-inv').textContent = code ? 'صاحبك مستنيك' : ''; for (const i of ['play', 'go-duel']) $(i).classList.toggle('inv', !!code); },
+  play(on = true) { if (on) { eyeFiles.warm(); const i = $('nick'); i.value = store.get('nick', ''); this.onopen?.(); } $('play').hidden = !on; },
+  invite(code) { if (code) eyeFiles.warm(); $('rc').value = code || ''; $('go-inv').textContent = code ? 'صاحبك مستنيك' : ''; for (const i of ['play', 'go-duel']) $(i).classList.toggle('inv', !!code); },
   ended({ title, big, won }) { store.set('last', JSON.stringify({ title: String(title).slice(0, 60), big: String(big ?? '').slice(0, 12), at: Date.now() })); if (won) store.set('won', (+store.get('won', 0) || 0) + 1); this.paint(); },
   best(n) { if (n > (+store.get('best', 0) || 0)) store.set('best', n); this.paint(); },
 };
@@ -39,7 +40,7 @@ if ($('home')) {
   marks.addEventListener('click', e => { const b = e.target.closest('[data-mark]'); if (b) { mark = b.dataset.mark; store.set('mark', mark); sel(mark); menu.paint(); } });
   const save = () => { const n = $('me-in').value.trim(); if (n) store.set('nick', n); $('me-sheet').hidden = true; menu.paint(); };
   $('me-card').addEventListener('click', () => { $('me-in').value = store.get('nick', ''); sel(mark); $('me-sheet').hidden = false; menu.onopen?.(); }); $('me-form').addEventListener('submit', e => { e.preventDefault(); document.activeElement?.blur(); save(); }); $('me-x').addEventListener('click', save);
-  $('go-duel').addEventListener('click', () => menu.play()); $('play-x').addEventListener('click', () => menu.play(false));
+  $('go-duel').addEventListener('click', () => menu.play()); $('go-lab').addEventListener('click', () => eyeFiles.warm()); $('play-x').addEventListener('click', () => menu.play(false));
   for (const i of ['play', 'me-sheet']) $(i).addEventListener('click', e => { if (e.target === $(i)) i === 'play' ? menu.play(false) : save(); });
   addEventListener('keydown', e => { if (e.key === 'Escape') { menu.play(false); if (!$('me-sheet').hidden) save(); } });
   const sc = () => { const on = body.dataset.screen === 'home'; if (!on) { $('play').hidden = $('me-sheet').hidden = true; } else menu.paint(); removeEventListener('deviceorientation', lean); if (on && !calm()) addEventListener('deviceorientation', lean); base = null; T.x = T.y = 0; };

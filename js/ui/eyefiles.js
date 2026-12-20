@@ -1,6 +1,8 @@
 // ملفات عين اللعبة (حوالي 8.8 ميجا وهي نازلة): بتتنزّل في كاش المتصفح بنسبة حقيقية، قبل ما eye.load يطلبها.
-//   eyeFiles.warm()            في الخلفية بعد ما الرئيسية تظهر. مابيشتغلش مع «توفير البيانات» ولا جوه التطبيق (الملفات هناك أصلًا)
-//   eyeFiles.hold(true|false)  يوقف التنزيل ويكمّله من نفس مكانه، عشان مايزاحمش حاجة اللاعب مستنيها
+//   eyeFiles.auto()            بعد ما الرئيسية تظهر: بينزّل في الخلفية بس لو المتصفح قال إن الشبكة WiFi أو سلك، ومن غير «توفير البيانات»
+//   eyeFiles.warm()            اللاعب لمس «العب» أو «اختبار الكشف» أو فتح رابط دعوة: ينزّل في الخلفية على أي شبكة
+//   eyeFiles.hold(true|false)  يوقف التنزيل ويكمّله من نفس مكانه. التدريب بيوقفه خالص لحد الرجوع للرئيسية
+//                              جوه التطبيق الملفات موجودة أصلًا، فكل ده مابيعملش حاجة
 //   await eyeFiles.need()      يكمّل اللي ناقص دلوقتي. بيرمي error لو النت قطع، والمرة الجاية بيكمّل الملفات اللي ماخلصتش بس
 //   eyeFiles.pct, got, total   0..1، وبايت
 // ليه مش بنسيب eye.load ينزّل لوحده: مالوش نسبة، وبيقفل بعد 45 ثانية ويبدأ من الأول بطريقة أبطأ لو النت بطيء.
@@ -19,7 +21,7 @@ let running = null, gate = null, wanted = false, tries = 0;
 
 // الكلام بيتقري ويترمي: المهم إنه يعدّي كله عشان يدخل الكاش
 async function pull(f, signal, tick, priority) {
-  f.got = 0; const r = await fetch(new URL(f.url, root), { signal, priority }); if (!r.ok) throw new Error(`${f.url} ${r.status}`); tick();
+  if (gate) await gate.p; f.got = 0; const r = await fetch(new URL(f.url, root), { signal, priority }); if (!r.ok) throw new Error(`${f.url} ${r.status}`); tick();
   for (const rd = r.body.getReader(); ;) { if (gate) await gate.p; const { done, value } = await rd.read(); if (done) break; f.got += value.length; tick(); }
   f.done = true;
 }
@@ -27,9 +29,11 @@ function run(priority) {
   return running ||= (async () => {
     const ac = new AbortController(); let beat = performance.now(), stall = false; const tick = () => { beat = performance.now(); };
     const dog = setInterval(() => { if (gate) tick(); else if (performance.now() - beat > STALL) { stall = true; ac.abort(); } }, 500);   // نت معلّق من غير error
-    // مع بعض عشان النت مايفضاش، والموديل (الكبير) أولويته أقل: لو النت قطع، اللي خلص بيفضل في الكاش ومابيتنزّلش تاني
+    // مع بعض عشان النت مايفضاش، والموديل (الكبير) أولويته أقل: لو النت قطع، اللي خلص بيفضل في الكاش ومابيتنزّلش تاني.
+    // ملف فشل لوحده: بيتجرّب مرة كمان، والباقي بيكمّل عادي
+    const get = f => pull(f, ac.signal, tick, f.url.endsWith('.task') ? 'low' : priority);
     try {
-      const rs = await Promise.allSettled(files.filter(f => !f.done).map(f => pull(f, ac.signal, tick, f.url.endsWith('.task') ? 'low' : priority).catch(e => { ac.abort(); throw e; }))), bad = rs.find(r => r.status === 'rejected');
+      const rs = await Promise.allSettled(files.filter(f => !f.done).map(f => get(f).catch(async e => { if (ac.signal.aborted || !navigator.onLine) throw e; await wait(700); return get(f); }))), bad = rs.find(r => r.status === 'rejected');
       if (bad) { for (const f of files) if (!f.done) f.got = 0; throw stall ? Object.assign(new Error('stall'), { stall }) : bad.reason; }
     } finally { clearInterval(dog); running = null; }
   })();
@@ -38,14 +42,12 @@ function run(priority) {
 export const eyeFiles = {
   total, get got() { return files.reduce((s, f) => s + (f.done ? f.net : f.net * Math.min(.995, f.got / f.raw)), 0); },
   get pct() { return this.got / total; }, get done() { return platform.app || files.every(f => f.done); },
+  auto() { const c = navigator.connection; if (c && /^(wifi|ethernet)$/.test(c.type) && !c.saveData && !/[23]g/.test(c.effectiveType)) this.warm(); },
   warm() {
-    if (wanted || platform.app || navigator.connection?.saveData) return; wanted = true; addEventListener('online', () => { tries = 0; again(); }); again();
+    if (wanted || platform.app) return; wanted = true; addEventListener('online', () => { tries = 0; again(); }); again();
   },
   hold(on) { if (on && !gate) { let ok; const p = new Promise(r => ok = r); gate = { p, ok }; } else if (!on && gate) { gate.ok(); gate = null; } },
-  async need() {
-    this.hold(false);
-    for (let i = 0; !this.done; i++) try { await run('high'); } catch (e) { if (i || e.stall || !navigator.onLine) throw e; await wait(700); }   // اتعلّق = استنى كفاية خلاص، قول للاعب
-  },
+  async need() { this.hold(false); if (!this.done) await run('high'); },
   // النت شغّال أصلًا؟ عشان نفرّق بين «النت قطع» و«المتصفح مش بيعرف»
   async reachable() { if (platform.app) return true; try { return (await fetch(new URL('js/ui/version.js', root), { cache: 'no-store', signal: AbortSignal.timeout?.(6000) })).ok; } catch { return false; } },
 };
