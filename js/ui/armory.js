@@ -7,7 +7,7 @@
 //   bounds()                           مستطيل السلاح على الشاشة (للاختبار)      drawn: كام فريم اترسم
 // الإضاءة عددها زي مشهد اللعب بالظبط (اتجاهي واحد ونقطة واحدة وبيئة)، فكارت الشاشة مابيجهّزش الخامات مرتين وأول طلقة مابتقطعش.
 import * as THREE from 'three';
-import { spotOf, hall } from './hall.js'; import { Pace } from './pace.js';
+import { spotOf, hall } from './hall.js'; import { Pace } from './pace.js'; import { eyeFiles } from './eyefiles.js';
 
 const FOV = 22, D = 10, VIEW = 2 * D * Math.tan(FOV * Math.PI / 360);
 const HERO = -Math.PI / 2 - .34, PITCH = .2, IDLE = 2600, IN = .32, OUT = .2, SLOW = 28;
@@ -67,7 +67,7 @@ export class Armory {
 
   // ---------- السلاح ----------
   async show(w) {
-    this.want = w.id; await this.gun.set(w, true); const g = this.gun.gun; if (this.want !== w.id || this.gun.w !== w || !g) return; this.gun.update(0);
+    this.want = w.id; await this.gun.set(w, true); eyeFiles.auto(); const g = this.gun.gun;   // الموديل وصل: النت فاضي وقت الـcompile، فملفات العين تبدأ (على WiFi بس) if (this.want !== w.id || this.gun.w !== w || !g) return; this.gun.update(0);
     this.scene.environment = this.light(this.room || 'home').texture; try { await this.r.compileAsync(g, this.cam, this.scene); } catch { } if (this.want !== w.id || this.gun.gun !== g || !this.gun.show) return; this.take(g);
   }
   take(g) {
