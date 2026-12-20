@@ -57,18 +57,19 @@ function room3d() { const st = $('ld-stage'), c = $('ld-card'), b = $('ld-big');
 function place() { for (const k in ROOM) { const e = $(k)?.querySelector('.ghost'), s = spotOf(k, innerWidth, innerHeight); if (e) Object.assign(e.style, { left: s.cx + 'px', top: s.cy + 'px', width: s.w * .9 + 'px' }); } room3d(); }
 
 // ---------- الرسم ----------
+const long = (e, n) => e.classList.toggle('long', n.length > 7);   // الأسامي الطويلة (Pump Shotgun): أصغر وعلى سطرين، ومابتتقطعش
 const put = (e, pic) => typeof pic === 'string' ? e.innerHTML = pic : e.replaceChildren(...pic);
-function strip(root) { for (const b of root.querySelectorAll('[data-slot]')) { const k = b.dataset.slot, n = NAME[k](), key = k + v[k] + v.helmet; if (b.dataset.k === key && b.querySelector('b').textContent === n) continue; b.dataset.k = key; put(b.querySelector('i'), PIC[k]()); b.querySelector('b').textContent = n; } for (const e of root.querySelectorAll('[data-kind]')) e.textContent = byId[v.main].kind; }
+function strip(root) { for (const b of root.querySelectorAll('[data-slot]')) { const k = b.dataset.slot, n = NAME[k](), key = k + v[k] + v.helmet; if (b.dataset.k === key && b.querySelector('b').textContent === n) continue; b.dataset.k = key; put(b.querySelector('i'), PIC[k]()); { const e = b.querySelector('b'); e.textContent = n; long(e, n); } } for (const e of root.querySelectorAll('[data-kind]')) e.textContent = byId[v.main].kind; }
 function tab(s) { slot = SLOTS.includes(s) ? s : 'main'; $('loadout').dataset.slot = slot; paint(); if (body.dataset.screen === 'loadout') show(); }
 const pickBtn = (on, pic, name, fn, sw) => { const b = el('button', on ? 'on' : ''); b.type = 'button'; b.setAttribute('role', sw ? 'switch' : 'radio'); b.setAttribute('aria-checked', on); if (typeof pic === 'string') html(b, pic); else b.append(pic); b.append(el('span', '', name)); b.onclick = () => { fn(); loadout.onpick?.(); }; return b; };
 const cell = (k, val, cls) => { const d = el('div', cls); d.append(el('dt', '', k), el('dd', '', val)); return d; };
 
 // لوحة السلاح بتتبني مرة، وبعدها الأعمدة بتتحرك من أرقام السلاح اللي كان للجديد: الزيادة أخضر والنقص أحمر لحظة
 const card3d = (() => {
-  let root = null, was = null, t = 0; const rows = {};
+  let was = null, t = 0; const rows = {};
   const build = w => {
-    root = document.createDocumentFragment(); const h = el('div', 'ld-h'), g = el('div', 'ld-g'); rows.tag = el('span', 'tag'); rows.name = el('h3'); rows.line = el('p'); rows.kill = el('small', 'ld-k'); h.append(rows.tag, rows.name, rows.line); const dl = el('dl', 'ld-b');
-    for (const s of stats(w)) { const d = el('div'), dd = el('dd'), bar = el('span', 'bar'), fill = el('i'), gap = el('u'), n = el('b'), r = el('small'); bar.append(fill, gap); dd.append(bar, n, r); d.append(el('dt', '', s.label), dd); dl.append(d); rows[s.key] = { d, dd, fill, gap, n, r }; } g.append(dl, rows.kill); root.append(h, g); return [h, g];
+    const h = el('div', 'ld-h'), g = el('div', 'ld-g'); rows.tag = el('span', 'tag'); rows.name = el('h3'); rows.line = el('p'); rows.kill = el('small', 'ld-k'); { const i = el('div', 'ld-i'); i.append(rows.name, rows.line, rows.kill); h.append(rows.tag, i); } const dl = el('dl', 'ld-b');
+    for (const s of stats(w)) { const d = el('div'), dd = el('dd'), bar = el('span', 'bar'), fill = el('i'), gap = el('u'), n = el('b'), r = el('small'); bar.append(fill, gap); dd.append(bar, n, r); d.append(el('dt', '', s.label), dd); dl.append(d); rows[s.key] = { d, dd, fill, gap, n, r }; } g.append(dl); return [h, g];
   }; let parts = null;
   return w => {
     parts ||= build(w); rows.tag.textContent = w.kind; rows.name.textContent = w.name; { const [a, b] = line(w); rows.line.replaceChildren(a); if (b) rows.line.append(el('u', '', '، و' + b)); } { const a = shotsWord(killShots(w)), b = shotsWord(killShots(w, 'head')); rows.kill.textContent = a === b ? `من قريب: ${a}، في الجسم أو الراس` : `من قريب: ${a} في الجسم، أو ${b} في الراس`; }
@@ -84,21 +85,21 @@ const card3d = (() => {
 function paint() {
   for (const id of ['strip', 'lb-kit', 'ld-tabs']) if ($(id)) strip($(id)); const card = $('ld-card'), pick = $('ld-pick'), big = $('ld-big'); if (!card) return;
   for (const b of $('ld-tabs').children) { const on = b.dataset.slot === slot || b.dataset.slot === 'main' && slot === 'side'; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); }
-  const C = [], head = (n, sub, line) => { const h = el('div', 'ld-h'); h.append(el('span', 'tag', sub), el('h3', '', n), el('p', '', line)); C.push(h); }, body2 = (note, ...c) => { const g = el('div', 'ld-g'), d = el('dl', 'ld-n'); d.append(...c); g.append(d, el('p', 'ld-note', note)); C.push(g); };
+  const C = [], head = (n, sub, line, note) => { const h = el('div', 'ld-h'), i = el('div', 'ld-i'); i.append(el('h3', '', n), el('p', '', line), el('small', 'ld-k', note)); h.append(el('span', 'tag', sub), i); C.push(h); }, body2 = (...c) => { const g = el('div', 'ld-g'), d = el('dl', 'ld-n'); d.append(...c); g.append(d); C.push(g); };
   if (isGun()) {
     const w = byId[v[slot]]; C.push(...card3d(w)); big.replaceChildren();
     if (!guns) {   // الصف بيتبني مرة: التقليب مابيحمّلش الصور تاني
       guns = ROW.map(x => { const b = pickBtn(false, gunPic(x.id), x.name, () => view(x)); b.dataset.gun = x.id; b.firstChild.loading = 'lazy'; return b; });
       for (const id of RARE) { const d = el('div', 'lk'), n = byId[id]?.name; d.dataset.gun = id; const i = gunPic(id); i.loading = 'lazy'; d.append(i, html(el('span', '', 'من اللوت'), icon('lock'))); d.setAttribute('role', 'img'); d.setAttribute('aria-label', `${n || 'سلاح نادر'}: مقفول، من اللوت`); guns.push(d); }
     }
-    if (pick.firstChild !== guns[0]) pick.replaceChildren(...guns); for (const b of guns) if (b.type) { const on = b.dataset.gun === w.id, x = byId[b.dataset.gun]; b.classList.toggle('on', on); b.classList.toggle('mine', b.dataset.gun === v.main); b.setAttribute('aria-checked', on); b.lastChild.textContent = x.name; }
+    if (pick.firstChild !== guns[0]) pick.replaceChildren(...guns); for (const b of guns) if (b.type) { const on = b.dataset.gun === w.id, x = byId[b.dataset.gun]; b.classList.toggle('on', on); b.classList.toggle('mine', b.dataset.gun === v.main); b.setAttribute('aria-checked', on); b.lastChild.textContent = x.name; long(b.lastChild, x.name); }
   } else if (slot === 'kit') {
-    const s = v.kit === 'smoke', n = STOCK.duel[v.kit]; head(KIT[v.kit].name, 'القنبلة', s ? 'سحابة حواليك: محدش يضربك وإنت جواها' : 'بيعمي اللي قريب منه لحظة: ارميه وادخل');
-    body2(`${s ? 'لو ضربت من جواها بتروح. ' : ''}ومعاك دايمًا قنبلة انفجار: ${FRAG.dmg} ضرر في النص، لحد ${FRAG.r} متر.`, cell('العدد', n === 1 ? 'واحدة' : n, 'k'), s ? cell('المدة', sec(SMOKE.ms)) : cell('بيعمي', sec(FLASH.ms)), ...(s ? [] : [cell('المدى', FLASH.r + ' م')]));
+    const s = v.kit === 'smoke', n = STOCK.duel[v.kit]; head(KIT[v.kit].name, 'القنبلة', s ? 'سحابة حواليك: محدش يضربك وإنت جواها' : 'بيعمي اللي قريب منه لحظة: ارميه وادخل', `${s ? 'لو ضربت من جواها بتروح. ' : ''}ومعاك دايمًا قنبلة انفجار: ${FRAG.dmg} ضرر في النص، لحد ${FRAG.r} متر.`);
+    body2(cell('العدد', n === 1 ? 'واحدة' : n, 'k'), s ? cell('المدة', sec(SMOKE.ms)) : cell('بيعمي', sec(FLASH.ms)), ...(s ? [] : [cell('المدى', FLASH.r + ' م')]));
     put(big, [kitPic(v.kit)]); pick.replaceChildren(...KITS.map(k => pickBtn(k === v.kit, kitPic(k), KIT[k].name, () => loadout.set('kit', k))));
   } else {
-    const x = VESTS[v.vest], pc = (k, up, dn) => k === 1 ? 'عادي' : `${k < 1 ? up : dn} ${Math.round(Math.abs(k - 1) * 100)}%`; head('سترة ' + x.name, 'الحماية', v.vest === 'light' ? 'خفيفة على إيدك، بس بتستحمل أقل' : v.vest === 'mid' ? 'درع كويس من غير تمن' : 'بتستحمل أكتر، وسلاحك بيبقى أبطأ');
-    body2('الخوذة بتمتص أول ضربة راس وبتطير. لو غيّرت في نص الماتش، الجديد بيتلبس لما ترجع.', cell('الدرع', x.sh, 'k'), cell('التصويب', pc(x.ads, 'أسرع', 'أبطأ')), cell('التمايل', pc(x.sway, 'أقل', 'أكتر')), cell('الخوذة', v.helmet ? 'لابسها' : 'من غير'));
+    const x = VESTS[v.vest], pc = (k, up, dn) => k === 1 ? 'عادي' : `${k < 1 ? up : dn} ${Math.round(Math.abs(k - 1) * 100)}%`; head('سترة ' + x.name, 'الحماية', v.vest === 'light' ? 'خفيفة على إيدك، بس بتستحمل أقل' : v.vest === 'mid' ? 'درع كويس من غير تمن' : 'بتستحمل أكتر، وسلاحك بيبقى أبطأ', 'الخوذة بتمتص أول ضربة راس وبتطير. لو غيّرت في نص الماتش، الجديد بيتلبس لما ترجع.');
+    body2(cell('الدرع', x.sh, 'k'), cell('التصويب', pc(x.ads, 'أسرع', 'أبطأ')), cell('التمايل', pc(x.sway, 'أقل', 'أكتر')), cell('الخوذة', v.helmet ? 'لابسها' : 'من غير'));
     put(big, [vestPic(v.vest, v.helmet)]); pick.replaceChildren(...Object.entries(VESTS).map(([k, o]) => pickBtn(k === v.vest, vestPic(k), o.name, () => loadout.set('vest', k))), pickBtn(v.helmet, icon('helmet'), 'خوذة', () => loadout.set('helmet', !v.helmet), true));
   }
   if (card.firstChild !== C[0]) card.replaceChildren(...C); room3d();
