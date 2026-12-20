@@ -2,9 +2,9 @@
 // الحقول: what الاسم والاستخدام، by صاحبه، url الرابط، license الرخصة، changed هل اتعدّل في اللعبة.
 export const CREDITS = [
   // موديلات الأسلحة الجديدة (CC BY: الاسم والتعديل مطلوبين)
-  { what: 'سلاح «كاسر»: Rifle Animated', by: 'DJMaesen', url: 'https://sketchfab.com/3d-models/rifle-animated-55e18a2851ba4a23a207015decdbe260', license: 'CC BY 4.0', changed: true },
+  { what: 'سلاح «كاسر» وإيدين كل الأسلحة: Animated FPS hands (rifle animation pack)', by: 'Cransh (السلاح: doomsentinel، الإيدين: bumstrum/DJMaesen)', url: 'https://sketchfab.com/3d-models/animated-fps-hands-rifle-animation-pack-5f2d0ed780a94724b36ab505f7564057', license: 'CC BY 4.0', changed: true },
   { what: 'سلاح «صقر»: FPS animations sniper rifle', by: 'Cransh (السلاح: Oleg Anufriev، الإيدين: DJMaesen)', url: 'https://sketchfab.com/3d-models/fps-animations-sniper-rifle-c15ae8393d824f5b929e3f69691cdd31', license: 'CC BY 4.0', changed: true },
-  { what: 'سلاح «لدغة»: pistol animated', by: 'DJMaesen', url: 'https://sketchfab.com/3d-models/pistol-animated-cbe1e14b09094a09b8b59deca84e2922', license: 'CC BY 4.0', changed: true },
+  { what: 'سلاح «لدغة»: FPS pistol animations', by: 'Cransh (السلاح: raimeiyonke، الإيدين: bumstrum/DJMaesen)', url: 'https://sketchfab.com/3d-models/fps-pistol-animations-0d7a343dcb6f401197a73c91aee93f6d', license: 'CC BY 4.0', changed: true },
   { what: 'سلاح «دبّور»: smg animated', by: 'DJMaesen', url: 'https://sketchfab.com/3d-models/smg-animated-d5309f6b1e364ff7a7dd2e266756e722', license: 'CC BY 4.0', changed: true },
   { what: 'سلاح «هوجة»: shotgun animated', by: 'DJMaesen', url: 'https://sketchfab.com/3d-models/shotgun-animated-c3d3cf425869463a84d650c15e3af0d2', license: 'CC BY 4.0', changed: true },
   { what: 'سلاح «جبّار»: LMG animated', by: 'DJMaesen', url: 'https://sketchfab.com/3d-models/lmg-animated-50d67a9e586148a49c086fe3127e7abb', license: 'CC BY 4.0', changed: true },

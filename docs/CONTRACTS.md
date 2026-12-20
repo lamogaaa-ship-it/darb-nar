@@ -67,7 +67,7 @@ eye.shoot(w, spread, { first, ads, at })      // بترجع دايمًا object�
 ### `js/viewmodel/manifest.js` (بيتولّد من الـpipeline)
 ```js
 export const GUNS = { kaser: {
-  url, low,                         // glb عالي، وخفيف لسلاح الخصم (≤4000 مثلث، من غير إيدين)
+  url, low,                         // glb عالي، وخفيف لسلاح الخصم (السلاح نفسه ≤4000 مثلث، والجوانتي فوقه حوالي 1500)
   len,                              // متر
   muzzle:[x,y,z], port:[x,y,z], sight:[x,y,z], gripR:[x,y,z], gripL:[x,y,z],   // في مساحة السلاح الموحّدة
   clips: { idle, fire, reload, reloadFull, draw, hide },   // ثواني: [بداية, نهاية] أو اسم clip
