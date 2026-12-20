@@ -2,7 +2,7 @@
 // ماتش فرق بـ3، تتبع الكارت للراس بالبكسل، معرض المؤثرات، الخروج في نص كارت الوقعة، وزمن الفريم في أسوأ لحظة. محاكاة، مش موبايل حقيقي.
 // node tests/w2.mjs [url]   PART=match,follow,teams,gallery,flow,frame   OUT=فولدر اللقطات   PORT=بورت PeerServer   FRAME_URLS=رابط1,رابط2
 import { mkdirSync } from 'node:fs';
-import { open } from './lib.mjs';
+import { open, quit } from './lib.mjs';
 import { PeerServer } from 'peer';
 const base = (process.argv[2] || 'http://127.0.0.1:8080').replace(/\/$/, ''), out = process.env.OUT, parts = (process.env.PART || 'match,follow,teams,gallery,flow').split(','), PORT = +(process.env.PORT || 9162), res = {}, bad = [];
 if (out) mkdirSync(out, { recursive: true });
@@ -12,7 +12,7 @@ const look = o => `window.__paint = ${JSON.stringify(o)}; import(location.origin
 const LOOKS = { a: { shirt: '#2f9e4a', jean: '#2b2f3a' }, b: { shirt: '#c22f2f', jean: '#d8d2c4' }, c: { shirt: '#2f5f9e', jean: '#6b4a2a' } };
 const see = (p, k) => p.evaluate(o => { window.__paint = o; }, LOOKS[k]);
 const watch = (p, n) => { p.setDefaultTimeout(40000); p.on('pageerror', e => bad.push(`${n} pageerror: ${e.message}`)); p.on('console', m => { if (m.type() === 'error' && !/^INFO:/.test(m.text())) bad.push(`${n} console.error: ${m.text().slice(0, 140)}`); }); return p; };
-const vis = p => p.evaluate(() => [...document.querySelectorAll('#cards .pc')].filter(e => e.style.display !== 'none').map(e => { const r = e.getBoundingClientRect(), q = s => e.querySelector(s); return { cls: e.className, name: q('.pc-n')?.textContent, x: +(r.x + r.width / 2).toFixed(1), y: +r.y.toFixed(1), bottom: +r.bottom.toFixed(1), w: +r.width.toFixed(1), op: +getComputedStyle(e).opacity, f: q('.pc-hp .f')?.style.transform, shb: q('.pc-sh i')?.style.transform, gun: q('.pc-gi use')?.getAttribute('href'), col: getComputedStyle(q('.pc-hp .f') || e).backgroundColor }; }));
+const vis = p => p.evaluate(() => [...document.querySelectorAll('#cards .pc')].filter(e => e.style.display !== 'none').map(e => { const q = s => e.querySelector(s), r = q({ open: '.pc-cap', mini: '.pc-mini', far: '.pc-far', ring: '.pc-ring' }[e.dataset.s] || '.pc-cap').getBoundingClientRect(); return { cls: e.className, s: e.dataset.s, name: q('.pc-n')?.textContent, x: +(r.x + r.width / 2).toFixed(1), y: +r.y.toFixed(1), bottom: +r.bottom.toFixed(1), w: +r.width.toFixed(1), op: +getComputedStyle(e).opacity, f: q('.pc-ln .f')?.style.transform, shb: q('.pc-ln .s')?.style.transform, gun: q('.pc-gi use')?.getAttribute('href'), col: getComputedStyle(q('.pc-d')).backgroundColor }; }));
 const kb = p => p.evaluate(() => { const k = document.getElementById('kb'); return { text: k?.textContent.trim().replace(/\s+/g, ' '), guns: [...(k?.querySelectorAll('use') || [])].map(u => u.getAttribute('href')), medals: [...(k?.querySelectorAll('.md') || [])].map(m => m.textContent) }; });
 const dc = p => p.evaluate(() => { const d = document.getElementById('dc'); return { shown: !d.hidden && !!d.textContent, text: d.textContent.trim().replace(/\s+/g, ' ').slice(0, 120), dead: document.getElementById('hud').classList.contains('dead') }; });
 const pl = (p, id) => p.evaluate(id => { const q = __dn.room.players[id]; return q && { hp: q.hp, sh: q.sh, alive: q.alive, kills: q.kills }; }, id);
@@ -83,7 +83,7 @@ async function match() {
     const guns = new Set([...r.kb1.guns, ...r.kb2.guns, ...r.kb3.guns]); r.killGuns = [...guns]; ok(guns.size >= 2, 'match: القتلات مش بسلاحين مختلفين ' + [...guns]);
     r.medals = [r.kb1.medals, r.kb2.medals, r.kb3.medals];
     // كارت الخصم مايفضلش بعد ما اللاعب يخرج
-    await b.tap('#quit'); await b.waitForFunction(() => document.body.dataset.screen === 'home'); await sleep(2500); r.afterGuestQuit = { cards: (await vis(a)).length, screen: await a.evaluate(() => __dn.S.screen) }; ok(r.afterGuestQuit.cards === 0, 'match: كارت فاضل بعد خروج الضيف');
+    await quit(b); await b.waitForFunction(() => document.body.dataset.screen === 'home'); await sleep(2500); r.afterGuestQuit = { cards: (await vis(a)).length, screen: await a.evaluate(() => __dn.S.screen) }; ok(r.afterGuestQuit.cards === 0, 'match: كارت فاضل بعد خروج الضيف');
   } catch (e) { bad.push('match: ' + e.message.split('\n')[0]); for (const p of [a, b]) bad.push('  حالة: ' + await p.evaluate(() => JSON.stringify({ scr: __dn.S.screen, live: __dn.S.live, alive: __dn.S.alive, who: __dn.eye.aim?.who?.id })).catch(() => '?')); await shot(a, 'm_fail_a'); await shot(b, 'm_fail_b'); }
   finally { await M.close(); }
 }
@@ -160,7 +160,7 @@ async function flow() {
     try {
       await see(b, 'a'); await b.waitForFunction(() => __dn.eye.aim?.who); await a.waitForTimeout(2300);
       for (let i = 0; i < 40; i++) { await tap(b); await sleep(260); const s = await pl(a, ids.a); if (!s.alive) break; }
-      ok(await until(a, () => !document.getElementById('dc').hidden), 'flow: كارت الوقعة ماظهرش'); await sleep(700); await shot(a, 'x01_dead_card'); await a.tap('#quit'); await a.waitForFunction(() => document.body.dataset.screen === 'home'); await sleep(900); await shot(a, 'x02_home_after_quit'); await clean(a, 'afterQuitMidDeath'); await gray(a, 'home1');
+      ok(await until(a, () => !document.getElementById('dc').hidden), 'flow: كارت الوقعة ماظهرش'); await sleep(700); await shot(a, 'x01_dead_card'); await quit(a); await a.waitForFunction(() => document.body.dataset.screen === 'home'); await sleep(900); await shot(a, 'x02_home_after_quit'); await clean(a, 'afterQuitMidDeath'); await gray(a, 'home1');
       await a.tap('#go-solo'); await a.waitForFunction(() => __dn.S.live); await sleep(1500); await shot(a, 'x03_training_after'); await clean(a, 'trainingAfterQuit'); const sat = await gray(a, 'training1'); ok(sat > .12, 'flow: التدريب رمادي بعد الخروج ' + sat);
       ok(await a.evaluate(() => __dn.S.alive && __dn.S.hp === 100 && __dn.drones.run), 'flow: حالة التدريب مش سليمة بعد الخروج'); await a.tap('#fire'); await sleep(300);
     } catch (e) { bad.push('flow A: ' + e.message.split('\n')[0]); await shot(a, 'x_failA'); } finally { await M.close(); } }

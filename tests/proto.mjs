@@ -1,5 +1,6 @@
 // بروتوكول الغرف من غير متصفح: النسخ، الرفض، والمصافحة كاملة بين حَكَم وعميل على Peer وهمي في نفس العملية.
 // بيشغّل Room بالكود الحقيقي. مفيش WebRTC ولا شبكة: node tests/proto.mjs
+import { byId, damage } from '../js/weapons.js';
 import { Room, PROTO } from '../js/net.js';
 let off = 0; const real = Date.now.bind(Date); Date.now = () => real() + off;
 let bad = 0; const check = (n, ok, v) => { if (!ok) bad++; console.log(ok ? 'OK  ' : 'FAIL', n, v === undefined ? '' : JSON.stringify(v)); };
@@ -51,8 +52,8 @@ check('gun: العميل عرف سلاح صاحب الغرفة وبالعكس', 
 const hev = []; room.on = m => hev.push(m);
 cl.send({ t: 'shot', w: 'kaser', hd: 123 }); await until(() => hev.some(m => m.t === 'shot')); check('shot: وصلت لصاحب الغرفة بـid', hev.find(m => m.t === 'shot')?.id === cl.id && !cl.ev.some(m => m.t === 'shot'));
 cl.send({ t: 'hit', target: 'host', w: 'kaser', zone: 'head', part: 'head', n: 1, dist: 8, hd: 90 }); await until(() => cl.ev.some(m => m.t === 'hp'));
-const hp = cl.ev.find(m => m.t === 'hp'); check('hit: hp راجعة للعميل بالحقول الجديدة (درع، جزء، اتجاه، مسافة)', hp.id === 'host' && hp.sh === 16 && hp.hp === 100 && hp.sdmg === 34 && hp.dmg === 0 && hp.part === 'head' && hp.hd === 90 && hp.dist === 8 && hp.from === cl.id, hp);
-check('وعند صاحب الغرفة كمان', hev.some(m => m.t === 'hp' && m.id === 'host' && m.sh === 16) && cl.list.find(p => p.id === 'host').sh === 16);
+const KH = damage(byId.kaser, 'head', 8); const hp = cl.ev.find(m => m.t === 'hp'); check('hit: hp راجعة للعميل بالحقول الجديدة (درع، جزء، اتجاه، مسافة)', hp.id === 'host' && hp.sh === 50 - KH && hp.hp === 100 && hp.sdmg === KH && hp.dmg === 0 && hp.part === 'head' && hp.hd === 90 && hp.dist === 8 && hp.from === cl.id, hp);
+check('وعند صاحب الغرفة كمان', hev.some(m => m.t === 'hp' && m.id === 'host' && m.sh === 50 - KH) && cl.list.find(p => p.id === 'host').sh === 50 - KH);
 room.send({ t: 'see', ids: [cl.id] }); await until(() => cl.ev.some(m => m.t === 'seen')); check('seen: وصلت للمشوف بس', cl.ev.find(m => m.t === 'seen')?.n === 1);
 cl.send({ t: 'near', target: 'host', miss: .25, hd: 10, side: 1 }); await until(() => hev.some(m => m.t === 'near')); check('near: وصلت لصاحب الغرفة', hev.find(m => m.t === 'near')?.miss === .25);
 // حد الإرسال عند العميل بيتحترم على السلك فعلًا

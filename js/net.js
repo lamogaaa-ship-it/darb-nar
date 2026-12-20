@@ -144,7 +144,7 @@ export class Room {
   unsmoke(p, now) { if (p.hidden > now) { p.hidden = 0; this.cast({ t: 'smoke', id: p.id, ms: 0 }); this.reseen(now); } }
   // x: { part, hd, dist, last, ads } من الضربة. الدرع بياخد الأول.
   hurt(p, q, dmg, w, zone, now, x = {}) {
-    if (dmg <= 0 || this.phase !== 'play') return; const part = x.part || null, hd = x.hd ?? null, dist = x.dist ?? null, { dmg: d, sdmg } = absorb(q, dmg);
+    if (dmg <= 0 || this.phase !== 'play') return; const part = x.part || null, hd = x.hd ?? null, dist = x.dist ?? null, { dmg: d, sdmg } = absorb(q, dmg, weaponOf(w)?.shieldK);
     q.lastHurt = now; q.rg = 0; logHit(q, part || (zone === 'head' ? 'head' : zone === 'limb' ? 'legL' : 'chest'), d + sdmg);
     this.cast({ t: 'hp', id: q.id, hp: q.hp, sh: q.sh, from: p.id, dmg: d, sdmg, zone, part, w, hd, dist });
     if (!q.hp) this.kill(p, q, w, zone, now, { part, hd, dist, last: x.last, ads: x.ads });

@@ -2,11 +2,11 @@
 // node tests/w1.mjs [url]   PART=weapons,flow,room,frame,load   OUT=فولدر اللقطات   PORT=بورت PeerServer للغرفة   BASE04=رابط نسخة 0.4 للمقارنة
 // أي pageerror أو console error = عيب.
 import { mkdirSync } from 'node:fs';
-import { open } from './lib.mjs';
+import { open, quit } from './lib.mjs';
 const base = (process.argv[2] || 'http://127.0.0.1:8080').replace(/\/$/, ''), out = process.env.OUT, parts = (process.env.PART || 'weapons,flow,room').split(','), bad = [], res = {};
 if (out) mkdirSync(out, { recursive: true });
 const ok = (v, m) => { if (!v) bad.push(m); return v; };
-const watch = (p, n) => { p.on('pageerror', e => bad.push(`${n} pageerror: ${e.message}`)); p.on('console', m => { if (m.type() === 'error') bad.push(`${n} console.error: ${m.text().slice(0, 160)}`); }); return p; };
+const watch = (p, n) => { p.on('pageerror', e => bad.push(`${n} pageerror: ${e.message}`)); p.on('console', m => { if (m.type() === 'error' && !/^INFO:/.test(m.text())) bad.push(`${n} console.error: ${m.text().slice(0, 160)}`); }); return p; };
 const shot = async (p, n) => { if (!out) return; await p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); await p.screenshot({ path: `${out}/${n}.jpg`, type: 'jpeg', quality: 52 }); };
 const W = 844, H = 390;
 async function solo(c, n, gun) {
@@ -58,12 +58,12 @@ if (parts.includes('flow')) {
   try {
     const p = await solo(c, 'flow', 'gabbar'); await shot(p, 'home'); await start(p); await p.waitForTimeout(800); await shot(p, 'train');
     await p.tap('#fire'); await p.waitForTimeout(250); await p.tap('#rel'); await p.waitForTimeout(500); ok((await st(p)).rel > 0, 'flow: التعمير ماابتدش');
-    await p.tap('#quit'); await p.waitForFunction(() => document.body.dataset.screen === 'home'); await p.waitForTimeout(500); r.exitMidReload = await p.evaluate(() => ({ live: __dn.S.live, rel: __dn.S.reloading, mode: __dn.S.mode }));
+    await quit(p); await p.waitForFunction(() => document.body.dataset.screen === 'home'); await p.waitForTimeout(500); r.exitMidReload = await p.evaluate(() => ({ live: __dn.S.live, rel: __dn.S.reloading, mode: __dn.S.mode }));
     ok(!r.exitMidReload.live && r.exitMidReload.mode === '', 'flow: الخروج مانضّفش الحالة ' + JSON.stringify(r.exitMidReload));
     for (let i = 1; i <= 3; i++) {
       await start(p); await p.waitForTimeout(600); const s = await st(p); r['entry' + i] = s; ok(s.live && s.rel === 0 && s.ammo === 75 && s.id === 'gabbar', `flow: دخول رقم ${i} حالته ${JSON.stringify(s)}`);
       ok(await p.waitForFunction(() => __dn.drones?.run && __dn.drones.list.length > 0, null, { timeout: 12000 }).then(() => true, () => false), `flow: دخول ${i}: الأهداف مابدأتش`);
-      await p.tap('#fire'); await p.waitForTimeout(200); await p.tap('#quit'); await p.waitForFunction(() => document.body.dataset.screen === 'home'); await p.waitForTimeout(400);
+      await p.tap('#fire'); await p.waitForTimeout(200); await quit(p); await p.waitForFunction(() => document.body.dataset.screen === 'home'); await p.waitForTimeout(400);
     }
     // لف الموبايل: بالطول تظهر، ترجع بالعرض تختفي
     await start(p); const turn = () => p.evaluate(() => { const e = document.getElementById('turn'), s = getComputedStyle(e); return s.display !== 'none' && e.getBoundingClientRect().width > 0; });
@@ -71,7 +71,7 @@ if (parts.includes('flow')) {
     await p.setViewportSize({ width: W, height: H }); await p.waitForTimeout(400); ok(!await turn(), 'flow: لف الموبايل ماختفتش بعد الرجوع'); ok((await st(p)).live, 'flow: الماتش وقف بعد اللفّة');
     await p.tap('#fire'); await p.waitForTimeout(200); r.afterRotate = await st(p);
     // شاشة الشكر
-    await p.tap('#quit'); await p.waitForFunction(() => document.body.dataset.screen === 'home'); await p.tap('#go-credits'); await p.waitForFunction(() => document.body.dataset.screen === 'credits'); await p.waitForTimeout(500); await shot(p, 'credits'); await p.tap('#crback'); await p.waitForFunction(() => document.body.dataset.screen === 'home');
+    await quit(p); await p.waitForFunction(() => document.body.dataset.screen === 'home'); await p.tap('#go-credits'); await p.waitForFunction(() => document.body.dataset.screen === 'credits'); await p.waitForTimeout(500); await shot(p, 'credits'); await p.tap('#crback'); await p.waitForFunction(() => document.body.dataset.screen === 'home');
     // اختبار العين (go-lab) وراجع
     await p.tap('#go-lab'); await p.waitForFunction(() => __dn.S.mode === 'lab' && __dn.eye.at > 0); await p.waitForTimeout(500); await shot(p, 'lab');
   } catch (e) { bad.push('flow: ' + e.message.split('\n')[0]); } finally { await b.close(); }
@@ -97,7 +97,7 @@ if (parts.includes('room')) {
     await a.waitForFunction(() => __dn.eye.aim?.who); await a.waitForTimeout(500); r.loadToMatchA = { files: nf, mb: +(nb / 1048576).toFixed(2) }; await shot(a, 'match'); await shot(b, 'match_b');
     await a.evaluate(() => __dn.S.hold = true); await a.waitForFunction(() => __dn.room.list.find(p => p.id === __dn.room.id).kills > 0, null, { timeout: 30000 }); await a.evaluate(() => __dn.S.hold = false); await shot(a, 'match_kill'); r.kill = 'ok';
     // الضيف يخرج وسط الماتش
-    await b.tap('#quit'); await b.waitForFunction(() => document.body.dataset.screen === 'home'); await a.waitForTimeout(3000); r.hostAfterGuestQuit = await a.evaluate(() => ({ live: __dn.S.live, screen: __dn.S.screen, n: __dn.room?.list?.length, toast: document.getElementById('toast').textContent }));
+    await quit(b); await b.waitForFunction(() => document.body.dataset.screen === 'home'); await a.waitForTimeout(3000); r.hostAfterGuestQuit = await a.evaluate(() => ({ live: __dn.S.live, screen: __dn.S.screen, n: __dn.room?.list?.length, toast: document.getElementById('toast').textContent }));
     r.guestHomeAfterQuit = await b.evaluate(() => ({ screen: __dn.S.screen, live: __dn.S.live })); ok(!r.guestHomeAfterQuit.live, 'room: الضيف لسه live بعد الخروج');
     // رجوع الضيف بعد ما الماتش بدأ
     await b.goto(`${base}/${q}&r=${rc}`); await b.tap('#go-duel'); await b.tap('#jf button'); await b.waitForTimeout(6000); r.rejoinMidMatch = await b.evaluate(() => ({ screen: __dn.S.screen, room: __dn.room?.list?.length ?? null, toast: document.getElementById('toast').textContent, tip: document.getElementById('tip').textContent })); await shot(b, 'rejoin_midmatch');
@@ -132,7 +132,7 @@ if (parts.includes('load')) {
     try {
       await P.goto(`${u}/?debug`); await P.waitForFunction(() => window.__dn?.gun.gun); await P.waitForLoadState('networkidle'); rr.home = snap();
       await P.tap('#go-solo'); if (await P.evaluate(() => document.body.dataset.screen === 'warn')) await P.tap('#okwarn'); await P.waitForFunction(() => __dn.S.live); await P.waitForLoadState('networkidle'); rr.training = snap();
-      await P.tap('#quit'); await P.waitForFunction(() => document.body.dataset.screen === 'home');
+      await quit(P); await P.waitForFunction(() => document.body.dataset.screen === 'home');
       // لحد الماتش: ماتش على الفاضي مش ممكن من غير اتنين، فبنقيس لحد ما اللوبي والغرفة تتفتح (التحميل الإضافي بتاع الماتش نفسه = نفس أصول التدريب)
       await P.tap('#go-duel'); await P.waitForTimeout(1500); await P.waitForLoadState('networkidle'); rr.lobby = snap();
     } catch (e) { rr.err = e.message.split('\n')[0]; } finally { await b.close(); }

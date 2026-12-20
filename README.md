@@ -38,7 +38,7 @@
 للتجربة من الرابط: `?debug` و`?eye=main|cpu|gpu`.
 
 ## الاختبارات
-`cd tests && PLAYWRIGHT_BROWSERS_PATH=0 npm i && PLAYWRIGHT_BROWSERS_PATH=0 npx playwright install chromium webkit`، وبعدها `node live.mjs` و`node eye.mjs` و`node duel.mjs` و`node perf.mjs <رابط> <رابط>`. كلها محاكاة على الكمبيوتر بصوت مكتوم.
+`cd tests && PLAYWRIGHT_BROWSERS_PATH=0 npm i && PLAYWRIGHT_BROWSERS_PATH=0 npx playwright install chromium webkit`، وبعدها `node live.mjs` و`node eye.mjs` و`node duel.mjs` و`node perf.mjs <رابط> <رابط>`. وقبل أي نشر `node pages.mjs`: بيشغّل المتسجّل في git زي GitHub Pages. كلها محاكاة على الكمبيوتر بصوت مكتوم.
 
 ## الخصوصية
 صور الكاميرا مابتطلعش من الموبايل. اللي بيوصل للغرفة: الاسم، وأرقام توزيع ألوان اللبس، وأحداث الماتش.

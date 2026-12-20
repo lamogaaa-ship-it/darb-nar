@@ -1,0 +1,22 @@
+/* «زجاج»: لغة الشكل الوحيدة للواجهة كلها. صاحبها ui-engineer، وأي لون أو نصف قطر أو تمويه يتغيّر من هنا بس.
+   الاستخدام: class="glass" لأي لوحة أو كبسولة، وclass="glass strong" لو جواها كلام كتير، وclass="glass light" فوق البرتقالي.
+   نصف القطر اسمه --glass-r (‏--r محجوز لحافة الشاشة الآمنة من زمان). */
+:root{
+  --accent:#ff5a1f;--accent-ink:#17120e;--sun:#ffc42e;--hot:#ff3d1c;--ice:#7fd0ff;
+  --foe:#ff5a1f;--mate:#5dff9b;                                   /* الخصم والزميل: من الإعدادات */
+  --glass-bg:rgba(20,17,22,.36);--glass-strong:rgba(20,17,22,.62);--glass-light:rgba(255,240,222,.3);
+  --glass-edge:rgba(255,255,255,.3);--glass-edge-in:rgba(255,255,255,.16);
+  --glass-blur:blur(9px) saturate(1.35);
+  --glass-r:14px;--glass-r-s:9px;--glass-text:#fff;--glass-dim:rgba(255,255,255,.74);
+  --tap:44px;--ease:cubic-bezier(.2,.8,.25,1)}
+/* -webkit- مكتوبة بالرقم مش بالمتغيّر: Safari القديم مابيقراش var() جوه -webkit-backdrop-filter */
+.glass{background:var(--glass-bg);color:var(--glass-text);border:1px solid var(--glass-edge);border-radius:var(--glass-r);box-shadow:inset 0 1px 0 var(--glass-edge-in);-webkit-backdrop-filter:blur(9px) saturate(1.35);backdrop-filter:var(--glass-blur)}
+.glass.strong{background:var(--glass-strong)}
+.glass.light{background:var(--glass-light);color:var(--accent-ink);border-color:rgba(255,255,255,.5)}
+.glass.round{border-radius:999px}
+/* المضغوط والمختار: اللون المميّز الواحد */
+.glass.on,button.glass:active{background:var(--accent);border-color:#ffffff8c;color:var(--accent-ink)}
+/* q=0 وq=1 (الموبايل هنّج مرة): شفافية من غير تمويه، وأغمق شوية عشان الكلام يتقري. التمويه فوق الفيديو من أغلى حاجة على الشاشة */
+body[data-q="0"],body[data-q="1"]{--glass-bg:rgba(20,17,22,.56);--glass-strong:rgba(20,17,22,.8);--glass-light:rgba(255,240,222,.42);--glass-blur:none}
+body[data-q="0"] .glass,body[data-q="1"] .glass{-webkit-backdrop-filter:none;backdrop-filter:none}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){:root{--glass-bg:rgba(20,17,22,.56);--glass-strong:rgba(20,17,22,.8);--glass-light:rgba(255,240,222,.42)}}

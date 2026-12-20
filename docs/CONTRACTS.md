@@ -78,16 +78,39 @@ export const GUNS = { kaser: {
 ### `GunView`
 الموجود يفضل: `set(w, showcase)`, `fire()`, `reload(sec)`, `throwing(sec)`, `adsTo`, `ads`, `resize`, `update(dt)`, `render()`.
 يتضاف: `view: 'shoulder'|'first'`، `point('muzzle'|'port')` → `{ x, y, world:[x,y,z] }`، `oncue(name)` بيتنده وقت `magOut/magIn/bolt/pump`.
+### التمايل والارتداد (الترسانة ت3، لسه مش متنفّذ)
+```js
+gun.sway = 'off' | 'light' | 'normal'   // من الإعدادات. «وميض أقل» = light بالكتير
+gun.motion({ q, dt, walk })              // كل فريم قبل update(). q لفّة الموبايل من motion.js، وwalk من 0 لـ1 لو الحساس متاح
+```
+شكل بس: العلامة والضرب والعين مابيتأثروش. من غير إذن حركة: تنفّس هادي من غير قفزات. أرقام الارتداد لكل سلاح في ملف السلاح، مش في `weapons.js`.
 ### القنابل في الإيد
 `gun.throwing(sec, kind)` حيث kind = `'frag'|'smoke'|'flash'`: حركة الرمي من `THROW` بموديل القنبلة مربوط بعضمة الكف. `gun.hand()` → مكان القنبلة على الشاشة لحظة الرمي `{x,y}` أو null.
 ### سلاح الخصم: `js/viewmodel/held.js`
-`held.update(visible, gunOf, dt)` حيث `gunOf(id)` → معرّف السلاح، `held.fire(id)`, `held.point(id,'muzzle')` → شاشة أو null، `held.render()`.
+`held.update(visible, gunOf, dt, cam, armor)` حيث `gunOf(id)` → معرّف السلاح، `held.fire(id)`, `held.point(id,'muzzle')` → شاشة أو null، `held.render()`.
+
+`held.aim(id, {pitch, roll, yaw})` بالراديان و`held.act(id, 'reload'|'swap'|'ads', v)`: جاهزين، ومحدش بيناديهم لحد ما الشبكة تبعت اتجاه الموبايل (المرحلة 6).
+### هيئة الخصم: `js/viewmodel/armor.js` و`frames.js`
+`armor.update(visible, kitOf, dt, cam)` حيث `kitOf(id)` → `{ vest: 0..3, helmet, face?, color }` أو null، و`armor.hit(id, part)`, `armor.drop(id, 'helmet')`, `armor.clear(id?)`. رسم بس، مالهاش دعوة بالحكم. لحد ما `kit` يوصل من الشبكة: الكل سترة متوسطة وخوذة.
+**ترتيب الرسم:** `armor.render()` ← القنابل الطايرة ← `fx.back()` ← `held.render(armor.busy)` (عمق مشترك).
+`visible[i].frames` (اختياري من العين): `{ head, chest, armL, armR }` كل واحدة `{ p, q, v }` بالمتر في العالم الثابت، وشه -z. من غيرها `Frames` بيستنتجها من النقط.
+
+### أرقام السلاح (`js/weapons.js`، المدير)
+```js
+damage(w, zone, dist, pellets = 1)   // ضرر الطلقة قبل الدرع. zone: head|body|limb
+falloff(w, dist)                     // 1 لحد fall[0]، وبينزل لحد fall[2] عند fall[1]
+bars(w)                              // 6 شرايط 5..100 بترتيب BARS: ضرر، سرعة، مدى، دقة، تحكم، خفّة
+absorb(q, dmg, k = 1)                // js/rules/referee.js: الدرع بياخد dmg×k (shieldK)، والباقي على الدم من غير k
+helmet(q, zone)                      // → { zone, popped }: أول ضربة راس بتتحسب جسم والخوذة بتطير
+```
+أي اختبار محتاج رقم ضرر يجيبه من `damage()`، مايكتبوش بالإيد. `VESTS` في js/gear.js.
 
 ## 4. المؤثرات (`fx`)
 ترتيب الرسم: كاميرا ← `fx.back()` ← سلاح الخصم والقطع ← السلاح ← `fx.front()` ← التلوين (cine). لحد CINE س2 الكاميرا لسه `<video>` تحت `#gl`. بعدها ممنوع أي CSS على `#cam`.
 الموجود يفضل لحد بديله: `resize, busy, clear, toss, explode, cloud, uncloud, place, update(dt), render()`.
 ```js
-fx.frame({ now, dt, visible, w, h, cam })       // مرة كل فريم قبل الرسم
+fx.frame({ now, dt, visible, w, h, cam, playerOf })  // مرة كل فريم قبل الرسم. playerOf(id) → { sh, ally, down }
+                                                // null = مستخبي (دخان): من غير حافة، وقنبلته تستخبى وترجع. undefined = خرج، وdown = وقع: قنبلته تتشال
 fx.back() / fx.front()                          // قبل السلاح / بعد السلاح
 fx.muzzle({ x, y, w, own })                     // شاشة
 fx.tracer({ from, to, w })                      // شاشة
@@ -97,6 +120,10 @@ fx.kill({ weapon, key, dir:{x,y} })             // بياخد الكتاف وا�
 fx.ghost(id, on) ; fx.respawn(id)
 fx.hurt({ dir, zone, low })                     // dir: زاوية على الشاشة بالراديان أو null. low: 0..1
 fx.death(on) ; fx.smoke({ id|pos, ms }) ; fx.explosion({ pos, near }) ; fx.flash(power) ; fx.nearMiss(dir)
+// نور الشاشة كلها (فلاش + انفجار) حد واحد مشترك: 3 في الثانية بالكتير. أي مؤثر جديد بينوّر الشاشة كلها لازم يعدّي عليه
+fx.arming(id, kind, on = true)                  // قنبلة في إيد الخصم. kind: frag|smoke|flash، والغلط يتتجاهل. التكرار بيمدّ 9 ثواني ومابيرجّعش النبض، وon=false بينهيها
+fx.toss(to, kind, onland, from)                 // from: نقطة في العالم، أو id لاعب = من كفّه
+fx.colors = 'normal' | 'redgreen' | 'blueyellow'   // store: palette. بيكتب --foe --mate --shield. اللون علاقة (خصم/زميل) مش اسم الفريق
 ```
 ### الرمي بالسحب: `js/fx/throw.js` (fx-artist)
 ```js
@@ -126,14 +153,21 @@ enterPlay()        // جوه اللمسة: ملء شاشة + قفل بالعرض
 leavePlay()
 isPortrait(), onturn(fn)          // شاشة «لف الموبايل» بتظهر لوحدها في اللعب لو بالطول
 // controls.js
-bindControls({ fire:{down,up}, aim:{down,up}, reload, swap, frag, smoke, med, view })
+bindControls({ fire:{down,up}, aim(on), reload, swap, frag, smoke, med, look })   // في «نضيف»: نص الشاشة ضرب والنص التاني تصويب. look() → true لو مفيش إذن حركة
+// الطلقة بتطلع مع أول لمسة. السحبة السريعة المستقيمة (SWIPE) بتعمّر أو تبدّل، وبتكلّف الطلقة دي
+// settings.js : settings.v / set(k,v) / on(k,fn) / open() / close()     محفوظة في dn-ui. level: clean|full|cine
+// hud.js : hud.score({rows}) / note(t) / ads(on) / onpause     wheel.js : wheel.bind({use,can,pick,thrower}) / counts({...})
+// reticle.js : reticle.aim(eye.aim, {live,note}) / mark('phone'|'near', side) / why(code) / mag(0..1, reloading)
+// shotreport.js : shotReport.show(report.summary(), {mode,info})     hints.js : hints.start() / stop()
 // credits.js : CREDITS = [{ what, by, url, license, changed }]
 ```
 الـids الموجودة في `index.html` بيستخدمها `main.js` والاختبارات: ماتتغيّرش من غير ما تتكتب في التقرير.
-**«زجاج»**: لغة شكل واحدة لكل الواجهة، صاحبها ui-engineer. متغيّراتها في `css/glass.css` (`--glass-bg, --glass-edge, --glass-blur, --r, --accent`)، وعلى `q = 0` من غير تمويه.
+**«زجاج»**: لغة شكل واحدة لكل الواجهة، صاحبها ui-engineer. متغيّراتها في `css/glass.css` (`--glass-bg, --glass-edge, --glass-blur, --glass-r, --accent, --foe, --mate`)، وعلى `q = 0` من غير تمويه.
 أي id يتغيّر: يتحدّث معاه `main.js` و`cards.js` و`tests/layout.mjs` والقسم ده في نفس المهمة.
 
-بطاقة الخصم: `cards.update(visible, playerOf, now, { aim })` (aim: الـid اللي العلامة قريبة منه، عشان الشارة تفتح) حيث `playerOf(id)` → `{ name, hp, sh, gun, ally, down, back }`.
+ids «نضيف» الجديدة: `dres ed-ok ed-reset editbar gear go-set hint lock mag magarc mark pause pill pts rep resume ring-a ring-f set settings sh-n sh-t sheet st-close tl wheel why`. `mid` اتشال، `view` بقى صف في الإعدادات، و`quit` جوه ورقة الإيقاف.
+
+بطاقة الخصم: `cards.update(visible, playerOf, now, { aim, ppd, muzzle })` (aim: الـid اللي العلامة عليه، فالشارة تفتح. ppd: بكسل لكل درجة. muzzle(id): مكان ماسورة سلاحه عشان الشارة ماتركبش عليه) حيث `playerOf(id)` → `{ name, hp, sh, gun, ally, down, back }`.
 
 ## 7. الشبكة
 كل الرسائل أرقام ونصوص قصيرة. ممنوع أي صورة أو جزء من كادر الكاميرا. `PROTO` رقم البروتوكول (دلوقتي 5، في js/rules/proto.js، ويزيد مع أي تغيير بيكسر التوافق): `hello {name, v}`، والمختلف يترفض بـ`full {why:'version'}`. الاتجاهات `hd` درجات البوصلة (0..360) أو `null`.
