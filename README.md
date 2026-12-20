@@ -41,6 +41,8 @@
 ## الرخص
 | الحاجة | المصدر | الرخصة |
 |---|---|---|
+| أصوات الضرب (اتعدّلت: قطع ونغمة وفلاتر وطبقات) | [Vincent Sevedge](https://opengameart.org/content/gunshot-sounds) | CC BY 3.0 |
+| أصوات التعمير (اتعدّلت) | SpringySpringo وzer0_sol | CC0 |
 | موديلات الأسلحة الستة | Quaternius، Ultimate Guns Pack | CC0 1.0 |
 | three.js 0.170 | three.js authors | MIT |
 | PeerJS 1.5.4 | PeerJS | MIT |
