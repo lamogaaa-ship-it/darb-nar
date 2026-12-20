@@ -293,18 +293,20 @@ export class FX extends Nades {
       // المقاس: بيصغر شوية مع البُعد وليه حد أدنى، والراس أكبر. النبضة مع كل إصابة، و«وميض أقل» بيلغي الحركة كلها
       const head = s.heads > 0, age = now - (sum ? Math.max(s.at + 240, s.born) : s.at), pop = this.calm ? 1 : 1 + (s.n > 1 && !sum ? .2 : .45) * Math.pow(Math.max(0, 1 - age / 120), 2), H = 44 * u * Math.max(.8, Math.min(1.08, 1.14 - .016 * d)) * (head ? 1.3 : 1) * (1 + Math.min(.16, (s.n - 1) * .03)) * pop, adv = H * .43;
       const hp = Math.round(this.hits.shown(s, now, 'hp')), sh = Math.round(this.hits.shown(s, now, 'sh')), one = sum && hp > 0, nh = one ? this.len(hp + sh) : hp > 0 ? this.len(hp) : 0, ns = one ? 0 : sh > 0 ? this.len(sh) : 0, gap = nh && ns ? H * .3 : 0, W = kill ? H * 1.1 : (nh + ns) * adv + gap;
-      const up = this.calm ? 12 * u : 12 * u + 20 * u * (1 - Math.exp(-(now - s.born) / 260)), out = 33 * u + W / 2; if (!s.side) s.side = this.roomy(s, s.x + out, s.y - up, W, H) ? 1 : this.roomy(s, s.x - out, s.y - up, W, H) ? -1 : 1;
-      let x = s.x + s.side * out, y = s.y - up; const top = Math.abs(x - this.w / 2) < 170 * u ? 118 * u : 60 * u; x = Math.max(W / 2 + 8, Math.min(this.w - W / 2 - 8, x)); y = Math.max(top, Math.min(this.h - H / 2, y));
+      const up = this.calm ? 12 * u : 12 * u + 20 * u * (1 - Math.exp(-(now - s.born) / 260)), out = 33 * u + W / 2; const card = this.card?.(s.key); if (!s.side) s.side = this.roomy(card, s.x + out, s.y, W, H, u) ? 1 : this.roomy(card, s.x - out, s.y, W, H, u) ? -1 : 1;
+      let x = s.x + s.side * out, y = s.y - up; const top = Math.abs(x - this.w / 2) < 170 * u ? 118 * u : 60 * u; x = Math.max(W / 2 + 8, Math.min(this.w - W / 2 - 8, x)); y = Math.max(top, Math.min(this.h - H / 2, y)); if (card && Math.abs(card.x + card.w / 2 - x) < (card.w + W) / 2 && y - H / 2 < card.y + card.h + 2 && y + H / 2 > card.y) y = card.y + card.h + 2 + H / 2; // الشارة اتحركت عليه: ينزل تحتها
       for (const o of this.hits.slots) { if (o === s) break; if (o.on && o.drawn === now && Math.abs(o.lx - x) < (o.lw + W) / 2 && Math.abs(o.ly - y) < H * .7) y = o.ly + H * .72; } s.drawn = now; s.lx = x; s.ly = y; s.lw = W; // رقمين فوق بعض: واحد ينزل
       if (kill) { const t = now - s.endAt, z = H * 1.25 * (this.calm ? 1 : 1 + .5 * Math.pow(Math.max(0, 1 - t / 140), 2)), r = HITC.kill; F.put(x, y, z, z, 0, 0, GLYPH, 0, 720 / SHEET.w, 0, 128 / SHEET.w, 128 / SHEET.h, r[0], r[1], r[2], a); continue; }
-      let X = x - W / 2; if (ns) { this.digit(F, X, y, sh, ns, H, adv, COLORS.shield, a, false); X += ns * adv + gap; } if (nh) this.digit(F, X, y, one ? hp + sh : hp, nh, H, adv, head ? HITC.head : WHITE, a, head);
+      let X = x - W / 2; if (ns) { this.figures(F, X, y, sh, ns, H, adv, COLORS.shield, a, false); X += ns * adv + gap; } if (nh) this.figures(F, X, y, one ? hp + sh : hp, nh, H, adv, head ? HITC.head : WHITE, a, head);
     }
   }
   len(v) { return v > 99 ? 3 : v > 9 ? 2 : 1; }
-  // المكان ده فاضي؟ الرقم وهو طالع مايركبش على شارة صاحبه
-  roomy(s, x, y, w, h) { if (x + w / 2 > this.w - 6 || x - w / 2 < 6) return false; const b = this.card?.(s.key); return !b || x + w / 2 < b.x - 2 || x - w / 2 > b.x + b.w + 2 || y - h / 2 > b.y + b.h || y + h / 2 + 12 < b.y; }
+  // الناحية دي فاضية طول ما الرقم طالع؟ (من أوله لآخر طلوعه). b: شارة صاحبه
+  roomy(b, x, y, w, h, u) { if (x + w / 2 > this.w - 6 || x - w / 2 < 6) return false; return !b || x + w / 2 < b.x - 2 || x - w / 2 > b.x + b.w + 2 || y - 32 * u - h / 2 > b.y + b.h + 2 || y - 12 * u + h / 2 < b.y - 2; }
+  // رقم في نص نقطة، لأي حد تاني (مسافة الرمية في throw.js)
+  digit(F, x, y, v, H, c, a) { const n = this.len(v), h = H * 1.13, adv = h * .43; this.figures(F, x - n * adv / 2, y, v, n, h, adv, c, a, false); }
   // أول رقم بس هو المشروخ، عشان الشرخ يبقى تفصيلة مش زحمة
-  digit(F, x, y, v, n, H, adv, c, a, crack) { const { w, h, cw, ch } = SHEET; for (let i = n - 1; i >= 0; i--) { const d = v % 10; v = v / 10 | 0; F.put(x + (i + .5) * adv, y, H * cw / ch, H, 0, 0, GLYPH, 0, d * cw / w, crack && !i ? 128 / h : 0, cw / w, ch / h, c[0], c[1], c[2], a); } }
+  figures(F, x, y, v, n, H, adv, c, a, crack) { const { w, h, cw, ch } = SHEET; for (let i = n - 1; i >= 0; i--) { const d = v % 10; v = v / 10 | 0; F.put(x + (i + .5) * adv, y, H * cw / ch, H, 0, 0, GLYPH, 0, d * cw / w, crack && !i ? 128 / h : 0, cw / w, ch / h, c[0], c[1], c[2], a); } }
 }
 const GAP = .4;        // أقل وقت بين موجتين على نفس الجسم، يعني أقل من 3 في الثانية
 const BREAK_SOFT = .3; // إصابة درع: خلايا حوالين المكان من غير كسر كامل
