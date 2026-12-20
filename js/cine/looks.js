@@ -3,9 +3,9 @@
 // lo وhi لون الظلال والإضاءات (إضافة خفيفة)، wb دفا الأبيض، vig تعتيم الأطراف، grain الحبيبات، sharp حدّة الكاميرا، css تقريب للجودة الخفيفة.
 export const LOOKS = {
   natural: { name: 'طبيعي', contrast: 1.06, pivot: .45, toe: .006, sat: 1.02, vib: .14, lo: [0, .002, .006], hi: [.004, .002, -.002], wb: [1, 1, 1], vig: .1, grain: .016, sharp: .45, css: 'contrast(1.05) saturate(1.07)' },
-  cinema: { name: 'سينما', contrast: 1.2, pivot: .42, toe: .016, sat: .96, vib: .2, lo: [-.02, .006, .03], hi: [.034, .012, -.03], wb: [1.012, 1, .985], vig: .24, grain: .03, sharp: .5, css: 'contrast(1.14) saturate(1.04) sepia(.07)' },
+  cinema: { name: 'سينما', contrast: 1.24, pivot: .42, toe: .016, sat: .95, vib: .2, lo: [-.028, .007, .04], hi: [.042, .014, -.036], wb: [1.012, 1, .985], vig: .24, grain: .03, sharp: .5, css: 'contrast(1.14) saturate(1.04) sepia(.07)' },
   battle: { name: 'معركة', contrast: 1.34, pivot: .44, toe: .01, sat: .62, vib: .06, lo: [-.006, .004, .002], hi: [.02, .012, -.014], wb: [1.01, 1.002, .98], vig: .32, grain: .044, sharp: .7, css: 'contrast(1.24) saturate(.68) sepia(.06)' },
-  night: { name: 'ليل', contrast: 1.16, pivot: .34, toe: .02, sat: .78, vib: .12, gain: .78, lo: [-.016, .004, .05], hi: [-.02, .002, .026], wb: [.93, .99, 1.08], vig: .34, grain: .038, sharp: .45, css: 'brightness(.84) contrast(1.12) saturate(.8) hue-rotate(-6deg)' },
+  night: { name: 'ليل', contrast: 1.16, pivot: .32, toe: .02, sat: .66, vib: .12, gain: .5, lo: [-.018, .006, .07], hi: [-.034, .002, .03], wb: [.86, .97, 1.1], vig: .34, grain: .038, sharp: .45, css: 'brightness(.7) contrast(1.12) saturate(.7) hue-rotate(-6deg)' },
   sunset: { name: 'غروب', contrast: 1.14, pivot: .42, toe: .018, sat: 1.06, vib: .18, lo: [.012, -.006, .026], hi: [.05, .012, -.05], wb: [1.06, .995, .91], vig: .22, grain: .026, sharp: .45, css: 'contrast(1.1) saturate(1.12) sepia(.16)' },
 };
 export const IDS = Object.keys(LOOKS), BASE = 'cinema', N = 32;
@@ -21,7 +21,7 @@ export function grade(c, L, out = [0, 0, 0]) {
   }
   const y = .2126 * k[0] + .7152 * k[1] + .0722 * k[2]; const mx = Math.max(...k), mn = Math.min(...k), s = mx > 0 ? (mx - mn) / mx : 0;
   // التشبّع الذكي: الباهت بيزيد أكتر من القوي، والبشرة وألوان الخشب (برتقالي هادي) بتزيد أقل
-  const warm = k[0] >= k[1] && k[1] >= k[2] ? .5 : 1, S = L.sat * (1 + L.vib * (1 - s) * (1 - s) * warm), lo = (1 - step(.02, .55, y)) * step(0, .08, y + .02), hi = step(.45, .95, y) * (1 - step(.985, 1, mn)); // الأبيض الصافي يفضل أبيض عشان الفلاش
+  const warm = k[0] >= k[1] && k[1] >= k[2] ? .5 : 1, S = L.sat * (1 + L.vib * (1 - s) * (1 - s) * warm), lo = (1 - step(.02, .55, y)) * step(0, .17, y), hi = step(.45, .95, y) * (1 - step(.985, 1, mn)); // الأسود يفضل أسود (حوالين السكوب)، والأبيض الصافي أبيض (الفلاش)
   for (let i = 0; i < 3; i++) out[i] = clamp(y + (k[i] - y) * S + L.lo[i] * lo + L.hi[i] * hi);
   return out;
 }

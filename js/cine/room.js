@@ -53,8 +53,8 @@ export class RoomMap {
     const e = this.ambient?.(), m = Array.isArray(e) && e.length === 3 && e.every(Number.isFinite) ? e : s.map(x => x / n), [r, g, b] = this.mean = m.map(x => x + .002), y = .3 * r + .6 * g + .1 * b;
     // نفس أرقام js/viewmodel/light.js: أوضة عادية حوالي .2، والجذر عشان السلاح مايختفيش في الضلمة
     this.goal = [clamp(Math.sqrt(y / .2), .38, 1.35), ...[r, g, b].map(c => clamp(1 + (c / y - 1) * .35, .75, 1.25))];
-    // التعريض: الضلمة بتترفع لحد +0.9 وقفة، والنور القوي بينزل حاجة بسيطة. الأبيض بيتصلّح ربع الطريق بس، عشان لون الحيطة مايتمسحش
-    this.to.gain = y < .16 ? Math.min(1.85, Math.pow(.16 / y, .34)) : y > .34 ? Math.max(.8, Math.pow(.34 / y, .5)) : 1; this.to.dark = 1 - step(.012, .085, y); this.to.wb = [r, g, b].map(c => clamp(Math.pow(y / c, .25), .93, 1.07));
+    // التعريض: الضلمة بتترفع لحد +1.25 وقفة، والنور القوي بينزل حاجة بسيطة. الأبيض بيتصلّح ربع الطريق بس، عشان لون الحيطة مايتمسحش
+    this.to.gain = y < .16 ? Math.min(2.4, Math.pow(.16 / y, .46)) : y > .34 ? Math.max(.8, Math.pow(.34 / y, .5)) : 1; this.to.dark = 1 - step(.012, .085, y); this.to.wb = [r, g, b].map(c => clamp(Math.pow(y / c, .25), .93, 1.07));
   }
   // الكادر الصغير على الخريطة، في اتجاه الموبايل وقت الكادر
   add(q, vw, vh) {

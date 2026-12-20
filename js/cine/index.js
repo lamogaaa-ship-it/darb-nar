@@ -77,7 +77,7 @@ export class Cine {
     if (ready) this.warm(); const g = this.goal, m = this.mix, k = 1 - Math.exp(-dt * 4); m.mute += (g.mute - m.mute) * k; m.dim += (g.dim - m.dim) * k; m.edge += (g.edge - m.edge) * Math.min(1, dt * 12); this.pulsed += dt; if (!ready) return false;
     const { w, h, L, F, C, def, fit } = this, vw = v.videoWidth, vh = v.videoHeight, f = Math.max(w / vw, h / vh) * this.zoom, a = this.rot * Math.PI / 180, px = this.r.getPixelRatio(), dk = R.dark;
     fit.uFit.value.set(vw * f, vh * f); fit.uOff.value.set(this.x, this.y); fit.uRot.value.set(Math.cos(a), Math.sin(a)); fit.uScale.value = this.cover();
-    L.uGain.value = R.gain; L.uWb.value.copy(R.wb); L.uMute.value = m.mute; L.uDim.value = m.dim; L.uPulse.value = this.pulsed < .5 ? 2.4 * this.beat * (1 - this.pulsed / .5) ** 2 : 0; this.B.uEdge.value = m.edge * 9;
+    L.uGain.value = R.gain * this.lift(dk); L.uWb.value.copy(R.wb); L.uMute.value = m.mute; L.uDim.value = m.dim; L.uPulse.value = this.pulsed < .5 ? 2.4 * this.beat * (1 - this.pulsed / .5) ** 2 : 0; this.B.uEdge.value = m.edge * 9;
     F.uVig.value = def.vig; F.uGrain.value = def.grain * this.grain * (1 + dk * .4); F.uPx.value = Math.max(1, px * .75); if (!this.calm && now - (this.grainAt || 0) > 41) { this.grainAt = now; F.uJit.value.set(Math.random(), Math.random()); }
     if (this.mode === 2) { C.uStep.value.set(Math.max(1 / vw, 1 / (vw * f * px)), Math.max(1 / vh, 1 / (vh * f * px))); C.uSharp.value = def.sharp * (1 - dk * .7); C.uFloor.value = .008 + dk * .035; C.uClean.value = .25 + dk * .6; this.swing(cam, dt); this.cam2.draw(this.r); } else this.cam1.draw(this.r);
     if (this.over) this.plateQ.draw(this.r); this.stats.ms = performance.now() - t0; return true;
@@ -96,15 +96,17 @@ export class Cine {
     const M = this.S.uMove.value; if (cam && this.has && dt > 0) { const k = this.h / 2 / Math.tan(cam.fov * Math.PI / 360) * cam.zoom, v = _v.set(0, 0, -1).applyQuaternion(this.was).applyQuaternion(_q.copy(cam.quaternion).invert()), s = v.z < -.5 ? .0075 / dt : 0, x = k * v.x / -v.z * s, y = -k * v.y / -v.z * s, l = Math.hypot(x, y), c = l > 1.2 ? Math.min(1, 5 / l) * (l - 1.2) / l : 0; M.lerp(_s.set(x * c, y * c), .5); } else M.set(0, 0);
     if (cam) { (this.was ||= new THREE.Quaternion()).copy(cam.quaternion); this.has = true; }
   }
+  // شكل بيغمّق («ليل») في مكان ضلمة أصلًا: التغميق بيتلغى، عشان الخصم مايختفيش
+  lift(dark) { return 1 + (1 / (this.def.gain || 1) - 1) * dark; }
   // تكبير بسيط يخبّي حواف الصورة وقت النفضة
   cover() { return 1 + this.punch + Math.abs(this.x) * 2.2 / this.w + Math.abs(this.y) * 2.2 / this.h + Math.abs(this.rot) * .03; }
   // الـ<video> اللي تحت: CSS في الجودة الخفيفة بس، والأعلى من غير أي CSS. محدش تاني يكتب على #cam.
   // بمقاسه الأصلي ومصفوفة واحدة: object-fit بيقرّب مكانه لأقرب بكسل، والزووم 4 كان بيطلّعها بكسلين عن العلامة
   style(on) {
-    const v = this.v, s = v.style, c = this.css, low = on && !this.mode, m = this.goal, vw = v.videoWidth, vh = v.videoHeight, set = (k, x) => { if (c[k] !== x) { c[k] = x; s[k] = x; } }; let t = '';
+    const v = this.v, s = v.style, c = this.css, low = on && !this.mode, m = this.goal, vw = v.videoWidth, vh = v.videoHeight, R = this.room, up = low ? Math.round(Math.pow(Math.max(1, R.gain * this.lift(R.dark)), .4) * 10) / 10 : 1, set = (k, x) => { if (c[k] !== x) { c[k] = x; s[k] = x; } }; let t = '';
     if (low && vw) { const f = Math.max(this.w / vw, this.h / vh) * this.zoom * this.cover(), a = this.rot * Math.PI / 180, C = Math.cos(a) * f, S = Math.sin(a) * f; t = `matrix(${C.toFixed(6)},${S.toFixed(6)},${(-S).toFixed(6)},${C.toFixed(6)},${(this.w / 2 + this.x - (C * vw - S * vh) / 2).toFixed(3)},${(this.h / 2 + this.y - (S * vw + C * vh) / 2).toFixed(3)})`; }
     set('inset', t && '0 auto auto 0'); set('width', t && vw + 'px'); set('height', t && vh + 'px'); set('transformOrigin', t && '0 0'); set('transform', t);
-    set('transition', low ? 'filter .35s' : ''); set('filter', low ? this.def.css + (m.mute ? ` saturate(${(1 - m.mute).toFixed(2)})` : '') + (m.dim < 1 ? ` brightness(${m.dim})` : '') : '');
+    set('transition', low ? 'filter .35s' : ''); set('filter', low ? this.def.css + (up > 1 ? ` brightness(${up})` : '') + (m.mute ? ` saturate(${(1 - m.mute).toFixed(2)})` : '') + (m.dim < 1 ? ` brightness(${m.dim})` : '') : '');
   }
   // خمس صور صغيرة من كادر الكاميرا دلوقتي، واحدة لكل شكل (المعرض)
   async tiles(w = 192, h = 108) {
