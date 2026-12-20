@@ -133,7 +133,8 @@ try {
     await ev(`localStorage.setItem('dn-nick','emulator')`); await tap('#go-duel'); await until(() => ev('document.body.dataset.screen==="lobby"'), 10000, 'اللوبي'); await tap('#mk');
     const made = await until(() => ev('document.getElementById("code").textContent||(document.getElementById("toast").classList.contains("on")&&!document.getElementById("toast").textContent.includes("مستنيك")&&document.getElementById("toast").textContent)'), 90000, 'الغرفة'); const isCode = /^\d{5}$/.test(made); ok('عمل غرفة على PeerJS', isCode, isCode ? 'رقم من 5' : made); await sleep(800); shot('9-room');
     if (isCode && patched) {
-      const site = await ev(`import('/js/platform.js').then(m=>m.platform.site)`); ok('رابط الدعوة هو الموقع المنشور', /^https:\/\/(?!localhost)/.test(site), site);
+      // المربع الظاهر على الشاشة لازم يبقى نفس مربع الموقع المنشور + رقم الغرفة
+      const site = await ev(`import('/js/rules/invite.js').then(m=>{const u=m.SITE+'?r='+document.getElementById('code').textContent,q=qrcode(0,'M');q.addData(u);q.make();const d=document.createElement('div');d.innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true});const p=e=>e.querySelector('path')?.getAttribute('d');return p(d)&&p(d)===p(document.getElementById('qr'))?u:'المربع مختلف عن '+u})`); ok('رابط الدعوة هو الموقع المنشور', /^https:\/\/(?!localhost)/.test(site), site);
       await tap('#share'); await sleep(2500); const t2 = top(); ok('المشاركة بتفتح قايمة الموبايل', /resolver|chooser/i.test(t2), t2); shot('10-share'); sh('input keyevent 4');
     }
     // لاعب من الرابط على Chromium بيدخل نفس الغرفة: WEB=عنوان نسخة الويب

@@ -21,7 +21,7 @@ export class Throw {
     const off = this.offs.length, K = () => typeof kind === 'function' ? kind() : kind;
     const free = () => aim === true || typeof aim === 'function' && aim();
     this.on(button, 'pointerdown', e => {
-      if (this.a || e.button > 0) return; e.preventDefault(); if (!can()) return; const k = K(); if (!free()) { fire?.({ kind: k, to: null, power: 0, quick: true }); return; }
+      if (this.stale()) this.cancel(); if (this.a || e.button > 0) return; e.preventDefault(); if (!can()) return; const k = K(); if (!free()) { fire?.({ kind: k, to: null, power: 0, quick: true }); return; }
       const r = button.getBoundingClientRect(); this.a = { id: e.pointerId, button, kind: k, fire, can, x: e.clientX, y: e.clientY, dx: 0, dy: 0, t: performance.now(), bx: r.left + r.width / 2, by: r.top + r.height / 2, br: Math.max(r.width, r.height) / 2, left: false, back: false, shown: false }; this.place();
       try { button.setPointerCapture(e.pointerId); } catch { } button.classList.add('down'); arm?.(k);
     });
@@ -36,6 +36,8 @@ export class Throw {
     for (const ev of ['pointercancel', 'lostpointercapture']) this.on(button, ev, e => { if (this.a?.button === button && this.a.id === e.pointerId) this.cancel(); }); this.on(button, 'contextmenu', e => e.preventDefault());
     return () => { for (const f of this.offs.splice(off)) f(); };
   }
+  // الزرار اتخفى أو اتشال والصباع عليه: مش كل المتصفحات بتبعت lostpointercapture، فبنتأكد بنفسنا عشان الرمية ماتفضلش ماسكة
+  stale() { const b = this.a?.button; return !!b && (!b.isConnected || !b.getClientRects().length); }
   close(a) { try { a.button.releasePointerCapture(a.id); } catch { } }
   cancel() { const a = this.a; if (!a) return; this.a = null; a.button.classList.remove('down'); this.close(a); }
   destroy() { this.cancel(); for (const f of this.offs) f(); this.offs.length = 0; this.fx.overlays.delete(this); }
@@ -48,7 +50,7 @@ export class Throw {
   bar(F, x0, y0, x1, y1, t, c, al) { const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy); if (l < 1 || l > 900) return; F.put((x0 + x1) / 2, (y0 + y1) / 2, l + t, t, Math.atan2(dy, dx), 0, BAR, t > 5 ? 1.7 : 1.1, 0, 0, 0, 0, c[0], c[1], c[2], al); }
   // بيتنده من fx.frame جوه طبقة الواجهة
   draw(F, now) {
-    const a = this.a; if (!a) return; if (!a.shown) { if (performance.now() - a.t < HOLD) return; a.shown = true; } this.place(); const { fx, s, p } = this, c = a.back ? GREY : TINT[a.kind] || WHITE, al = a.back ? .45 : 1, u = Math.max(.8, Math.min(1.4, fx.h / 412)), N = 26, flow = a.back ? 0 : now / 420 % 1; let px = 0, py = 0, has = false;
+    const a = this.a; if (!a) return; if (this.stale()) return this.cancel(); if (!a.shown) { if (performance.now() - a.t < HOLD) return; a.shown = true; } this.place(); const { fx, s, p } = this, c = a.back ? GREY : TINT[a.kind] || WHITE, al = a.back ? .45 : 1, u = Math.max(.8, Math.min(1.4, fx.h / 412)), N = 26, flow = a.back ? 0 : now / 420 % 1; let px = 0, py = 0, has = false;
     // المسار: شُرط ماشية ناحية الهدف، بتكبر كل ما تقرب منك
     for (let i = 0; i <= N; i++) { const t = Math.min(1, Math.max(0, (i + flow) / N)); arc(this.from, this.to, t, p); const ok = fx.spot(p, s); if (ok && i) { if (has) { const dx = s.x - px, dy = s.y - py; this.bar(F, px + dx * .14, py + dy * .14, px + dx * .74, py + dy * .74, (9.5 - 5 * t) * u, c, al * Math.min(1, (1 - t) * 14 + .25) * Math.min(1, i * .35)); } } px = s.x; py = s.y; has = ok; }
     // الدايرة على الأرض بمنظورها الحقيقي: علامة الوقوع، وحدود التأثير الفعلي
