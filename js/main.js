@@ -117,7 +117,7 @@ function stock() { const g = STOCK[S.mode] || { frag: 0, smoke: 0 }; S.frag = g.
 const gearUI = () => { for (const [id, n] of [['frag', S.frag], ['smk', S.smk]]) { $(id).lastElementChild.textContent = n; $(id).classList.toggle('no', !n); } };
 function unhide() { S.smoke = 0; $('fog').classList.remove('on'); if (drones) drones.blind = 0; }
 const anchors = new Anchors(); let seenNow = []; // اللاعبين الظاهرين بنقط منعّمة، للرسم بس
-function clearGear() { anchors.clear(); seenNow = []; cards.clear(); combat.reset(); unhide(); fx.clear(); sfx.heart(false); sfx.muffle(0); for (const o of [hidden, seen]) for (const k in o) delete o[k]; }
+function clearGear() { $('tag').textContent = ''; anchors.clear(); seenNow = []; cards.clear(); combat.reset(); unhide(); fx.clear(); sfx.heart(false); sfx.muffle(0); for (const o of [hidden, seen]) for (const k in o) delete o[k]; }
 function shake(near = 1) { const s = $('stage'); s.classList.remove('shake'); void s.offsetWidth; s.classList.add('shake'); sfx.blast(near); buzz([120, 40, 80]); }
 const ready = () => S.live && S.alive;
 function frag() {
@@ -224,7 +224,7 @@ function lobbyUI() {
 // كارت الخصم: كل اللي فوق راسه من الحَكَم. null = مفيش كارت (مش في الغرفة، أو في الدخان، أو أنا في الدخان)
 function playerOf(id) {
   const now = performance.now(); if (S.mode === 'lab') return id === 'lab' ? { name: 'صاحبك', hp: 100, sh: 50, gun: 'kaser', ally: false } : null;
-  const p = P(id); if (!p || id === room?.id || hidden[id] > now || S.smoke > now) return null;
+  const p = P(id); if (!p || id === room?.id || !S.alive || hidden[id] > now || S.smoke > now) return null; // وإنت واقع: كارت الوقعة لوحده
   return { name: p.name, hp: p.alive === false ? 0 : p.hp, sh: p.sh, gun: theirGun[id] || p.gun, ally: room.mode === 'teams' && p.team === P(room.id)?.team, down: p.alive === false ? p.backAt || true : false, back: p.safeUntil };
 }
 // الواقعين في قايمة لوحدهم للرسم بس (الشبح). حكم الضرب بيشوف الأحياء بس، زي 0.4 بالظبط
