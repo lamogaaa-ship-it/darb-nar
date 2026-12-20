@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { QUAD_V, QUAD_F } from './shaders.js';
 import { ATLAS, SPR } from './atlas.js';
 
-export const RING = 1, STREAK = 2, SHARD = 3, ARC = 4, CRACK = 5, SHELL = 6, HEX = 7, GLYPH = 8, GLOW = 9, TOOTH = 10;
+export const RING = 1, STREAK = 2, SHARD = 3, ARC = 4, CRACK = 5, SHELL = 6, HEX = 7, GLYPH = 8, GLOW = 9, TOOTH = 10, PUFF = 11, FOG = 12, BAR = 13;
 
 export const pass = (vertexShader, fragmentShader, uniforms, opaque) => new THREE.RawShaderMaterial({
   vertexShader, fragmentShader, uniforms, glslVersion: THREE.GLSL3, transparent: !opaque, depthTest: false, depthWrite: false, premultipliedAlpha: true, side: THREE.DoubleSide, // محور y مقلوب، فالوش بيبان ضهر
@@ -59,7 +59,7 @@ export class Particles {
       const z = 1 - (1 - k) * (1 - k), w = d[i + W0] + (d[i + W1] - d[i + W0]) * z, h = d[i + H0] + (d[i + H1] - d[i + H0]) * z, al = d[i + ALIGN], rise = d[i + RISE], a = d[i + A] * (rise && k < rise ? k / rise : 1) * (1 - Math.pow(k, d[i + FALL]));
       let ww = w, rot = d[i + ROT]; if (al) { rot = Math.atan2(vy, vx); if (al > 1) ww = Math.max(h * 1.5, w * Math.min(1.6, Math.hypot(vx, vy) / 420)); }
       const b = d[i + LAYER] ? front : back, kind = d[i + KIND];
-      if (kind) b.put(d[i + X], d[i + Y], ww, h, rot, d[i + ADD], kind, d[i + P], d[i + SX], d[i + SY], d[i + SC], 0, d[i + CR], d[i + CG], d[i + CB], a);
+      if (kind) b.put(d[i + X], d[i + Y], ww, h, rot, d[i + ADD], kind, d[i + P], d[i + SX], kind === PUFF ? d[i + SY] + d[i + MAX] - left : d[i + SY], kind === PUFF ? k * k * .9 : d[i + SC], kind === PUFF ? d[i + SC] * Math.max(0, 1 - k * 2.6) : 0, d[i + CR], d[i + CG], d[i + CB], a);
       else { const n = d[i + FR], f = n > 1 ? d[i + HZ] ? Math.floor(k * d[i + MAX] * d[i + HZ]) % n : Math.min(n - 1, Math.floor(k * n)) : 0, c = d[i + SC]; b.put(d[i + X], d[i + Y], ww, h, rot, d[i + ADD], 0, 0, (d[i + SX] + f * c + 1) / ATLAS.w, (d[i + SY] + 1) / ATLAS.h, (c - 2) / ATLAS.w, (c - 2) / ATLAS.h, d[i + CR], d[i + CG], d[i + CB], a); }
     }
     this.live = live;

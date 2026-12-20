@@ -8,8 +8,11 @@ import { Batch, Particles, RING, STREAK, SHARD, ARC, SHELL, HEX, GLYPH, GLOW, TO
 import { Bodies } from './body.js';
 import { Lens } from './lens.js';
 import { Cracks } from './cracks.js';
-import { DeathCard, Doll } from './death.js';
+import { Clouds } from './smoke.js';
+import { explosion } from './blast.js';
 import { recipe, ZONES } from './recipes.js';
+import { TINT } from './nades.js';
+import { FLASH, SMOKE as GAS } from '../gear.js';
 
 const R = Math.random, rnd = (a, b) => a + R() * (b - a), NONE = [], PALE = [1, .95, .86], WHITE = [1, 1, 1], INK = [.06, .05, .04], SMOKE = [1.35, 1.32, 1.28], DUST = [1.75, 1.6, 1.4], BRASS = [.86, .62, .24], EMBER = [1, .55, .16], TURQ = ZONES.shield;
 const QK = [.4, .7, 1];                       // نصيب الجسيمات في كل مستوى جودة
@@ -18,7 +21,7 @@ const MARK = { limb: .15, body: .19, shield: .24, head: .3, broke: .42, kill: .6
 export class FX extends Nades {
   constructor(renderer, { video, dom } = {}) {
     super(renderer); this.video = video || globalThis.document?.getElementById('cam'); this.host = dom || globalThis.document?.getElementById('hud');
-    this.now = 0; this.w = this.vw = 1; this.h = this.vh = 1; this.visible = NONE; this.q = 2; this.calm = false; this.stats = { calls: 0, live: 0, ms: 0 }; this.numbers = true; this.lowHp = 0;
+    this.now = 0; this.w = this.vw = 1; this.h = this.vh = 1; this.visible = NONE; this.q = 2; this.calm = false; this.stats = { calls: 0, live: 0, ms: 0 }; this.numbers = true; this.lowHp = 0; this.k = 1; this.tmp = [0, 0, 0]; this.hit3 = new THREE.Vector3(); this.iq = new THREE.Quaternion(); this.cv = new THREE.Vector3(); this.clouds = new Clouds(); this.overlays = new Set(); this.pid = 0;
     this.motion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)'); this.pq = new THREE.Quaternion(); this.hasQ = false; this.tq = new THREE.Quaternion(); this.tv = new THREE.Vector3(); this.yaw = 0; this.stop = 0;
     this.mark = { type: '', t: 9, c: WHITE, n: 0 }; this.arcs = Array.from({ length: 4 }, () => ({ t: 9, a: 0, yaw: 0, p: 1, c: WHITE })); this.nums = Array.from({ length: 6 }, () => ({ t: 9, x: 0, y: 0, v: 0, key: null, c: WHITE, big: 0 }));
     this.find = id => { if (id == null) return null; for (const v of this.visible) if ((v.id === id || v.key === id) && !v.lost && v.fade > .05) return v; return null; };
@@ -28,9 +31,9 @@ export class FX extends Nades {
   load() { return this.loading ||= this.build(); }
   async build() {
     const res = this.res = { value: new THREE.Vector2(1, 1) }, blank = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); blank.needsUpdate = true;
-    this.glyph = this.digits(); this.tex = { uRes: res, uAtlas: { value: blank }, uGlyph: { value: this.glyph }, uReady: { value: 0 } };
+    this.glyph = this.digits(); this.tex = { uRes: res, uAtlas: { value: blank }, uGlyph: { value: this.glyph }, uReady: { value: 0 }, uNoise: { value: this.noise() } };
     this.scenes = Array.from({ length: 3 }, () => { const s = new THREE.Scene(); s.matrixWorldAutoUpdate = false; return s; }); const [under, back, front] = this.scenes; this.ortho = new THREE.Camera();
-    this.B = new Batch(760, this.tex); this.F = new Batch(620, this.tex); this.P = new Particles(460); this.lens = new Lens(this.video, res); this.cracks = new Cracks(); this.bodies = new Bodies(back, res);
+    this.B = new Batch(940, this.tex); this.F = new Batch(680, this.tex); this.P = new Particles(520); this.lens = new Lens(this.video, res); this.cracks = new Cracks(); this.bodies = new Bodies(back, res);
     under.add(this.lens.under); back.add(this.B.mesh); this.B.mesh.renderOrder = 3; this.lens.over.renderOrder = 1; this.F.mesh.renderOrder = 2; front.add(this.lens.over, this.F.mesh); this.kit = true; this.lens.low = this.lowHp;
     this.warm(); try {
       const img = new Image(); img.src = ATLAS.url; await img.decode(); const t = new THREE.Texture(img); t.flipY = false; t.premultiplyAlpha = true; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; this.r.initTexture(t); this.tex.uAtlas.value = t; this.tex.uReady.value = 1; return true;
@@ -43,23 +46,35 @@ export class FX extends Nades {
     const draw = () => { const x = c.getContext('2d'); x.clearRect(0, 0, 560, 72); x.font = '62px Lalezar, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; x.lineWidth = 11; x.strokeStyle = '#17120e'; x.fillStyle = '#fff'; for (let i = 0; i < 10; i++) { x.strokeText(i, 28 + i * 56, 38); x.fillText(i, 28 + i * 56, 38); } t.needsUpdate = true; };
     draw(); document.fonts?.load('62px Lalezar', '0123456789').then(draw, () => { }); return t;
   }
-  resize(w, h, fov) { super.resize(w, h, fov); this.w = w; this.h = h; }
-  clear() { super.clear(); this.lowHp = 0; this.stop = 0; this.mark.t = 9; for (const a of this.arcs) a.t = 9; for (const n of this.nums) n.t = 9; this.card?.hide(); this.doll?.hide(); if (!this.kit) return; this.P.clear(); this.cracks.clear(); this.bodies.clear(); this.lens.low = 0; this.lens.reset(); this.B.begin(); this.B.end(); this.F.begin(); this.F.end(); this.hasQ = false; }
+  // ضوضاء ناعمة بتتكرر من غير حرف: خامة الدخان والضباب. بتتولّد مرة واحدة
+  noise() {
+    const N = 128, d = new Uint8Array(N * N * 4); for (const ch of [0, 1]) { const o = new Float32Array(N * N); let amp = .5; for (let c = 5; c <= 40; c *= 2, amp *= .55) { const g = Float32Array.from({ length: c * c }, R); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const u = x / N * c, v = y / N * c, i = u | 0, j = v | 0, e = u - i, f = v - j, a = e * e * (3 - 2 * e), b = f * f * (3 - 2 * f), G = (p, q) => g[q % c * c + p % c]; o[y * N + x] += amp * ((G(i, j) * (1 - a) + G(i + 1, j) * a) * (1 - b) + (G(i, j + 1) * (1 - a) + G(i + 1, j + 1) * a) * b); } } let lo = 9, hi = 0; for (const v of o) { lo = Math.min(lo, v); hi = Math.max(hi, v); } for (let i = 0; i < o.length; i++) d[i * 4 + ch] = (o[i] - lo) / (hi - lo) * 255; }
+    const t = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
+  }
+  resize(w, h, fov) { super.resize(w, h, fov); this.w = w; this.h = h; this.focal(this.cam); }
+  // ---------- من العالم للشاشة والعكس ----------
+  focal(c) { this.k = this.h / 2 / Math.tan(c.fov * Math.PI / 360) * (c.zoom || 1); this.iq.copy(c.quaternion).invert(); }
+  // نقطة في العالم → CSS px في out. false لو وراك أو لازقة في الكاميرا
+  spot(p, out) { const v = this.cv.copy(p).applyQuaternion(this.iq); if (v.z > -.12) return false; out.set(this.w / 2 + this.k * v.x / -v.z, this.h / 2 - this.k * v.y / -v.z, -v.z); return true; }
+  ray(x, y, out) { return out.set((x - this.w / 2) / this.k, (this.h / 2 - y) / this.k, -1).normalize().applyQuaternion(this.cam.quaternion); }
+  side(p) { const v = this.cv.copy(p).applyQuaternion(this.iq); return Math.atan2(v.z > 0 ? Math.abs(v.z) : -v.y, v.x); }
+  clear() { super.clear(); this.lowHp = 0; this.stop = 0; this.mark.t = 9; for (const a of this.arcs) a.t = 9; for (const n of this.nums) n.t = 9; this.clouds.clear(); for (const o of this.overlays) o.cancel(); if (!this.kit) return; this.P.clear(); this.cracks.clear(); this.bodies.clear(); this.lens.low = 0; this.lens.reset(); this.B.begin(); this.B.end(); this.F.begin(); this.F.end(); this.hasQ = false; }
   // الحواف والألوان الباهتة مع الدم القليل: 0 مفيش، 1 على الآخر
   set low(v) { this.lowHp = Math.max(0, Math.min(1, v || 0)); if (this.kit) this.lens.low = this.lowHp; }
   get low() { return this.lowHp; }
-  get active() { return !!this.kit && (this.P.live > 0 || this.bodies.live || this.cracks.live || this.lens.busy || this.mark.t < 1 || this.arcs.some(a => a.t < 2) || this.nums.some(n => n.t < 1.2)); }
+  get active() { return !!this.kit && (this.P.live > 0 || this.clouds.live || this.aiming || this.bodies.live || this.cracks.live || this.lens.busy || this.mark.t < 1 || this.arcs.some(a => a.t < 2) || this.nums.some(n => n.t < 1.2)); }
+  get aiming() { for (const o of this.overlays) if (o.a) return true; return false; }
   count(n) { return Math.max(1, Math.round(n * QK[this.q])); }
 
   // ---------- كل فريم ----------
   frame({ now, dt, visible, w, h, cam }) {
-    if (!this.kit) this.load(); const t0 = performance.now(); this.now = now; this.visible = visible || NONE; this.w = w; this.h = h; this.res.value.set(w, h); const b = document.body, q = b.dataset.q; this.q = q === '0' ? 0 : q === '1' ? 1 : 2; this.calm = b.classList.contains('calm') || !!this.motion?.matches; this.stats.calls = 0;
+    if (!this.kit) this.load(); const t0 = performance.now(); this.now = now; this.visible = visible || NONE; this.w = w; this.h = h; this.res.value.set(w, h); const b = document.body, q = b.dataset.q; this.q = q === '0' ? 0 : q === '1' ? 1 : 2; this.calm = b.classList.contains('calm') || !!this.motion?.matches; this.stats.calls = 0; if (cam) this.focal(cam);
     let sx = 0, sy = 0; const zoom = cam?.zoom || 1; // لفّة الموبايل من الفريم اللي فات: الشرر بيفضل على الحيطة مش على الشاشة
-    if (cam) { const k = h / 2 / Math.tan(cam.fov * Math.PI / 360) * zoom; if (this.hasQ) { const v = this.tv.set(0, 0, -1).applyQuaternion(this.pq).applyQuaternion(this.tq.copy(cam.quaternion).invert()); if (v.z < -.5) { sx = k * v.x / -v.z; sy = -k * v.y / -v.z; } } this.pq.copy(cam.quaternion); this.hasQ = true; const f = this.tv.set(0, 0, -1).applyQuaternion(cam.quaternion); if (Math.abs(f.x) + Math.abs(f.z) > .05) this.yaw = Math.atan2(f.x, -f.z); }
+    if (cam) { const k = this.k; if (this.hasQ) { const v = this.tv.set(0, 0, -1).applyQuaternion(this.pq).applyQuaternion(this.tq.copy(cam.quaternion).invert()); if (v.z < -.5) { sx = k * v.x / -v.z; sy = -k * v.y / -v.z; } } this.pq.copy(cam.quaternion); this.hasQ = true; const f = this.tv.set(0, 0, -1).applyQuaternion(cam.quaternion); if (Math.abs(f.x) + Math.abs(f.z) > .05) this.yaw = Math.atan2(f.x, -f.z); }
     if (!this.active) { if (this.was) { this.B.begin(); this.B.end(); this.F.begin(); this.F.end(); this.lens.step(now, dt, w, h, zoom, this.calm, this.q); this.was = false; } this.stats.live = 0; this.stats.ms = 0; return; } this.was = true;
     this.stop = Math.max(0, this.stop - dt); const kdt = this.stop > 0 ? dt * .12 : dt; // الوقفة بتبطّأ المؤثرات بس
     this.B.begin(); this.F.begin(); this.bodies.step(now, dt, kdt, sx, sy, this.find, this.calm, this.q); this.lens.step(now, dt, w, h, zoom, this.calm, this.q);
-    this.cracks.step(dt, this.F, this.calm ? .45 : 1); this.P.step(kdt, sx, sy, this.B, this.F); this.drawArcs(dt); this.drawNums(dt, sx, sy); this.drawMark(dt); this.B.end(); this.F.end(); this.stats.live = this.P.live;
+    this.cracks.step(dt, this.F, this.calm ? .45 : 1); this.clouds.step(dt, this); this.P.step(kdt, sx, sy, this.B, this.F); this.drawArcs(dt); for (const o of this.overlays) o.draw(this.F, now); this.drawNums(dt, sx, sy); this.drawMark(dt); this.B.end(); this.F.end(); this.stats.live = this.P.live;
     if (this.lens.under.visible) this.pass(0); this.stats.ms = performance.now() - t0;
   }
   pass(i) { this.r.render(this.scenes[i], this.ortho); this.stats.calls += this.r.info.render.calls; }
@@ -109,16 +124,16 @@ export class FX extends Nades {
   // بترجّع مدة الوقفة بالمللي: السلاح بس هو اللي يقف، الحساب مايقفش
   kill({ weapon = 'kaser', key, dir, at } = {}) {
     const id = weapon?.id || weapon, st = recipe(id); if (!this.kit) return st.stop; this.stamp('kill', st.col); this.stop = st.stop / 1000; this.lens.punch = this.calm ? .012 : .038; const v = this.find(key), l = dir ? Math.hypot(dir.x, dir.y) : 0; let d = l > .01 ? { x: dir.x / l, y: dir.y / l } : null;
-    const p = v ? v.chest : key == null ? at : null; if (!p) { if (this.q) this.lens.miss = 0; return st.stop; } d ||= { x: p.x >= this.w / 2 ? .94 : -.94, y: -.34 }; const h = v ? this.bodies.shatter(v, at || p, d, st, this.q) : null; this.burst(id, st, at || p, h, h ? h.s : 1, d); return st.stop;
+    const p = v ? v.chest : key == null ? at : null; if (!p) { if (this.q) this.lens.miss = 0; return st.stop; } d ||= { x: p.x >= this.w / 2 ? .94 : -.94, y: -.34 }; const h = v ? this.bodies.shatter(v, at || p, d, st, this.q, this.calm) : null; this.burst(id, st, at || p, h, h ? h.s : 1, d); return st.stop;
   }
   burst(id, st, p, h, s, d) {
-    const P = this.P, w = st.stop / 1000 * .1, c = st.col, ang = Math.atan2(d.y, d.x), calm = this.calm ? .45 : 1; let o; const ring = (size, life, thick, col, wait = 0, gaps = 0) => { o = P.next(RING, p.x, p.y, size * .12 * s, life, col); o.p = thick; o.w1 = o.h1 = size * s; o.add = .35; o.wait = w + wait; if (gaps) { o.u0 = gaps; o.u1 = R(); o.u2 = .3; } P.put(); };
+    const P = this.P, w = st.stop / 1000 * .1, c = st.col, ang = Math.atan2(d.y, d.x), calm = this.calm ? .45 : 1; let o; const ring = (size, life, thick, col, wait = 0, gaps = 0, fall = 2) => { o = P.next(RING, p.x, p.y, size * .12 * s, life, col); o.fall = fall; o.p = thick; o.w1 = o.h1 = size * s; o.add = .35; o.wait = w + wait; if (gaps) { o.u0 = gaps; o.u1 = R(); o.u2 = .3; } P.put(); };
     const spray = (n, v0, v1, spread, col, life, len = 26) => { for (let i = this.count(n); i--;) { const a = ang + (R() + R() - 1) * spread, v = rnd(v0, v1) * s, bx = h ? h.cx + (R() - .5) * h.u * 1.8 : p.x, by = h ? h.cy + (R() - .4) * h.u * 2 : p.y; o = P.next(STREAK, bx, by, rnd(.6, 1.3) * len * s, rnd(.5, 1) * life, R() < .3 ? st.hot : col); o.h = o.h1 = rnd(3.4, 6) * s; o.vx = Math.cos(a) * v; o.vy = Math.sin(a) * v; o.g = 640 * s; o.drag = 1.6; o.align = 2; o.wait = w + R() * .08; o.add = .4; P.put(); } };
     o = P.next(GLOW, p.x, p.y, 340 * s, .22, c); o.a = .8 * calm; P.put(); o = P.next('starA', p.x, p.y, 210 * s, .17, st.hot); o.rot = R() * 6; o.a = calm; o.add = .4; P.grow(1.6); P.put();
     if (id === 'saqr') { const L = Math.hypot(this.w, this.h) * 1.5; for (const [hh, life, a, col, k] of [[30, .5, .75, c, .55], [9, .42, 1, WHITE, 1]]) { o = P.next(STREAK, p.x, p.y, L, life, col); o.h = hh * s; o.h1 = 1.5; o.rot = ang; o.p = k; o.a = a * calm; o.add = .3; o.fall = 1.4; P.put(); } for (let i = 0; i < 3; i++) { o = P.next(RING, p.x + d.x * (40 + i * 75) * s, p.y + d.y * (40 + i * 75) * s, 20 * s, .36 + i * .06, c); o.w1 = (44 + i * 14) * s; o.h1 = (190 - i * 34) * s; o.rot = ang; o.p = .16; o.wait = w + i * .045; o.add = .35; P.put(); } spray(18, 500, 1500, .22, c, .5, 46); }
-    else if (id === 'hoga' || id === 'frag') { ring(520, .42, .2, c); ring(360, .5, .07, st.hot, .05); o = P.next('boom', p.x, p.y, 330 * s, .62); o.rot = R() * 6; o.add = .25; o.a = .95; P.grow(1.35); P.put(); for (let i = this.count(6); i--;) { const a = i * 1.05 + R(); o = P.next('dust', p.x + Math.cos(a) * 34 * s, p.y + Math.sin(a) * 40 * s, 90 * s, rnd(.7, 1.1), DUST); o.vx = Math.cos(a) * 190 * s; o.vy = Math.sin(a) * 150 * s; o.drag = 2.5; o.rot = R() * 6; o.a = .6; o.add = 0; o.wait = w + .04; o.fall = 1.2; P.grow(2); P.put(); } spray(34, 300, 1200, 3.1, c, .6, 30); }
+    else if (id === 'hoga' || id === 'frag') { ring(440, .26, .15, c, 0, 0, .9); ring(330, .3, .05, st.hot, .04, 0, .9); o = P.next('boom', p.x, p.y, 300 * s, .46); o.rot = R() * 6; o.add = .25; o.a = .95; P.grow(1.35); P.put(); for (let i = this.count(6); i--;) { const a = i * 1.05 + R(); o = P.next('dust', p.x + Math.cos(a) * 34 * s, p.y + Math.sin(a) * 40 * s, 90 * s, rnd(.7, 1.1), DUST); o.vx = Math.cos(a) * 190 * s; o.vy = Math.sin(a) * 150 * s; o.drag = 2.5; o.rot = R() * 6; o.a = .6; o.add = 0; o.wait = w + .04; o.fall = 1.2; P.grow(2); P.put(); } spray(34, 300, 1200, 3.1, c, .6, 30); }
     else if (id === 'dabbour') { ring(250, .3, .1, c, 0, 9); for (let i = this.count(58); i--;) { const a = R() * 6.283, v = rnd(160, 620) * s; o = P.next(STREAK, h ? h.cx + (R() - .5) * h.u * 2 : p.x, h ? h.cy + (R() - .35) * h.u * 2.6 : p.y, rnd(18, 34) * s, rnd(.5, 1.1), R() < .35 ? st.hot : c); o.h = o.h1 = rnd(4, 7) * s; o.vx = Math.cos(a) * v; o.vy = Math.sin(a) * v; o.swirl = (R() < .5 ? -1 : 1) * rnd(5, 13); o.drag = .9; o.align = 2; o.wait = w + R() * .22; o.add = .35; P.put(); } }
-    else if (id === 'gabbar') { for (let i = 0; i < 4; i++) ring(230 + i * 75, .34, .13, i % 2 ? st.hot : c, i * .085); const top = h ? h.y : p.y - 90 * s; for (let i = this.count(22); i--;) { o = P.next('dust', (h ? h.cx : p.x) + rnd(-.9, .9) * 46 * s, top + R() * (h ? h.h : 170 * s), rnd(50, 80) * s, rnd(.6, 1.05), [1.2, 1.1, 1.02]); o.vy = rnd(30, 150) * s; o.vx = rnd(-50, 50) * s; o.rot = R() * 6; o.a = .5; o.add = 0; o.wait = w + R() * .4; o.fall = 1.1; P.grow(1.9); P.put(); } spray(26, 120, 520, 2.2, c, .8, 22); }
+    else if (id === 'gabbar') { for (let i = 0; i < 3; i++) ring(220 + i * 70, .22, .09, i % 2 ? st.hot : c, i * .07, 0, .9); const top = h ? h.y : p.y - 90 * s; for (let i = this.count(22); i--;) { o = P.next('dust', (h ? h.cx : p.x) + rnd(-.9, .9) * 46 * s, top + R() * (h ? h.h : 170 * s), rnd(50, 80) * s, rnd(.6, 1.05), [1.2, 1.1, 1.02]); o.vy = rnd(30, 150) * s; o.vx = rnd(-50, 50) * s; o.rot = R() * 6; o.a = .5; o.add = 0; o.wait = w + R() * .4; o.fall = 1.1; P.grow(1.9); P.put(); } spray(26, 120, 520, 2.2, c, .8, 22); }
     else if (id === 'ladgha') { o = P.next('twirl', p.x, p.y, 300 * s, .24, c); o.w1 = o.h1 = 20 * s; o.vr = 26; o.add = .4; P.put(); o = P.next(RING, p.x, p.y, 250 * s, .22, c); o.w1 = o.h1 = 12 * s; o.p = .1; o.add = .35; P.put(); ring(330, .34, .16, c, .24); o = P.next('star', p.x, p.y, 290 * s, .24, st.hot); o.wait = w + .22; o.add = .35; o.a = calm; P.put(); for (let i = this.count(26); i--;) { const a = R() * 6.283, v = rnd(200, 640) * s; o = P.next(GLOW, p.x, p.y, rnd(8, 18) * s, rnd(.4, .8), R() < .3 ? st.hot : c); o.vx = Math.cos(a) * v; o.vy = Math.sin(a) * v; o.g = 620 * s; o.drag = 1.8; o.wait = w + .24; o.add = .25; P.put(); } }
     else { ring(380, .36, .15, c, 0, 5); ring(250, .4, .07, st.hot, .05); spray(34, 260, 1100, .8, c, .65); for (let i = this.count(3); i--;) { o = P.next('dust', p.x, p.y, 70 * s, .7, DUST); o.vx = d.x * rnd(60, 200) * s; o.vy = d.y * rnd(60, 200) * s; o.rot = R() * 6; o.a = .45; o.add = 0; o.wait = w; P.grow(2.4); P.put(); } }
   }
@@ -126,24 +141,41 @@ export class FX extends Nades {
   respawn(id, ms = 2000) { if (!this.kit) return; this.ghost(id, false); const v = this.find(id); if (!v) return; const b = this.bodies.slot(v.id), P = this.P, s = Math.max(.4, Math.min(1.9, v.chest.r / 34)); b.sweep = 0; b.shell = ms / 1000; let o; for (let i = this.count(18); i--;) { o = P.next(GLOW, v.box.x + R() * v.box.w, v.box.y + v.box.h * rnd(.5, 1), rnd(6, 13) * s, rnd(.5, .95), [1, .8, .32]); o.vy = -rnd(140, 420) * s; o.wait = R() * .35; o.add = .35; P.put(); } o = P.next(RING, v.chest.x, v.box.y + v.box.h, 40 * s, .6, [1, .8, .32]); o.w1 = 250 * s; o.h = 12 * s; o.h1 = 62 * s; o.p = .16; o.add = .35; P.put(); }
 
   // ---------- عند المضروب ----------
-  hurt({ dir = null, zone = 'body', part, low, shield = false, power = 1 } = {}) {
+  hurt({ dir = null, zone = 'body', low, shield = false, power = 1 } = {}) {
     if (low != null) this.low = low; if (!this.kit) return; const has = Number.isFinite(dir), d = has ? { x: Math.cos(dir), y: Math.sin(dir) } : null, head = zone === 'head', { w, h, calm, q } = this; power = Math.max(.6, Math.min(1.6, power)) * (head ? 1.25 : 1); this.lens.strike(d, power, { head, shield, calm, q });
     if (has) { let a = this.arcs[0]; for (const e of this.arcs) { if (e.t < .9 && Math.abs(Math.atan2(Math.sin(e.a - dir), Math.cos(e.a - dir))) < .3) { a = e; break; } if (e.t > a.t) a = e; } a.p = a.t < .9 ? Math.min(2, a.p + .25) : power; a.t = 0; a.a = dir; a.yaw = this.yaw; a.c = shield ? TURQ : head ? ZONES.head : [1, .36, .1]; }
     // من غير اتجاه: الشرخ تحت في النص، عشان مايدّيش اتجاه غلط
-    const x = d ? w / 2 + d.x * w * .4 : w * (.5 + rnd(-.08, .08)), y = d ? h / 2 + d.y * h * .38 : h * .93; if (shield) this.glass(x, y, d); else this.cracks.add(x, y, h * (head ? .5 : .36) * Math.min(1.2, power), { q: calm ? 0 : q }); this.body().show(part || zone, shield);
+    const x = d ? w / 2 + d.x * w * .4 : w * (.5 + rnd(-.08, .08)), y = d ? h / 2 + d.y * h * .38 : h * .93; if (shield) this.glass(x, y, d); else this.cracks.add(x, y, h * (head ? .5 : .36) * Math.min(1.2, power), { q: calm ? 0 : q });
   }
   glass(x, y, d) { const P = this.P; for (let i = this.count(26); i--;) { const a = R() * 6.283, v = rnd(160, 760), o = P.next(SHARD, x + rnd(-40, 40), y + rnd(-40, 40), rnd(16, 46), rnd(.4, .8), R() < .3 ? WHITE : TURQ); o.vx = Math.cos(a) * v - (d ? d.x * 340 : 0); o.vy = Math.sin(a) * v - (d ? d.y * 240 : 160); o.g = 1300; o.drag = 1.4; o.vr = rnd(-9, 9); o.p = .35; o.u0 = rnd(-.3, .3); o.u2 = rnd(-.2, .2); o.add = .3; o.layer = 1; P.put(); } const o = P.next(HEX, x, y, 60, .34, TURQ); o.w1 = o.h1 = 380; o.p = .08; o.add = .3; o.layer = 1; P.put(); }
-  // on: true، أو بيانات الكارت { name, weapon, dist, left, hits, dir, wait }. false: رجعت
+  // شروخ ورمادي بس. كارت الوقعة من js/ui/combat.js
   death(on = true) {
-    if (!this.kit) return; if (!on) { this.lens.dead = false; this.cracks.heal(); this.card?.hide(); return; } const { w, h } = this; if (!this.lens.dead) { const c = this.cracks.add(w * .5, h * .46, Math.max(w, h) * .62, { keep: true, q: this.calm ? 0 : this.q }); c.warm = false; this.lens.strike(null, 1.4, { head: true, calm: this.calm, q: this.q }); } this.lens.dead = true; this.low = 0; this.doll?.hide();
-    if (typeof on === 'object') (this.card ||= new DeathCard(this.host)).show(on);
+    if (!this.kit) return; if (!on) { this.lens.dead = false; this.cracks.heal(); return; } const { w, h } = this; if (!this.lens.dead) { const c = this.cracks.add(w * .5, h * .46, Math.max(w, h) * .62, { keep: true, q: this.calm ? 0 : this.q }); c.warm = false; this.lens.strike(null, 1.4, { head: true, calm: this.calm, q: this.q }); } this.lens.dead = true; this.low = 0;
   }
-  body() { return this.doll ||= new Doll(this.host); }
   // طلقة عدّت جنبك. dir زي hurt، أو null
   nearMiss(dir = null) {
     if (!this.kit) return; const has = Number.isFinite(dir), a = has ? dir : R() < .5 ? 0 : Math.PI, x = Math.cos(a), y = Math.sin(a), { w, h, P } = this, L = this.lens; L.miss = this.calm ? .3 : .7; L.lu.uMiss.value.set(x, y); if (!has) return; L.kick(-x * 70 * (this.calm ? .3 : 1), -y * 50 * (this.calm ? .3 : 1)); const px = w / 2 + x * w * .41, py = h / 2 + y * h * .36, t = Math.atan2(h / 2 - py, w / 2 - px) + (R() < .5 ? 1 : -1) * 1.25;
     for (let i = 0; i < 2; i++) { const o = P.next(STREAK, px - Math.cos(t) * h * .4, py - Math.sin(t) * h * .4, h * (i ? 1.1 : .8), .16, i ? [.75, .85, 1] : WHITE); o.h = i ? 44 : 11; o.h1 = i ? 10 : 3; o.vx = Math.cos(t) * h * 6; o.vy = Math.sin(t) * h * 6; o.rot = t; o.a = i ? .4 : 1; o.add = .35; o.fall = 3; o.layer = 1; P.put(); }
   }
+
+  // ---------- القنابل ----------
+  // pos: متر في العالم. near: قوة الهزة 0..1 (لو مش موجودة بتتحسب من البعد). بترجّع القوة للصوت والاهتزاز
+  explosion(o) { return explosion(this, o); }
+  explode(pos) { return explosion(this, { pos }); }
+  burstFlash(pos) { return explosion(this, { pos, kind: 'flash' }); }
+  // بياض الشاشة: power من dazzle() في gear.js
+  flash(power, ms = FLASH.ms) { if (this.kit) this.lens.flash(power, ms); }
+  // id: سحابة ماشية مع لاعب. pos: سحابة ثابتة في مكان. self: إنت اللي جوه الدخان. ms=0 بينهيها
+  smoke({ id, pos, self, ms = GAS.ms } = {}) {
+    if (self) { this.clouds.me.left = ms / 1000; return; } if (!ms) return this.clouds.stop(id);
+    const c = this.clouds.start(id ?? 'p' + this.pid++, ms); if (pos) { c.fixed = true; this.clouds.put(c, this.hit3.copy(pos).setY(pos.y + .85), 1.5, 1.35); }
+  }
+  cloud(id, ms) { this.smoke({ id, ms }); }
+  uncloud(id) { this.clouds.stop(id); }
+  // آخر مكان معروف للاعب في العالم، بيتستخدم لو نقطه مش ظاهرة
+  place(id, p) { const c = this.clouds.get(id); if (c && !this.find(id)) this.clouds.put(c, p, 1, 1.15); }
+  // ديل القنبلة الطايرة
+  streak(n, dt) { if (!this.kit || (n.trail -= dt) > 0 || !this.spot(n.g.position, this.hit3)) return; n.trail = this.q ? .016 : .04; const s = Math.max(5, .2 * this.k / Math.max(.8, this.hit3.z)), o = this.P.next(GLOW, this.hit3.x, this.hit3.y, s, .3, TINT[n.kind]); o.a = .8; o.add = .3; o.w1 = o.h1 = s * .25; this.P.put(); }
 
   // ---------- الواجهة المرسومة ----------
   stamp(type, c) { const m = this.mark; if (m.t < .12 && RANK[type] < RANK[m.type]) return; m.n = m.type === type && m.t < .25 ? m.n + 1 : 0; m.type = type; m.t = 0; m.c = c; }
@@ -162,10 +194,11 @@ export class FX extends Nades {
   drawArcs(dt) {
     const s = Math.min(this.h * 1.24, this.w * .8), T = 1.15; for (const e of this.arcs) { if (e.t >= T) { e.t = 9; continue; } e.t += dt; const k = Math.min(1, e.t / T), in_ = Math.min(1, e.t / .07), a = e.a - (this.yaw - e.yaw), al = in_ * (1 - k * k * k), z = s * (1.12 - .12 * in_); this.F.put(this.w / 2, this.h / 2, z, z, a, 0, ARC, .71, .5, 7, .6 + .5 * e.p * (1 - k), 0, INK[0], INK[1], INK[2], al * .35); this.F.put(this.w / 2, this.h / 2, z, z, a, .2, ARC, .715, .46, 7, .5 + .5 * e.p * (1 - k), 0, e.c[0], e.c[1], e.c[2], al); }
   }
+  // بانر القتل بياخد نص الشاشة فوق، فالرقم بينزل تحته.
   // الضربات القريبة من بعض بتتجمع في رقم واحد بدل ما الشاشة تتملي
-  number(p, v, key, c, big) { if (!this.numbers || document.body.dataset.nums === '0') return; let n = this.nums[0]; for (const e of this.nums) { if (e.t < .45 && e.key === key) { n = e; break; } if (e.t > n.t) n = e; } if (n.t < .45 && n.key === key) { n.v += v; n.c = big ? c : n.c; n.big = Math.max(n.big, big ? 1 : 0); } else { n.v = v; n.c = c; n.big = big ? 1 : 0; } n.key = key; n.x = p.x + this.h * .11; n.y = Math.max(this.h * .24, p.y - this.h * .09); n.t = 0; }
+  number(p, v, key, c, big) { if (!this.numbers || document.body.dataset.nums === '0') return; let n = this.nums[0]; for (const e of this.nums) { if (e.t < .45 && e.key === key) { n = e; break; } if (e.t > n.t) n = e; } if (n.t < .45 && n.key === key) { n.v += v; n.c = big ? c : n.c; n.big = Math.max(n.big, big ? 1 : 0); } else { n.v = v; n.c = c; n.big = big ? 1 : 0; } n.key = key; n.x = p.x + this.h * .11; n.y = Math.max(this.h * .24, p.y - this.h * .09); if (Math.abs(n.x - this.w / 2) < this.h * .62 && n.y < this.h * .47) { n.y = this.h * .47; n.x = Math.max(n.x, this.w / 2 + this.h * .17); } n.t = 0; }
   drawNums(dt, sx, sy) {
-    for (const n of this.nums) { if (n.t >= .95) { n.t = 9; continue; } n.t += dt; n.x += sx; n.y += sy - dt * 40 * (n.t > .12 ? 1 : 0); const pop = 1 + .55 * Math.max(0, 1 - n.t / .1), H = this.h * (n.big ? .12 : .088) * pop, W = H * .62, a = 1 - Math.pow(Math.max(0, n.t - .35) / .6, 2); let v = Math.round(n.v), len = v > 99 ? 3 : v > 9 ? 2 : 1; for (let i = len - 1; i >= 0; i--) { const d = v % 10; v = v / 10 | 0; this.F.put(n.x + (i - (len - 1) / 2) * W * .86, n.y, H * .778, H, 0, 0, GLYPH, 0, d / 10, 0, .1, 1, n.c[0], n.c[1], n.c[2], a); } }
+    for (const n of this.nums) { if (n.t >= .95) { n.t = 9; continue; } n.t += dt; n.x += sx; n.y += sy - dt * 16 * (n.t > .12 ? 1 : 0); const pop = 1 + .55 * Math.max(0, 1 - n.t / .1), H = this.h * (n.big ? .12 : .088) * pop, W = H * .62, a = 1 - Math.pow(Math.max(0, n.t - .35) / .6, 2); let v = Math.round(n.v), len = v > 99 ? 3 : v > 9 ? 2 : 1; for (let i = len - 1; i >= 0; i--) { const d = v % 10; v = v / 10 | 0; this.F.put(n.x + (i - (len - 1) / 2) * W * .86, n.y, H * .778, H, 0, 0, GLYPH, 0, d / 10, 0, .1, 1, n.c[0], n.c[1], n.c[2], a); } }
   }
 }
 const BREAK_SOFT = .3; // إصابة درع: خلايا حوالين المكان من غير كسر كامل

@@ -20,7 +20,7 @@ void main() {
 export const QUAD_F = `
 precision highp float; precision highp int; ${SS}
 in vec2 vC, vHalf, vT; in vec4 vCol; flat in vec4 vK, vU; out vec4 o;
-uniform sampler2D uAtlas, uGlyph; uniform float uReady;
+uniform sampler2D uAtlas, uGlyph, uNoise; uniform float uReady;
 float seg(vec2 p, vec2 a, vec2 b) { vec2 d = b - a; return length(p - a - d * clamp(dot(p - a, d) / dot(d, d), 0., 1.)); }
 float hex(vec2 p) { p = abs(p); return max(p.x * .8660254 + p.y * .5, p.y); }
 void main() {
@@ -54,6 +54,15 @@ void main() {
     float r = hex(q) / .97, w = max(p, 1.6 / vHalf.x); a = clamp(1.2 * (1. - abs(r - 1. + w) / w), 0., 1.); if (vU.x > 0.) { float g = abs(fract(atan(q.y, q.x) / 1.04719755 + .5) - .5) * 2.; a *= ss(vU.x, vU.x - .08, g); }
   } else if (k == 8) { vec4 t = texture(uGlyph, vT); o = vec4(t.rgb * c, t.a) * vCol.a; return;   // رقم
   } else if (k == 9) { a = exp(-dot(q, q) * 4.5) - .011; a = max(a, 0.);                              // نور ناعم
+  } else if (k == 11) {                           // كتلة دخان: U.x بذرة، U.y وقت، U.z تآكل 0..1، U.w سخونة جوه. النور من فوق
+    float r = length(q); if (r > 1.) discard; vec2 n0 = q * .2 + vU.x * vec2(.371, .713), sc = vec2(q.x * cos(vK.x) - q.y * sin(vK.x), q.x * sin(vK.x) + q.y * cos(vK.x));
+    float m = texture(uNoise, n0 + vU.y * vec2(.013, -.021)).r * .62 + texture(uNoise, n0 * 2.4 - vU.y * vec2(.027, .016)).g * .38, d = (1. - r) * 1.35 + (m - .5) * 1.7 - vU.z * 1.5;
+    a = ss(.02, .62, d) * ss(1., .74, r); c *= mix(.42, 1.16, clamp(.56 - sc.y * .34 - sc.x * .12 + (m - .5) * 1.9, 0., 1.)); if (vU.w > 0.) c = mix(c, mix(vec3(1., .28, .04), vec3(1., .82, .4), ss(.5, .8, m)), clamp(vU.w * ss(.36, .66, m) * ss(.95, .3, r), 0., 1.));
+  } else if (k == 12) {                           // ضباب على الشاشة كلها: p كثافة، U.x قد إيه النص مفتوح، U.y وقت
+    vec2 u = px / vHalf.y; float m = texture(uNoise, u * .17 + vU.y * vec2(.016, .006)).r * .6 + texture(uNoise, u * .41 - vU.y * vec2(.024, -.011)).g * .4, r = length(u * vec2(.6, .95));
+    a = p * clamp(.2 + ss(vU.x, vU.x + .85, r + (m - .5) * 1.3) * .8, 0., 1.); c *= mix(.66, 1.1, clamp((m - .5) * 2.2 + .55, 0., 1.));
+  } else if (k == 13) {                           // شرطة صريحة بحرف غامق: بتبان في الشمس. p سُمك الحرف
+    float d = seg(px, vec2(-vHalf.x + vHalf.y, 0.), vec2(vHalf.x - vHalf.y, 0.)) - vHalf.y + .7; a = ss(.7, -.7, d); c = mix(vec3(.09, .07, .055), c, ss(-p + .7, -p - .7, d));
   } else {                                        // سنّة: مثلث ضيق راسه يمين
     float t = q.x * .5 + .5, w = (1. - t) * mix(1., .4, p); a = ss(w + 1.4 / vHalf.y, w, abs(q.y)) * ss(0., .06, t);
   }
@@ -146,7 +155,7 @@ void main() {
 
 // حواف الشاشة: ضربة باتجاهها، دم قليل، درع، راس، موت، وصفير. مستطيل واحد لكل ده
 export const LENS_F = `
-precision highp float; precision highp int; ${SS} in vec2 vP; out vec4 o; uniform vec2 uRes, uDir, uMiss; uniform float uT, uHurt, uHasDir, uLow, uHead, uShield, uDeath, uMissA, uFine;
+precision highp float; precision highp int; ${SS} in vec2 vP; out vec4 o; uniform vec2 uRes, uDir, uMiss; uniform float uT, uHurt, uHasDir, uLow, uHead, uShield, uDeath, uMissA, uFine, uBlind, uSoft;
 float rnd(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float ns(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(rnd(i), rnd(i + vec2(1., 0.)), f.x), mix(rnd(i + vec2(0., 1.)), rnd(i + 1.), f.x), f.y); }
 float hexe(vec2 p) { const vec2 s = vec2(1., 1.7320508); vec2 a = mod(p, s) - s * .5, b = mod(p - s * .5, s) - s * .5; p = abs(dot(a, a) < dot(b, b) ? a : b); return .5 - max(dot(p, vec2(.5, .8660254)), p.x); }
@@ -159,15 +168,19 @@ void main() {
   if (uHead > 0.) { add(c, vec3(1., .93, .84), uHead * (.16 + .6 * ss(.45, 1.2, r))); }
   if (uShield > 0.) { float e = hexe(vP / (H * .2)), cell = ss(.1, .03, e), b = ss(.5, 1.15, r), k = rnd(floor(vP / (H * .2))); float z = b * uShield; add(c, vec3(.16, .85, .78), z * (.22 + cell * .75)); }
   if (uMissA > 0.) { float s = ss(.35, 1., dot(n, uMiss)), w = ss(.55, 1.2, r); add(c, vec3(.95, .97, 1.), s * w * uMissA * (.25 + .5 * m)); }
+  // فلاش: بياض بيخف، ووراه بقعة بنفسجي في النص. مع «وميض أقل» رمادي هادي من غير بقعة
+  if (uBlind > 0.) { float b = uBlind; add(c, vec3(.30, .24, .42), (1. - uSoft) * ss(0., .3, b) * exp(-dot(q, q) * 2.6) * .6); add(c, mix(vec3(1., .992, .965), vec3(.60, .61, .62), uSoft), b * (1.12 - .3 * r * (1. - b))); }
   o = c;
 }`;
 
 // الكاميرا نفسها وقت الضربة بس (أقل من نص ثانية): انفصال ألوان وزغللة. الفيديو بيروح لكارت الشاشة، مفيش قراية بكسلات
 export const SPLIT_F = `
-precision highp float; precision highp int; ${SS} in vec2 vP; out vec4 o; uniform sampler2D uVid; uniform vec2 uRes, uFit, uOff, uDir; uniform float uAmt, uBlur, uGray, uScale;
+precision highp float; precision highp int; ${SS} in vec2 vP; out vec4 o; uniform sampler2D uVid; uniform vec2 uRes, uFit, uOff, uDir; uniform float uAmt, uBlur, uGray, uScale, uWide; uniform vec4 uShock;
 vec2 at(vec2 p) { return .5 + ((p - uRes * .5 - uOff) / uScale) / uFit; }
 void main() {
-  vec2 c = (vP - uRes * .5) / uRes.y; vec2 s = uDir * uAmt + c * uAmt * 1.1; vec3 v = vec3(texture(uVid, at(vP + s)).r, texture(uVid, at(vP)).g, texture(uVid, at(vP - s)).b);
+  vec2 P = vP; float lift = 0.;               // موجة الضغط: حلقة عدسة بتكبر وبتزق الصورة قدامها. uShock: مركز ونص قطر وقوة بالبكسل
+  if (uShock.w > 0.) { vec2 d = vP - uShock.xy; float r = length(d) + .01, e = (r - uShock.z) / uWide, f = exp(-e * e); P -= d / r * uShock.w * f; lift = f * (.5 - .5 * e) * uShock.w * .0035; }
+  vec2 c = (vP - uRes * .5) / uRes.y; vec2 s = uDir * uAmt + c * uAmt * 1.1 + (P - vP) * .12; vec3 v = vec3(texture(uVid, at(P + s)).r, texture(uVid, at(P)).g, texture(uVid, at(P - s)).b) + lift;
   if (uBlur > 0.) { vec3 b = v; for (int i = 1; i < 6; i++) { float k = float(i) / 5.; b += texture(uVid, at(uRes * .5 + (vP - uRes * .5) * (1. - k * .09 * uBlur) + s * (k - .5))).rgb; } v = mix(v, b / 6. + .05 * uBlur, min(1., uBlur * 1.4)); }
   o = vec4(mix(v, vec3(dot(v, vec3(.3, .6, .1))), uGray), 1.);
 }`;
