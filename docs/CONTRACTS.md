@@ -205,17 +205,17 @@ ids «نضيف» الجديدة: `dres ed-ok ed-reset editbar gear go-set hint l
 
 **الوقت:** مفيش ساعة جهاز على الشبكة. كل المواعيد مدد باقية بالمللي (`wait`, `shield`, `smoke`).
 
-**الرجوع بعد القطع (js/rules/link.js):** `welcome` فيها `key` سري لصاحبه بس. سكوت 4 ثواني = `away`: مابيضربش ومابيتضربش، ومكانه محفوظ 20 ثانية في الماتش (60 بالكتير في الماتش كله) و8 في اللوبي. العميل بيحاول لوحده بـ`hello {back:{id,key}}`، وبعد الرجوع ياخد البصمات كلها ثم `sync`، وحماية 1.5 ثانية. عند الضيف أحداث محلية: `cut` (قطع)، `sync` (رجع)، `lost` (خلاص). صاحب الغرفة نفسه لو قفل، الغرفة بتقفل.
+**الرجوع بعد القطع (js/rules/link.js):** `welcome` فيها `key` سري لصاحبه بس. سكوت 4 ثواني = `away`: مابيضربش ومابيتضربش، ومكانه محفوظ بفريقه وسلاحه 20 ثانية في الماتش (60 بالكتير في الماتش كله) و65 في اللوبي. العميل بيحاول لوحده بـ`hello {back:{id,key}}`: في الماتش 19 ثانية كل 0.7، وفي اللوبي 60 ثانية والمحاولات بتباعد (0.7، 1.4، 2.8، وبعدها كل 5). وقت نوم الموبايل مابيتحسبش، والباقي في `room.left = {ms, at}` للعدّاد (null لما يرجع). لو مكانه في اللوبي راح بيدخل من الأول بنفس تجهيزه، وبعد الرجوع ياخد البصمات كلها ثم `sync`، وحماية 1.5 ثانية. عند الضيف أحداث محلية: `cut {left}` (قطع)، `sync` (رجع)، `again` (دخل من الأول)، `lost {why}` (خلاص). `why` كود من `WHY` في link.js وبس: `bye` صاحب الغرفة خرج، `away` مابيردّش، `gone`، `full`، `playing`، `version`. الشاشة هي اللي بتكتب الكلام. صاحب الغرفة نفسه لو قفل، الغرفة بتقفل.
 
 | من اللاعب للحَكَم | الحقول |
 |---|---|
-| hello | `{ name, v, role?:'cam', back?:{id,key} }` |
+| hello | `{ name, v, role?:'cam', back?:{id,key}, mark?, tag? }`. الاسم بيعدّي على `nameOf` (limits.js): 16 حرف كامل و128 بايت بالكتير. `mark` علامة اللاعب `[a-z]{1,8}`، وأي حاجة تانية = من غير علامة. `tag` 24 رقم hex سري لكل دخول: لو الرد الأول تاه ودخل تاني، بياخد نفس مكانه |
 | ping / start / heal / smoke / unsmoke / bye | من غير حقول. `bye` خروج بقصد: المكان بيفضى على طول |
 | sig | `{ target, sig }` |
 | kit | `{ main, side, kit, vest, helmet }` زي `loadout.v`. أي خانة غلط = كله مرفوض. في الماتش بيتلبس مع الرجوع الجاي |
 | ready | `{ on }` في اللوبي بس. للعرض: صاحب الغرفة يقدر يبدأ من غيره |
-| mode / team | زي الموجود |
-| rules | `{ heal, near, revenge, streaks, medals, revive, sway, compass, glint: bool }` أي جزء منهم. صاحب الغرفة وفي اللوبي بس. `loot` مقفول لسه |
+| mode / team | `{ mode:'ffa'\|'teams'\|'duel' }` صاحب الغرفة بس. `duel` = `ffa` ومعاها `duel:true` للعرض · `{ target? }` صاحب الغرفة بينقل أي حد، والضيف بينقل نفسه لو `rules.swap`. 5 في الفريق بالكتير |
+| rules | `{ swap, heal, near, revenge, streaks, medals, revive, sway, compass, glint: bool }` أي جزء منهم. صاحب الغرفة وفي اللوبي بس. `loot` مقفول لسه |
 | gun | `{ w }` من التجهيز، أو السلاح النادر اللي الحَكَم ادّاهوله |
 | shot | `{ w, hd, n }` |
 | hit | `{ target, w, zone, part, n, dist, hd, last, ads }`. ومع النور: `lock:'beam', slot, age`. ومع المكان: `lock:'place'` لما اللاعب اتعرف من المكان الخاص بس (مرفوضة في `public`)، و`lock:'track'` محجوزة لض6، وأي قيمة تانية مرفوضة. المباشرة والمعلّقة (`age`) بيتحسبوا من نفس معدّل ضرب السلاح |
@@ -234,7 +234,7 @@ ids «نضيف» الجديدة: `dres ed-ok ed-reset editbar gear go-set hint l
 |---|---|
 | welcome / full | `{ id, v, key }` · `{ why:'version'|'full'|'playing'|'gone', v }` |
 | sig | `{ of, by, sig }`. البصمات بتروح لوحدها مرة واحدة، مش جوه القوايم. اللي بيدخل أو بيرجع ياخدها كلها قبل أول `lobby` أو `sync` |
-| lobby | `{ phase, mode, rules, players, cams }` |
+| lobby | `{ phase, mode, duel, rules, players, cams }`. في كل لاعب `mark` (نص فاضي لو مفيش). `duel` كمان في `sync` و`end`. كل الحقول الجديدة دي اختيارية: اللي مايعرفهاش بيتجاهلها، والـPROTO زي ما هو |
 | start | `{ wait, len, mode, rules, goal, players }`. goal: لوحده 10/12/15، وفرق 15/20/25 (لحد 4/6/8 لاعبين) |
 | sync | `{ phase, mode, rules, goal, wait, len, players, cams }`، وفي كل لاعب `wait/shield/smoke` الباقي |
 | place | `{ place:'private'\|'public' }` من صاحب الغرفة في اللوبي بس. بيرجع في `place` جوه `lobby` و`start` و`sync` و`end`، وبيثبت من «ابدأ». من غير اختيار: لاعبين اتنين أو أقل = `private`، أكتر = `public` |

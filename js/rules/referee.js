@@ -6,7 +6,7 @@ import { outfit } from './kit.js';
 
 export const SAFE_MS = 2000;         // حماية بعد الرجوع
 export const RESPAWN_MS = 4000;
-export const MAX = 8, MAX_CAMS = 2;  // لاعبين، ومصوّرين فوقهم
+export const MAX = 8, MAX_TEAM = 5, MAX_CAMS = 2;  // لاعبين، ومصوّرين فوقهم
 // هدف القتلات بيكبر مع العدد. لحد 4: زي الأول بالظبط
 export const goalOf = (mode, n) => (mode === 'teams' ? [15, 20, 25] : [10, 12, 15])[n <= 4 ? 0 : n <= 6 ? 1 : 2];
 export const UNSEEN_MS = 4000;       // من غير خصم شايفك 4 ثواني: الدم يرجع
