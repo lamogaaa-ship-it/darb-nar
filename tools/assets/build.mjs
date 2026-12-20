@@ -8,6 +8,8 @@ import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extension
 import { quantize, reorder } from '@gltf-transform/functions';
 import { MeshoptEncoder, MeshoptDecoder } from 'meshoptimizer';
 import sharp from 'sharp';
+import { MeshoptSimplifier } from 'meshoptimizer';
+import { bodyMesh } from './body.mjs';
 import { Raw, boneMap, THREE, FPS, M } from './rig.mjs';
 import { GUNS, THROW, ARMS, SRC, HAND } from './config.mjs';
 import { merge, compact, simplify, islands, silencer, empty } from './geo.mjs';
@@ -195,8 +197,14 @@ async function buildThrow() { // إيدين بس: الأصل نص المسافة
   const R = handsAt(W0, map, A, N).w, q = R.R_wrist.q.clone().invert(), held = palmAt(R, 'R').sub(R.R_wrist.p).applyQuaternion(q); console.log(JSON.stringify({ id: 'throw', kb: Math.round(b / 1e3), rel }));
   return { url: 'assets/weapons/v2/throw.glb', hand: 'R', bone: 'R_wrist', hold: r5(held.toArray()), clips: { throw: r5([0, (F.length - 1) / FPS]) }, cues: { throw: { release: +(rel / 30).toFixed(3) } } };
 }
+async function buildBody() { // جسم اللاعب لمنظور ورا الكتف
+  await MeshoptSimplifier.ready; const g = bodyMesh(), pos = new Float32Array(g.pos), at = new Float32Array(g.pos.length * 2); for (let i = 0; i < pos.length / 3; i++) for (let k = 0; k < 3; k++) { at[i * 6 + k] = g.nrm[i * 3 + k]; at[i * 6 + 3 + k] = g.col[i * 3 + k]; }
+  const [idx] = MeshoptSimplifier.simplifyWithAttributes(new Uint32Array(g.idx), pos, 3, at, 6, [.25, .25, .25, 1.6, 1.6, 1.6], null, 5200 * 3, .05), m = new Map(), o = { p: [], n: [], c: [], i: [] }; for (const i of idx) { let k = m.get(i); if (k === undefined) { m.set(i, k = m.size); o.p.push(...g.pos.slice(i * 3, i * 3 + 3)); o.n.push(...g.nrm.slice(i * 3, i * 3 + 3)); o.c.push(...g.col.slice(i * 3, i * 3 + 3)); } o.i.push(k); }
+  const doc = new Document(), buf = doc.createBuffer(), A = (a, t) => doc.createAccessor().setType(t).setArray(a).setBuffer(buf), c = A(Uint8Array.from(o.c, x => Math.round(x * 255)), 'VEC3').setNormalized(true), mat = doc.createMaterial('body').setRoughnessFactor(.88).setMetallicFactor(0);
+  doc.createScene('body').addChild(doc.createNode('body').setMesh(doc.createMesh('body').addPrimitive(doc.createPrimitive().setMaterial(mat).setIndices(A(new Uint16Array(o.i), 'SCALAR')).setAttribute('POSITION', A(new Float32Array(o.p), 'VEC3')).setAttribute('NORMAL', A(new Float32Array(o.n), 'VEC3')).setAttribute('COLOR_0', c)))); const b = await save(doc, path.join(out, 'body.glb'), false); console.log(JSON.stringify({ id: 'body', kb: Math.round(b / 1e3), raw: g.idx.length / 3, tri: o.i.length / 3 }));
+}
 const only = process.argv.slice(2), file = path.join(root, 'js/viewmodel/manifest.js'), old = only.length && existsSync(file) ? await import(file) : null, want = k => !only.length || only.includes(k);
-if (want('hands')) await buildHands();
+if (want('hands')) await buildHands(); if (want('body')) await buildBody();
 const G = {}; for (const id of Object.keys(GUNS)) G[id] = want(id) ? await buildGun(id) : old.GUNS[id];
 const T = want('throw') ? await buildThrow() : old.THROW;
 const js = o => JSON.stringify(o, null, 1).replace(/"(\w+)":/g, '$1:').replace(/\[\s+([^\[\]{}]*?)\s+\]/g, (_, a) => `[${a.replace(/\s+/g, ' ')}]`).replace(/\{\s+((?:magOut|magIn|bolt|pump|release)[^{}]*?)\s+\}/g, (_, a) => `{ ${a.replace(/\s+/g, ' ')} }`);

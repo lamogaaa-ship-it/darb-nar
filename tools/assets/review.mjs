@@ -27,14 +27,14 @@ try {
 } finally { await b.close(); }
 
 async function draw(job) {
-  const THREE = await import('three'), { GLTFLoader } = await import('/vendor/GLTFLoader.js'), { RoomEnvironment } = await import('/vendor/RoomEnvironment.js');
+  const THREE = await import('three'), { GLTFLoader } = await import('/vendor/GLTFLoader.js'), { MeshoptDecoder } = await import('/vendor/meshopt_decoder.module.js'), { RoomEnvironment } = await import('/vendor/RoomEnvironment.js');
   const W = job.w || 480, H = job.h || 300, C = job.cols || 5, R = Math.ceil(job.shots.length / C);
   const K = window.__K ||= (() => { const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); const pm = new THREE.PMREMGenerator(r); return { r, env: pm.fromScene(new RoomEnvironment(), .04).texture, glb: {} }; })();
   K.r.setSize(W, H, false);
   const sheet = document.createElement('canvas'); sheet.width = W * C; sheet.height = H * R; const x = sheet.getContext('2d');
   for (const [i, s] of job.shots.entries()) {
     const key = s.glb || s.gun || s.low || 'throw';
-    const g = await (K.glb[key] ||= s.glb ? new GLTFLoader().loadAsync('/abs?f=' + encodeURIComponent(s.glb)) : (async () => { const V = await import('/js/viewmodel/rig.js'); if (s.low) return { scene: await V.loadLow(s.low), animations: [] }; const r = s.gun ? await V.loadRig(s.gun) : await V.loadThrow(); return { scene: r.root, animations: Object.values(r.clips) }; })());
+    const g = await (K.glb[key] ||= s.glb ? new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('/abs?f=' + encodeURIComponent(s.glb)) : (async () => { const V = await import('/js/viewmodel/rig.js'); if (s.low) return { scene: await V.loadLow(s.low), animations: [] }; const r = s.gun ? await V.loadRig(s.gun) : await V.loadThrow(); return { scene: r.root, animations: Object.values(r.clips) }; })());
     const scene = new THREE.Scene(); scene.background = new THREE.Color(s.bg || '#8b949b'); scene.environment = K.env; scene.environmentIntensity = .9;
     const sun = new THREE.DirectionalLight('#fff1dc', 2.6); sun.position.set(-1.5, 2.5, 1.5); scene.add(sun, g.scene); g.scene.position.set(...(s.at || [0, 0, 0])); g.scene.rotation.set(...(s.rot || [0, 0, 0]));
     const mx = g.mx ||= new THREE.AnimationMixer(g.scene); mx.stopAllAction();

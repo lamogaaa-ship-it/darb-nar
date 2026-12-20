@@ -8,7 +8,8 @@ import { byId } from '../weapons.js';
 const MAX = [2, 4, 6], AHEAD = .26;            // أقصى لاعبين حسب الجودة، والإيد قدام الصدر بكام متر
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (x, a, b) => Math.max(a, Math.min(b, x)), step = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 const mixAt = (hz, dt) => 1 - Math.exp(-6.283 * hz * dt), UP = V(0, 1, 0), O = V();
-const quality = () => +(document.body.dataset.q ?? 2);
+const LIFT = { kaser: .045, dabbour: .085, hoga: .08, saqr: .075, gabbar: .03, ladgha: .035 }; // ارتفاع جسم السلاح عن المسكة: هو اللي يغطي الموبايل اللي في إيده
+export const quality = () => +(document.body.dataset.q ?? 2);
 
 function spark() {
   const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 1, 32, 32, 31); g.addColorStop(0, '#fff'); g.addColorStop(.3, '#ffdf8a'); g.addColorStop(.6, 'rgba(255,120,30,.5)'); g.addColorStop(1, 'rgba(255,60,0,0)');
@@ -68,14 +69,14 @@ export class Held {
     const P = v.pts, C = v.chest, d = Math.max(.6, v.dist), z = Math.max(.45, d - AHEAD), k = d / F, X = p => (p.x - C.x) * k, Y = p => -(p.y - C.y) * k, w = byId[s.gun || s.want];
     const rx = X(P.wrR), ry = Y(P.wrR), lx = X(P.wrL), ly = Y(P.wrL), vr = P.wrR.v, vl = P.wrL.v, sx = (X(P.shL) + X(P.shR)) / 2, sy = (Y(P.shL) + Y(P.shR)) / 2;
     s.face += (clamp((X(P.shL) - X(P.shR)) / .3, -1, 1) - s.face) * mixAt(.8, dt);
-    const both = (1 - step(.32, .6, Math.hypot(rx - lx, ry - ly))) * step(.25, .55, Math.min(vr, vl)), any = step(.22, .5, Math.max(vr, vl));
+    const both = (1 - step(.26, .4, Math.hypot(rx - lx, ry - ly))) * step(.25, .55, Math.min(vr, vl)), any = step(.12, .32, Math.max(vr, vl));
     s.both += (both - s.both) * (s.fresh ? 1 : mixAt(1.2, dt));
     // إيد واحدة: الأعلى والأوضح، ومابتتبدّلش غير لو الفرق كبير
-    const score = (ry + vr * .5) - (ly + vl * .5); if (!s.side || score * s.side < -.14) s.side = score >= 0 ? 1 : -1; const R = s.side > 0, hx = R ? rx : lx, hy = R ? ry : ly, e = R ? P.elR : P.elL, fx = hx - X(e), fy = hy - Y(e), fl = Math.hypot(fx, fy) || 1, reach = Math.min(1, .09 / fl);
+    const score = (ry + vr * .5) - (ly + vl * .5); if (!s.side || score * s.side < -.14) s.side = score >= 0 ? 1 : -1; const R = s.side > 0, hx = R ? rx : lx, hy = R ? ry : ly, e = R ? P.elR : P.elL, fx = hx - X(e), fy = hy - Y(e), fl = Math.hypot(fx, fy) || 1, reach = Math.min(1, .12 / fl);
     // مكان السلاح: نص الكفّين لو الاتنين مع بعض، أو كف إيد واحدة (قدام الرسغ شوية)، أو الصدر لو مش باينين
-    const ox = ((hx + fx * reach) * (1 - both) + (rx + lx) / 2 * both) * any, oy = ((hy + fy * reach) * (1 - both) + ((ry + ly) / 2 + .03) * both) * any - .06 * (1 - any);
+    const ox = ((hx + fx * reach) * (1 - both) + (rx + lx) / 2 * both) * any, oy = ((hy + fy * reach) * (1 - both) + ((ry + ly) / 2 + .05) * both) * any - .06 * (1 - any);
     // الاتجاه: الكعب عند كتفه والماسورة ناحيتنا، ومفتوحة على الجنب كفاية عشان السلاح يتقري مش يبقى نقطة
-    const lat = ox - sx + .12 * s.face; if (lat * s.sign < -.14) s.sign = -s.sign; const yaw = s.sign * clamp(Math.abs(lat) * 2.1, w?.side ? .55 : .62, 1.35), pitch = clamp((oy - sy + .16) * .5, -.35, .3);
+    const lat = ox - sx + .12 * s.face; if (lat * s.sign < -.14) s.sign = -s.sign; const yaw = s.sign * clamp(Math.abs(lat) * 2.1, w?.side ? .55 + .55 * s.both : .62, 1.35), pitch = clamp((oy - sy + .16) * .5, -.35, .3);
     const D = _d.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)), single = (1 - both) * any; _e.set(fx / fl, fy / fl, .7).normalize(); D.lerp(_e, single * step(-.1, .25, sy - hy - .15)).normalize();
     _m.lookAt(O, D, UP); _q.setFromRotationMatrix(_m);
     if (s.fresh) { s.off.set(ox, oy, 0); s.q.copy(_q); if (any > .3 || v.fade > .5) s.fresh = false; }
@@ -83,10 +84,10 @@ export class Held {
     const px = C.x + s.off.x / k, py = C.y - s.off.y / k; s.g.position.set((px - this.w / 2) / F * z, -(py - this.h / 2) / F * z, -z); s.g.quaternion.copy(s.q); s.z = z;
   }
   draw(s, v, dt) {
-    if (s.next) { s.sw -= dt * 9; if (s.sw <= 0 || !s.mesh) { s.strip(); Object.assign(s, s.next); const d = GUNS[s.gun]; s.next = null; s.sw = 0; s.in.add(s.mesh); if (s.hands) s.in.add(s.hands); s.fire.position.fromArray(d.muzzle); s.gR = V(...d.gripR); s.gL = V(...d.gripL); } }
+    if (s.next) { s.sw -= dt * 9; if (s.sw <= 0 || !s.mesh) { s.strip(); Object.assign(s, s.next); const d = GUNS[s.gun]; s.next = null; s.sw = 0; s.in.add(s.mesh); if (s.hands) { s.in.add(s.hands); s.hands.onBeforeRender = (r, sc, c, g) => g.setDrawRange(0, s.two ? Infinity : g.userData.right); } s.fire.position.fromArray(d.muzzle); s.gR = V(...d.gripR); s.gL = V(...d.gripL); } }
     else if (s.mesh) s.sw = Math.min(1, s.sw + dt * 7);
     s.kv += (-s.kick * 260 - s.kv * 19) * dt; s.kick += s.kv * dt; s.fl -= dt; s.fire.visible = s.fl > 0;
-    if (s.mesh) { s.in.rotation.x = s.kick * .22; const two = s.both * (byId[s.gun]?.side ? 0 : 1); s.grip.lerpVectors(s.gR, s.gL, .12 + .36 * two); s.grip.y += .035; if (s.hands) { s.hands.visible = quality() > 0; s.hands.geometry.setDrawRange(0, two > .5 ? Infinity : s.hands.geometry.userData.right); } s.in.position.copy(s.grip).negate().applyEuler(s.in.rotation); s.in.position.z += s.kick * .07; }
+    if (s.mesh) { s.in.rotation.x = s.kick * .22; const two = s.both * (byId[s.gun]?.side ? 0 : 1); s.grip.lerpVectors(s.gR, s.gL, .12 + .36 * two); s.grip.y += .035 + (LIFT[s.gun] - .035) * two; if (byId[s.gun]?.side) s.grip.lerp(_p.set(0, .085, GUNS[s.gun].muzzle[2] * .42), s.both); if (s.hands) { s.hands.visible = quality() > 0; s.two = two > .5; } s.in.position.copy(s.grip).negate().applyEuler(s.in.rotation); s.in.position.z += s.kick * .07; }
     const goal = step(.03, .5, v.fade) * step(-.5, -.1, s.face); s.a += (goal - s.a) * Math.min(1, dt * 14); s.g.visible = !!s.mesh && s.a * s.sw > .02; this.alpha(s);
   }
   alpha(s) { if (!s.mesh) return; const a = s.a * Math.min(1, s.sw); for (const o of [s.mesh, s.hands]) if (o) { const m = o.material; m.opacity = a; if (m.transparent !== a < .985) { m.transparent = a < .985; m.needsUpdate = true; } } s.fire.material.opacity = a * (document.body.classList.contains('calm') ? .45 : 1); }
