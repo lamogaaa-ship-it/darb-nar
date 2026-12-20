@@ -21,7 +21,7 @@ export function cut(strip, name, [a, b]) {
 const handsFile = () => once('hands', async () => { let m; (await fetchGlb(HANDS)).scene.traverse(o => { if (o.isSkinnedMesh) m = o; }); return { geo: m.geometry, mat: m.material, names: m.skeleton.bones.map(b => b.name), inv: m.skeleton.boneInverses }; });
 // نفس جلد الإيدين على عضم أي سلاح. الشبكة والخامة مشتركين في الذاكرة
 function wear(H, root) {
-  const bones = H.names.map(n => root.getObjectByName(n)), m = new THREE.SkinnedMesh(H.geo, H.mat); m.bindMode = THREE.DetachedBindMode;
+  const bones = H.names.map(n => root.getObjectByName(n)), m = new THREE.SkinnedMesh(H.geo, H.mat); // لازم Attached: الجلد ابن السلاح، وDetached بيضرب مكان السلاح مرتين
   m.bind(new THREE.Skeleton(bones, H.inv), new THREE.Matrix4()); m.name = 'hands'; m.frustumCulled = false; return m;
 }
 export const loadRig = id => once(id, async () => {

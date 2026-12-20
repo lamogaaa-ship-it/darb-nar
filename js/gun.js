@@ -1,18 +1,16 @@
 // السلاح اللي في إيد اللاعب: الموديل وحركاته، الارتداد، نار الماسورة، الفوارغ.
 // الأساس: موديلات assets/weapons/v2 بإيديها وحركاتها (js/viewmodel). لو ماوصلتش: الموديل القديم والإيدين المرسومة بالكود.
 import * as THREE from 'three';
-import { GLTFLoader } from '../vendor/GLTFLoader.js';
 import { RoomEnvironment } from '../vendor/RoomEnvironment.js';
 import { WEAPONS, SIDEARM, byId } from './weapons.js';
 import { makeHands, poseHands } from './hands.js';
-import { loadRig } from './viewmodel/rig.js';
+import { loadRig, fetchGlb } from './viewmodel/rig.js';
 import { GUNS } from './viewmodel/manifest.js';
 
 const cache = {}, AIM_Z = -.57;
 // ---------- الاحتياطي: الموديل القديم ----------
-const loader = new GLTFLoader();
 function loadOld(w) {
-  return cache['old-' + w.id] ||= loader.loadAsync(`assets/weapons/${w.id}.glb`).then(g => {
+  return cache['old-' + w.id] ||= fetchGlb(`assets/weapons/${w.id}.glb`).then(g => {
     const m = g.scene; let i = 0;
     m.traverse(o => {
       if (!o.isMesh) return;
@@ -41,6 +39,7 @@ function loadNew(w) {
   return cache[w.id] ||= loadRig(w.id).then(r => {
     const d = r.data, root = r.root, mixer = new THREE.AnimationMixer(root), act = {}; for (const k in r.clips) { act[k] = mixer.clipAction(r.clips[k]); if (k !== 'idle') { act[k].setLoop(THREE.LoopOnce); act[k].clampWhenFinished = true; } }
     root.userData = { w, rig: r, mixer, act, len: d.len, muzzle: V(d.muzzle), port: V(d.port), center: new THREE.Vector3(0, .04, (d.muzzle[2] + d.back) / 2), joint: r.part('gun'), hands: r.hands, arm: r.part('L_arm'), aimY: d.tops.reduce((y, [z, top]) => under(y, z, top), 0) };
+    root.userData.cues = Object.fromEntries(Object.keys(act).map(k => [k, Object.entries(d.cues[k] || {}).flatMap(([n, v]) => [v].flat().map(x => [x, n])).sort((x, y) => x[0] - y[0])]));
     act.idle.timeScale = Math.min(1, r.clips.idle.duration / 3); act.idle.play(); mixer.update(0); return root; // النفَس هادي: لفّة كل 3 ثواني
   }).catch(e => { delete cache[w.id]; throw e; });
 }
@@ -65,7 +64,7 @@ function flashTexture() {
   x.fill(); return new THREE.CanvasTexture(c);
 }
 // مكان كل سلاح على الشاشة: إزاحة عن المكان العام (متر) ولفّة بسيطة لجوه
-const VIEW = { kaser: [0, 0, 0], dabbour: [0, 0, 0], hoga: [0, 0, 0], saqr: [-.02, .02, 0], gabbar: [.01, -.03, 0], ladgha: [0, 0, 0] };
+const VIEW = { kaser: [0, 0, 0], dabbour: [0, 0, 0], hoga: [0, 0, 0], saqr: [0, .01, 0], gabbar: [0, -.02, 0], ladgha: [0, 0, 0] };
 // الإيد الساندة وهي بترمي: [وقت، x، y، z]. الحركة الكاملة (THROW في الـmanifest) ربطها موجة 3
 const TOSS = [[0, 0, 0, 0], [.3, -.06, -.3, .2], [.54, -.1, .12, .04], [.7, -.06, .06, -.12], [1, 0, 0, 0]], smooth = t => t * t * (3 - 2 * t);
 const DRAW = .75, HIDE = .18;
@@ -95,9 +94,9 @@ export class GunView {
   }
   // حركة لمرة واحدة فوق السكون، ومعاها أحداثها (خزنة، أجزاء)
   play(name, sec, fade = .05) {
-    const u = this.gun?.userData, a = u?.act?.[name]; if (!a) return; const c = a.getClip().duration, q = u.rig.data.cues[name] || {}, old = this.now?.a;
+    const u = this.gun?.userData, a = u?.act?.[name]; if (!a) return; const c = a.getClip().duration, old = this.now?.a;
     a.reset(); a.timeScale = c / (sec || c); a.setEffectiveWeight(1).play(); if (old && old !== a) old.crossFadeTo(a, fade, false); else if (!old) u.act.idle.crossFadeTo(a, fade, false);
-    this.now = { a, name, t: 0, len: sec || c, ev: Object.entries(q).flatMap(([k, v]) => [v].flat().map(x => [x, k])).sort((x, y) => x[0] - y[0]) };
+    this.now = { a, name, t: 0, len: sec || c, ev: u.cues[name], i: 0 };
   }
   // نرجع للسكون بنعومة من أي حركة شغالة
   rest(fade = .14) { const u = this.gun?.userData, n = this.now; this.now = null; if (n) { u.act.idle.reset().setEffectiveWeight(1).play(); n.a.crossFadeTo(u.act.idle, fade, false); } }
@@ -126,7 +125,7 @@ export class GunView {
   untoss() { const u = this.gun?.userData; if (u?.home) { u.arm.position.copy(u.home); u.home = null; } }
   animate(dt) {
     const u = this.gun.userData; if (!u.act) return; this.untoss(); if (this.ads > .02 && !this.show) u.act.idle.time *= 1 - this.ads; u.mixer.update(dt); const n = this.now;
-    if (n && !this.show) { n.t += dt; const q = n.t / n.len; while (n.ev.length && q >= n.ev[0][0]) { const k = n.ev.shift()[1]; this.oncue?.(k, this.w.id); } if (n.t >= n.len && n.name !== 'hide') this.rest(); }
+    if (n && !this.show) { n.t += dt; const q = n.t / n.len; while (n.i < n.ev.length && q >= n.ev[n.i][0]) this.oncue?.(n.ev[n.i++][1], u.w.id); if (n.t >= n.len && n.name !== 'hide') this.rest(); }
     if (this.thr > 0) { const q = 1 - this.thr / this.thrT; let i = 0; while (i < TOSS.length - 2 && q > TOSS[i + 1][0]) i++; const a = TOSS[i], b = TOSS[i + 1], k = smooth(Math.min(1, (q - a[0]) / (b[0] - a[0]))); u.home = (u.keep ||= new THREE.Vector3()).copy(u.arm.position); u.arm.position.add(_p.set(a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k)); }
   }
   update(dt) {
@@ -140,7 +139,7 @@ export class GunView {
       g.position.set(0, 0, 0);
       const z = -.62, hw = Math.tan(this.cam.fov * Math.PI / 360) * -z * this.cam.aspect, a = this.ads, k = this.kick, e = 1 - this.swap;
       this.rel = Math.max(0, this.rel - dt); this.thr = Math.max(0, this.thr - dt); const r = this.relT ? Math.sin(Math.PI * Math.min(1, this.rel / this.relT)) : 0, rr = Math.min(1, r * 1.8);
-      const bob = Math.sin(this.t * 1.7) * .003 * (1 - a), hip = Math.min(.19, hw * .62), low = w.side ? -.17 : -.25, up = this.cam.aspect > 1 ? .05 : 0;
+      const bob = Math.sin(this.t * 1.7) * .003 * (1 - a), land = this.cam.aspect > 1, hip = land ? .12 : Math.min(.19, hw * .62), low = w.side ? -.17 : -.25, up = land ? .06 : 0; // بالعرض: أقرب للنص عشان الزراير اليمين ماتغطيهوش
       if (u.act) {
         const [vx, vy, vz] = VIEW[w.id], y = low + up + vy, aim = u.aimY;
         this.hold.position.set((hip + vx) * (1 - a) * (1 - rr * .25) + this.sway.x, y + (aim - y) * a + bob + rr * .02, z + vz * (1 - a) + k * .07 + a * .05);

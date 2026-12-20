@@ -1,10 +1,11 @@
 // نقط التثبيت: نعومة، ثبات مع لفّة الموبايل، وبهتان لما اللاعب يختفي. node من غير متصفح.
 import { Anchors } from '../js/anchors.js';
 import { focalOf, CW } from '../js/lens.js';
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647; // رعشة ثابتة عشان النتيجة ماتتغيرش كل مرة
 let bad = 0; const ok = (n, c, x = '') => { console.log(c ? 'OK  ' : 'FAIL', n, x); if (!c) bad++; };
 const vw = 1280, vh = 720, m = { vw, vh, sx: 280, sy: 0, w: 720, h: 720, k: 720 / CW, H: CW }, I = { x: 0, y: 0, z: 0, w: 1 }, yaw = a => ({ x: 0, y: Math.sin(a / 2), z: 0, w: Math.cos(a / 2) });
 const f = focalOf(vw, vh) / m.k, W = 1280, H = 720, fov = 2 * Math.atan(H / 2 / focalOf(vw, vh)) * 180 / Math.PI;
-const man = (cx, n = 0) => { const j = () => (Math.random() - .5) * n, at = (x, y, s = 1) => ({ x: cx + x + j(), y: 128 + y + j(), s }), p = Array.from({ length: 33 }, () => at(0, 0)); Object.assign(p, { 11: at(18, -40), 12: at(-18, -40), 13: at(26, -15), 14: at(-26, -15), 15: at(10, -20), 16: at(-10, -20), 23: at(11, 15), 24: at(-11, 15), 25: at(11, 50), 26: at(-11, 50), 27: at(11, 85), 28: at(-11, 85) }); return { p, head: { x: cx + j(), y: 70 + j(), r: 12 }, dist: 4 + j() * .05, m }; };
+const man = (cx, n = 0) => { const j = () => (rnd() - .5) * n, at = (x, y, s = 1) => ({ x: cx + x + j(), y: 128 + y + j(), s }), p = Array.from({ length: 33 }, () => at(0, 0)); Object.assign(p, { 11: at(18, -40), 12: at(-18, -40), 13: at(26, -15), 14: at(-26, -15), 15: at(10, -20), 16: at(-10, -20), 23: at(11, 15), 24: at(-11, 15), 25: at(11, 50), 26: at(-11, 50), 27: at(11, 85), 28: at(-11, 85) }); return { p, head: { x: cx + j(), y: 70 + j(), r: 12 }, dist: 4 + j() * .05, m }; };
 const who = () => ({ id: 'a', conf: .9 }), cam = q => ({ quaternion: q, fov, zoom: 1 });
 { // المكان على الشاشة زي مكان النقطة في الفيديو
   const a = new Anchors(); for (let i = 0; i < 12; i++) a.see([man(150)], 1000 + i * 60, I, who); let v; for (let i = 0; i < 30; i++) v = a.visible(1660, cam(I), W, H, 1 / 60)[0];

@@ -3,6 +3,7 @@
 const cap = globalThis.Capacitor;
 const app = !!cap?.isNativePlatform?.();
 const plug = n => (app && cap.Plugins?.[n]) || null;
+const codeIn = u => /(?:^darbnar:\/\/r\/|[?&]r=)(\d{5})\b/.exec(u || '')?.[1]; // رقم الغرفة من رابط دعوة
 const quiet = async fn => { try { return (await fn()) ?? true; } catch { return false; } };
 
 let lock = null, awake = false;
@@ -23,7 +24,9 @@ export const platform = {
   // في المتصفح محتاجة ملء شاشة الأول، وعلى iPhone Safari بترجع false دايمًا
   lockLandscape: () => quiet(() => {
     const p = plug('ScreenOrientation');
-    if (p) return p.lock({ orientation: 'landscape' });
+    // iPhone: «landscape» بتقلب الشاشة على ناحية واحدة، فبنبعت الناحية اللي اللاعب ماسك بيها. أندرويد بيعملها في MainActivity.
+    const now = cap?.getPlatform?.() === 'ios' && screen.orientation?.type;
+    if (p) return p.lock({ orientation: /^landscape/.test(now) ? now : 'landscape' });
     if (!screen.orientation?.lock) return false;
     return screen.orientation.lock('landscape');
   }),
@@ -31,6 +34,21 @@ export const platform = {
     const p = plug('ScreenOrientation');
     return p ? p.unlock() : screen.orientation?.unlock?.();
   }),
+
+  // false يعني مفيش مشاركة على الجهاز ده وانسخ الرابط. إلغاء اللاعب مش فشل.
+  async share(data) {
+    const p = plug('Share'), go = p ? () => p.share({ ...data, dialogTitle: data.title }) : navigator.share && (() => navigator.share(data));
+    if (!go) return false;
+    try { await go(); } catch { }
+    return true;
+  },
+
+  // جوه التطبيق بس: fn(رقم الغرفة) لما التطبيق يتفتح من رابط دعوة
+  onInvite(fn) {
+    const p = plug('App'); if (!p) return;
+    const take = r => { const c = codeIn(r?.url); if (c) fn(c); };
+    quiet(() => p.addListener('appUrlOpen', take)); quiet(async () => take(await p.getLaunchUrl()));
+  },
 
   // ms رقم أو نمط [هزة، سكوت، هزة]
   buzz(ms) {

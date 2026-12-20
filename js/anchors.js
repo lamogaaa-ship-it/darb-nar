@@ -20,7 +20,7 @@ class Euro {
     return this.x += (x - this.x) * alpha(this.min + this.beta * Math.abs(this.v), dt);
   }
 }
-const point = () => ({ d: [new Euro(1.6, 9), new Euro(1.6, 9), new Euro(1.6, 9)], v: 0, out: { x: 0, y: 0, v: 0 } });
+const point = () => ({ d: [new Euro(1.2, 9), new Euro(1.2, 9), new Euro(1.2, 9)], v: 0, out: { x: 0, y: 0, v: 0 } });
 
 export class Anchors {
   constructor() { this.map = new Map(); this.list = []; this.tmp = [0, 0, 0]; this.inv = { x: 0, y: 0, z: 0, w: 1 }; }

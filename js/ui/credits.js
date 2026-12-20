@@ -10,9 +10,7 @@ export const CREDITS = [
   { what: 'سلاح «جبّار»: LMG animated', by: 'DJMaesen', url: 'https://sketchfab.com/3d-models/lmg-animated-50d67a9e586148a49c086fe3127e7abb', license: 'CC BY 4.0', changed: true },
   { what: 'إيدين الرمي: Fps Arms throwing', by: 'DJMaesen', url: 'https://sketchfab.com/3d-models/fps-arms-throwing-99ff0b0e5b144cbfbf67cb34f8ce83bb', license: 'CC BY 4.0', changed: true },
   { what: 'موديلات الأسلحة الحالية: Ultimate Guns Pack', by: 'Quaternius', url: 'https://quaternius.com', license: 'CC0 1.0', changed: true },
-  { what: 'قنابل الانفجار والدخان والفلاش', by: 'Kenney', url: 'https://www.kenney.nl', license: 'CC0 1.0', changed: true },
   // مؤثرات
-  { what: 'مؤثرات النار والانفجار والدخان والشرر: Brackeys VFX Bundle', by: 'Picster وKenney وThomas Iche وCodeManu', url: 'https://brackeysgames.itch.io/brackeys-vfx-bundle', license: 'CC0 1.0', changed: true },
   // أصوات
   { what: 'أصوات الضرب: Gunshot Sounds', by: 'Vincent Sevedge', url: 'https://opengameart.org/content/gunshot-sounds', license: 'CC BY 3.0', changed: true },
   { what: 'أصوات التعمير وسحب أجزاء السلاح', by: 'SpringySpringo وzer0_sol', url: 'https://opengameart.org', license: 'CC0 1.0', changed: true },
@@ -25,6 +23,7 @@ export const CREDITS = [
   // خطوط
   { what: 'خط Lalezar', by: 'The Lalezar Project Authors', url: 'https://github.com/BornaIz/Lalezar', license: 'OFL 1.1', changed: false },
   { what: 'خط Readex Pro', by: 'The Readex Pro Project Authors', url: 'https://github.com/ThomasJockin/readexpro', license: 'OFL 1.1', changed: false },
+  { what: 'مؤثرات النار والدخان والشرر: Brackeys VFX Bundle', by: 'Picster وKenney وThomas Iche وCodeManu', url: 'https://brackeysgames.itch.io/brackeys-vfx-bundle', license: 'CC0 1.0', changed: true },
 ];
 
 export const NOTE = 'الموديلات والأصوات اتعدّلت عشان تناسب اللعبة: اتقصّت واتقسّمت واتلوّنت واتجمّعت، وبعضها اتبدّلت أجزاؤه. التعديلات من عندنا، والحقوق الأصلية لأصحابها.';
