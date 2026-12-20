@@ -92,7 +92,7 @@ export class Room {
   handle(id, m) {
     const p = this.players[id], now = Date.now(); if (!p || !sane(m)) return;
     const t = m.t; if (!allow(p.rate, '*', now, FLOOD[0], FLOOD[1])) return;                  // أي حد بيغرق الرسايل بيتتجاهل
-    const lim = t === 'gun' ? GUN_HOST : LIMITS[t] && hostLimit(LIMITS[t]); if (lim && !allow(p.rate, t, now, lim[0], lim[1])) return;
+    const lim = t === 'gun' ? GUN_HOST : Object.hasOwn(LIMITS, t) && hostLimit(LIMITS[t]); if (lim && !allow(p.rate, t, now, lim[0], lim[1])) return;
     if (t === 'sig') { const q = this.pl(m.target); if (q && q !== p && validSig(m.sig)) { q.sigs[id] = m.sig; this.lobby(); } return; }
     if (t === 'mode') { if (id === 'host' && this.phase !== 'play') { this.mode = m.mode === 'teams' ? 'teams' : 'ffa'; this.lobby(); } return; }
     if (t === 'team') { if (this.phase !== 'play') { const q = id === 'host' ? this.pl(m.target) : p; if (q) { q.team = 1 - q.team; this.lobby(); } } return; }
