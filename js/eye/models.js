@@ -3,7 +3,7 @@
 import { CW } from '../lens.js';
 import { mannequin, padded, dead } from '../eye-core.js';
 import { FilesetResolver, ImageSegmenter, ObjectDetector } from '../../vendor/mediapipe/vision_bundle.mjs';
-const { asks, bodyCut, pick } = await import('./pixel.js' + new URL(import.meta.url).search); // بنفس رقم النسخة: الـimportmap مابيوصلش للـworker
+const { asks, bodyCut, pick, smearOf } = await import('./pixel.js' + new URL(import.meta.url).search); // بنفس رقم النسخة: الـimportmap مابيوصلش للـworker
 const ASK = 320, GOOD = { det: 70, sel: 30, mul: 110 };   // مقاس صورة الكاشف، والزمن اللي مابعدوش داعي نجرّب الطريق التاني (كارت/معالج)
 const now = () => performance.now(), off = n => new OffscreenCanvas(n, n);
 
@@ -41,8 +41,8 @@ export class Models {
   run(q) {
     const { bmp, vw, vh } = q, aim = { x: vw / 2, y: vh / 2 }, ms = {}; let t = now(), box = q.box, boxes = [], asked = 0; const lap = k => { const n = now(); ms[k] = n - t; t = n; };
     if (!box) { for (const m of asks(vw, vh, q.zoom)) { boxes = this.boxes(bmp, m); asked++; if (box = pick(boxes, aim, q.pts, q.r)) break; } lap('det'); } if (!box) return { box: null, boxes, ms, asked };
-    const map = bodyCut(box, aim, vw, vh, q.max), core = this.core; core.paint(bmp, map); core.read(map.H); lap('cut');   // read بتفتّح الضلمة، فالماسكين والهيكل بياخدوا نفس الصورة المتفتّحة
-    const out = { box, boxes, map, asked, ...this.seg('sel', this.sel, core.c) }; lap('sel'); if (q.mul && this.mul) { Object.assign(out, this.seg('mul', this.mul, core.c)); lap('mul'); }
+    const u = smearOf(box, q.smear), map = bodyCut(box, aim, vw, vh, q.max, u), core = this.core; core.paint(bmp, map); core.read(map.H); lap('cut');   // read بتفتّح الضلمة، فالماسكين والهيكل بياخدوا نفس الصورة المتفتّحة
+    const out = { box, boxes, map, u, asked, ...this.seg('sel', this.sel, core.c) }; lap('sel'); if (q.mul && this.mul) { Object.assign(out, this.seg('mul', this.mul, core.c)); lap('mul'); }
     if (q.pose) { out.people = core.find(map); lap('pose'); } return { ...out, ms };
   }
 }

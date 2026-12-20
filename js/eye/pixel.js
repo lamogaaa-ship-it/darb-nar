@@ -6,12 +6,13 @@ import { CW, focalOf } from '../lens.js';
 
 // الأرقام بداية من التجربة (HIT_PLAN 2). التظبيط على tune بس
 export const PIX = {
-  magnet: .45,                        // نصف قطر الطلقة بالدرجات، لو السلاح مالوش magnet
+  magnet: .25,                        // نصف قطر الطلقة بالدرجات، لو السلاح مالوش magnet. 0.45 كانت بتحسب العفش اللازق والرشّة اللي جنب الجسم (tune)
   ask: [36, 18], scope: 2.5,          // زاوية قصّة الكاشف ثم الأضيق. من تقريب scope وفوق كل زاوية بتبقى نصها
   fit: 1.25, min: 96, max: Infinity, keep: .4,   // قصّة الشخص: كام مرة قد الصندوق، وحدودها (max فوق أكبر ضلع في الكادر = الصندوق كله دايمًا)، والعلامة ماتبعدش عن نصها أكتر من keep من الضلع
   yes: .5, both: .7, no: .2, lone: .9, never: .1,          // الماسكين: شخص، وخلفية. lone: حد الماسك الصغير لوحده (المستوى الخفيف)
   hair: .5, top: 1 / 3,               // راس من غير هيكل: شعر أو وش عند النقطة، وفي الجزء ده الفوقاني من الصندوق
   tall: 1.7, wide: .5, close: .5,     // مسافة تقريبية من الصندوق: طول واقف، عرض كتاف، وأقل مسافة بالمتر
+  expo: 33, smear: [3, 10], loose: .6, // الاهتزاز: زمن تعريض الكادر (مللي، تقريبي)، وطول المسحة على الماسك (بكسل) اللي بيبدأ عنده الكبير يتسحب ناحية الصغير ويخلص، والقصّة بتوسع لحد 60% زيادة
   limit: 150, slow: 400,              // زمن الحكم (مللي): فوق limit المستوى الكامل بيبقى خفيف، وفوق slow الخفيف بيبقى حكم 0.8
 };
 const RAD = Math.PI / 180, RANK = { head: 3, body: 2, limb: 1 }, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -25,9 +26,11 @@ export function rays(w, spread, f, rnd = Math.random) {
 const square = (cx, cy, s, vw, vh) => ({ sx: clamp(cx - s / 2, Math.min(0, vw - s), Math.max(0, vw - s)), sy: clamp(cy - s / 2, Math.min(0, vh - s), Math.max(0, vh - s)), w: s, h: s, k: s / CW, H: CW, vw, vh });
 // القصّات اللي الكاشف بيدوّر فيها، حوالين العلامة، بالترتيب
 export const asks = (vw, vh, zoom = 1) => [...PIX.ask.map(a => Math.min(vw, vh, 2 * focalOf(vw, vh) * Math.tan((zoom >= PIX.scope ? a / 2 : a) * RAD / 2))), Math.max(vw, vh)].map(s => square(vw / 2, vh / 2, s, vw, vh));   // والكادر كله في الآخر: القريب قوي بيبان في الأضيق بطن بس
-// قصّة على مقاس الصندوق، والعلامة جواها
-export function bodyCut(b, aim, vw, vh, max = PIX.max) {
-  const s = clamp(Math.max(b.x1 - b.x0, b.y1 - b.y0) * PIX.fit, PIX.min, Math.min(max, Math.max(vw, vh))), g = s * PIX.keep;
+// الصورة مهزوزة قد إيه (0 حادة، 1 خالص): طول المسحة بالبكسل (px) على ماسك قصّة الصندوق ده. الماسك الكبير بيشوف الجسم المهزوز «خلفية» والصغير لأ (tune: 14 بكسل بقّت الكامل 27% والصغير لوحده 64%)
+export const smearOf = (b, px) => { if (!px || !b) return 0; const k = Math.max(PIX.min, Math.max(b.x1 - b.x0, b.y1 - b.y0) * PIX.fit) / CW, [lo, hi] = PIX.smear; return clamp((px / k - lo) / (hi - lo), 0, 1); };
+// قصّة على مقاس الصندوق، والعلامة جواها. u: الاهتزاز، بيوسّع القصّة فالمسحة تبان أقصر على الماسك
+export function bodyCut(b, aim, vw, vh, max = PIX.max, u = 0) {
+  const s = clamp(Math.max(b.x1 - b.x0, b.y1 - b.y0) * PIX.fit * (1 + PIX.loose * u), PIX.min, Math.min(max, Math.max(vw, vh))), g = s * PIX.keep;
   return square(clamp((b.x0 + b.x1) / 2, aim.x - g, aim.x + g), clamp((b.y0 + b.y1) / 2, aim.y - g, aim.y + g), s, vw, vh);
 }
 const inside = (b, x, y, r = 0) => x >= b.x0 - r && x <= b.x1 + r && y >= b.y0 - r && y <= b.y1 + r, area = b => (b.x1 - b.x0) * (b.y1 - b.y0);
@@ -41,7 +44,9 @@ export function disc(mask, m, X, Y, r) {
   return top / 255;
 }
 // حكم نقطة واحدة. mul = null: الماسك الكبير مش موجود (المستوى الخفيف). pose: هيكل القصّة قال إصابة. deep: قالها من غير سماح، وده شرط «ساتر» (طلقة جنب الجسم بشوية مش ساتر)
-export function rule(sel, mul, pose, deep = pose) {
+// u: الاهتزاز. الكبير بيتسحب ناحية الصغير بالتدريج، من غير عتبة واحدة
+export function rule(sel, mul, pose, deep = pose, u = 0) {
+  if (mul !== null && u > 0) mul += (Math.max(mul, sel) - mul) * u;
   if (mul === null) return sel >= PIX.lone ? 'hit' : sel < PIX.no && deep ? 'cover' : 'miss';
   if (sel >= PIX.both && mul >= PIX.both || mul >= PIX.lone) return 'hit';   // الكبير متأكد يكفي لوحده: الصغير بيفوّت القريب قوي والقاعد واللي باين منه جزء
   if (sel < PIX.no && mul < PIX.no) return deep ? 'cover' : 'miss';   // الاتنين قالوا خلفية: ساتر، حتى لو الهيكل بيخمّن إن فيه جسم وراه
@@ -65,7 +70,7 @@ export function judge(plate, aim, pts, r, people, zoneAt) {
       const m = q.o.m, x = (X + q.x - m.sx) / m.k, y = (Y + q.y - m.sy) / m.k, wide = zoneAt(q.o, x, y, q.o.torso * .03 + r / m.k); if (wide && (!b || q.o.dist < b.o.dist)) { const deep = zoneAt(q.o, x, y); b = { o: q.o, zone: deep || wide, deep: !!deep }; }   // الجزء من النقطة نفسها الأول، والسماح بعده: صدر جنب الراس مايبقاش راس
       const g = q.o.box, e = q.o.torso * .25; if (x > g[0] - e && x < g[2] + e && y > g[1] - e && y < g[3] + e && (!by || q.o.dist < by.dist)) by = q.o;                                       // النقطة جنب هيكله: لبس واسع أو شنطة
     }
-    const v = rule(sel, mul, !!b, !!b?.deep); if (v === 'miss') continue;
+    const v = rule(sel, mul, !!b, !!b?.deep, plate.u || 0); if (v === 'miss') continue;
     const box = pick(plate.boxes || [], { x: X, y: Y }, [{ x: 0, y: 0 }], r) || plate.box; (v === 'hit' ? hits : cover).push({ p, o: b?.o || by, box, zone: b?.zone || skin(plate, box, X, Y, r) || part(box, X, Y) });
   }
   if (!hits.length) return cover.length ? { cover: true, hits: 0, ...cover[0] } : null;

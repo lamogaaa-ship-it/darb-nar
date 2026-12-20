@@ -89,14 +89,16 @@ export class Sharp extends Cue {
   push(t, pts, r, warm, shot) {
     const v = this.det.v, pic = createImageBitmap(v), last = [...this.jobs].reverse().find(j => j.big) || this.lastBig; pic.catch(() => { }); let back = null;
     if (last && t - last.at < SHARP.back) { const o = this.off(last.at), g = shot?.snap.v || { x: 0, y: 0 }; back = { job: last, x: o.x - g.x * (t - last.at), y: o.y - g.y * (t - last.at) }; }
-    this.jobs.push({ at: t, pic, pts: [...pts], r, warm, vw: v.videoWidth, vh: v.videoHeight, zoom: this.det.zoom, box: this.gate(t, pts, r), back, big: !back, shots: shot ? [shot] : [], end: false });
+    this.jobs.push({ at: t, pic, pts: [...pts], r, warm, vw: v.videoWidth, vh: v.videoHeight, zoom: this.det.zoom, box: this.gate(t, pts, r), smear: this.smear(t), back, big: !back, shots: shot ? [shot] : [], end: false });
   }
+  // المسحة على الكادر (بكسل) لحظة t: لفّة الموبايل في زمن التعريض، من الجيرو. من غير جيرو: صفر
+  smear(t) { const d = this.det.drift?.(t - PIX.expo, t), m = this.det.map; return d && d.z < -.5 && m ? focalOf(m.vw, m.vh) * Math.hypot(d.x, d.y) / -d.z : 0; }
   // بعد كل كشف عادي، أو فورًا لو الـworker فاضي. لو الموديلات لسه بتوصل: نفس pump بتاع Cue
   async pump() {
     const j = this.jobs.find(j => !j.end && j.pic), d = this.det; if (now() - this.since >= SHARP.hold && this.due()) return this.feed(); if (!j) { if (this.jobs.some(j => !j.end)) return super.pump(); return this.feed(); } if (d.busy || d.checking) return; d.busy = j.run = true; let P = null;
     try {
       const bmp = await j.pic.catch(() => null), t = now(); if (bmp && this.on && t - j.at < SHARP.stuck) {
-        const B = j.back?.job.plate, ok = B?.mul && B.box, mul = this.tier === 'full' && !ok, res = await wait(d.ask({ t: 'sharp', bmp, vw: j.vw, vh: j.vh, zoom: j.zoom, pts: j.pts, r: j.r, box: j.box, mul, pose: !j.warm, max: PIX.max, v: V }, [bmp]), 4000), ms = now() - t;
+        const B = j.back?.job.plate, ok = B?.mul && B.box, mul = this.tier === 'full' && !ok, res = await wait(d.ask({ t: 'sharp', bmp, vw: j.vw, vh: j.vh, zoom: j.zoom, pts: j.pts, r: j.r, box: j.box, mul, pose: !j.warm, max: PIX.max, smear: j.smear, v: V }, [bmp]), 4000), ms = now() - t;
         const { t: _, lost, ...r } = res; if (lost?.length) this.fell(lost); else { P = { ...r, at: j.at, warm: j.warm, vw: j.vw, vh: j.vh, tier: r.mul || ok && this.tier === 'full' ? 'full' : 'light', back: !r.mul && ok && this.tier === 'full' ? { plate: B, x: j.back.x, y: j.back.y } : null }; if (P.box) P.boxes = P.boxes?.length ? P.boxes : [P.box];
         this.ms = this.ms ? this.ms * .8 + ms * .2 : ms; this.tank -= ms; this.stat.jobs++; if (P.box && !j.warm) { const L = this.times[r.mul ? 'full' : 'light']; L.push(ms); if (L.length > 9) L.shift(); } j.plate = P; j.back = null; if (r.mul) this.lastBig = j; if (!this.plate || this.plate.at < P.at) this.plate = P; }
       } else bmp?.close();
