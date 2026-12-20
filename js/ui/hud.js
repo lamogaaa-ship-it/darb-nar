@@ -20,8 +20,8 @@ export const hud = {
     p.setAttribute('aria-label', rows.map(r => `${r.name} ${r.n}`).join('، '));
   },
   // مين بيسجّل دلوقتي. بتفضل باينة طول ما التسجيل شغّال
-  // نقطة حمرا في الكبسولة طول ما فيه حد بيسجّل. بترجّع الأسامي الجديدة، والأحداث بتكتبها
-  rec(names) { const e = $('recs'); if (!e) return []; const old = new Set(e.dataset.n ? JSON.parse(e.dataset.n) : []); e.dataset.n = JSON.stringify(names); e.hidden = !names.length; e.setAttribute('aria-label', names.join(' و') + (names.length > 1 ? ' بيسجّلوا' : ' بيسجّل')); return names.filter(n => !old.has(n)); },
+  // نقطة حمرا في الكبسولة طول ما فيه حد بيسجّل. بترجّع الأسامي الجديدة، والأحداث بتكتبها. fresh: أول الماتش، فالكل جديد
+  rec(names, fresh) { const e = $('recs'); if (!e) return []; const old = new Set(!fresh && e.dataset.n ? JSON.parse(e.dataset.n) : []); e.dataset.n = JSON.stringify(names); e.hidden = !names.length; e.setAttribute('aria-label', names.join(' و') + (names.length > 1 ? ' بيسجّلوا' : ' بيسجّل')); return names.filter(n => !old.has(n)); },
   note(t) { const p = $('pts'); if (p && p.textContent !== t) p.textContent = t; },
   ads(on) { body.classList.toggle('ads', !!on); },
   get paused() { return !$('sheet').hidden; },
