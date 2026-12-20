@@ -10,7 +10,7 @@ const G = {
   home: 1.2,                 // ثواني: وضع الراحة بيلحق الموبايل
   quiet: .03, live: .14,     // راديان في الثانية: تحت الأول رعشة حساس ومابتتحسبش، وفوق التاني حركة كاملة
 };
-const soft = (x, m) => m * Math.tanh(x / m), smooth = (x, a, b) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+const soft = (x, m) => m * Math.tanh(x / m), len = (x, y, z) => Math.sqrt(x * x + y * y + z * z), smooth = (x, a, b) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 const d = new Quaternion(), w = new Quaternion(), side = new Vector3(), cell = () => ({ x: 0, v: 0 });
 
 export class Sway {
@@ -19,13 +19,14 @@ export class Sway {
   // كل فريم. q = لفّة الكاميرا في العالم (motion.js)، أو null من غير إذن. walk من 0 لـ1
   motion(q, dt, walk = 0) {
     if (!q || !(dt > 0)) { if (!q) { this.seen = false; this.to.fill(0); this.walk = 0; } return; }
+    if (!Number.isFinite(q.x + q.y + q.z + q.w)) return; // الحساس رجّع رقم بايظ: الفريم ده كأنه ماجاش، عشان مايوصلش للنابض
     if (!this.seen) { this.seen = true; this.prev.copy(q); this.calm.copy(q); this.rate.fill(0); }
-    d.copy(this.prev).invert().multiply(q); if (d.w < 0) d.set(-d.x, -d.y, -d.z, -d.w); this.prev.copy(q); const v = [2 * d.x, 2 * d.y, 2 * d.z], size = Math.hypot(...v);
+    d.copy(this.prev).invert().multiply(q); if (d.w < 0) d.set(-d.x, -d.y, -d.z, -d.w); this.prev.copy(q); const vx = 2 * d.x, vy = 2 * d.y, vz = 2 * d.z, size = len(vx, vy, vz), R = this.rate;
     if (size > .5) { this.calm.copy(q); this.rate.fill(0); } // قفزة من الحساس أو رجوع من برّه الصفحة، مش لفّة إيد
-    else { const k = 1 - Math.exp(-dt / .05); for (let i = 0; i < 3; i++) this.rate[i] += (v[i] / dt - this.rate[i]) * k; const g = smooth(Math.hypot(...this.rate), G.quiet, G.live); this.p.x -= v[0] * g; this.yw.x -= v[1] * g; this.r.x -= v[2] * g * .35; }
+    else { const k = 1 - Math.exp(-dt / .05); R[0] += (vx / dt - R[0]) * k; R[1] += (vy / dt - R[1]) * k; R[2] += (vz / dt - R[2]) * k; const g = smooth(len(R[0], R[1], R[2]), G.quiet, G.live); this.p.x -= vx * g; this.yw.x -= vy * g; this.r.x -= vz * g * .35; }
     this.calm.slerp(q, 1 - Math.exp(-dt / G.home)); w.copy(this.calm).invert().multiply(q); if (w.w < 0) w.set(-w.x, -w.y, -w.z, -w.w);
     this.to[0] = soft(-2 * w.x * G.deep, G.turn); this.to[1] = soft(-2 * w.y * G.deep, G.turn); this.to[2] = soft(-Math.asin(Math.max(-1, Math.min(1, side.set(1, 0, 0).applyQuaternion(q).y))) * G.tilt, G.lean);
-    this.walk = Math.max(0, Math.min(1, walk || 0)) * (1 - smooth(Math.hypot(...this.rate), .8, 2.5)); // اللفّ السريع بيبان للحساس كأنه مشي
+    this.walk = Math.max(0, Math.min(1, walk || 0)) * (1 - smooth(len(R[0], R[1], R[2]), .8, 2.5)); // اللفّ السريع بيبان للحساس كأنه مشي
   }
   // a تصويب من 0 لـ1، scope = السلاح بمنظار
   update(dt, id, a = 0, scope = false) {
@@ -41,5 +42,5 @@ export class Steps {
   constructor() { this.walk = this.e = 0; this.last = 0; }
   // بعد ما إذن الحركة يتقبل
   start() { if (this.on || typeof DeviceMotionEvent === 'undefined') return; this.on = true; addEventListener('devicemotion', e => this.read(e.acceleration)); }
-  read(a, now = performance.now()) { if (!a || a.x == null) return; const dt = Math.min(.1, (now - this.last) / 1000); this.last = now; this.e += (Math.min(6, Math.hypot(a.x, a.y, a.z)) - this.e) * (1 - Math.exp(-dt / .5)); this.walk = smooth(this.e, .7, 2.4); }
+  read(a, now = performance.now()) { if (!a || a.x == null) return; const dt = Math.min(.1, (now - this.last) / 1000); this.last = now; const n = len(a.x, a.y, a.z); if (!Number.isFinite(n)) return; this.e += (Math.min(6, n) - this.e) * (1 - Math.exp(-dt / .5)); this.walk = smooth(this.e, .7, 2.4); }
 }
