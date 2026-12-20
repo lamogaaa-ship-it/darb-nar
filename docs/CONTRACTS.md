@@ -163,8 +163,8 @@ bindControls({ fire:{down,up}, aim(on), reload, swap, frag, smoke, med, look }) 
 // home.js : menu.ready() / play(on) / invite(code) / ended({title,big,won}) / best(n) / tilt {x,y} / onopen     محفوظ في dn-nick, dn-mark, dn-best, dn-won, dn-last
 // loadout.js : loadout.v {main,side,kit,vest,helmet} / set(k,v) / on(fn) / open(slot) / close() / onshow(id) / arrived(id) / spot() → {x,y,w,h} | null
 //              killShots(w, 'body'|'head', sh=50) → كام طلقة بتخلّص، بنفس حسبة الحكم. محفوظ في dn-gun وdn-wear، والمعدّة في الإعدادات
-// loading.js : loading.show(t) / title(t) / hide() / run(title, fn) → bool / eye({camera,load}) → 'ok'|'camera'|'back'|'broken' / await idle
-// eyefiles.js : eyeFiles.auto() / warm() / hold(on) / need() / pct / done     ملفات العين (8.8MB): auto = WiFi مؤكدة بس، warm = بعد لمسة «العب» أو الكشف أو رابط دعوة، والتدريب بيوقفها
+// loading.js : loading.show(t) / title(t) / hide() / run(title, fn) → bool / eye({camera,load}) → 'ok'|'camera'|'back'|'broken'
+// eyefiles.js : eyeFiles.auto() / warm() / hold(on) / need() / pct / done / await idle     ملفات العين (8.8MB): auto = WiFi مؤكدة بس، warm = بعد لمسة «العب» أو الكشف أو رابط دعوة، والتدريب بيوقفها
 ```
 **شاشات `data-screen`:** `home`, `loadout`, `lobby`, `warn`, `credits`, `hud`, `done`.
 **ids الرئيسية:** `me-card` (`me-badge, me-name, me-best`)، `go-set`، `show` (مكان السلاح)، `go-duel` (`go-inv`)، `go-solo`، `last` (`last-n, last-t, last-at`)، `reels`، `strip`. **ورقة «العب»** `play`: `play-t, play-x, nick, mk, jf, rc`. **ورقة الكارت** `me-sheet`: `me-form, me-x, me-in, me-marks`.

@@ -72,8 +72,8 @@ $('okwarn').onclick = async () => { const f = pending; if (!f) return; pending =
 // السلاح اللي بيتعرض في الرئيسية والتجهيز (js/ui/loadout.js). على WiFi مؤكدة بس: ملفات العين بتبدأ تنزل في الخلفية بعد ما يوصل، أو بعد 6 ثواني
 loadout.go = show; loadout.onpick = menu.onopen = () => { unlock(); sfx.swap(); };
 loadout.onshow = id => gun.set(byId[id], true).then(() => loadout.arrived(id)).catch(e => console.warn(e)).finally(() => eyeFiles.auto());
-// الأصوات تستنى ملفات العين لو اللاعب واقف على نسبتها (الثانية عشان نعرف هو داخل على إيه). لحد ما توصل فيه الصوت المتولّد
-const sounds = sfx.load; sfx.load = async ids => { await new Promise(ok => setTimeout(ok, 1000)); await loading.idle; return sounds.call(sfx, ids); };
+// الأصوات تستنى طول ما ملفات العين بتنزل، عشان ماتاكلش من سرعة النت. لحد ما توصل فيه الصوت المتولّد
+const sounds = sfx.load; sfx.load = async ids => { await eyeFiles.idle; return sounds.call(sfx, ids); };
 loadout.on(v => { S.main = v.main; }); setTimeout(() => eyeFiles.auto(), 6000);
 // السلاح جوه مكانه بالظبط: gun.js بيحطه في نص النص اليمين من الرسم، فالرسم بيتوسّع ناحية الشمال بعرض المكان
 let spotKey = null;

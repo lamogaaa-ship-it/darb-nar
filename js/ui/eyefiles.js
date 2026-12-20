@@ -6,6 +6,7 @@
 //                              جوه التطبيق الملفات موجودة أصلًا، فكل ده مابيعملش حاجة
 //   await eyeFiles.need()      يكمّل اللي ناقص دلوقتي. بيرمي error لو النت قطع، والمرة الجاية بيكمّل الملفات اللي ماخلصتش بس
 //   eyeFiles.pct, got, total   0..1، وبايت
+//   await eyeFiles.idle        لحد ما مفيش تنزيل شغّال (خلص أو فشل أو اتلغى)، لأي حاجة تانية تقدر تستنى
 // ليه مش بنسيب eye.load ينزّل لوحده: مالوش نسبة، وبيقفل بعد 45 ثانية ويبدأ من الأول بطريقة أبطأ لو النت بطيء.
 import { platform } from '../platform.js';
 
@@ -42,7 +43,7 @@ function run(priority) {
 
 export const eyeFiles = {
   total, get got() { return files.reduce((s, f) => s + (f.done ? f.net : f.net * Math.min(.995, f.got / f.raw)), 0); },
-  get pct() { return this.got / total; }, get done() { return platform.app || files.every(f => f.done); },
+  get pct() { return this.got / total; }, get done() { return platform.app || files.every(f => f.done); }, get idle() { return Promise.resolve(running).catch(() => { }); },
   auto() { const c = navigator.connection; if (c && /^(wifi|ethernet)$/.test(c.type) && !c.saveData && !/[23]g/.test(c.effectiveType)) this.warm(); },
   warm() {
     if (wanted || platform.app) return; wanted = true; addEventListener('online', () => { tries = 0; again(); }); again();

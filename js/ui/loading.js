@@ -2,11 +2,10 @@
 //   loading.show(title) / title(t) / hide()
 //   await loading.run(title, fn)               → true، أو false لو اللاعب رجع بعد ما فشلت
 //   await loading.eye({ camera, load })        → 'ok' | 'camera' (مرفوضة) | 'back' | 'broken' (المتصفح مش بيعرف)
-//   await loading.idle                         لحد ما شاشة العين تخلص، لأي تنزيل يقدر يستنى (الأصوات)
 import { eyeFiles } from './eyefiles.js';
 
 const $ = id => document.getElementById(id), mb = n => (n / 1e6).toFixed(1), MIN = 60;
-let timer = 0, back = null, waiting = null;
+let timer = 0, back = null;
 const left = s => s < 8 ? 'ثواني وتخلص' : s < MIN ? `فاضل حوالي ${Math.ceil(s / 5) * 5} ثانية` : s < 1.5 * MIN ? 'فاضل حوالي دقيقة' : s < 2.5 * MIN ? 'فاضل حوالي دقيقتين' : `فاضل حوالي ${Math.round(s / MIN)} دقايق`;
 
 function bar(p) {   // null = من غير نسبة (حركة بس)
@@ -27,7 +26,7 @@ const choice = () => new Promise(ok => {
 });
 
 export const loading = {
-  get on() { return $('load').classList.contains('on'); }, get idle() { return waiting || Promise.resolve(); },
+  get on() { return $('load').classList.contains('on'); },
   show(t) { stop(); back = null; const l = $('load'); l.classList.add('on'); l.classList.remove('bad'); $('lo-again').hidden = $('lo-back').hidden = true; $('lo-note').textContent = ''; bar(null); if (t) this.title(t); },
   title(t) { $('lo-t').textContent = t; },
   hide() { stop(); back = null; $('load').classList.remove('on', 'bad'); },
@@ -36,8 +35,7 @@ export const loading = {
   async run(title, fn) {
     for (;;) { this.show(title); try { await fn(); this.hide(); return true; } catch (e) { console.warn(e); } if (await this.fail() === 'back') { this.hide(); return false; } }
   },
-  async eye(o) { let free; waiting = new Promise(ok => { free = ok; }); try { return await this.wait(o); } finally { waiting = null; free(); } },
-  async wait({ camera, load }) {
+  async eye({ camera, load }) {
     const TITLE = 'بننزّل عين اللعبة', get = () => { if (eyeFiles.done) return Promise.resolve(); this.show(TITLE); follow(); const p = eyeFiles.need(); p.catch(() => { }); return p; };
     this.show('بنشغّل عين اللعبة'); let files = get(); if (!await camera()) { this.hide(); return 'camera'; }
     for (let again = false; ;) {
