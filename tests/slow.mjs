@@ -32,7 +32,7 @@ async function run(name, fn, init, force, query = '') {
     await p.waitForFunction(() => document.documentElement.classList.contains('ready')); t['الزراير شغّالة (ث)'] = sec(a); await fn({ p, c, net, t, shot, a, s0 });
   } catch (e) { errs.push(`${name}: ${e.message.split('\n')[0]}`); } finally { await b.close(); net.close(); }
 }
-const wifi = `Object.defineProperty(Navigator.prototype, 'connection', { get: () => window.__conn || { type: 'wifi', effectiveType: '4g', saveData: false, addEventListener() { } } });`, conn = o => wifi.replace('window.__conn', JSON.stringify(o));
+const wifi = `Object.defineProperty(Navigator.prototype, 'connection', { get: () => (__C) });`.replace('__C', JSON.stringify({ type: 'wifi', effectiveType: '4g', saveData: false })), conn = o => `Object.defineProperty(Navigator.prototype, 'connection', { get: () => (${JSON.stringify(o)}) });`;
 const lab = async p => { await p.tap('#go-set'); await p.tap('#go-lab'); if (await p.locator('#okwarn').isVisible().catch(() => false)) await p.tap('#okwarn'); }, detecting = p => p.waitForFunction(() => __dn.S.mode === 'lab' && __dn.eye.map && __dn.eye.ms > 0);
 const load = p => p.evaluate(() => { const l = document.getElementById('load'), on = getComputedStyle(l).display !== 'none'; return { on, pct: on ? document.getElementById('lo-bar').getAttribute('aria-valuenow') : null, text: on ? l.innerText.replace(/\s+/g, ' ').trim() : '', again: on && !document.getElementById('lo-again').hidden }; });
 
@@ -57,7 +57,7 @@ for (const [name, go, label] of [['cut', n => n.cut(), 'النت قطع'], ['sta
 });
 // الشبكة مش WiFi مؤكدة: مفيش أي تنزيل لوحده، وبيبدأ من أول لمسة على «العب» من غير استنى
 for (const [k, init] of [['data', null], ['data-4g', conn({ type: 'cellular', effectiveType: '4g' })], ['data-slow', conn({ type: 'wifi', effectiveType: '2g' })], ['save', conn({ type: 'wifi', effectiveType: '4g', saveData: true })]]) await run(k, async ({ p, net, t }) => {
-  await p.waitForFunction(() => window.__dn?.gun.gun); await p.waitForTimeout(8000); ok(eyeMB(net) === 0, `${k}: 8 ثواني في الرئيسية ومفيش تنزيل لوحده (${eyeMB(net)}MB)`); if (k === 'data-4g' || k === 'data-slow') return;
+  await p.waitForFunction(() => window.__dn?.gun.gun); if (init) ok(await p.evaluate(() => navigator.connection.type + navigator.connection.effectiveType + navigator.connection.saveData) === { 'data-4g': 'cellular4gundefined', 'data-slow': 'wifi2gundefined', save: 'wifi4gtrue' }[k], `${k}: الشبكة المتقلّدة واصلة للصفحة`); await p.waitForTimeout(8000); ok(eyeMB(net) === 0, `${k}: 8 ثواني في الرئيسية ومفيش تنزيل لوحده (${eyeMB(net)}MB)`); if (k === 'data-4g' || k === 'data-slow') return;
   if (k === 'data') { await p.tap('#go-duel'); await p.waitForTimeout(3000); ok(eyeMB(net) > .4, `${k}: لمسة «العب» بدأت التنزيل (${eyeMB(net)}MB في 3 ثواني)`); t['بعد 3 ثواني من «العب» (MB)'] = eyeMB(net); }
   else { await lab(p); await p.waitForFunction(() => +document.getElementById('lo-bar').getAttribute('aria-valuenow') >= 5); ok(true, `${k}: وبينزل بنسبة لما يطلبه`); }
 }, init, only?.includes('data') && k.startsWith('data'));
