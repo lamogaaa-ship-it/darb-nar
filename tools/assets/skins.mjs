@@ -12,6 +12,7 @@ const bar = (s, w) => ((s % w) + w) % w < w / 2;
 const TAG = { // أماكن متقاسة من لقطات الجنب
   kaser: { m: 'Rifle', z0: -.152, y0: .083, w: .075, x: .0145, side: -1 }, dabbour: { m: 'material', z0: -.03, y0: .084, w: .1 }, hoga: { m: 'shotgun', z0: -.21, y0: .018, w: .135 },
   gabbar: { m: 'material', z0: -.08, y0: .078, w: .14 }, ladgha: { m: 'Material', z0: -.092, y0: .071, w: .055, x: .0125, side: -1 }, saqr: { m: 'Rifle', z0: .115, y0: -.015, w: .17 },
+  sahm: { m: 'M4_D', z0: -.15, y0: .105, w: .06, x: .015, side: -1 }, zelzal: { m: 'material_0', z0: -.1, y0: .076, w: .078, x: .014, side: -1 },
 };
 
 export const gunSkin = {
@@ -31,11 +32,11 @@ export const gunSkin = {
     return { geo: out, barrel: { x: mid(0), y: mid(1), z: zMin } };
   },
   async paint(tex, tris, names, C, id, { bb, muzzle }) {
-    const res = {}, tag = TAG[id], sten = await stencil(path.join(here, 'decals', id + '.png'));
+    const res = {}, tag = TAG[id], sten = tag && await stencil(path.join(here, 'decals', id + '.png'));
     for (const [m, t] of Object.entries(tex)) {
       const { base, nrm, mr } = t, R = raster(tris[m], names), pid = i => (names[R.part[i]] || '').replace('#', ''), furn = i => R.part[i] >= 0 && names[R.part[i]].endsWith('#'), brass = i => C.brass.some(b => pid(i).startsWith(b));
       if (id === 'saqr') scrub(m, base, nrm, mr); scrubText(id, m, base, nrm, mr);
-      const wood = C.furn ? soft(i => furn(i) && base[i * 3] + base[i * 3 + 1] + base[i * 3 + 2] < 330) : C.red ? maskOf(base, (h, s, v) => (h < 14 || h > 350) && s > .5 && v > .25, 3) : C.gabbar ? maskOf(base, (h, s, v, i) => h > 15 && h < 45 && s > .22 && s < .72 && v > .1 && v < .62 && !brass(i), 3) : maskOf(base, (h, s, v, i) => (h < 48 || h > 355) && s > (id === 'saqr' ? .45 : .4) && v > .1 && !brass(i), 4);
+      const wood = C.furn ? soft(i => furn(i) && base[i * 3] + base[i * 3 + 1] + base[i * 3 + 2] < 222) : C.red ? maskOf(base, (h, s, v) => (h < 14 || h > 350) && s > .5 && v > .25, 3) : C.gabbar ? maskOf(base, (h, s, v, i) => h > 15 && h < 45 && s > .22 && s < .72 && v > .1 && v < .62 && !brass(i), 3) : maskOf(base, (h, s, v, i) => (h < 48 || h > 355) && s > (id === 'saqr' ? .45 : .4) && v > .1 && !brass(i), 4);
       const box = C.box ? maskOf(base, (h, s, v, i) => h > 34 && h < 56 && s > .72 && v > .4 && !brass(i), 5) : null; if (box) for (let i = 0; i < N * N; i++) wood[i] *= 1 - box[i];
       const shell = new Float32Array(N * N); for (let i = 0; i < N * N; i++) if (brass(i)) shell[i] = 1;
       const metal = new Float32Array(N * N); for (let i = 0; i < N * N; i++) metal[i] = clamp(1 - wood[i] - (box ? box[i] : 0) - shell[i]);
