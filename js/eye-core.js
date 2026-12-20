@@ -38,10 +38,15 @@ export class Core {
   // src: صورة القصّة، m: مكانها في كادر الكاميرا
   run(src, m) {
     this.fit(m.H); if (src) this.x.drawImage(src, 0, 0, CW, m.H); else this.x.fillRect(0, 0, CW, m.H);
-    const t = performance.now(); this.px = this.x.getImageData(0, 0, CW, m.H).data; this.lift(m.H); const res = this.lm.detect(this.c);
-    const people = res.landmarks.map(l => this.shape(l.map(p => ({ x: p.x * CW, y: p.y * m.H, s: p.visibility ?? 1 })), m)).filter(Boolean);
-    this.light = this.ambient(people); for (const o of people) { const raw = this.samples(o); o.sig = signature(raw); if (this.keep) o.raw = raw; }
+    const t = performance.now(); this.read(m.H); const people = this.find(m);
     return { people, ms: performance.now() - t };
+  }
+  // نفس اللي فوق على خطوات، للحكم بالبكسل (js/eye/models.js): القصّة من الكادر كله، ثم القراية والتفتيح، ثم الهيكل
+  paint(frame, m) { this.fit(m.H); this.x.drawImage(frame, m.sx, m.sy, m.w, m.h, 0, 0, CW, m.H); }
+  read(H) { this.px = this.x.getImageData(0, 0, CW, H).data; this.lift(H); }
+  find(m) {
+    const res = this.lm.detect(this.c), people = res.landmarks.map(l => this.shape(l.map(p => ({ x: p.x * CW, y: p.y * m.H, s: p.visibility ?? 1 })), m)).filter(Boolean);
+    this.light = this.ambient(people); for (const o of people) { const raw = this.samples(o); o.sig = signature(raw); if (this.keep) o.raw = raw; } return people;
   }
   // ضلمة: الصورة اللي رايحة للكشف بس بتتفتّح. البصمة بتتاخد من الأصلية (px).
   lift(H) {

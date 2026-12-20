@@ -18,7 +18,7 @@ export const twin = (a, b) => { const r = a.size / b.size; return r > .5 && r < 
 const now = () => performance.now(), wait = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('cue stuck')), ms))]);
 
 export class Cue {
-  constructor(det) { this.det = det; this.past = []; this.jobs = []; this.tank = null; this.t = 0; this.ms = 0; this.bad = 0; this.stat = { shots: 0, jobs: 0, crops: 0, full: 0, reuse: 0, late: [] }; }
+  constructor(det, rule = CUE) { this.det = det; this.rule = rule; this.past = []; this.jobs = []; this.tank = null; this.t = 0; this.ms = 0; this.bad = 0; this.stat = { shots: 0, jobs: 0, crops: 0, full: 0, reuse: 0, late: [] }; }
 
   // بعد كل كشف عادي: نفتكر مين كان فين لمدة قصيرة
   seen() { const d = this.det; this.past = [...this.past.filter(t => t.at > d.at - CUE.keep && t.at < d.at), ...d.tracks.map(t => ({ x: t.x, y: t.y, size: t.size, at: t.at, sum: t.sum, w: t.w, id: this.idOf(t.o) }))]; }
@@ -40,7 +40,7 @@ export class Cue {
       const x = (q.m.vw / 2 + o.x - q.m.sx) / q.m.k, y = (q.m.vh / 2 + o.y - q.m.sy) / q.m.k; if (d.zoneAt(q, x, y, q.torso * .03) && (!best || q.dist < best.q.dist)) best = { q, here, x, y };
     }
     if (!best) return null; const h = d.pellets(best.q, best.x, best.y, focalOf(best.q.m.vw, best.q.m.vh) / best.q.m.k, w, spread); if (!h) return { miss: true };
-    const v = this.who(best.q, best.here, snap); return { who: v.who, ally: v.ally, status: v.status, zone: h.zone, hits: h.hits, dist: best.q.dist, cue: true, ...v.lock && { lock: v.lock } };
+    const v = this.who(best.q, best.here, snap); return { who: v.who, ally: v.ally, status: v.status, zone: h.zone, hits: h.hits, dist: best.q.dist, cue: true, ...d.hitAt(h, best.q.m.k), ...v.lock && { lock: v.lock } };
   }
   // مين ده؟ اللي كان متتبّع من لحظة ومعروف: نفس قاعدة الكشف العادي على متوسط درجاته. غير كده: أشد قاعدة.
   // واللاعب اللي الكشف العادي شايفه دلوقتي في مكان تاني ماينفعش يكون هنا كمان.
@@ -48,11 +48,11 @@ export class Cue {
     const d = this.det, all = d.known(), t = snap.lost.find(t => twin(t, here)), old = t?.id != null ? t : null;
     const S = all.map(r => { const s = score(o.sig, r.sig), q = old?.sum[r.id]; return { id: r.id, self: r.self, s: q?.sig === r.sig ? q.s + (s - q.s) / (old.w + 1) : s }; }), room = d.close();
     // مكان خاص: نفس سؤال «أنهي لاعب». اتنين بس: أي حد. أكتر من كده: اللي باين في مكان تاني مايبقاش هنا، وفي الفرق من غير تتبّع مفيش ضرر
-    if (room) { const v = d.which(o, S, room); if (!v.who) return v; if (d.roster.length + room.down.length < 2) return !old && (S.find(q => q.id === v.id)?.s ?? 0) < CUE.close ? { ...v, who: undefined, status: 'unsure' } : v; return snap.on.some(q => q.id === v.id) || (!old && !CUE.teams && d.roster.some(r => r.ally)) ? { ...v, who: undefined, status: 'unsure' } : v; }
-    const v = decide(S, old ? undefined : CUE);
-    if (v.status !== 'enemy') return v; if (old && score(o.sig, all.find(r => r.id === v.id).sig) < CUE.own) return { ...v, status: 'unsure' }; if (snap.on.some(q => q.id === v.id)) return { ...v, status: 'stranger' };
+    if (room) { const v = d.which(o, S, room); if (!v.who) return v; if (d.roster.length + room.down.length < 2) return !old && (S.find(q => q.id === v.id)?.s ?? 0) < this.rule.close ? { ...v, who: undefined, status: 'unsure' } : v; return snap.on.some(q => q.id === v.id) || (!old && !this.rule.teams && d.roster.some(r => r.ally)) ? { ...v, who: undefined, status: 'unsure' } : v; }
+    const v = decide(S, old ? undefined : this.rule);
+    if (v.status !== 'enemy') return v; if (old && score(o.sig, all.find(r => r.id === v.id).sig) < this.rule.own) return { ...v, status: 'unsure' }; if (snap.on.some(q => q.id === v.id)) return { ...v, status: 'stranger' };
     const r = d.roster.find(r => r.id === v.id); if (r?.ally) return { ...v, status: 'ally', ally: r };
-    if (!old && !CUE.teams && d.roster.some(r => r.ally)) return { ...v, status: 'unsure' }; return { ...v, who: r };
+    if (!old && !this.rule.teams && d.roster.some(r => r.ally)) return { ...v, status: 'unsure' }; return { ...v, who: r };
   }
 
   // الطلقة اللي الكشف العادي مالقاش ليها حد. true = استنى النتيجة في done(نتيجة أو null)، وfalse = مفيش قصّة والحكم العادي ماشي
@@ -67,7 +67,7 @@ export class Cue {
     this.stat.jobs++; this.jobs.push({ at: t, maps, pics, people: [], end: false, shots: [{ ...shot, o: { x: 0, y: 0 } }] }); this.pump(); return true;
   }
   // الميزانية: share من الوقت، ورصيد صغير للطلقة الفردية. قصّة جديدة بس لما الرصيد موجب
-  pay(t) { const full = CUE.burst * (this.ms || this.det.ms); this.tank = this.tank === null ? full : Math.min(full, this.tank + (t - this.t) * CUE.share); this.t = t; return this.tank > 0; }
+  pay(t) { const full = this.rule.burst * (this.ms || this.det.ms); this.tank = this.tank === null ? full : Math.min(full, this.tank + (t - this.t) * this.rule.share); this.t = t; return this.tank > 0; }
   // بعد كل كشف عادي (أو فورًا لو الـworker فاضي)
   async pump() {
     const d = this.det, j = this.jobs.find(j => !j.end); if (!j || d.busy || d.checking) return; d.busy = true;
