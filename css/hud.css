@@ -67,7 +67,7 @@
 #life{position:absolute;bottom:calc(var(--b) + 14px);left:calc(var(--l) + 12px + var(--g) + 16px);width:min(190px,calc(35.5vw - var(--l) - 28px - var(--g)));display:block}
 [data-view=shoulder] #life{left:56%;width:min(190px,27vw)}
 #vit{position:relative}.bars{display:grid;gap:2.5px}.hpw,.shw{border-radius:9px;overflow:hidden;background:#0000005c;box-shadow:0 0 0 1px #ffffff3d}.hpw{height:5px}.shw{height:3px;opacity:0;transition:opacity .25s}.shw.on{opacity:1}
-#hpbar,#shbar{display:block;height:100%;border-radius:9px;width:100%}#hpbar{background:#fff;transition:width .18s}#shbar{background:var(--ice);transform-origin:100% 50%;transform:scaleX(0);transition:transform .2s}
+#hpbar,#shbar{display:block;height:100%;border-radius:9px;width:100%}#hpbar{background:#fff;transition:width .18s}#shbar{background:var(--shield,var(--ice));transform-origin:100% 50%;transform:scaleX(0);transition:transform .2s}
 #hp{position:absolute;bottom:12px;right:0;font-size:27px;line-height:1;opacity:0;transition:opacity .25s}#life:is(.num,.low) #hp{opacity:1}#life.low #hp{color:#ff8a70}
 #bodyfig{position:absolute;left:0;bottom:16px;width:24px;height:48px;opacity:0;transition:opacity .25s}#life.struck #bodyfig{opacity:1}#bodyfig .fig{width:100%;height:100%;display:block;fill:#fff;fill-opacity:.28;filter:drop-shadow(0 0 1.5px #000b)}
 /* وقت التصويب: الواجهة تشف وتسيبلك العلامة */
@@ -85,9 +85,10 @@
 [data-ui=full] #hud button svg,[data-ui=full] #hud #med svg{display:block;width:clamp(19px,calc(var(--vh1)*6.6),25px);height:clamp(19px,calc(var(--vh1)*6.6),25px);order:-1}[data-ui=full] #med>b{display:block}[data-ui=full] #hud #swp .gi{width:34px;height:13px}
 [data-ui=full] #aim::after{content:"تصويب"}[data-ui=full] #aim.on{background:var(--sun)!important;color:var(--accent-ink)!important;text-shadow:none!important}
 [data-ui=full] #hud #fire{top:auto;inset-inline-start:calc(var(--cx) - var(--fs)/2);bottom:calc(var(--cy) - var(--fs)/2);width:var(--fs);height:var(--fs);border-radius:50%;background:#ff5a1fd9;border:3px solid #ffffffd9;display:grid;place-items:center}[data-ui=full] #hud #fire svg{width:42%;height:42%;fill:#fff}[data-ui=full] #fire.down{background:#d93a05}
-[data-ui=full] #hud #aim{inset-inline-start:calc(var(--cx) + var(--d) - var(--bs)/2);bottom:calc(var(--cy) - var(--bs)/2)}
-[data-ui=full] #hud #rel{left:auto;right:auto;direction:rtl;inset-inline-start:calc(var(--cx) + var(--d)*.707 - var(--bs)/2);bottom:calc(var(--cy) + var(--d)*.707 - var(--bs)/2)}[data-ui=full][data-hand=left] #hud #rel{direction:ltr}[data-ui=full] #rel svg{display:none!important}
-[data-ui=full] #hud #swp{inset-inline-start:calc(var(--cx) - var(--bs)/2);bottom:calc(var(--cy) + var(--d) - var(--bs)/2)}
+/* التلاتة حوالين «ضرب» متلفّين 18 درجة لفوق: نفس الحجم والبعد عن الصباع، بس «تصويب» بعيد عن جسم السلاح */
+[data-ui=full] #hud #aim{inset-inline-start:calc(var(--cx) + var(--d)*.951 - var(--bs)/2);bottom:calc(var(--cy) + var(--d)*.309 - var(--bs)/2)}
+[data-ui=full] #hud #rel{left:auto;right:auto;direction:rtl;inset-inline-start:calc(var(--cx) + var(--d)*.454 - var(--bs)/2);bottom:calc(var(--cy) + var(--d)*.891 - var(--bs)/2)}[data-ui=full][data-hand=left] #hud #rel{direction:ltr}[data-ui=full] #rel svg{display:none!important}
+[data-ui=full] #hud #swp{inset-inline-start:calc(var(--cx) - var(--d)*.309 - var(--bs)/2);bottom:calc(var(--cy) + var(--d)*.951 - var(--bs)/2)}
 [data-ui=full] #hud #med{font-size:clamp(10px,calc(var(--vh1)*3.3),12px);line-height:1.15;inset-inline-end:calc(var(--pl) + var(--rho) - var(--bs)/2);bottom:calc(var(--pb) - var(--bs)/2);color:#fff}
 [data-ui=full] #hud #frag{inset-inline-end:calc(var(--pl) + var(--rho)*.707 - var(--bs)/2);bottom:calc(var(--pb) + var(--rho)*.707 - var(--bs)/2)}
 [data-ui=full] #hud #smk{inset-inline-end:calc(var(--pl) - var(--bs)/2);bottom:calc(var(--pb) + var(--rho) - var(--bs)/2)}
