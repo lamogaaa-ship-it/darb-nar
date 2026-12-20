@@ -83,10 +83,17 @@ precision highp float; precision highp int; ${SS} in vec3 position; uniform vec2
 void main() { vP = uRect.xy + (position.xy * .5 + .5) * uRect.zw; gl_Position = vec4(vP.x / uRes.x * 2. - 1., 1. - vP.y / uRes.y * 2., 0., 1.); }`;
 
 export const BODY_F = `
-precision highp float; precision highp int; ${SS} in vec2 vP; out vec4 o; uniform float uS, uT, uA, uGhost, uHitT, uHitP, uHitR, uBreak, uShell, uSweep, uCalm; uniform vec2 uAt; uniform vec3 uHitC; uniform vec4 uRect;
+precision highp float; precision highp int; ${SS} in vec2 vP; out vec4 o; uniform float uS, uT, uA, uGhost, uHitT, uHitP, uHitR, uBreak, uShell, uSweep, uCalm, uEdge, uMate, uSh, uOver, uFocus, uCrack, uFine; uniform vec2 uAt, uCtr; uniform vec3 uHitC, uTeam, uShC; uniform vec4 uRect;
 ${BODY}
 vec2 hexc(vec2 p) { const vec2 s = vec2(1., 1.7320508); vec2 a = mod(p, s) - s * .5, b = mod(p - s * .5, s) - s * .5; return dot(a, a) < dot(b, b) ? a : b; }
 float hexe(vec2 p) { p = abs(p); return .5 - max(dot(p, vec2(.5, .8660254)), p.x); }
+// شرخ: المسافة لأقرب حرف بين خليتين، ورقم ثابت للحرف ده عشان الشروخ تزيد واحد ورا التاني
+vec2 vor(vec2 p) {
+  vec2 n = floor(p), f = fract(p), mr = vec2(0.), mg = vec2(0.); float a = 8., b = 8., id = 0.;
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 g = vec2(i, j), r = g + vec2(rnd(n + g), rnd(n + g + 17.3)) - f; float d = dot(r, r); if (d < a) { a = d; mr = r; mg = g; } }
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 g = mg + vec2(i, j), r = g + vec2(rnd(n + g), rnd(n + g + 17.3)) - f; if (dot(r - mr, r - mr) > .001) { float d = dot((r + mr) * .5, normalize(r - mr)); if (d < b) { b = d; id = rnd(n * 2. + mg + g); } } }
+  return vec2(b, id);
+}
 void add(inout vec4 c, vec3 rgb, float a, float ad) { a = clamp(a, 0., 1.); c.rgb = c.rgb * (1. - a * (1. - ad)) + rgb * a; c.a = c.a * (1. - a * (1. - ad)) + a * (1. - ad); }
 void main() {
   vec2 p = vP; float g = uGhost, jit = 0.;
@@ -100,14 +107,34 @@ void main() {
     add(c, vec3(.93, .98, 1.), exp(-pow(bone / (1.3 * uS + .6), 2.)) * .62 * g * in_, .3);
     add(c, vec3(.88, .97, 1.), rim * .85 * g * fl + halo * .16 * g, .4);
   }
+  if (uEdge > 0.) {                                 // حافة الفريق، ودرع الطاقة حواليها طول ما فيه درع
+    vec2 l = (vP - uCtr) / uS; float ra = length(vP - uAt), wv = uHitP * exp(-pow((ra - uHitR) / (20. * uS), 2.)), e = d - (2.5 + 5. * wv) * uS, w = .9 * uS + .55, foe = 1. - uMate, f = uFocus;
+    float dash = mix(1., ss(.28, .4, abs(fract((l.x + l.y) / 15.) - .5) * 2.), uMate), k = uEdge * mix(.8, .78 + .22 * f, foe);
+    add(c, vec3(.03, .03, .05), exp(-max(e, 0.) / (3.2 * uS)) * ss(-w * 2., w, e) * .42 * k, 0.);                        // ضل رفيع برّه الخط: يبان فوق السما والحيطة الفاتحة
+    add(c, uTeam, exp(min(e, 0.) / ((3. + 1.5 * f) * uS)) * ss(w, -w, e) * (.3 + .12 * f) * k * foe, .25);
+    add(c, mix(uTeam, vec3(1.), .18 * foe), exp(-pow(e / w, 2.)) * dash * k, .12);
+    if (uSh > 0.) {
+      float o = d - (9. + 8. * wv + 2.5 * uOver) * uS, sk = uEdge * uSh * mix(.4, 1., foe), in2 = ss(w, -w, o), q = sk * (.4 + .6 * max(f, wv));
+      add(c, uShC, exp(-pow(o / (w * (1. + .5 * uOver)), 2.)) * (.45 + .55 * f + wv) * sk, .2);
+      add(c, uShC, exp(min(o, 0.) / (6. * uS)) * in2 * .34 * q, .4);
+      if (uFine > 0.) {
+        vec2 hp = l / 11., cc = hexc(hp); float cell = ss(.1, .02, hexe(cc)), n = rnd(floor(hp - cc + .5)), near = exp(-ra / (46. * uS)) * ss(.0, .5, uHitP), zone = in2 * max(exp(min(o, 0.) / (13. * uS)), max(wv, near));
+        add(c, uShC, zone * cell * q * uFine * (.3 + .2 * n + wv) * mix(.4, 1., foe), .35); add(c, vec3(1.), zone * wv * cell * uFine * sk * .6, .5);
+        if (uCrack > 0. && foe > .5) {              // الشروخ شبكة واحدة طالعة من مكان الإصابة: نص الطريق عند التلتين، والجسم كله عند التلت
+          vec2 wp = l + vec2(sin(l.y * .09), sin(l.x * .11)) * 5., v = vor(wp / 25. + 3.7); float reach = uCrack * uCrack * 215. * (.72 + .5 * v.y), far = ra / uS, t = v.x * 25. * uS, thin = mix(1.25, .5, clamp(far / max(reach, 1.), 0., 1.)), a = ss(reach, reach * .8, far) * in2 * uFine * sk * (.52 + .28 * f);
+          add(c, vec3(.04, .07, .10), ss((1.6 * thin + .6) * uS + .7, .6 * uS * thin, t) * a * .55, 0.); add(c, mix(uShC, vec3(1.), .55), ss(.75 * uS * thin + .5, .15 * uS, t) * a, .2); add(c, uShC, exp(-t / (3. * uS)) * a * .22, .5);
+        }
+      }
+    }
+  }
   if (uHitP > 0.) {                                 // موجة من مكان الإصابة ماشية على الجسم
     float r = length(vP - uAt), R = uHitR, w = 13. * uS, ring = exp(-pow((r - R) / w, 2.)), k = uHitP;
     add(c, uHitC, in_ * ring * k * .85, .55); add(c, uHitC, rim * k * exp(-pow((r - R * .6) / (70. * uS), 2.)), .5); add(c, vec3(1.), in_ * exp(-r * r / (500. * uS * uS)) * k * k * .8, .6);
   }
   float sh = max(uShell, uBreak); if (sh > 0.) {    // الدرع: خلايا ماشية مع الجسم. في الكسر الخلايا بتقع واحدة واحدة
-    vec2 hp = (vP - uRect.xy) / (15. * uS), cc = hexc(hp), id = floor(hp - cc + .5); float e = hexe(cc), cell = ss(.09, .02, e), n = rnd(id), near = exp(-length(vP - uAt) / (75. * uS)), gone = uBreak > 0. ? ss(n * .55, n * .55 + .25, 1. - uBreak) : 0.;
-    float k = uBreak > 0. ? (1. - gone) : uShell * (.55 + .25 * sin(uT * 5. + n * 6.)), wide = ss(9. * uS, 2. * uS, d); vec3 tq = vec3(.18, .93, .84);
-    add(c, tq, wide * k * (.16 + cell * .75 + near * uBreak * .7), .4); add(c, vec3(.8, 1., .97), exp(-abs(d - 6. * uS) / (2. * uS + .5)) * k, .4);
+    vec2 hp = (vP - uCtr) / (15. * uS), cc = hexc(hp), id = floor(hp - cc + .5); float e = hexe(cc), cell = ss(.09, .02, e), n = rnd(id), near = exp(-length(vP - uAt) / (75. * uS)), gone = uBreak > 0. ? ss(n * .55, n * .55 + .25, 1. - uBreak) : 0.;
+    float k = uBreak > 0. ? (1. - gone) : uShell * (.55 + .25 * sin(uT * 5. + n * 6.)), wide = ss(9. * uS, 2. * uS, d); vec3 tq = uShC;
+    add(c, tq, wide * k * (.16 + cell * .75 + near * uBreak * .7), .4); float out_ = uBreak > 0. ? 9. + 46. * (1. - uBreak) * (1. - uBreak * .4) : 6.; add(c, mix(tq, vec3(1.), .6), exp(-abs(d - out_ * uS) / (2. * uS + .5)) * k * (uBreak > 0. ? uBreak : 1.), .4); // كسر: القشرة بتطير لبرّه
   }
   if (uSweep > 0.) {                                // الرجوع: خط نور طالع من الرجل، وتحته الجسم منوّر
     float y = uRect.y + uRect.w * (1. - uSweep * 1.15), below = ss(0., 8. * uS, vP.y - y), ln = exp(-pow((vP.y - y) / (4.5 * uS), 2.)), f = 1. - ss(.65, 1., uSweep);

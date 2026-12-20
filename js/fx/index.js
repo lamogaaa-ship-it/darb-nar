@@ -11,7 +11,8 @@ import { Cracks } from './cracks.js';
 import { Clouds } from './smoke.js';
 import { explosion } from './blast.js';
 import { recipe, ZONES } from './recipes.js';
-import { TINT } from './nades.js';
+import { TINT, PULSE } from './nades.js';
+import { setColors, COLORS } from './colors.js';
 import { FLASH, SMOKE as GAS } from '../gear.js';
 
 const R = Math.random, rnd = (a, b) => a + R() * (b - a), NONE = [], PALE = [1, .95, .86], WHITE = [1, 1, 1], INK = [.06, .05, .04], SMOKE = [1.35, 1.32, 1.28], DUST = [1.75, 1.6, 1.4], BRASS = [.86, .62, .24], EMBER = [1, .55, .16], TURQ = ZONES.shield;
@@ -62,19 +63,23 @@ export class FX extends Nades {
   // الحواف والألوان الباهتة مع الدم القليل: 0 مفيش، 1 على الآخر
   set low(v) { this.lowHp = Math.max(0, Math.min(1, v || 0)); if (this.kit) this.lens.low = this.lowHp; }
   get low() { return this.lowHp; }
-  get active() { return !!this.kit && (this.P.live > 0 || this.clouds.live || this.aiming || this.bodies.live || this.cracks.live || this.lens.busy || this.mark.t < 1 || this.arcs.some(a => a.t < 2) || this.nums.some(n => n.t < 1.2)); }
+  // ألوان الخصم والزميل والدرع من الإعدادات: normal | redgreen | blueyellow
+  set colors(name) { setColors(name); }
+  get colors() { return COLORS.name; }
+  get active() { return !!this.kit && (this.P.live > 0 || this.clouds.live || this.aiming || this.bodies.live || this.cracks.live || this.lens.busy || this.mark.t < 1 || this.arms.size > 0 || this.warns || this.arcs.some(a => a.t < 2) || this.nums.some(n => n.t < 1.2)); }
   get aiming() { for (const o of this.overlays) if (o.a) return true; return false; }
   count(n) { return Math.max(1, Math.round(n * QK[this.q])); }
 
   // ---------- كل فريم ----------
-  frame({ now, dt, visible, w, h, cam }) {
-    if (!this.kit) this.load(); const t0 = performance.now(); this.now = now; this.visible = visible || NONE; this.w = w; this.h = h; this.res.value.set(w, h); const b = document.body, q = b.dataset.q; this.q = q === '0' ? 0 : q === '1' ? 1 : 2; this.calm = b.classList.contains('calm') || !!this.motion?.matches; this.stats.calls = 0; if (cam) this.focal(cam);
+  // playerOf: نفس دالة الشارة (cards). بتدّي الدرع والزميل والواقع، والباقي على fx. null = مستخبي (دخان)، undefined = خرج من الغرفة
+  frame({ now, dt, visible, w, h, cam, playerOf }) {
+    if (!this.kit) this.load(); const t0 = performance.now(); this.now = now; this.visible = visible || NONE; this.who = this.player || playerOf; this.lens.now = now; this.w = w; this.h = h; this.res.value.set(w, h); const b = document.body, q = b.dataset.q; this.q = q === '0' ? 0 : q === '1' ? 1 : 2; this.calm = b.classList.contains('calm') || !!this.motion?.matches; this.stats.calls = 0; if (cam) this.focal(cam); this.bodies.look(this.visible, this.who, w, h);
     let sx = 0, sy = 0; const zoom = cam?.zoom || 1; // لفّة الموبايل من الفريم اللي فات: الشرر بيفضل على الحيطة مش على الشاشة
     if (cam) { const k = this.k; if (this.hasQ) { const v = this.tv.set(0, 0, -1).applyQuaternion(this.pq).applyQuaternion(this.tq.copy(cam.quaternion).invert()); if (v.z < -.5) { sx = k * v.x / -v.z; sy = -k * v.y / -v.z; } } this.pq.copy(cam.quaternion); this.hasQ = true; const f = this.tv.set(0, 0, -1).applyQuaternion(cam.quaternion); if (Math.abs(f.x) + Math.abs(f.z) > .05) this.yaw = Math.atan2(f.x, -f.z); }
     if (!this.active) { if (this.was) { this.B.begin(); this.B.end(); this.F.begin(); this.F.end(); this.lens.step(now, dt, w, h, zoom, this.calm, this.q); this.was = false; } this.stats.live = 0; this.stats.ms = 0; return; } this.was = true;
     this.stop = Math.max(0, this.stop - dt); const kdt = this.stop > 0 ? dt * .12 : dt; // الوقفة بتبطّأ المؤثرات بس
     this.B.begin(); this.F.begin(); this.bodies.step(now, dt, kdt, sx, sy, this.find, this.calm, this.q); this.lens.step(now, dt, w, h, zoom, this.calm, this.q);
-    this.cracks.step(dt, this.F, this.calm ? .45 : 1); this.clouds.step(dt, this); this.P.step(kdt, sx, sy, this.B, this.F); this.drawArcs(dt); for (const o of this.overlays) o.draw(this.F, now); this.drawNums(dt, sx, sy); this.drawMark(dt); this.B.end(); this.F.end(); this.stats.live = this.P.live;
+    this.cracks.step(dt, this.F, this.calm ? .45 : 1); this.clouds.step(dt, this); this.P.step(kdt, sx, sy, this.B, this.F); this.drawArms(dt); this.drawWarns(); this.drawArcs(dt); for (const o of this.overlays) o.draw(this.F, now); this.drawNums(dt, sx, sy); this.drawMark(dt); this.B.end(); this.F.end(); this.stats.live = this.P.live;
     if (this.lens.under.visible) this.pass(0); this.stats.ms = performance.now() - t0;
   }
   pass(i) { this.r.render(this.scenes[i], this.ortho); this.stats.calls += this.r.info.render.calls; }
@@ -107,7 +112,7 @@ export class FX extends Nades {
   hit({ zone = 'body', at, key, w = 'kaser', shield = false, dmg, size } = {}) {
     if (!this.kit) return; const type = shield ? 'shield' : zone, v = this.find(key), c = ZONES[type] || ZONES.body; this.stamp(type, c); const p = v ? at || (zone === 'head' ? v.pts.head : v.chest) : key == null && at ? at : null;
     if (dmg > 0) this.number(p || { x: this.w / 2 + this.h * .13, y: this.h / 2 - this.h * .07 }, dmg, key ?? 'x', c, zone === 'head'); if (!p) return;
-    const s = v ? Math.max(.45, Math.min(1.9, v.chest.r / 34)) : size || 1; if (v) { const b = this.bodies.slot(v.id), m = b.u.uHitC.value; this.bodies.touch(b, v, p); b.hit = 0; m.fromArray(c); if (shield) b.brk = Math.min(b.brk, BREAK_SOFT); } this.impact(p.x, p.y, s, type, w?.id || w);
+    const s = v ? Math.max(.45, Math.min(1.9, v.chest.r / 34)) : size || 1; if (v) { const b = this.bodies.slot(v.id), m = b.u.uHitC.value; if (!this.calm || b.hit >= GAP) { this.bodies.touch(b, v, p); b.hit = 0; m.fromArray(c); if (shield) b.brk = Math.min(b.brk, BREAK_SOFT); } } this.impact(p.x, p.y, s, type, w?.id || w);
   }
   impact(x, y, s, type, w) {
     const P = this.P, head = type === 'head', sh = type === 'shield', c = sh ? TURQ : head ? [1, .62, .22] : [1, .86, .6], calm = this.calm ? .5 : 1; let o;
@@ -118,7 +123,7 @@ export class FX extends Nades {
   }
   shieldBreak({ key, at } = {}) {
     if (!this.kit) return; this.stamp('broke', TURQ); const v = this.find(key), p = v ? at || v.chest : key == null ? at : null; if (!p) return; const s = v ? Math.max(.45, Math.min(1.9, v.chest.r / 34)) : 1, P = this.P; let o;
-    if (v) { const b = this.bodies.slot(v.id); this.bodies.touch(b, v, p); b.brk = 0; b.hit = 0; b.u.uHitC.value.fromArray(TURQ); } o = P.next(HEX, p.x, p.y, 60 * s, .34, TURQ); o.p = .1; o.w1 = o.h1 = 330 * s; o.add = .35; P.put(); o = P.next('arcs', p.x, p.y, 190 * s, .2, TURQ); o.rot = R() * 6; o.add = .5; P.put(); o = P.next(GLOW, p.x, p.y, 260 * s, .16, TURQ); o.a = .7; P.put();
+    if (v) { const b = this.bodies.slot(v.id); this.bodies.touch(b, v, p); b.brk = 0; if (!this.calm || b.hit >= GAP) b.hit = 0; b.u.uHitC.value.fromArray(TURQ); } o = P.next(HEX, p.x, p.y, 60 * s, .34, TURQ); o.p = .1; o.w1 = o.h1 = 330 * s; o.add = .35; P.put(); o = P.next('arcs', p.x, p.y, 190 * s, .2, TURQ); o.rot = R() * 6; o.add = .5; P.put(); o = P.next(GLOW, p.x, p.y, 260 * s, .16, TURQ); o.a = .7; P.put();
     for (let i = this.count(30); i--;) { const a = R() * 6.283, d = rnd(10, 60) * s, u = rnd(130, 560) * s; o = P.next(SHARD, p.x + Math.cos(a) * d * .7, p.y + Math.sin(a) * d * 1.3, rnd(10, 27) * s, rnd(.4, .85), R() < .3 ? WHITE : TURQ); o.vx = Math.cos(a) * u; o.vy = Math.sin(a) * u - 90 * s; o.g = 900 * s; o.drag = 1.8; o.vr = rnd(-12, 12); o.p = .5; o.u0 = rnd(-.3, .3); o.u1 = rnd(-.2, .2); o.add = .3; P.put(); }
   }
   // بترجّع مدة الوقفة بالمللي: السلاح بس هو اللي يقف، الحساب مايقفش
@@ -159,6 +164,30 @@ export class FX extends Nades {
   }
 
   // ---------- القنابل ----------
+  // «بيجهّز القنبلة»: في كفّه وعليها ضوء بينبض، من أول ما يمسكها لحد الرمية. on=false بينهيها. الموديل بيترسم مع القنابل الطايرة
+  arming(id, kind = 'frag', on = true) { this.hold(id, kind, on); }
+  // الكف الأعلى والأوضح، قدام الرسغ شوية. ومابيبدّلش إيد غير لو الفرق كبير
+  palm(a, v) {
+    const p = v.pts, u = Math.max(v.chest.r, 6), score = (p.wrL.y - p.wrR.y) / u + (p.wrR.v - p.wrL.v) * 2; if (!a.side || score * a.side < -.8) a.side = score >= 0 ? 1 : -1; const W = a.side > 0 ? p.wrR : p.wrL, E = a.side > 0 ? p.elR : p.elL; if (W.v < .3) return false;
+    const dx = W.x - E.x, dy = W.y - E.y, l = Math.hypot(dx, dy) || 1, k = Math.min(l * .35, u * .38) / l, d = Math.max(.7, v.dist - .2); this.ray(W.x + dx * k, W.y + dy * k, a.goal).multiplyScalar(d); return true;
+  }
+  drawArms(dt) {
+    for (const [id, a] of this.arms) {
+      const who = this.who?.(id); if (this.who && (who === undefined || who?.down)) { this.drop(id); continue; } // وقع أو خرج: خلاص. null (دخان): تستخبى وترجع
+      const v = this.find(id), hide = this.who && !who; a.age += dt; a.left -= dt; if (a.left < 0) a.on = false; const seen = a.on && !hide && v && this.palm(a, v); a.a += ((seen ? 1 : 0) - a.a) * Math.min(1, dt * (seen ? 11 : hide ? 24 : 9)); if (!seen && a.a < .03) a.set = false; if (seen) if (a.set) a.p.lerp(a.goal, Math.min(1, dt * 16)); else { a.p.copy(a.goal); a.set = true; } if (!a.on && a.a < .03) { this.drop(id); continue; }
+      a.g.visible = a.a > .03; a.g.position.copy(a.p); a.g.scale.setScalar(1.5 * a.a); a.g.rotation.set(.35 + Math.sin(a.age * 2.1) * .12, a.age * .9, Math.sin(a.age * 1.7) * .14); if (!a.g.visible || !this.spot(a.p, this.hit3)) continue;
+      const c = TINT[a.kind], m = this.k / Math.max(.7, this.hit3.z), k = .5 - .5 * Math.cos(a.age * 6.2832 * (this.calm ? PULSE / 2 : PULSE)), z = Math.max(26, m * .62), { x, y } = this.hit3, B = this.B; B.put(x, y, z * (1.1 + .5 * k), z * (1.1 + .5 * k), 0, .45, GLOW, 0, 0, 0, 0, 0, c[0], c[1], c[2], a.a * (.22 + .5 * k)); B.put(x, y, z * .95, z * .95, 0, .1, RING, .09, 3, a.age * .25 % 1, .35, 0, c[0], c[1], c[2], a.a * (.55 + .45 * k)); B.put(x, y - m * .1, z * .3, z * .3, 0, .2, GLOW, 0, 0, 0, 0, 0, 1, .95, .85, a.a * k);
+    }
+  }
+  // قنبلة جاية ناحيتك من لاعب تاني: حلقة بتقفل عليها، ولو برّه الكادر سهم في اتجاهها
+  get warns() { return this.nades.some(n => n.warn); }
+  drawWarns() {
+    const { F, w, h } = this, u = Math.max(.8, Math.min(1.4, h / 412)); for (const n of this.nades) {
+      if (!n.warn) continue; const c = TINT[n.kind], t = Math.min(1, n.t), on = this.spot(n.g.position, this.hit3) && this.hit3.x > 0 && this.hit3.x < w && this.hit3.y > 0 && this.hit3.y < h, a = on ? Math.atan2(this.hit3.y - h / 2, this.hit3.x - w / 2) : this.side(n.g.position), al = Math.min(1, n.t * 6);
+      if (on) { const z = (150 - 96 * t) * u, { x, y } = this.hit3; F.put(x, y, z + 3, z + 3, 0, 0, RING, .1, 4, t * .3, .4, 0, INK[0], INK[1], INK[2], al * .5); F.put(x, y, z, z, 0, .1, RING, .08, 4, t * .3, .4, 0, c[0], c[1], c[2], al); continue; }
+      const r = h * .31, x = w / 2 + Math.cos(a) * r, y = h / 2 + Math.sin(a) * r; F.put(x, y, 40 * u, 34 * u, a, 0, TOOTH, 0, 0, 0, 0, 0, INK[0], INK[1], INK[2], al); F.put(x, y, 31 * u, 25 * u, a, 0, TOOTH, 0, 0, 0, 0, 0, c[0], c[1], c[2], al);
+    }
+  }
   // pos: متر في العالم. near: قوة الهزة 0..1 (لو مش موجودة بتتحسب من البعد). بترجّع القوة للصوت والاهتزاز
   explosion(o) { return explosion(this, o); }
   explode(pos) { return explosion(this, { pos }); }
@@ -202,4 +231,5 @@ export class FX extends Nades {
   }
   digit(F, x, y, v, H, c, a) { const W = H * .62, len = v > 99 ? 3 : v > 9 ? 2 : 1; for (let i = len - 1; i >= 0; i--) { const d = v % 10; v = v / 10 | 0; F.put(x + (i - (len - 1) / 2) * W * .86, y, H * .778, H, 0, 0, GLYPH, 0, d / 10, 0, .1, 1, c[0], c[1], c[2], a); } }
 }
+const GAP = .34;       // «وميض أقل»: أقل وقت بين موجتين على نفس الجسم، يعني أقل من 3 في الثانية
 const BREAK_SOFT = .3; // إصابة درع: خلايا حوالين المكان من غير كسر كامل
