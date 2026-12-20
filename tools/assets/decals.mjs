@@ -1,4 +1,4 @@
-// استنسل اسم كل سلاح بخط Lalezar (OFL) اللي في اللعبة، أبيض على شفاف. بيتشغّل لوحده لو الأسامي اتغيّرت: node tools/assets/decals.mjs
+// استنسل اسم كل سلاح بخط Lalezar (OFL) اللي في اللعبة، أبيض على شفاف. بيتشغّل لوحده لو الأسامي اتغيّرت: node tools/assets/decals.mjs [id ...]
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -11,7 +11,7 @@ const font = readFileSync(path.join(root, 'assets/fonts/lalezar-arabic-400-norma
 const b = await chromium.launch({ channel: 'chromium', args: ['--mute-audio'] });
 try {
   const p = await b.newPage();
-  for (const w of WEAPONS) {
+  const only = process.argv.slice(2); for (const w of [...WEAPONS, { id: 'sahm', name: 'سهم' }, { id: 'zelzal', name: 'زلزال' }].filter(w => !only.length || only.includes(w.id))) {
     const u = await p.evaluate(async ([name, font]) => {
       const f = new FontFace('Lz', `url(data:font/woff2;base64,${font})`); document.fonts.add(await f.load());
       const c = document.createElement('canvas'); c.width = 512; c.height = 160; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.direction = 'rtl'; x.textAlign = 'center'; x.textBaseline = 'middle';

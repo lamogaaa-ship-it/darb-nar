@@ -7,7 +7,7 @@
 import { icon } from './icons.js';
 import { PALETTES, setColors } from '../fx/colors.js';
 
-export const DEF = { level: 'clean', hand: 'right', aim: 'hold', dip: true, view: 'first', calm: null, nums: true, size: 1, palette: 'normal', kit: 'smoke', pos: {} };
+export const DEF = { level: 'clean', hand: 'right', aim: 'hold', dip: true, view: 'first', calm: null, nums: true, size: 1, palette: 'normal', kit: 'smoke', sway: 'normal', pos: {} };
 const SIZE = { small: .86, mid: 1, big: 1.2 };
 const ROWS = [
   ['level', 'الشاشة', [['full', 'كامل'], ['clean', 'نضيف'], ['cine', 'سينمائي']], 'كامل: زراير واضحة. نضيف: الضرب والتصويب من غير زراير. سينمائي: العلامة بس'],
@@ -15,13 +15,14 @@ const ROWS = [
   ['aim', 'التصويب', [['hold', 'باستمرار'], ['tap', 'بضغطة']]],
   ['size', 'حجم الزراير', [[SIZE.small, 'صغير'], [SIZE.mid, 'وسط'], [SIZE.big, 'كبير']]],
   ['view', 'المنظور', [['first', 'من عينك'], ['shoulder', 'من ورا الكتف']]],
+  ['sway', 'قوة التمايل', [['off', 'مقفول'], ['light', 'خفيف'], ['normal', 'عادي']], 'السلاح بيتأخر سنة ورا لفّة موبايلك. شكل بس، العلامة والضرب ثابتين'],
   ['kit', 'معدّة «كامل»', [['smoke', 'دخان'], ['flash', 'فلاش']], 'في «نضيف» بتختارها من عجلة المعدّات'],
   ['dip', 'وطّي الموبايل تعمّر', [[true, 'شغّال'], [false, 'مقفول']], 'وجّه الموبايل ناحية الأرض وارفعه'],
   ['nums', 'أرقام الضرر', [[true, 'ظاهرة'], [false, 'مخفية']]],
   ['calm', 'وميض أقل', [[true, 'شغّال'], [false, 'مقفول']]],
   ['palette', 'ألوان الخصم والزميل', Object.entries(PALETTES).map(([k, p]) => [k, p.name, [p.foe, p.mate]]), 'بتتلخبط بين لونين؟ اختارهم من هنا'],
 ];
-const OK = { level: ['full', 'clean', 'cine'], hand: ['right', 'left'], aim: ['hold', 'tap'], view: ['first', 'shoulder'], kit: ['smoke', 'flash'], palette: Object.keys(PALETTES), size: Object.values(SIZE) };
+const OK = { level: ['full', 'clean', 'cine'], hand: ['right', 'left'], aim: ['hold', 'tap'], view: ['first', 'shoulder'], kit: ['smoke', 'flash'], sway: ['off', 'light', 'normal'], palette: Object.keys(PALETTES), size: Object.values(SIZE) };
 const read = () => { try { return JSON.parse(localStorage.getItem('dn-ui')) || {}; } catch { return {}; } };
 const old = k => { try { return localStorage.getItem('dn-' + k); } catch { return null; } };   // view وkit وpalette كانوا محفوظين لوحدهم قبل الشاشة دي
 const doc = typeof document !== 'undefined', quiet = () => doc && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -61,15 +62,15 @@ export const settings = {
 
 // ---------- الشاشة ----------
 function mount() {
-  if (panel) return; panel = document.getElementById('settings'); const list = panel.querySelector('.st-list');
+  if (panel) return; panel = document.getElementById('settings'); const list = panel.querySelector('.st-list'), more = document.getElementById('st-more'), add = e => list.insertBefore(e, more);
   for (const [k, title, opts, note] of ROWS) {
     const row = document.createElement('div'); row.className = 'st-row'; row.dataset.k = k; const id = 'st-' + k; row.innerHTML = `<div class="st-t"><b id="${id}"></b></div><div class="st-seg" role="radiogroup" aria-labelledby="${id}"></div>`; row.querySelector('b').textContent = title;
     if (note) { const s = document.createElement('small'); s.textContent = note; row.firstChild.append(s); }
     for (const [val, label, color] of opts) { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'radio'); b.dataset.val = val; b.textContent = label; if (color) { const s = document.createElement('span'); for (const c of color) s.append(Object.assign(document.createElement('i'), { style: `background:rgb(${c.map(x => Math.round(x * 255)).join(' ')})` })); b.prepend(s); } b.onclick = () => settings.set(k, val); row.lastChild.append(b); }
-    if (k === 'view') row.id = 'view'; list.append(row);
+    if (k === 'view') row.id = 'view'; add(row);
   }
-  const mv = document.createElement('button'); mv.id = 'st-move'; mv.type = 'button'; mv.innerHTML = icon('move', 'ic'); mv.append('غيّر أماكن الزراير'); mv.onclick = () => { panel.hidden = true; edit(() => { panel.hidden = false; }); }; list.append(mv);
-  document.getElementById('st-close').onclick = () => settings.close();
+  const mv = document.createElement('button'); mv.id = 'st-move'; mv.type = 'button'; mv.innerHTML = icon('move', 'ic'); mv.append('غيّر أماكن الزراير'); mv.onclick = () => { panel.hidden = true; edit(() => { panel.hidden = false; }); }; add(mv);
+  document.getElementById('st-close').onclick = () => settings.close(); for (const b of more?.querySelectorAll('button') || []) b.addEventListener('click', () => settings.close());
 }
 function paint() { if (!panel) return; for (const row of panel.querySelectorAll('.st-row')) { const k = row.dataset.k, cur = String(k === 'calm' ? settings.calm : v[k]); for (const b of row.lastChild.children) { const on = b.dataset.val === cur; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); } } }
 

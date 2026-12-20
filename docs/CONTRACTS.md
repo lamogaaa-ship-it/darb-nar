@@ -67,7 +67,7 @@ eye.shoot(w, spread, { first, ads, at })      // بترجع دايمًا object�
 ### `js/viewmodel/manifest.js` (بيتولّد من الـpipeline)
 ```js
 export const GUNS = { kaser: {
-  url, low,                         // glb عالي، وخفيف لسلاح الخصم (≤4000 مثلث، من غير إيدين)
+  url, low,                         // glb عالي، وخفيف لسلاح الخصم (السلاح نفسه ≤4000 مثلث، والجوانتي فوقه حوالي 1500)
   len,                              // متر
   muzzle:[x,y,z], port:[x,y,z], sight:[x,y,z], gripR:[x,y,z], gripL:[x,y,z],   // في مساحة السلاح الموحّدة
   clips: { idle, fire, reload, reloadFull, draw, hide },   // ثواني: [بداية, نهاية] أو اسم clip
@@ -78,12 +78,16 @@ export const GUNS = { kaser: {
 ### `GunView`
 الموجود يفضل: `set(w, showcase)`, `fire()`, `reload(sec)`, `throwing(sec)`, `adsTo`, `ads`, `resize`, `update(dt)`, `render()`.
 يتضاف: `view: 'shoulder'|'first'`، `point('muzzle'|'port')` → `{ x, y, world:[x,y,z] }`، `oncue(name)` بيتنده وقت `magOut/magIn/bolt/pump`.
-### التمايل والارتداد (الترسانة ت3، لسه مش متنفّذ)
+### التمايل والارتداد
 ```js
 gun.sway = 'off' | 'light' | 'normal'   // من الإعدادات. «وميض أقل» = light بالكتير
 gun.motion({ q, dt, walk })              // كل فريم قبل update(). q لفّة الموبايل من motion.js، وwalk من 0 لـ1 لو الحساس متاح
 ```
-شكل بس: العلامة والضرب والعين مابيتأثروش. من غير إذن حركة: تنفّس هادي من غير قفزات. أرقام الارتداد لكل سلاح في ملف السلاح، مش في `weapons.js`.
+```js
+gun.heat                                 // 0..1، بتسخن مع الرش وبتبرد لوحدها
+RECOIL[id] = { mass, back, up, roll, side, spring, damp, clip, ads, scope, heat, cam: { x, y, roll, zoom, ms }, buzz }  // js/viewmodel/recoil.js، الوحدات مكتوبة فوق الجدول
+```
+شكل بس: العلامة والضرب والعين مابيتأثروش. من غير إذن حركة (`q: null`): تنفّس هادي من غير قفزات. `cam` جاهزة لـ`cine.kick`، و`buzz` لـ`buzz()`. الأرقام كلها: `node tests/feel.mjs table`.
 ### القنابل في الإيد
 `gun.throwing(sec, kind)` حيث kind = `'frag'|'smoke'|'flash'`: حركة الرمي من `THROW` بموديل القنبلة مربوط بعضمة الكف. `gun.hand()` → مكان القنبلة على الشاشة لحظة الرمي `{x,y}` أو null.
 ### سلاح الخصم: `js/viewmodel/held.js`
@@ -160,7 +164,16 @@ bindControls({ fire:{down,up}, aim(on), reload, swap, frag, smoke, med, look }) 
 // reticle.js : reticle.aim(eye.aim, {live,note}) / mark('phone'|'near', side) / why(code) / mag(0..1, reloading)
 // shotreport.js : shotReport.show(report.summary(), {mode,info})     hints.js : hints.start() / stop()
 // credits.js : CREDITS = [{ what, by, url, license, changed }]
+// home.js : menu.ready() / play(on) / invite(code) / ended({title,big,won}) / best(n) / tilt {x,y} / onopen     محفوظ في dn-nick, dn-mark, dn-best, dn-won, dn-last
+// loadout.js : loadout.v {main,side,kit,vest,helmet} / set(k,v) / on(fn) / open(slot) / close() / onshow(id) / arrived(id) / spot() → {x,y,w,h} | null
+//              killShots(w, 'body'|'head', sh=50) → كام طلقة بتخلّص، بنفس حسبة الحكم. محفوظ في dn-gun وdn-wear، والمعدّة في الإعدادات
+// loading.js : loading.show(t) / title(t) / hide() / run(title, fn) → bool / eye({camera,load}) → 'ok'|'camera'|'back'|'broken'
+// eyefiles.js : eyeFiles.auto() / warm() / hold(on) / need() / pct / done / await idle     ملفات العين (8.8MB): auto = WiFi مؤكدة بس، warm = بعد لمسة «العب» أو الكشف أو رابط دعوة، والتدريب بيوقفها
 ```
+**شاشات `data-screen`:** `home`, `loadout`, `lobby`, `warn`, `credits`, `hud`, `done`.
+**ids الرئيسية:** `me-card` (`me-badge, me-name, me-best`)، `go-set`، `show` (مكان السلاح)، `go-duel` (`go-inv`)، `go-solo`، `last` (`last-n, last-t, last-at`)، `reels`، `strip`. **ورقة «العب»** `play`: `play-t, play-x, nick, mk, jf, rc`. **ورقة الكارت** `me-sheet`: `me-form, me-x, me-in, me-marks`.
+**التجهيز** `loadout`: `ld-ok, ld-tabs, ld-stage, ld-big, ld-pick, ld-card`، والخانات بـ`data-slot` (main, side, kit, vest). **اللوبي:** `lb-kit`، و`ready` مخفي لمرحلة 6. **الإعدادات** `st-more`: `go-lab, go-credits, ver`. **التحميل** `load`: `lo-t, lo-pct, lo-bar, lo-note, lo-again, lo-back`. **لو main.js ماوصلش:** `noboot`.
+**اتشالت في 0.8:** `pick, prev, next, card, wname, wkind, bars, enter`. `go-lab` و`go-credits` بقوا جوه الإعدادات: الاختبار يدوس `go-set` الأول.
 الـids الموجودة في `index.html` بيستخدمها `main.js` والاختبارات: ماتتغيّرش من غير ما تتكتب في التقرير.
 **«زجاج»**: لغة شكل واحدة لكل الواجهة، صاحبها ui-engineer. متغيّراتها في `css/glass.css` (`--glass-bg, --glass-edge, --glass-blur, --glass-r, --accent, --foe, --mate`)، وعلى `q = 0` من غير تمويه.
 أي id يتغيّر: يتحدّث معاه `main.js` و`cards.js` و`tests/layout.mjs` والقسم ده في نفس المهمة.

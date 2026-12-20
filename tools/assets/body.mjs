@@ -6,7 +6,7 @@ export const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / 
 export const ell = (p, c, r) => { const x = (p.x - c[0]) / r[0], y = (p.y - c[1]) / r[1], z = (p.z - c[2]) / r[2], k0 = Math.hypot(x, y, z), k1 = Math.hypot(x / r[0], y / r[1], z / r[2]); return k1 ? k0 * (k0 - 1) / k1 : -Math.min(...r); };
 export const cap = (p, a, b, r, r2 = r) => { const ax = b[0] - a[0], ay = b[1] - a[1], az = b[2] - a[2], px = p.x - a[0], py = p.y - a[1], pz = p.z - a[2], t = Math.max(0, Math.min(1, (px * ax + py * ay + pz * az) / (ax * ax + ay * ay + az * az))); return Math.hypot(px - ax * t, py - ay * t, pz - az * t) - (r + (r2 - r) * t); };
 export const box = (p, c, b, r) => { const x = Math.abs(p.x - c[0]) - b[0] + r, y = Math.abs(p.y - c[1]) - b[1] + r, z = Math.abs(p.z - c[2]) - b[2] + r; return Math.hypot(Math.max(x, 0), Math.max(y, 0), Math.max(z, 0)) + Math.min(Math.max(x, y, z), 0) - r; };
-const C = { coat: rgb('#4b5038'), vest: rgb('#262b30'), pack: rgb('#3b4233'), dark: rgb('#1d2125'), cap: rgb('#2d3338'), hot: rgb('#ff5a1f'), web: rgb('#14171a') };
+const C = { coat: rgb('#453d2b'), vest: rgb('#262b30'), pack: rgb('#3a3628'), dark: rgb('#1d2125'), cap: rgb('#2d3338'), hot: rgb('#ff5a1f'), web: rgb('#14171a') };
 // كل قطعة: المسافة ولونها
 const fold = p => Math.sin(p.y * 46 + Math.sin(p.x * 19 + p.z * 13) * 1.9) * .0035 * sm(.02, .16, Math.abs(p.x)) ;
 const parts = [

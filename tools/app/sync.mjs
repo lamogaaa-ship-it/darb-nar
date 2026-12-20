@@ -6,7 +6,7 @@ import { join, dirname, basename, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..'), APP = join(ROOT, 'app'), WWW = join(APP, 'www');
-const TAKE = ['index.html', 'css', 'js', 'assets', 'vendor', 'licenses'];
+const TAKE = ['index.html', 'torch.html', 'css', 'js', 'assets', 'vendor', 'licenses'];
 const args = process.argv.slice(2), only = args.find(a => a === 'android' || a === 'ios');
 const keep = f => { const b = basename(f); return !b.startsWith('.') && !b.endsWith('.md'); };
 

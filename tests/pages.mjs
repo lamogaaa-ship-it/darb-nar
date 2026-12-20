@@ -8,6 +8,9 @@ import { extname } from 'node:path';
 const { chromium } = await import('playwright');
 const ref = process.argv[2] || 'HEAD', git = (...a) => execFileSync('git', a, { maxBuffer: 1 << 28 }), BASE = '/darb-nar/';
 const root = git('rev-parse', '--show-toplevel').toString().trim(), files = new Set(git('-C', root, 'ls-tree', '-r', '--name-only', '-z', ref).toString().split('\0'));
+// GitHub Pages بيضغط المستودع كله وبيمشي ورا اللينكات: لينك بيشاور على حاجة مش في git بيوقّع النشر كله (حصل في 0.7)
+const links = git('-C', root, 'ls-tree', '-r', ref).toString().split('\n').filter(l => /^(120000|160000)/.test(l)).map(l => l.split('\t')[1]);
+if (links.length) { console.log('FAIL لينكات في git بتوقّع نشر GitHub Pages:', links.join('، ')); process.exit(1); }
 const T = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.glb': 'model/gltf-binary', '.webmanifest': 'application/manifest+json' };
 const bad = [], sent = new Map(); let stage = 'الرئيسية'; const size = {};
 const srv = createServer((q, r) => {
@@ -26,7 +29,7 @@ try {
   p.on('pageerror', e => bad.push('page: ' + e.message)); p.on('console', m => m.type() === 'error' && !/^INFO:/.test(m.text()) && bad.push('console: ' + m.text().slice(0, 160)));
   await p.goto(url + '?debug'); await p.waitForFunction(() => window.__dn?.gun.gun); await p.waitForLoadState('networkidle');
   stage = 'أول لعب'; await p.tap('#go-solo'); await p.tap('#okwarn'); await p.waitForFunction(() => __dn.S.live && __dn.drones.list.length > 0); await p.waitForLoadState('networkidle');
-  if (await p.locator('#pause').isVisible().catch(() => false)) await p.tap('#pause'); await p.tap('#quit'); stage = 'اختبار الكشف'; await p.tap('#go-lab'); await p.waitForFunction(() => __dn.S.mode === 'lab' && __dn.eye.map && __dn.eye.ms > 0); await p.waitForLoadState('networkidle');
+  if (await p.locator('#pause').isVisible().catch(() => false)) await p.tap('#pause'); await p.tap('#quit'); stage = 'اختبار الكشف'; await p.tap('#go-set'); await p.tap('#go-lab'); await p.waitForFunction(() => __dn.S.mode === 'lab' && __dn.eye.map && __dn.eye.ms > 0); await p.waitForLoadState('networkidle');
   console.log('النسخة:', await p.evaluate(async () => (await import('./js/ui/version.js')).VERSION));
 } catch (e) { bad.push('test: ' + e.message.split('\n')[0]); } finally { await b.close(); srv.close(); }
 let all = 0; for (const k in size) { all += size[k].bytes; console.log(`${k}: ${size[k].files} ملف، ${(size[k].bytes / 1e6).toFixed(2)}MB`); } console.log(`الإجمالي: ${(all / 1e6).toFixed(2)}MB`);

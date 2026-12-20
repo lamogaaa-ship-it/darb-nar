@@ -35,6 +35,14 @@ export class Camera {
     const L = await this.lenses(); if (L.length < 2) return null; const id = this.v.srcObject?.getVideoTracks()[0]?.getSettings().deviceId, n = L[(L.findIndex(d => d.deviceId === id) + 1) % L.length];
     this.store.set('cam', n.deviceId); this.drop(); return await this.start() ? n.label : null;
   }
+  // كشّاف الموبايل. بترجع دايمًا { ok, why, name, set } ومابترميش error. why: 'camera' مقفولة، 'api' المتصفح قديم، 'capability' الجهاز مابيظهّرش الكشّاف، 'refused' الأمر اترفض وname اسم الرفض
+  // مابتدخلش أي constraint تاني مع torch: Chrome بيرفض الخلط. وset مش دليل إنه نوّر: Safari كان بيرجّع قيمة قديمة
+  async torch(on) {
+    const t = this.v.srcObject?.getVideoTracks()[0]; if (t?.readyState !== 'live') return { ok: false, why: 'camera' }; if (!t.getCapabilities) return { ok: false, why: 'api' };
+    const has = () => { const c = t.getCapabilities().torch; return Array.isArray(c) ? c.includes(true) : !!c; };
+    if (on) { for (let i = 0; i < 4 && !has(); i++) await new Promise(r => setTimeout(r, 250)); if (!has()) return { ok: false, why: 'capability' }; } // فيه أجهزة بتظهّره بعد نص ثانية من فتح الكاميرا
+    try { await t.applyConstraints({ advanced: [{ torch: !!on }] }); return { ok: true, why: null, set: t.getSettings?.().torch }; } catch (e) { return { ok: false, why: 'refused', name: e.name }; }
+  }
   play() { return this.v.play().catch(() => { }); }
   // بترجع الكاميرا لو وقفت. force لما الصورة متجمدة والـtrack لسه عايش.
   async revive(force) {

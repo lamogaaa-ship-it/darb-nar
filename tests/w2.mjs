@@ -98,7 +98,7 @@ async function follow() {
     await a.evaluate(async () => { window.__man = (await import('/js/eye-core.js')).mannequin; });
     const probe = async n => {
       const card = (await vis(a))[0]; const hs = await a.evaluate(() => { const p = __dn.seenNow?.[0]?.pts?.head; return p && { x: p.x, y: p.y, r: p.r }; });
-      await a.addStyleTag({ content: '#hud{visibility:hidden!important}' }).then(async h => { await sleep(120); const png = (await a.screenshot()).toString('base64'); await h.evaluate(e => e.remove());
+      await a.addStyleTag({ content: '#hud{visibility:hidden!important}' }).then(async h => { await a.evaluate(() => { const c = __dn.cine; if (c) { c.begin = o => Object.getPrototypeOf(c).begin.call(c, { ...o, on: false }); } }); await sleep(160); const png = (await a.screenshot()).toString('base64'); await a.evaluate(() => { if (__dn.cine) delete __dn.cine.begin; }); await h.evaluate(e => e.remove()); // الشعر بيتلقي بلون الفيديو الخام، فالقياس من غير تلوين js/cine
         const hair = await a.evaluate(async b64 => { const bm = await createImageBitmap(await (await fetch('data:image/png;base64,' + b64)).blob()), c = new OffscreenCanvas(bm.width, bm.height), g = c.getContext('2d'); g.drawImage(bm, 0, 0); const d = g.getImageData(0, 0, bm.width, bm.height).data, k = bm.width / innerWidth; let sx = 0, n = 0, top = 1e9, bot = -1; for (let y = 0; y < bm.height; y++) for (let x = 0; x < bm.width; x++) { const i = (y * bm.width + x) * 4; if (Math.hypot(d[i] - 42, d[i + 1] - 29, d[i + 2] - 22) < 16) { sx += x; n++; if (y < top) top = y; if (y > bot) bot = y; } } return n > 30 ? { x: sx / n / k, top: top / k, bot: bot / k, n } : null; }, png);
         r[n] = { card: card && { x: card.x, y: card.y, bottom: card.bottom, op: card.op }, anchorHead: hs, hair, dx_card_vs_hair: card && hair ? +(card.x - hair.x).toFixed(1) : null, dy_cardbottom_vs_hairtop: card && hair ? +(hair.top - card.bottom).toFixed(1) : null }; });
       await shot(a, 'f_' + n);
@@ -137,7 +137,7 @@ async function teams() {
 async function gallery() {
   const { b, c } = await open('chromium', { w: W, h: H }), r = res.gallery = {};
   try {
-    const p = watch(await c.newPage(), 'gallery'); await p.goto(`${base}/?debug`); await p.waitForFunction(() => window.__dn); await p.tap('#go-lab'); await p.waitForFunction(() => __dn.S.mode === 'lab' && __dn.eye.at > 0); await sleep(600);
+    const p = watch(await c.newPage(), 'gallery'); await p.goto(`${base}/?debug`); await p.waitForFunction(() => window.__dn); await p.tap('#go-set'); await p.tap('#go-lab'); await p.waitForFunction(() => __dn.S.mode === 'lab' && __dn.eye.at > 0); await sleep(600);
     await shot(p, 'g_lab'); await p.tap('#labfx'); await p.waitForFunction(() => __dn.gallery.on); await sleep(500); await shot(p, 'g_open');
     const names = await p.evaluate(() => [...document.querySelectorAll('#fxgal .sc button')].map(x => x.textContent)); r.buttons = names.length; ok(names.length >= 30, 'gallery: عدد الزراير ' + names.length);
     let i = 0; const shots = new Set(['ضربة نار', 'كسر الدرع', 'قتل', 'شبح', 'رجوع', 'في الراس', 'على الدرع', 'دم قليل', 'موت', 'انفجار', 'دخان']);
