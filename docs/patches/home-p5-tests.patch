@@ -1,0 +1,89 @@
+diff --git a/tests/fx.mjs b/tests/fx.mjs
+index f7bcf82..2c5d6d8 100644
+--- a/tests/fx.mjs
++++ b/tests/fx.mjs
+@@ -120,7 +120,7 @@ if (!only || only === 'game') {
+   const freeze = async (f, n) => { const ok = await g.waitForFunction(`(${f})() && (window.__hold = true)`, null, { timeout: 12000, polling: 'raf' }).then(() => true, () => false); await pic(n); await g.evaluate(() => { if (window.__hold) { window.__hold = false; __dn.frame(performance.now()); } }); return ok; }; // بيوقّف الرسم عند اللحظة المطلوبة
+   const tc = await c.newCDPSession(g), touch = (type, pts) => tc.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y, id], i) => ({ x, y, id: id ?? i })) }); // touchEnd بياخد النقطة اللي اترفعت بس
+   if (!await g.evaluate(() => !!__dn.gallery)) console.log('--   main.js من غير سطور الربط، جزء اللعبة اتفوّت'); else {
+-    if (out) mkdirSync(out, { recursive: true }); await g.tap('#go-lab'); await g.waitForFunction(() => __dn.S.mode === 'lab' && __dn.seenNow.length && !__dn.seenNow[0].lost); await g.tap('#labfx'); await g.waitForFunction(() => document.getElementById('fxman')?.width > 300 && __dn.fx.tex.uReady.value);
++    if (out) mkdirSync(out, { recursive: true }); await g.tap('#go-set'); await g.tap('#go-lab'); await g.waitForFunction(() => __dn.S.mode === 'lab' && __dn.seenNow.length && !__dn.seenNow[0].lost); await g.tap('#labfx'); await g.waitForFunction(() => document.getElementById('fxman')?.width > 300 && __dn.fx.tex.uReady.value);
+     const btn = t => g.locator('#fxgal button', { hasText: new RegExp(`^${t}$`) }), all = await g.locator('#fxgal button').allTextContents(); const size = await g.evaluate(() => [...document.querySelectorAll('#fxgal button')].every(b => b.getBoundingClientRect().height >= 44)); check('زراير المعرض ≥44px', size, all.length);
+     for (const t of all) if (!/قفل|شخص حقيقي/.test(t)) { await btn(t).tap(); await g.waitForTimeout(90); if (['قتل', 'راس', 'شبح', 'موت'].includes(t)) { if (t === 'موت') await g.waitForTimeout(900); await pic('gal_' + { قتل: 'kill', راس: 'head', شبح: 'ghost', موت: 'death' }[t]); } const w3 = { 'انفجار قريب': 'boom_near', 'انفجار بعيد': 'boom_far', 'دخان عليه': 'smoke_on', 'إنت في الدخان': 'smoke_me', 'فلاش قريب': 'flash' }[t]; if (w3) { if (/دخان/.test(t)) await g.waitForTimeout(1100); await pic('gal_' + w3); } if (['موت', 'دم قليل', 'وميض أقل', 'دخان عليه', 'إنت في الدخان'].includes(t)) await btn(t).tap(); }
+     { const air = await g.evaluate(() => __dn.fx.nades.length); await g.waitForFunction(() => !__dn.fx.nades.length); const B = await g.locator('#fxgal button.drag').first(); await B.scrollIntoViewIfNeeded(); const q = await B.boundingBox(), c0 = [q.x + q.width / 2, q.y + q.height / 2]; await touch('touchStart', [c0]); await touch('touchMove', [[c0[0] + 60, c0[1] - 40]]); await touch('touchMove', [[c0[0] + 120, c0[1] - 70]]); const aim = await g.evaluate(() => __dn.gallery.aim.live); await g.waitForTimeout(120); await pic('gal_aim'); await touch('touchEnd', []); check('المعرض: الرمي التجريبي بالسحب', aim && await g.evaluate(() => __dn.fx.nades.length === 1), { تصويب: aim, 'كانت طايرة قبلها': air }); }
+diff --git a/tests/lib.mjs b/tests/lib.mjs
+index 7f125c8..61564aa 100644
+--- a/tests/lib.mjs
++++ b/tests/lib.mjs
+@@ -16,6 +16,6 @@ function fakeCam() {
+     const s = c.captureStream(30), t = s.getVideoTracks()[0], stop = t.stop.bind(t); t.stop = () => { clearInterval(id); stop(); }; return s;
+   };
+ }
+-export async function lab(c, url, q = '') { const p = await c.newPage(); p.setDefaultTimeout(60000); p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); p.on('console', m => m.type() === 'warning' && /worker eye|failed/.test(m.text()) && p.errs.push(m.text())); await p.goto(`${url}/?debug${q}`); await p.waitForFunction(() => window.__dn); await p.tap('#go-lab'); await p.waitForFunction(() => __dn.S.mode === 'lab' && __dn.eye.map && __dn.eye.at > 0); return p; }
++export async function lab(c, url, q = '') { const p = await c.newPage(); p.setDefaultTimeout(60000); p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); p.on('console', m => m.type() === 'warning' && /worker eye|failed/.test(m.text()) && p.errs.push(m.text())); await p.goto(`${url}/?debug${q}`); await p.waitForFunction(() => window.__dn); await p.tap('#go-set'); await p.tap('#go-lab'); await p.waitForFunction(() => __dn.S.mode === 'lab' && __dn.eye.map && __dn.eye.at > 0); return p; }
+ // الخروج من اللعب: الإيقاف وبعده خروج
+ export const quit = async p => { await p.tap('#pause'); await p.tap('#quit'); };
+diff --git a/tests/live.mjs b/tests/live.mjs
+index 2ed1e7a..0e6e1de 100644
+--- a/tests/live.mjs
++++ b/tests/live.mjs
+@@ -12,7 +12,7 @@ try {
+   await p.goto(url + '?debug'); await p.waitForFunction(() => window.__dn?.gun.gun); await shot('home');
+   await p.tap('#go-solo'); await p.tap('#okwarn'); await p.waitForFunction(() => __dn.S.live && __dn.drones.list.length > 0); await shot('solo');
+   const solo = await p.evaluate(() => ({ video: document.getElementById('cam').videoWidth, drones: __dn.drones.list.length }));
+-  await p.tap('#pause'); await p.tap('#quit'); await p.tap('#go-lab'); await p.waitForFunction(() => __dn.S.mode === 'lab' && __dn.eye.map && __dn.eye.ms > 0); await shot('lab');
++  await p.tap('#pause'); await p.tap('#quit'); await p.tap('#go-set'); await p.tap('#go-lab'); await p.waitForFunction(() => __dn.S.mode === 'lab' && __dn.eye.map && __dn.eye.ms > 0); await shot('lab');
+   console.log(JSON.stringify({ url, solo, lab: await p.evaluate(() => ({ mode: __dn.S.mode, detector: __dn.eye.info, map: !!__dn.eye.map })), errs }, null, 1));
+ } catch (e) { errs.push('test: ' + e.message); console.log(JSON.stringify(errs, null, 1)); } finally { await b.close(); }
+ process.exit(errs.length ? 1 : 0);
+diff --git a/tests/pages.mjs b/tests/pages.mjs
+index ac53579..aea0fc9 100644
+--- a/tests/pages.mjs
++++ b/tests/pages.mjs
+@@ -16,7 +16,7 @@ const srv = createServer((q, r) => {
+   if (!f || !files.has(f)) { bad.push(`مش موجود في git: ${p}`); r.writeHead(404).end(); return; }
+   let body = git('-C', root, 'cat-file', 'blob', `${ref}:${f}`); const h = { 'content-type': T[extname(f)] || 'application/octet-stream', 'cache-control': 'max-age=600' };
+   if (/text|json|svg|wasm/.test(h['content-type'])) { body = gzipSync(body); h['content-encoding'] = 'gzip'; }
+-  if (!sent.has(f)) { sent.set(f, body.length); (size[stage] ||= { files: 0, bytes: 0 }).files++; size[stage].bytes += body.length; }
++  if (!sent.has(f)) { sent.set(f, body.length); const k = stage === 'الرئيسية' && /mediapipe|\.task$/.test(f) ? 'ملفات العين (في الخلفية بعد الرئيسية)' : stage; (size[k] ||= { files: 0, bytes: 0 }).files++; size[k].bytes += body.length; }
+   r.writeHead(200, h).end(body);
+ });
+ await new Promise(ok => srv.listen(0, '127.0.0.1', ok)); const url = `http://127.0.0.1:${srv.address().port}${BASE}`;
+@@ -26,7 +26,7 @@ try {
+   p.on('pageerror', e => bad.push('page: ' + e.message)); p.on('console', m => m.type() === 'error' && !/^INFO:/.test(m.text()) && bad.push('console: ' + m.text().slice(0, 160)));
+   await p.goto(url + '?debug'); await p.waitForFunction(() => window.__dn?.gun.gun); await p.waitForLoadState('networkidle');
+   stage = 'أول لعب'; await p.tap('#go-solo'); await p.tap('#okwarn'); await p.waitForFunction(() => __dn.S.live && __dn.drones.list.length > 0); await p.waitForLoadState('networkidle');
+-  if (await p.locator('#pause').isVisible().catch(() => false)) await p.tap('#pause'); await p.tap('#quit'); stage = 'اختبار الكشف'; await p.tap('#go-lab'); await p.waitForFunction(() => __dn.S.mode === 'lab' && __dn.eye.map && __dn.eye.ms > 0); await p.waitForLoadState('networkidle');
++  if (await p.locator('#pause').isVisible().catch(() => false)) await p.tap('#pause'); await p.tap('#quit'); stage = 'اختبار الكشف'; await p.tap('#go-set'); await p.tap('#go-lab'); await p.waitForFunction(() => __dn.S.mode === 'lab' && __dn.eye.map && __dn.eye.ms > 0); await p.waitForLoadState('networkidle');
+   console.log('النسخة:', await p.evaluate(async () => (await import('./js/ui/version.js')).VERSION));
+ } catch (e) { bad.push('test: ' + e.message.split('\n')[0]); } finally { await b.close(); srv.close(); }
+ let all = 0; for (const k in size) { all += size[k].bytes; console.log(`${k}: ${size[k].files} ملف، ${(size[k].bytes / 1e6).toFixed(2)}MB`); } console.log(`الإجمالي: ${(all / 1e6).toFixed(2)}MB`);
+diff --git a/tests/w1.mjs b/tests/w1.mjs
+index f2d18f9..ed9afb7 100644
+--- a/tests/w1.mjs
++++ b/tests/w1.mjs
+@@ -71,9 +71,9 @@ if (parts.includes('flow')) {
+     await p.setViewportSize({ width: W, height: H }); await p.waitForTimeout(400); ok(!await turn(), 'flow: لف الموبايل ماختفتش بعد الرجوع'); ok((await st(p)).live, 'flow: الماتش وقف بعد اللفّة');
+     await p.tap('#fire'); await p.waitForTimeout(200); r.afterRotate = await st(p);
+     // شاشة الشكر
+-    await quit(p); await p.waitForFunction(() => document.body.dataset.screen === 'home'); await p.tap('#go-credits'); await p.waitForFunction(() => document.body.dataset.screen === 'credits'); await p.waitForTimeout(500); await shot(p, 'credits'); await p.tap('#crback'); await p.waitForFunction(() => document.body.dataset.screen === 'home');
++    await quit(p); await p.waitForFunction(() => document.body.dataset.screen === 'home'); await p.tap('#go-set'); await p.tap('#go-credits'); await p.waitForFunction(() => document.body.dataset.screen === 'credits'); await p.waitForTimeout(500); await shot(p, 'credits'); await p.tap('#crback'); await p.waitForFunction(() => document.body.dataset.screen === 'home');
+     // اختبار العين (go-lab) وراجع
+-    await p.tap('#go-lab'); await p.waitForFunction(() => __dn.S.mode === 'lab' && __dn.eye.at > 0); await p.waitForTimeout(500); await shot(p, 'lab');
++    await p.tap('#go-set'); await p.tap('#go-lab'); await p.waitForFunction(() => __dn.S.mode === 'lab' && __dn.eye.at > 0); await p.waitForTimeout(500); await shot(p, 'lab');
+   } catch (e) { bad.push('flow: ' + e.message.split('\n')[0]); } finally { await b.close(); }
+ }
+ 
+diff --git a/tests/w2.mjs b/tests/w2.mjs
+index 2ec863d..b59f31c 100644
+--- a/tests/w2.mjs
++++ b/tests/w2.mjs
+@@ -137,7 +137,7 @@ async function teams() {
+ async function gallery() {
+   const { b, c } = await open('chromium', { w: W, h: H }), r = res.gallery = {};
+   try {
+-    const p = watch(await c.newPage(), 'gallery'); await p.goto(`${base}/?debug`); await p.waitForFunction(() => window.__dn); await p.tap('#go-lab'); await p.waitForFunction(() => __dn.S.mode === 'lab' && __dn.eye.at > 0); await sleep(600);
++    const p = watch(await c.newPage(), 'gallery'); await p.goto(`${base}/?debug`); await p.waitForFunction(() => window.__dn); await p.tap('#go-set'); await p.tap('#go-lab'); await p.waitForFunction(() => __dn.S.mode === 'lab' && __dn.eye.at > 0); await sleep(600);
+     await shot(p, 'g_lab'); await p.tap('#labfx'); await p.waitForFunction(() => __dn.gallery.on); await sleep(500); await shot(p, 'g_open');
+     const names = await p.evaluate(() => [...document.querySelectorAll('#fxgal .sc button')].map(x => x.textContent)); r.buttons = names.length; ok(names.length >= 30, 'gallery: عدد الزراير ' + names.length);
+     let i = 0; const shots = new Set(['ضربة نار', 'كسر الدرع', 'قتل', 'شبح', 'رجوع', 'في الراس', 'على الدرع', 'دم قليل', 'موت', 'انفجار', 'دخان']);
