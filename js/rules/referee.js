@@ -2,8 +2,8 @@
 // كل حقل جاي من لاعب بيتفحص هنا: نوعه ومداه وطوله.
 import { byId } from '../weapons.js';
 import { flag, heading, idList, int, num, oneOf } from './limits.js';
+import { outfit } from './kit.js';
 
-export const SHIELD_MAX = 50;        // كل واحد بيرجع بـ50، والضرر بيخصم منه الأول
 export const SAFE_MS = 2000;         // حماية بعد الرجوع
 export const RESPAWN_MS = 4000;
 export const UNSEEN_MS = 4000;       // من غير خصم شايفك 4 ثواني: الدم يرجع
@@ -17,7 +17,10 @@ const ZONES = ['head', 'body', 'limb'];
 export const MEDAL_NAMES = { head: 'في الراس', far: 'من بعيد', revenge: 'تار', last: 'آخر طلقة', noscope: 'من غير سكوب', streak: 'سلسلة' };
 
 // أقصى عدد رسايل في ثانية من كل نوع. العميل بيلتزم بيها، والحَكَم بيسمح بنص زيادة عشان رعشة الشبكة.
-export const LIMITS = { shot: [4, 1000], near: [4, 1000], see: [2, 1000], gun: [4, 1000] };
+export const LIMITS = { shot: [4, 1000], near: [4, 1000], see: [2, 1000], gun: [4, 1000], kit: [3, 1000], ready: [3, 1000] };
+export const LATEST = ['see', 'gun', 'kit', 'ready'];        // دول حالة مش حدث: اللي زاد عن الحد بيتأجّل وآخر قيمة بتوصل
+export const BLIND = [2, 3000];      // أقصى فلاش على نفس اللاعب: اتنين في 3 ثواني، مهما كان عدد اللي بيرموا. حد الوميض نفسه (3 في الثانية) في js/fx/lens.js
+export const AIR = [600, 5000];      // القنبلة بتنفجر بعد الرمية بكام مللي: أقل وأكتر وقت مقبول
 export const FLOOD = [60, 1000];
 export const hostLimit = ([max, per]) => [Math.ceil(max * 1.5), per];
 
@@ -69,8 +72,11 @@ export function medals(x, streak, revenge) {
   return out;
 }
 
-// اللاعب بعد الرجوع أو أول الماتش
-export const fresh = (p, safe) => Object.assign(p, { hp: 100, sh: SHIELD_MAX, alive: true, med: 1, hidden: 0, tossed: 0, log: [], sees: [], n: 0, unseenAt: safe, lastHurt: 0, rg: 0, safe });
+// اللاعب بعد الرجوع أو أول الماتش. want: تجهيز اتغيّر في نص الماتش، بيتلبس دلوقتي. air: إمتى رمى كل نوع
+export function fresh(p, safe) {
+  if (p.want) { p.kit = p.want; p.want = null; }
+  return Object.assign(p, { hp: 100, alive: true, med: 1, hidden: 0, air: {}, log: [], sees: [], n: 0, unseenAt: safe, lastHurt: 0, rg: 0, safe, ...outfit(p.kit) });
+}
 
 // مين شايف مين: بيرجع { id: عدد الخصوم الشايفينه }. الميت والمستخبي في الدخان والزميل مابيتعدّوش.
 export function seenCounts(list, now, mates) {

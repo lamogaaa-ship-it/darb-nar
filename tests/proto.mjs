@@ -1,6 +1,7 @@
 // بروتوكول الغرف من غير متصفح: النسخ، الرفض، والمصافحة كاملة بين حَكَم وعميل على Peer وهمي في نفس العملية.
 // بيشغّل Room بالكود الحقيقي. مفيش WebRTC ولا شبكة: node tests/proto.mjs
 import { byId, damage } from '../js/weapons.js';
+import { VESTS, dazzle } from '../js/gear.js';
 import { Room, PROTO } from '../js/net.js';
 let off = 0; const real = Date.now.bind(Date); Date.now = () => real() + off;
 let bad = 0; const check = (n, ok, v) => { if (!ok) bad++; console.log(ok ? 'OK  ' : 'FAIL', n, v === undefined ? '' : JSON.stringify(v)); };
@@ -31,7 +32,7 @@ check('صاحب الغرفة: لاعب واحد والرقم ثابت', P().leng
   check('نسخة قديمة (من غير v): بتترفض برسالة full why=version', f?.t === 'full' && f.why === 'version' && f.v === PROTO, f);
   check('وماتدخلش الغرفة ومافيش وصلة معلّقة', P().length === 1 && Object.keys(room.conns).length === 0 && !o.got.some(m => m.t === 'welcome'));
   check('والوصلة بتتقفل من صاحب الغرفة', await until(() => o.c.closed, 2000)); }
-for (const [n, v] of [['نسخة أقدم (4)', 4], ['نسخة أحدث', PROTO + 1], ['v نص', String(PROTO)], ['v عشري', PROTO + .5], ['v null', null], ['v كائن', {}]]) { const o = raw(code, { t: 'hello', name: 'x', v }); await until(() => o.got.length); check('hello ' + n + ': مرفوض', o.got[0]?.why === 'version' && P().length === 1, o.got[0]); }
+for (const [n, v] of [['نسخة أقدم (4)', 4], ['نسخة 0.7 (5)', 5], ['نسخة أحدث', PROTO + 1], ['v نص', String(PROTO)], ['v عشري', PROTO + .5], ['v null', null], ['v كائن', {}]]) { const o = raw(code, { t: 'hello', name: 'x', v }); await until(() => o.got.length); check('hello ' + n + ': مرفوض', o.got[0]?.why === 'version' && P().length === 1, o.got[0]); }
 // رفض الحَكَم الحقيقي للنسخة القديمة عند عميل جديد بيبعت hello من غير v: مفيش lost
 { const evs = []; const x = new Room(m => evs.push(m.t)); x.peer = new Peer(); const c = x.up = x.peer.connect('darb-nar-v2-' + code); c.on('open', () => c.send({ t: 'hello', name: 'ق' })); c.on('data', m => { if (m.t === 'full') x.refused = m.why; }); c.on('close', () => { if (!x.closed && x.id) x.on({ t: 'lost' }); }); await until(() => x.refused); await wait(500); check('الرفض الحقيقي ماتبعوش lost', x.refused === 'version' && !evs.length); }
 // 2) وصلة ساكتة بتتقفل ومابتاخدش مكان
@@ -45,8 +46,10 @@ await until(() => cl.list?.length === 2); check('القايمة وصلت للع�
 // الاسم القديم يفضل شغال: hello فيه name وكمان الحقول القديمة في الـlobby
 check('lobby القديمة: نفس الحقول + الجديدة', ['id', 'name', 'hp', 'kills', 'deaths', 'alive', 'sigs', 'team'].every(k => k in cl.list[0]));
 // 5) ماتش حقيقي صغير بين الاتنين
+room.send({ t: 'kit', main: 'dabbour', side: 'ladgha', kit: 'flash', vest: 'mid', helmet: false }); cl.send({ t: 'kit', main: 'kaser', side: 'ladgha', kit: 'flash', vest: 'heavy', helmet: true }); cl.send({ t: 'ready', on: true }); await until(() => room.players[cl.id].ready && cl.list.find(p => p.id === cl.id).ready);
+check('kit وready: وصلوا للحَكَم وللعميل، والقايمة اتحدّثت', room.players[cl.id].kit.vest === 'heavy' && cl.list.find(p => p.id === cl.id).kit.helmet === true && cl.list.find(p => p.id === 'host').kit.main === 'dabbour');
 room.send({ t: 'start' }); await until(() => cl.ev.some(m => m.t === 'start')); off += 6000;
-const st = cl.ev.find(m => m.t === 'start'); check('start: وصلت للعميل', st.wait === 4000 && st.mode === 'ffa');
+const st = cl.ev.find(m => m.t === 'start'); check('start: وصلت للعميل، ودرعه من سترته', st.wait === 4000 && st.mode === 'ffa' && st.players.find(p => p.id === cl.id).sh === VESTS.heavy.sh && st.players.find(p => p.id === cl.id).helm === true);
 cl.send({ t: 'gun', w: 'kaser' }); room.send({ t: 'gun', w: 'dabbour' }); await until(() => cl.ev.some(m => m.t === 'gun'));
 check('gun: العميل عرف سلاح صاحب الغرفة وبالعكس', cl.ev.find(m => m.t === 'gun')?.w === 'dabbour' && room.players[cl.id].gun === 'kaser' && cl.list.find(p => p.id === 'host').gun === 'dabbour');
 const hev = []; room.on = m => hev.push(m);
@@ -56,6 +59,10 @@ const KH = damage(byId.kaser, 'head', 8); const hp = cl.ev.find(m => m.t === 'hp
 check('وعند صاحب الغرفة كمان', hev.some(m => m.t === 'hp' && m.id === 'host' && m.sh === 50 - KH) && cl.list.find(p => p.id === 'host').sh === 50 - KH);
 room.send({ t: 'see', ids: [cl.id] }); await until(() => cl.ev.some(m => m.t === 'seen')); check('seen: وصلت للمشوف بس', cl.ev.find(m => m.t === 'seen')?.n === 1);
 cl.send({ t: 'near', target: 'host', miss: .25, hd: 10, side: 1 }); await until(() => hev.some(m => m.t === 'near')); check('near: وصلت لصاحب الغرفة', hev.find(m => m.t === 'near')?.miss === .25);
+// الفلاش من صاحب الغرفة للضيف والعكس
+room.send({ t: 'toss', kind: 'flash', hd: 20 }); cl.send({ t: 'toss', kind: 'flash', hd: 200 }); await until(() => cl.ev.some(m => m.t === 'toss') && hev.some(m => m.t === 'toss')); off += 1000; room.seen[cl.id] = Date.now();
+room.send({ t: 'boom', kind: 'flash', hits: [{ target: cl.id, d: 2 }] }); cl.send({ t: 'boom', kind: 'flash', hits: [{ target: 'host', d: 3 }] }); await until(() => cl.ev.some(m => m.t === 'flash' && m.id === cl.id) && hev.some(m => m.t === 'flash' && m.id === 'host')); const pw = d => Math.round(dazzle(d) * 100) / 100;
+check('الفلاش: بيعمي الضيف وصاحب الغرفة بقوة المسافة', cl.ev.find(m => m.t === 'flash' && m.id === cl.id)?.power === pw(2) && hev.find(m => m.t === 'flash' && m.id === 'host')?.power === pw(3));
 // حد الإرسال عند العميل بيتحترم على السلك فعلًا
 { const n0 = cl.up.log.filter(m => m.t === 'shot').length; for (let i = 0; i < 20; i++) cl.send({ t: 'shot', w: 'kaser', hd: 1 }); const sent = cl.up.log.filter(m => m.t === 'shot').length - n0; check('على السلك: shot مايزيدش عن 4 في الثانية', sent <= 4, sent); }
 // كل رسالة صغيرة: مفيش حاجة تقيلة على الشبكة
@@ -63,9 +70,9 @@ cl.send({ t: 'near', target: 'host', miss: .25, hd: 10, side: 1 }); await until(
 // 6) لعبة شغّالة: لاعب جديد بيتقال له playing، وقديم بيتقال له version قبلها
 { const a = raw(code, { t: 'hello', name: 'متأخر', v: PROTO }); await until(() => a.got.length); check('ماتش شغّال: playing', a.got[0]?.why === 'playing'); const b = raw(code, { t: 'hello', name: 'قديم' }); await until(() => b.got.length); check('ماتش شغّال + نسخة قديمة: الرفض بسبب النسخة', b.got[0]?.why === 'version', b.got[0]); }
 // 7) العميل الجديد على صاحب غرفة قديم (0.4 بيرد welcome من غير v)
-{ const oldHost = new Peer('darb-nar-v2-77777'); oldHost.on('connection', c => c.on('data', m => { if (m.t === 'hello') c.send({ t: 'welcome', id: 'p1' }); })); const evs = []; const x = new Room(m => evs.push(m.t)); let err = null; await x.join('77777', 'جديد').catch(e => { err = e; }); await wait(60); check('صاحب غرفة قديم (welcome من غير v): الانضمام بيفشل بـversion من غير lost', err?.message === 'version' && !x.id && !evs.includes('lost'), [err?.message, evs]); x.close(); }
+{ const oldHost = new Peer('darb-nar-v2-77777'); oldHost.on('connection', c => c.on('data', m => { if (m.t === 'hello') c.send({ t: 'welcome', id: 'p1' }); })); const evs = []; const x = new Room(m => evs.push(m.t)); let err = null; await x.join('77777', 'جديد').catch(e => { err = e; }); await wait(60); check('صاحب غرفة قديم (welcome من غير v): الانضمام بيفشل بـversion من غير lost', err?.message === 'version' && err.v === undefined && !x.id && !evs.includes('lost'), [err?.message, evs]); x.close(); }
 // 8) صاحب غرفة جديد بيرد full بسبب النسخة على عميل جديد من الغلط: بيظهر للمستخدم كلمة واضحة
-{ const fake = new Peer('darb-nar-v2-88888'); fake.on('connection', c => c.on('data', () => c.send({ t: 'full', why: 'version', v: 99 }))); const evs = []; const x = new Room(m => evs.push(m.t)); let err = null; await x.join('88888', 'ن').catch(e => { err = e; }); await wait(60); check('full why=version عند العميل: الخطأ version ومفيش lost', err?.message === 'version' && !evs.includes('lost'), [err?.message, evs]); x.close(); }
+{ const fake = new Peer('darb-nar-v2-88888'); fake.on('connection', c => c.on('data', () => c.send({ t: 'full', why: 'version', v: 99 }))); const evs = []; const x = new Room(m => evs.push(m.t)); let err = null; await x.join('88888', 'ن').catch(e => { err = e; }); await wait(60); check('full why=version عند العميل: الخطأ version ومعاه نسخة صاحب الغرفة، ومفيش lost', err?.message === 'version' && err.v === 99 && !evs.includes('lost'), [err?.message, evs]); x.close(); }
 // 9) غرفة مش موجودة
 { const x = new Room(() => { }); let err = null; await x.join('11111', 'ن').catch(e => { err = e; }); check('غرفة مش موجودة: peer-unavailable', err?.type === 'peer-unavailable', err?.type); x.close(); }
 const w0 = room.waits.size; room.close(); check('close(): مؤقتات الـhello اتلغت', room.waits.size === 0 && w0 >= 0); cl.close(); process.exit(bad ? 1 : 0);
