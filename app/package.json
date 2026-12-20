@@ -1,0 +1,28 @@
+{
+  "name": "darb-nar-app",
+  "version": "0.5.0",
+  "private": true,
+  "description": "تطبيق ضرب نار: نفس ملفات الويب جوه Capacitor",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@capacitor-community/keep-awake": "9.0.0",
+    "@capacitor/android": "9.2.0",
+    "@capacitor/app": "9.0.2",
+    "@capacitor/core": "9.2.0",
+    "@capacitor/haptics": "9.0.0",
+    "@capacitor/ios": "9.2.0",
+    "@capacitor/screen-orientation": "9.0.2",
+    "@capacitor/share": "9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.0"
+  },
+  "scripts": {
+    "sync": "node ../tools/app/sync.mjs",
+    "android": "node ../tools/app/android.mjs",
+    "ios": "node ../tools/app/sync.mjs ios && open ios/App/App.xcodeproj"
+  }
+}

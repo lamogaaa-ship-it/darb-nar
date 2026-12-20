@@ -7,3 +7,12 @@ tests/data
 GAME_PLAN.md
 team/
 TEAM.md
+.toolchain/
+builds/
+app/www/
+app/node_modules/
+app/android/app/src/main/assets/public/
+app/android/app/src/main/assets/capacitor.config.json
+app/android/app/src/main/assets/capacitor.plugins.json
+app/ios/App/App/public/
+app/ios/App/App/capacitor.config.json
