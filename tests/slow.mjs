@@ -24,6 +24,6 @@ try {
   a = Date.now(); await p.tap('#go-lab'); if (await p.locator('#okwarn').isVisible().catch(() => false)) await p.tap('#okwarn');
   const ready = p.waitForFunction(() => __dn.S.mode === 'lab' && __dn.eye.map && __dn.eye.ms > 0).then(() => { t['أول كشف جاهز'] = sec(a); });
   await p.waitForTimeout(4000); t['بيشوف إيه بعد 4 ثواني'] = await told(); await shot('wait'); await ready; t['نزل لأول كشف (MB)'] = +((sent - s0) / 1e6).toFixed(2); await shot('lab');
-  a = Date.now(); await p.tap('#quit'); await p.tap('#go-lab'); await p.waitForFunction(() => __dn.S.mode === 'lab' && __dn.eye.map); t['تاني مرة'] = sec(a);
+  a = Date.now(); if (await p.locator('#pause').isVisible().catch(() => false)) await p.tap('#pause'); await p.tap('#quit'); await p.tap('#go-lab'); await p.waitForFunction(() => __dn.S.mode === 'lab' && __dn.eye.map); t['تاني مرة'] = sec(a);
 } catch (e) { errs.push('test: ' + e.message.split('\n')[0]); } finally { await b.close(); srv.closeAllConnections(); srv.close(); }
 console.log(JSON.stringify({ kbs, t, errs }, null, 1)); process.exit(errs.length ? 1 : 0);
