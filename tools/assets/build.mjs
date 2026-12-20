@@ -134,11 +134,17 @@ function rack({ fade, open, rot, hook, pull, tilt }, F, pose, idle, joints, bolt
   const n = Math.min(fade, F.length), tail = F.splice(-n); return [...F, ...tail.map((a, k) => Object.fromEntries(Object.keys(a).map(j => [j, mix(a[j], G[k][j], (k + 1) / (n + 1))]))), ...G.slice(n)];
 }
 
+// السلاح في الأصل ممسوك مايل شوية: بنلفّه هو والإيدين لأقرب محاور مستقيمة للموديل نفسه
+function level(raw, W0, N, gunNode, id) {
+  const n = raw.nodes.find(n => n.getSkin() && n.getMesh() && n.getSkin().listJoints().includes(gunNode) && !/arms/.test(n.getMesh().getName())), J = n.getSkin().listJoints(), I = M(n.getSkin().getInverseBindMatrices().getElement(J.indexOf(gunNode), [])), q = rotOf(N.clone().multiply(W0.get(gunNode)).multiply(I)), m = new M4().makeRotationFromQuaternion(q), ax = [0, 1, 2].map(i => new V3().setFromMatrixColumn(m, i)), snap = v => { const a = v.toArray().map(Math.abs), k = a.indexOf(Math.max(...a)); return new V3().setComponent(k, Math.sign(v.getComponent(k))); };
+  const X = snap(ax[0]), Y = snap(ax[1]), c = new Q4().setFromRotationMatrix(new M4().makeBasis(X, Y, X.clone().cross(Y))).multiply(q.invert()), e = new THREE.Euler().setFromQuaternion(c, 'YXZ'); console.log(`${id}: ميل اتعدّل ${[e.x, e.y, e.z].map(x => (x * 57.3).toFixed(1)).join('، ')} درجة`); return c;
+}
+
 async function buildGun(id) {
   const C = GUNS[id], raw = await Raw.open(path.join(SRC, C.src)), map = handNodes(raw), A = retarget(bindPose(raw, map), master.bind), strip = raw.anims[0], anim = k => C.anim ? raw.anims.find(a => a.name === C.anim[k]) : strip;
   const W0 = raw.at(anim('idle'), C.clips.idle[0][0] / FPS), s = SIZE / size(n => P(W0.get(map[n]))), gunNode = raw.by[C.root];
   // الأصل: نص مسكة إيد الزناد، وعلى خط نص السلاح في العرض
-  const N = new M4().compose(new V3(), PIV, new V3(s, s, s)); const g0 = palmAt(handsAt(W0, map, A, N).w, 'R');
+  const N = new M4().compose(new V3(), PIV, new V3(s, s, s)); if (C.level) N.premultiply(new M4().makeRotationFromQuaternion(level(raw, W0, N, gunNode, id))); const g0 = palmAt(handsAt(W0, map, A, N).w, 'R');
   const parts = {}; if (C.skinned) for (const [k, n] of Object.entries(C.parts)) parts[k] = raw.by[n]; else { const walk = n => { for (const c of n.listChildren()) { if (c.getMesh()) continue; parts[c.getName()] = c; walk(c); } }; walk(gunNode); }
   const names = Object.keys(parts), inv0 = {}; for (const k of names) inv0[k] = W0.get(parts[k]).clone().invert(); inv0.gun = W0.get(gunNode).clone().invert();
   // هندسة في وضع السكون
@@ -206,10 +212,10 @@ async function buildGun(id) {
   // الخفيف: السلاح قطعة واحدة ثابتة بخامة واحدة، ومعاه كفوف ماسكاه (بيتخفوا في الجودة الخفيفة)
   const lowTex = await lowSkin(skin, Object.keys(geo)), mats = Object.keys(geo); let LG = merge(mats.map((m, q) => { const G = merge(geo[m].filter(g => !C.brass.some(b => g.part?.startsWith(b) && !g.part.startsWith('bulletholder'))).map(g => C.small && g.part?.startsWith(C.small[0]) ? simplify(g, 60, .2) : g)); G.uv = G.uv.map((x, i) => i % 2 ? x - Math.floor(x) : (x - Math.floor(x) + q) / mats.length); return G; }));
   for (const [t, e] of [[3600, .01], [3600, .03], [3600, .08]]) { LG = simplify(LG, t, e, ['Prune']); if (LG.idx.length / 3 <= 3950) break; } LG = compact(LG);
-  const ld = new Document(), lb = ld.createBuffer(); ld.createScene(id).addChild(ld.createNode('gun').setMesh(ld.createMesh(id).addPrimitive(primitive(ld, lb, LG, material(ld, id + '_low', lowTex), false)))); const gl = await gloves(handsAt(W0, map, A, N).w, id === 'ladgha' ? 'R' : 'LR'); ld.getRoot().listScenes()[0].addChild(ld.createNode('gloves').setMesh(ld.createMesh('gloves').addPrimitive(primitive(ld, lb, gl.G, material(ld, 'gloves', { base: gl.base }), false)))); const lowBytes = await save(ld, path.join(out, id + '-low.glb'), false);
+  const ld = new Document(), lb = ld.createBuffer(); ld.createScene(id).addChild(ld.createNode('gun').setMesh(ld.createMesh(id).addPrimitive(primitive(ld, lb, LG, material(ld, id + '_low', lowTex), false)))); const gl = await gloves(handsAt(W0, map, A, N).w, 'LR'); ld.getRoot().listScenes()[0].addChild(ld.createNode('gloves').setMesh(ld.createMesh('gloves').addPrimitive(primitive(ld, lb, gl.G, material(ld, 'gloves', { base: gl.base }), false)))); const lowBytes = await save(ld, path.join(out, id + '-low.glb'), false);
   // أعلى نقطة كل 5سم على طول السلاح، عشان وقت التصويب مايغطيش العلامة
   const bins = {}; for (const g of all) for (let i = 0; i < g.pos.length; i += 3) { const b = Math.floor(g.pos[i + 2] / .05); bins[b] = Math.max(bins[b] ?? -9, g.pos[i + 1]); } const tops = Object.entries(bins).map(([b, y]) => r5([b * .05, y])).sort((a, b) => a[0] - b[0]);
-  const onGun = id !== 'ladgha', gL = onGun ? palmAt(R0, 'L') : new V3(-.02, -.02, -.01), gR = palmAt(R0, 'R');
+  const gL = palmAt(R0, 'L'), gR = palmAt(R0, 'R');
   const man = { url: `assets/weapons/v2/${id}.glb`, low: `assets/weapons/v2/${id}-low.glb`, len: +(bb.max.z - muzzle[2]).toFixed(3), muzzle: r5(muzzle), port: r5(PO), sight: r5(sight), gripR: r5(gR.toArray()), gripL: r5(gL.toArray()), tops, back: +bb.max.z.toFixed(4), clips: Object.fromEntries(Object.entries(clips).map(([k, c]) => [k, r5(c)])), cues: Object.fromEntries(Object.entries(cues).filter(([, c]) => Object.keys(c).length)) };
   console.log(JSON.stringify({ id, scale: +s.toFixed(5), mb: +(bytes / 1e6).toFixed(2), tri, lowKB: Math.round(lowBytes / 1e3), lowTri: LG.idx.length / 3, gloveTri: gl.G.idx.length / 3, frames: F.length, keys, len: man.len, muzzle: man.muzzle, port: man.port, sight: man.sight, gripL: man.gripL, cues: man.cues }));
   return man;
@@ -258,7 +264,8 @@ async function buildBody() { // جسم اللاعب لمنظور ورا الكت
   doc.createScene('body').addChild(doc.createNode('body').setMesh(doc.createMesh('body').addPrimitive(doc.createPrimitive().setMaterial(mat).setIndices(A(new Uint16Array(o.i), 'SCALAR')).setAttribute('POSITION', A(new Float32Array(o.p), 'VEC3')).setAttribute('NORMAL', A(new Float32Array(o.n), 'VEC3')).setAttribute('COLOR_0', c)))); const b = await save(doc, path.join(out, 'body.glb'), false); console.log(JSON.stringify({ id: 'body', kb: Math.round(b / 1e3), raw: g.idx.length / 3, tri: o.i.length / 3 }));
 }
 if (process.env.DRY) { for (const id of process.argv.slice(2)) await buildGun(id); process.exit(0); }
-const only = process.argv.slice(2), file = path.join(root, 'js/viewmodel/manifest.js'), old = only.length && existsSync(file) ? await import(file) : null, want = k => !only.length || only.includes(k);
+let only = process.argv.slice(2); if (only.includes('hands')) only = []; // الإيدين مقياس وعضم كل الأسلحة: لما تتغيّر كله بيتبني
+const file = path.join(root, 'js/viewmodel/manifest.js'), old = only.length && existsSync(file) ? await import(file) : null, want = k => !only.length || only.includes(k);
 if (want('hands')) await buildHands(); if (want('body')) await buildBody();
 const G = {}; for (const id of Object.keys(GUNS)) G[id] = want(id) ? await buildGun(id) : old.GUNS[id];
 const T = want('throw') ? await buildThrow() : old.THROW;

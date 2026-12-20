@@ -5,10 +5,10 @@ export const SRC = process.env.DN_ASSETS || `${process.env.HOME}/Projects/darb-n
 export const GUNS = {
   // بندقية Cransh. skip = الكاتم اتشال. furn وdrop = قطع بعدد مثلثاتها في الأصل (الرملي: الكعب والجسم التحتاني والدرع الأمامي. المتشال: إزاز المنظار). portRaw وsightRaw بإحداثيات الأصل
   kaser: {
-    src: 'new/rifle_kaser_cransh.glb', skinned: true, auto: true, root: 'ACRRifle_058', parts: { Body: 'ACRRifle_058', Bolt: 'Rif_059', Trigger: 'Trigger_060', Mag: 'Pmag_061' }, mag: 'Mag', bolt: 'Bolt', brass: [], skip: ['Silencer'],
+    src: 'new/rifle_kaser_cransh.glb', skinned: true, auto: true, level: true, root: 'ACRRifle_058', parts: { Body: 'ACRRifle_058', Bolt: 'Rif_059', Trigger: 'Trigger_060', Mag: 'Pmag_061' }, mag: 'Mag', bolt: 'Bolt', brass: [], skip: ['Silencer'],
     furn: { Rifle: [1410, 1114, 866] }, drop: { Scope: [4, 2] }, atlas: { size: [1536, 1024], at: { Rifle: [0, 0, 1024], Scope: [1024, 0, 512], Pmag: [1024, 512, 512] } }, portRaw: [-.085, .147, .325], sightRaw: [-.0525, .2315, .286],
     anim: { idle: 'Armature|Arms_FPS_Anim_Idle', fire: 'Armature|Arms_FPS_Anim_Shoot', reload: 'Armature|Arms_FPS_Anim_Reload_Fast', reloadFull: 'Armature|Arms_FPS_Anim_Reload_Fast', draw: 'Armature|Arms_FPS_Anim_Draw', inspect: 'Armature|Arms_FPS_Anim_rifle_inspect', run: 'Armature|Arms_FPS_Anim_Run' },
-    clips: { idle: [[0, 39]], fire: [[0, 9]], reload: [[0, 49]], reloadFull: { seg: [[0, 41]], rack: { fade: 5, open: 1.2, rot: [.6, -.4, 0], hook: [-.004, 0, -.02], pull: .085, tilt: -.16 } }, draw: [[0, 17]], hide: 'drop', inspect: [[0, 79]], run: [[0, 19]] }, rate: { fire: 60 },
+    clips: { idle: [[0, 39]], fire: [[0, 9]], reload: [[0, 49]], reloadFull: { seg: [[0, 41]], rack: { fade: 5, open: 1.2, rot: [1.6, -.4, -1], hook: [-.004, 0, -.02], pull: .085, tilt: -.16 } }, draw: [[0, 17]], hide: 'drop', inspect: [[0, 79]], run: [[0, 19]] }, rate: { fire: 60 },
     metal: { to: '#33373c', k: 1 }, wood: { to: '#8f774e', k: .7 },
   },
   dabbour: {
@@ -27,9 +27,10 @@ export const GUNS = {
     metal: { to: '#4b525a', k: 1 }, wood: { to: '#1d2023', k: .6 }, box: { to: '#7a2c20', k: .45 }, gabbar: true,
   },
   ladgha: {
-    src: 'pistol_ladgha_source.glb', root: 'pistol1', mat: 'pistol1', mag: 'clip', bolt: 'bolt', brass: ['bullet'],
-    clips: { idle: [[168, 192]], fire: [[0, 10]], reload: [[10, 57]], reloadFull: [[66, 126]], draw: [[138, 168]], hide: [[126, 138]] },
-    metal: { to: '#83888e', k: 1 }, wood: { to: '#a3241a', k: .75 },
+    src: 'new/pistol_ladgha_cransh.glb', skinned: true, auto: true, level: true, tris: 9000, root: 'PBody_058', parts: { Body: 'PBody_058', Bolt: 'Rif_059', Mag: 'Pmag_061' }, mag: 'Mag', bolt: 'Bolt', brass: [],
+    anim: { idle: 'Armature|FPS_Pistol_Idle', fire: 'Armature|FPS_Pistol_Fire', reload: 'Armature|FPS_Pistol_Reload_easy', reloadFull: 'Armature|FPS_Pistol_Reload_full', run: 'Armature|FPS_Pistol_Walk' },
+    clips: { idle: [[0, 39]], fire: [[0, 14]], reload: [[0, 39]], reloadFull: [[0, 48]], draw: 'rise', hide: 'drop' }, rate: { fire: 60 },
+    red: true, portAt: [.016, .084, -.034], metal: { to: '#4a4f55', k: 1 }, wood: { to: hot, k: 1 },
   },
   saqr: {
     src: 'sniper_saqr_source.glb', skinned: true, root: 'Body_057', parts: { Body: 'Body_057', Trigger: 'Trigger_058', Bolt: 'Bolt_059', Mag: 'Mag_060' }, mag: 'Mag', bolt: 'Bolt', brass: [],
