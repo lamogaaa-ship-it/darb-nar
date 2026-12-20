@@ -63,8 +63,8 @@ export class Drones {
       if (near) { const b = best.get(near) || { n: 0, eye: false, d: nd }; b.n++; b.eye ||= eye; best.set(near, b); }
     }
     for (const [o, b] of best) {
-      if (!o.k) { this.burst(o.g.position, 6, .6); this.scene.remove(o.g); this.shots.splice(this.shots.indexOf(o), 1); this.score += 25; hit ||= { zone: 'body', dmg: 25, at: o.g.position.clone(), size: .6 }; continue; }
-      const zone = b.eye ? 'head' : 'body', dmg = damage(w, zone, b.d, b.n); hit = { zone, dmg, at: o.g.position.clone(), size: Math.min(1.8, o.k.size * 14 / b.d), down: this.wound(o, dmg, zone) }; if (hit.down) killed++;
+      if (!o.k) { this.burst(o.g.position, 6, .6); this.scene.remove(o.g); this.shots.splice(this.shots.indexOf(o), 1); this.score += 25; hit ||= { zone: 'body', dmg: 25, who: o.g, at: o.g.position.clone(), size: .6 }; continue; }
+      const zone = b.eye ? 'head' : 'body', dmg = damage(w, zone, b.d, b.n); hit = { zone, dmg, who: o.g, at: o.g.position.clone(), size: Math.min(1.8, o.k.size * 14 / b.d), down: this.wound(o, dmg, zone) }; if (hit.down) killed++;
     }
     if (killed && !this.list.length) this.on({ t: 'clear', n: this.wave });
     return hit && { ...hit, killed };
@@ -73,8 +73,8 @@ export class Drones {
     o.hp -= dmg; o.hurt = .09;
       if (o.hp <= 0) { const boss = o.kind === 'boss'; this.burst(o.g.position, boss ? 46 : 18, boss ? 2 : 1); sfx.boom(this.pan(o.g.position)); buzz(boss ? 200 : 40); this.scene.remove(o.g); this.list.splice(this.list.indexOf(o), 1); this.kills++; const pts = Math.round(o.k.pts * (zone === 'head' ? 1.5 : 1)); this.score += pts; this.on({ t: 'down', pts, left: this.list.length, zone }); return true; } return false;
   }
-  // انفجار قنبلة: الأقرب بياخد أكتر، والطلقات القريبة بتتفرقع
-  blast(p, r, dmg) { let n = 0, killed = 0; for (const o of [...this.list]) { const d = o.g.position.distanceTo(p); if (d < r) { n++; if (this.wound(o, Math.round(dmg * (1 - d / r * .7)), 'body')) killed++; } } for (const s of [...this.shots]) if (s.g.position.distanceTo(p) < r) { this.scene.remove(s.g); this.shots.splice(this.shots.indexOf(s), 1); } if (killed && !this.list.length) this.on({ t: 'clear', n: this.wave }); return n; }
+  // انفجار قنبلة: الأقرب بياخد أكتر، والطلقات القريبة بتتفرقع. on(who, dmg): لكل طيارة اتصابت، عشان رقمها
+  blast(p, r, dmg, on) { let n = 0, killed = 0; for (const o of [...this.list]) { const d = o.g.position.distanceTo(p); if (d < r) { n++; const k = Math.round(dmg * (1 - d / r * .7)); on?.(o.g, k); if (this.wound(o, k, 'body')) killed++; } } for (const s of [...this.shots]) if (s.g.position.distanceTo(p) < r) { this.scene.remove(s.g); this.shots.splice(this.shots.indexOf(s), 1); } if (killed && !this.list.length) this.on({ t: 'clear', n: this.wave }); return n; }
   // فلاش: الطيارة القريبة بتتلخبط وتبطّل شحن. power(d) من dazzle في gear.js
   stun(p, power, ms) { let n = 0; for (const o of this.list) { const k = power(o.g.position.distanceTo(p)); if (k <= 0) continue; n++; o.charge = 0; o.g.userData.eye.scale.setScalar(1); o.cool = Math.max(o.cool, ms / 1000 * (.5 + k)); o.think = Math.min(o.think, .1); o.hurt = .25; } return n; }
   // أقرب طيارة لاتجاه العلامة

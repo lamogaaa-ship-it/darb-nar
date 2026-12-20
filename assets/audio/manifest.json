@@ -1,6 +1,123 @@
 {
  "built_from": "sounds_source.zip#8a50ae343ef9356a",
  "files": {
+  "hits/body1.mp3": {
+   "by": "SpringySpringo, zer0_sol + ضرب نار",
+   "bytes": 1609,
+   "changed": true,
+   "derived": "gunreload1.wav [1.26–1.58]ث ورنين قصير متولّد",
+   "dur": 0.075,
+   "kind": "hit",
+   "license": "CC0",
+   "onset_ms": 0.32,
+   "peak_db": -5.0,
+   "rms_db": -21.48,
+   "url": "https://opengameart.org/"
+  },
+  "hits/body2.mp3": {
+   "by": "SpringySpringo, zer0_sol + ضرب نار",
+   "bytes": 1661,
+   "changed": true,
+   "derived": "gunreload1.wav [1.26–1.58]ث ورنين قصير متولّد",
+   "dur": 0.078,
+   "kind": "hit",
+   "license": "CC0",
+   "onset_ms": 0.27,
+   "peak_db": -5.0,
+   "rms_db": -19.65,
+   "url": "https://opengameart.org/"
+  },
+  "hits/body3.mp3": {
+   "by": "SpringySpringo, zer0_sol + ضرب نار",
+   "bytes": 1661,
+   "changed": true,
+   "derived": "gunreload1.wav [1.26–1.58]ث ورنين قصير متولّد",
+   "dur": 0.078,
+   "kind": "hit",
+   "license": "CC0",
+   "onset_ms": 0.23,
+   "peak_db": -5.0,
+   "rms_db": -20.04,
+   "url": "https://opengameart.org/"
+  },
+  "hits/crack.mp3": {
+   "by": "SpringySpringo, zer0_sol + ضرب نار",
+   "bytes": 5728,
+   "changed": true,
+   "derived": "زجاج متولّد وRack.mp3",
+   "dur": 0.382,
+   "kind": "hit",
+   "license": "CC0",
+   "onset_ms": 0.2,
+   "peak_db": -3.5,
+   "rms_db": -23.14,
+   "url": "https://opengameart.org/"
+  },
+  "hits/head1.mp3": {
+   "by": "SpringySpringo, zer0_sol + ضرب نار",
+   "bytes": 3197,
+   "changed": true,
+   "derived": "Rack.mp3 [0.58–1.1]ث ورنّة متولّدة",
+   "dur": 0.3,
+   "kind": "hit",
+   "license": "CC0",
+   "onset_ms": 0.23,
+   "peak_db": -4.5,
+   "rms_db": -22.9,
+   "url": "https://opengameart.org/"
+  },
+  "hits/head2.mp3": {
+   "by": "SpringySpringo, zer0_sol + ضرب نار",
+   "bytes": 3171,
+   "changed": true,
+   "derived": "Rack.mp3 [0.58–1.1]ث ورنّة متولّدة",
+   "dur": 0.3,
+   "kind": "hit",
+   "license": "CC0",
+   "onset_ms": 0.23,
+   "peak_db": -4.5,
+   "rms_db": -22.63,
+   "url": "https://opengameart.org/"
+  },
+  "hits/kill.mp3": {
+   "by": "SpringySpringo, zer0_sol + ضرب نار",
+   "bytes": 4316,
+   "changed": true,
+   "derived": "Rack.mp3 ودقّة ونغمتين متولّدين",
+   "dur": 0.485,
+   "kind": "hit",
+   "license": "CC0",
+   "onset_ms": 0.25,
+   "peak_db": -3.0,
+   "rms_db": -19.8,
+   "url": "https://opengameart.org/"
+  },
+  "hits/shield1.mp3": {
+   "by": "SpringySpringo, zer0_sol + ضرب نار",
+   "bytes": 2964,
+   "changed": true,
+   "derived": "زجاج متولّد وطقّة gunreload1.wav",
+   "dur": 0.17,
+   "kind": "hit",
+   "license": "CC0",
+   "onset_ms": 0.23,
+   "peak_db": -6.0,
+   "rms_db": -24.33,
+   "url": "https://opengameart.org/"
+  },
+  "hits/shield2.mp3": {
+   "by": "SpringySpringo, zer0_sol + ضرب نار",
+   "bytes": 2938,
+   "changed": true,
+   "derived": "زجاج متولّد وطقّة gunreload1.wav",
+   "dur": 0.17,
+   "kind": "hit",
+   "license": "CC0",
+   "onset_ms": 0.36,
+   "peak_db": -6.0,
+   "rms_db": -21.63,
+   "url": "https://opengameart.org/"
+  },
   "weapons/dabbour_bolt.mp3": {
    "by": "SpringySpringo, zer0_sol",
    "bytes": 9487,
@@ -626,8 +743,29 @@
    "url": "https://opengameart.org/content/gunshot-sounds"
   }
  },
+ "hits": {
+  "body": [
+   "hits/body1.mp3",
+   "hits/body2.mp3",
+   "hits/body3.mp3"
+  ],
+  "crack": [
+   "hits/crack.mp3"
+  ],
+  "head": [
+   "hits/head1.mp3",
+   "hits/head2.mp3"
+  ],
+  "kill": [
+   "hits/kill.mp3"
+  ],
+  "shield": [
+   "hits/shield1.mp3",
+   "hits/shield2.mp3"
+  ]
+ },
  "sr": 44100,
- "total_bytes": 315798,
+ "total_bytes": 343043,
  "weapons": {
   "dabbour": {
    "close": 0.12,

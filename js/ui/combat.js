@@ -14,7 +14,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const calm = () => document.body.classList.contains('calm');
 const HOT = '#ff3d1c', ICE = '#7fd0ff';
 
-let hud = null, fig = null, shield = null, shbar = null, wear = null, kb = null, sk = null, dc = null, mounted = false, deadline = 0, tick = 0, kbAnim = null, last = { sh: -1 };
+let hud = null, fig = null, shield = null, shbar = null, wear = null, kb = null, sk = null, dc = null, mounted = false, hpEl = null, hpNow = 100, hpTo = 100, hpRaf = 0, deadline = 0, tick = 0, kbAnim = null, last = { sh: -1 };
 
 function mount() {
   if (mounted) return true; hud = $('hud'); if (!hud) return false; installIcons(); mounted = true;
@@ -36,6 +36,11 @@ export const combat = {
   vitals({ sh, max = 50, vest = 0, helm = null } = {}) {
     if (!mount()) return; const v = Math.max(0, Math.min(100, Math.round(num(sh, 0)))), top = num(max, 50) || 50; if (wear) { setMark(wear.children[0], helm); setMark(wear.children[1], v > 0, v < top / 2, vest); } if (v === last.sh) return; last.sh = v;
     if (shbar) shbar.style.transform = `scaleX(${v / Math.max(top, v)})`; if (shield) { shield.classList.toggle('on', v > 0); shield.setAttribute('aria-label', 'الدرع ' + v); }
+  },
+  // رقم دمي: لما ينزل بيعدّ لتحت بسرعة (أقل من ربع ثانية)، ولما يزيد أو يخلص بيتكتب على طول. اللون تحت 30 من wheel.hurt (‏.low)
+  count(v) {
+    hpEl ||= $('hp'); hpTo = v; if (!hpEl) return; if (v >= hpNow || !v || calm()) { hpNow = v; hpEl.textContent = v; return; } if (hpRaf) return;
+    let was = performance.now(); const step = now => { hpRaf = 0; const gap = hpNow - hpTo; if (gap <= 0) return; hpNow = Math.max(hpTo, hpNow - Math.max(1, Math.round(gap * Math.min(1, (now - was) / 70)))); was = now; hpEl.textContent = hpNow; if (hpNow > hpTo) hpRaf = requestAnimationFrame(step); }; hpRaf = requestAnimationFrame(step);
   },
   // اتضربت: zone/part من hp، shield=true لو الدرع هو اللي اتخصم منه
   hit({ zone, part, shield: sh } = {}) {

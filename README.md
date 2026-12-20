@@ -47,7 +47,7 @@
 | الحاجة | المصدر | الرخصة |
 |---|---|---|
 | أصوات الضرب (اتعدّلت: قطع ونغمة وفلاتر وطبقات) | [Vincent Sevedge](https://opengameart.org/content/gunshot-sounds) | CC BY 3.0 |
-| أصوات التعمير (اتعدّلت) | SpringySpringo وzer0_sol | CC0 |
+| أصوات التعمير، وطقّة المعدن في أصوات الإصابة (اتعدّلت) | SpringySpringo وzer0_sol | CC0 |
 | ACR وإيدين كل الأسلحة (اتعدّلوا) | ["Animated FPS hands (rifle animation pack)" by Cransh](https://sketchfab.com/3d-models/animated-fps-hands-rifle-animation-pack-5f2d0ed780a94724b36ab505f7564057)، السلاح doomsentinel والإيدين bumstrum/DJMaesen | CC BY 4.0 |
 | SMG (اتعدّل) | ["smg animated" by DJMaesen](https://sketchfab.com/3d-models/smg-animated-d5309f6b1e364ff7a7dd2e266756e722) | CC BY 4.0 |
 | Pump Shotgun (اتعدّل) | ["shotgun animated" by DJMaesen](https://sketchfab.com/3d-models/shotgun-animated-c3d3cf425869463a84d650c15e3af0d2) | CC BY 4.0 |

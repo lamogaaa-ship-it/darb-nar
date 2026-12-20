@@ -79,4 +79,22 @@ for (const [w, h] of SIZES) {
   }
   if (st) { await st.evaluate(e => e.remove()); st = null; } console.log('    ', `${w}x${h} خلص`);
 }
+// أرقام الضرر: على 3 مقاسات، قريب وبعيد، وفي كل ناحية من الجسم. مابتركبش على العلامة ولا الشارة ولا العدّاد، ومقاسها بيتقري. العروسة من معرض المؤثرات
+{
+  let n = 0; for (const [w, h] of [[667, 375], [844, 390], [932, 430]]) {
+    await p.setViewportSize({ width: w, height: h }); await p.waitForFunction(([w, h]) => innerWidth === w && innerHeight === h && __dn.gun.r.domElement.clientWidth === w, [w, h]); await p.evaluate(() => __dn.size());
+    const r = await p.evaluate(async () => {
+      const D = __dn, F = D.fx, G = D.gallery, o = []; let n = 0; G.open(); await F.load(); const man = G.pose(innerWidth, innerHeight)[0], box = { x: 0, y: 0, w: 92, h: 24 }, put = F.F.put; let min = 99; F.card = () => box; D.gun.update(0);
+      F.F.put = function (x, y, a, b, rot, add, kind, p, u0) { if (kind === 8 && add === 0 && u0 < .7) min = Math.min(min, b); return put.apply(this, arguments); };
+      for (const k of [1, .5, .22]) for (const part of ['head', 'chest', 'elL', 'elR']) for (const side of [-1, 1]) for (const [hp, sh] of [[18, 0], [125, 0], [10, 40]]) {
+        G.place(man, innerWidth, innerHeight, .5, k); man.dist = 4 / k; const q = part === 'chest' ? man.chest : man.pts[part], dx = innerWidth / 2 - q.x, dy = innerHeight / 2 - q.y; for (const j of Object.values(man.pts)) { j.x += dx; j.y += dy; } man.chest.x += dx; man.chest.y += dy; man.box.x += dx; man.box.y += dy;
+        box.x = side < 0 ? man.pts.head.x - 50 - 92 * k - 20 : man.pts.head.x + 50 * k + 20; box.y = man.pts.head.y - 30; F.hits.clear(); let t = performance.now(), s = null; const V = [man], fr = () => { t += 16.7; F.frame({ now: t, dt: 1 / 60, visible: V, w: innerWidth, h: innerHeight, cam: F.cam, playerOf: () => null }); F.F.n = F.B.n = 0; };
+        fr(); F.hit({ key: 'lab', at: F.hitAt({ x: innerWidth / 2, y: innerHeight / 2 }, 'lab'), dmg: hp, sdmg: sh, zone: part === 'head' ? 'head' : 'body' }); n++;
+        for (let i = 0; i < 36; i++) { fr(); s = F.hits.slots.find(s => s.on); if (!s || i < 8) continue; const H = 34, L = s.lx - s.lw / 2, R = s.lx + s.lw / 2, T = s.ly - H / 2, B = s.ly + H / 2, hit = (a, b, c, d) => L < c && R > a && T < d && B > b, cx = innerWidth / 2, cy = innerHeight / 2, at = `${k} ${part} ${side} ${hp}+${sh} ف${i}`;
+          if (L < 4 || R > innerWidth - 4 || T < 0 || B > innerHeight) { o.push('برّه الشاشة ' + at); break; } if (hit(cx - 15, cy - 15, cx + 15, cy + 15)) { o.push('على العلامة ' + at); break; } if (hit(box.x, box.y, box.x + box.w, box.y + box.h)) { o.push('على الشارة ' + at); break; } const pr = document.getElementById('pill').getBoundingClientRect(); if (hit(pr.left, pr.top, pr.right, pr.bottom)) { o.push('على العدّاد ' + at); break; } }
+      }
+      F.F.put = put; F.card = null; G.close(); if (min < 24) o.push('أصغر رقم ' + min.toFixed(1)); return { o, n, min: +min.toFixed(1) };
+    }); n += r.n; runs++; if (r.o.length) { bad++; console.log('FAIL', `أرقام الضرر ${w}x${h}`, r.o.length, r.o.slice(0, 6).join('، ')); } else console.log('    ', `أرقام الضرر ${w}x${h}: ${r.n} حالة، أصغر ارتفاع خانة ${r.min}px`);
+  }
+}
 console.log(bad ? `FAIL ${bad} من ${runs}` : `OK   ${runs} ترتيب (9 مقاسات × المستويات × الإيدين × المنظورين × النوتش)`); await b.close(); process.exit(bad ? 1 : 0);
