@@ -76,8 +76,8 @@ const tier = () => +(document.body.dataset.q ?? 2), SHELLS = [4, 8, 14];
 
 export class GunView {
   constructor(renderer) {
-    this.r = renderer; this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(60, 1, .01, 20); this.w = null; this.oncue = null; this.q = 2; this.recoil = new Recoil(); this.lean = new Sway(); this.barrel = hotBarrel();
-    const pm = new THREE.PMREMGenerator(renderer); this.scene.environment = pm.fromScene(new RoomEnvironment(), .04).texture; this.scene.environmentIntensity = .9;
+    this.r = renderer; this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(60, 1, .01, 20); this.w = null; this.oncue = null; this.q = 2; this.adsK = 1; this.recoil = new Recoil(); this.lean = new Sway(); this.barrel = hotBarrel();
+    this.env = this.scene.environment = this.studio(); this.scene.environmentIntensity = .9; renderer.domElement.addEventListener('webglcontextrestored', () => this.relight());
     const sun = this.sun = new THREE.DirectionalLight('#fff1dc', 2.6); sun.position.set(-1.5, 2.5, 1.5); this.scene.add(sun); this.scope = new Scope(); this.scene.add(this.scope.body); this.back = new Shoulder(this.scene);
     this.hold = new THREE.Group(); this.scene.add(this.hold);
     this.flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashTexture(), blending: THREE.AdditiveBlending, transparent: true, depthTest: false })); this.flash.visible = false;
@@ -86,6 +86,14 @@ export class GunView {
     this.ads = 0; this.adsTo = 0; this.rel = 0; this.relT = 0; this.swap = 1; this.t = 0; this.fl = 0; this.show = null; this.si = 0; this.thr = this.thrT = 0;
     this.toss = new Toss(this.scene); this.thrower = null; this.onnade = this.onmodels = null; this.toss.onevent = (name, kind) => this.onnade?.(name, kind); this.next = null; this.hideT = 0; this.now = null; this.shots = {}; this.size = [1, 1];
   }
+  studio() { const pm = new THREE.PMREMGenerator(this.r), t = pm.fromScene(new RoomEnvironment(), .04).texture; pm.dispose(); return t; }
+  // الموبايل سحب كارت الشاشة ورجّعه: الصور بترجع لوحدها، بس الانعكاسات مرسومة على الكارت فبتضيع والمعدن بيسودّ. بنرسمها تاني جوه نفس الـtexture،
+  // فكل المشاهد اللي واخداها (held وarmor) بترجع معاها
+  relight() { const P = this.r.properties; P.get(this.env).__webglTexture = P.get(this.studio()).__webglTexture; }
+  // من التجهيز (السترة): ads مضروب في وقت رفع التصويب (1.2 = أبطأ)، وsway في قوة التمايل. 1 و1 = من غير تغيير
+  kit({ ads = 1, sway = 1 } = {}) { const ok = x => Number.isFinite(x) && x > 0 ? Math.max(.25, Math.min(4, x)) : 1; this.adsK = 1 / ok(ads); this.lean.kit = ok(sway); }
+  // سرعة رفع التصويب: تكبير الكاميرا بيمشي بنفس الرقم
+  get adsRate() { return 14 * this.adsK; }
   // قوة التمايل مع حركة الموبايل: 'off' أو 'light' أو 'normal'. «وميض أقل» بيخليها light بالكتير
   get sway() { return this.lean.level; }
   set sway(v) { this.lean.level = v; }
@@ -142,11 +150,13 @@ export class GunView {
   // القنبلة: الإيد بتطلع بيها لوحدها طول ما الصباع ساحب (this.thrower = الـThrow بتاع js/fx/throw.js)، وthrowing() لحظة رفع الصباع.
   // شكل بس، مابتوقفش ضرب ولا تعمير: لو بيعمّر أو بيبدّل أو عينه في المنظار، الإيد بتكمّل اللي فيه والقنبلة بتطلع من غيرها
   throwing(sec = .6, kind = 'frag') { if (!this.gun || this.show) return; if (this.gun.userData.act) this.toss.go(sec, kind, this.busy); else this.thrT = this.thr = sec; }
+  // مات أو خرج من اللعب واللي في إيده لسه فيها: كل حاجة ترجع مكانها فورًا، عشان مايرجعش بقنبلة في كفّه
+  stow() { if (!this.toss.on && !this.toss.fly.some(f => f.life > 0)) return; this.toss.undo(this.gun?.userData.left); this.toss.reset(); }
   get busy() { return this.rel > 0 || !!this.next || !!(this.w?.scope && this.ads > .4); }
   // مكان القنبلة اللي في إيده على الشاشة بالـCSS px، أو null لو مش في إيده (رمية سريعة مثلًا)
   hand() { const p = !this.show && this.gun && this.toss.held; if (!p) return null; const s = _s.copy(p).project(this.cam); return { x: (s.x + 1) / 2 * this.size[0], y: (1 - s.y) / 2 * this.size[1] }; }
   // onmodels(make): الموديل الطاير وإيد الخصم لـfx.setNade. موديل القنبلة بينزل مع أول سلاح في اللعب، وبيتجهّز للرسم من بدري عشان أول سحبة ماتهنّجش. لو مانزلش: الحركة من غيره
-  async arm() { if (this.toss.parts || this.arming) return; this.arming = true; loadNadeLow().then(make => this.onmodels?.(make), () => { }); try { this.toss.use((await loadNade()).clone()); this.level(this.q); this.r.compile(this.toss.g, this.cam, this.scene); this.toss.g.traverse(o => { if (o.isMesh) for (const k of ['map', 'normalMap', 'roughnessMap']) if (o.material[k]) this.r.initTexture(o.material[k]); }); } catch { setTimeout(() => { this.arming = false; }, 20000); } }
+  async arm() { if (this.toss.parts || this.arming) return; this.arming = true; loadNadeLow().then(make => this.onmodels?.(make), () => { }); try { this.toss.use((await loadNade()).clone()); this.level(this.q); await this.r.compileAsync(this.toss.g, this.cam, this.scene); const maps = new Set(); this.toss.g.traverse(o => { if (o.isMesh) for (const k of ['map', 'normalMap', 'roughnessMap']) if (o.material[k]) maps.add(o.material[k]); }); for (const m of maps) { await new Promise(ok => requestAnimationFrame(ok)); this.r.initTexture(m); } } catch { setTimeout(() => { this.arming = false; }, 20000); } }
   // مكان الماسورة أو منفذ الفوارغ أو المنظار ('muzzle' | 'port' | 'sight'): x,y على الشاشة بالـCSS px، وworld قدام الكاميرا. لو cam (كاميرا aimCam) اتبعتت، world بيبقى في عالم اللعبة
   point(name = 'muzzle', cam = null) {
     const g = this.gun; if (!g) return null; const u = g.userData, p = _p.copy(u[name] || u.muzzle); this.hold.updateWorldMatrix(true, true); p.applyMatrix4(u.joint.matrixWorld); const s = _s.copy(p).project(this.cam);
@@ -158,7 +168,7 @@ export class GunView {
   }
   update(dt) {
     this.t += dt; if (this.next && (this.hideT -= dt) <= 0) this.mount(this.next, false); const g = this.gun; if (!g) return; const u = g.userData, w = u.w;
-    this.ads += (this.adsTo - this.ads) * Math.min(1, dt * 14); this.swap = Math.min(1, this.swap + dt * 4);
+    this.ads += (this.adsTo - this.ads) * Math.min(1, dt * this.adsRate); this.swap = Math.min(1, this.swap + dt * 4);
     const q0 = tier(), R = this.recoil.step(dt), S = this.lean.update(dt, w.id, this.ads, w.scope), k = R.k; if (q0 !== this.q) this.level(q0);
     if (this.show) {
       this.back.g.visible = false; this.scope.update(0, 0, 0, 1); this.hold.visible = true; const c = u.center, d = Math.max(u.act ? .6 : .75, u.len * .5 / (Math.tan(this.cam.fov * Math.PI / 360) * this.cam.aspect) * 1.12 * (this.cam.aspect > 1 ? 2 : 1));

@@ -8,7 +8,8 @@ export const CREDITS = [
   { what: 'سلاح «دبّور»: smg animated', by: 'DJMaesen', url: 'https://sketchfab.com/3d-models/smg-animated-d5309f6b1e364ff7a7dd2e266756e722', license: 'CC BY 4.0', changed: true },
   { what: 'سلاح «هوجة»: shotgun animated', by: 'DJMaesen', url: 'https://sketchfab.com/3d-models/shotgun-animated-c3d3cf425869463a84d650c15e3af0d2', license: 'CC BY 4.0', changed: true },
   { what: 'سلاح «جبّار»: LMG animated', by: 'DJMaesen', url: 'https://sketchfab.com/3d-models/lmg-animated-50d67a9e586148a49c086fe3127e7abb', license: 'CC BY 4.0', changed: true },
-  { what: 'إيدين الرمي: Fps Arms throwing', by: 'DJMaesen', url: 'https://sketchfab.com/3d-models/fps-arms-throwing-99ff0b0e5b144cbfbf67cb34f8ce83bb', license: 'CC BY 4.0', changed: true },
+  { what: 'القنبلة اليدوية', by: 'Firewarden', url: 'https://sketchfab.com/3d-models/m67-52dc34ff97984927b0322326e3171467', license: 'CC BY 4.0', changed: true },
+  { what: 'مسكة الصوابع على القنبلة: Fps Arms throwing', by: 'DJMaesen', url: 'https://sketchfab.com/3d-models/fps-arms-throwing-99ff0b0e5b144cbfbf67cb34f8ce83bb', license: 'CC BY 4.0', changed: true },
   { what: 'موديلات الأسلحة الحالية: Ultimate Guns Pack', by: 'Quaternius', url: 'https://quaternius.com', license: 'CC0 1.0', changed: true },
   // مؤثرات
   // أصوات

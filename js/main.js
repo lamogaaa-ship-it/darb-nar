@@ -159,6 +159,7 @@ const ready = () => S.live && S.alive;
 function ahead(far) { aimCam(fx.cam); const dir = v3().set(0, 0, -1).applyQuaternion(fx.cam.quaternion), solo = S.mode === 'solo', near = solo ? drones.nearest(dir) : eye.look(); if (near && solo) return near.g.position.clone(); const to = dir.multiplyScalar(near ? near.dist : far); to.y -= near ? .4 : .9; return to; }
 const closeTo = p => { const now = performance.now(); return Object.entries(seen).filter(([, s]) => now - s.t < 1500).map(([target, s]) => ({ target, d: +s.p.distanceTo(p).toFixed(2) })); };
 // to من السحب. quick (أو الكيبورد) = رمية قدام
+// sfx.pin() هنا وفي kit: بيتشال لما sfx.nade تتركّب، لأن gun.onnade بيبعت pin وthrow وlever في لحظتهم من الحركة نفسها
 function frag({ to, from, quick = true } = {}) {
   if (!ready() || S.frag < 1) return; S.frag--; gearUI(); sfx.pin(); buzz(30); gun.throwing?.(.5, 'frag'); const mode = S.mode; if (mode === 'duel') room.send({ t: 'nade' });
   fx.toss(quick || !to ? ahead(FRAG.far) : to, 'frag', p => { if (S.mode !== mode) return; shake(fx.explosion({ pos: p })); if (mode === 'solo') { if (drones.run && drones.blast(p, 5.5, 190)) landed({ zone: 'body' }); return; }
@@ -187,6 +188,7 @@ const pads = bindControls({
 settings.on('view', v => { gun.view = v; }); settings.on('sway', v => { gun.sway = v; });
 // القنبلة والمعدّة: سحب من الزرار = تصويب بمسار، لمسة سريعة = رمية قدام. الدخان بيقع تحت رجلك فمالوش تصويب
 const nades = new Throw(fx, { hand: () => gun.hand?.() }); nades.bind($('frag'), 'frag', { can: () => { unlock(); return ready() && S.frag > 0; }, throw: frag }); nades.bind($('smk'), () => S.kit, { can: () => { unlock(); return ready() && S.smk > 0; }, aim: () => S.kit !== 'smoke', throw: kit });
+gun.thrower = nades; gun.onmodels = make => fx.setNade(make); gun.onnade = (name, kind) => sfx.nade?.(name, kind); // القنبلة في إيدي وفي الهوا. name: pin أو throw أو lever
 // زرار المعدّات الواحد وعجلته: اللي اتختار بيترمي بالسحب من نفس الزرار
 const useGear = (k, o) => { unlock(); if (k === 'med') medUse(); else if (k === 'frag') frag(o); else { S.kit = k; kit(o); } };
 wheel.bind({ use: useGear, can: k => { unlock(); return ready() && (k !== 'med' || S.hp < 100); }, pick: k => { if (KIT[k]) { S.kit = k; settings.set('kit', k); gearUI(); } }, thrower: nades });
@@ -356,7 +358,7 @@ function frame(now) {
   if (S.screen === 'hud') { fx.back(); if (foes) held.render(armor.busy); } // الدرع والحافة ورا سلاح الخصم
   if (S.screen === 'home' || S.screen === 'loadout') showcase(dt);
   else if (spotKey) { spotKey = null; gun.resize(innerWidth, innerHeight); }
-  if (S.screen === 'hud' && S.mode !== 'lab' && S.alive) { gun.motion({ q: mo.on ? quat : null, dt, walk: steps.walk }); gun.update(now < S.stop ? 0 : dt); gun.render(); }
+  if (S.screen === 'hud' && S.mode !== 'lab' && S.alive) { gun.motion({ q: mo.on ? quat : null, dt, walk: steps.walk }); gun.update(now < S.stop ? 0 : dt); gun.render(); } else gun.stow();
   if (S.screen === 'hud') fx.front();
   if (S.mode === 'duel' && S.screen === 'hud') { const s = Math.max(0, Math.min(180, Math.ceil((endAt - now) / 1000))); $('clock').textContent = `${s / 60 | 0}:${String(s % 60).padStart(2, '0')}`; }
   if (!window.__hold) requestAnimationFrame(frame);

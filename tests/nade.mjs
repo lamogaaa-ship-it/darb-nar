@@ -1,5 +1,6 @@
 // القنبلة: السحب والحلقة والرمية والإلغاء في إيدي، الطيران، وإيد الخصم (عروسة مرسومة). الساعة واقفة والاختبار بيمشّيها، فالتوقيت بالمللي.
-// node tests/nade.mjs [url]      OUT=فولدر الصور      WK=1 لـWebKit      محتاج ربط js/main.js (gun.thrower وgun.onmodels)
+// node tests/nade.mjs [url]      OUT=فولدر الصور      WK=1 لـWebKit
+// BREAK=1 بيلغي تصليح الموت والانعكاسات، والاختبار ساعتها لازم يقع
 import { open, quit } from './lib.mjs';
 const base = process.argv[2] || 'http://127.0.0.1:8080', out = process.env.OUT, errs = []; let bad = 0; const check = (n, ok, v) => { if (!ok) bad++; console.log(ok ? 'OK  ' : 'FAIL', n, v === undefined ? '' : JSON.stringify(v)); };
 const { b, c } = await open(process.env.WK ? 'webkit' : 'chromium', { w: 844, h: 390 }), p = await c.newPage(); p.setDefaultTimeout(60000); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && !/404|Failed to load/.test(m.text()) && errs.push(m.text()));
@@ -9,8 +10,8 @@ const tools = () => p.evaluate(() => {
   const ev = (b, t, x, y) => b.dispatchEvent(new PointerEvent(t, { pointerId: 77, pointerType: 'touch', bubbles: true, cancelable: true, clientX: x, clientY: y })); let at = null;
   N.down = id => { const b = document.getElementById(id), r = b.getBoundingClientRect(); at = { b, x: r.left + r.width / 2, y: r.top + r.height / 2 }; ev(b, 'pointerdown', at.x, at.y); }; N.move = (dx, dy) => ev(at.b, 'pointermove', at.x + dx, at.y + dy); N.up = (dx = 60, dy = -90) => { const t = Math.round(performance.now()); ev(at.b, 'pointerup', at.x + dx, at.y + dy); return t; };
   N.stay = () => { const u = gun.gun.userData; u.act.idle.time = .3; u.act.idle.paused = true; }; N.bones = () => { const L = gun.gun.userData.left; gun.toss.undo(L); gun.back.undo(); return L.b.flatMap(o => [...o.position.toArray(), ...o.quaternion.toArray()]); };
-  N.state = () => ({ s: gun.toss.state, k: +gun.toss.k.toFixed(3), has: gun.toss.has, hand: gun.hand(), parts: !!gun.toss.parts, ring: gun.toss.fly[0].life > 0, lever: gun.toss.fly[1].life > 0, seen: gun.toss.g.visible }); N.px = () => { const t = gun.toss; return t.g.visible; };
-  if (__dn.drones) setInterval(() => { S.hp = 100; S.alive = true; __dn.drones && (__dn.drones.blind = 9); }, 100);
+  N.state = () => ({ s: gun.toss.state, k: +gun.toss.k.toFixed(3), has: gun.toss.has, hand: gun.hand(), parts: !!gun.toss.parts, ring: gun.toss.fly[0].life > 0, lever: gun.toss.fly[1].life > 0, seen: gun.toss.g.visible }); N.peek = 0; const draw = gun.render; gun.render = function () { if (gun.toss.g.visible || gun.toss.k > 0) N.peek++; draw.call(gun); };
+  if (__dn.drones) setInterval(() => { if (N.free) return; S.hp = 100; S.alive = true; __dn.drones && (__dn.drones.blind = 9); }, 100);
 }), ev = () => p.evaluate(() => N.ev.splice(0)), st = () => p.evaluate(() => N.state()), diff = (a, b) => Math.max(...a.map((x, i) => Math.abs(x - b[i])));
 const start = async () => { await p.clock.install(); await p.goto(base + '/?debug'); await p.waitForFunction(() => window.__dn?.gun.gun); }, freeze = async () => p.clock.pauseAt(await p.evaluate(() => Date.now() + 400));
 
@@ -33,7 +34,30 @@ async function mine() {
   await p.evaluate(() => { __dn.S.ammo[__dn.S.cur] = 5; document.getElementById('rel')?.click(); if (!__dn.S.reloading) __dn.gun.reload(2, false); }); await run(200); const rel = await p.evaluate(() => __dn.gun.rel > 0); await p.evaluate(() => { N.down('frag'); N.move(40, -60); }); await run(450); s = await st(); await shot('reload'); check('وهو بيعمّر الإيد بتكمّل التعمير', rel && s.k === 0 && !s.seen, { rel, ...s }); const n = await p.evaluate(() => { N.up(); return N.tossed.splice(0).length; }); check('والقنبلة بتطلع عادي', n === 1, n); await run(2600);
   // الإيد مابتغطيش العلامة ولا رقم الدم في أي لحظة: أقرب نقطة في الدراع الشمال لنص الشاشة
   const near = await p.evaluate(async () => { const { gun, THREE } = __dn, v = new THREE.Vector3(), R = {}, { byId } = await import('/js/weapons.js'); for (const id of ['kaser', 'ladgha', 'gabbar', 'hoga']) { await gun.set(byId[id]); R[id] = null; } return R; }); for (const id of Object.keys(near)) { await p.evaluate(async id => { const { byId } = await import('/js/weapons.js'); await __dn.gun.set(byId[id]); }, id); await run(1200); await p.evaluate(() => { __dn.gun.adsTo = 0; N.down('frag'); N.move(40, -60); }); await run(700); await shot('hold_' + id); await p.evaluate(() => N.up(0, 0)); await run(600); }
-  await p.evaluate(() => N.tossed.splice(0)); await shotHome();
+  await p.evaluate(() => N.tossed.splice(0)); await vest(); await dies(); await shotHome();
+}
+// gun.kit: السترة بتغيّر سرعة رفع التصويب. 1 و1 = الأرقام القديمة بالظبط
+async function vest() {
+  const r = await p.evaluate(() => { const { gun } = __dn, on = [], rise = o => { gun.kit(o); gun.ads = 0; gun.adsTo = 1; let n = 0, at10 = 0; while (gun.ads < .9 && n < 999) { gun.update(1 / 120); if (++n === 10) at10 = gun.ads; } gun.adsTo = 0; gun.ads = 0; gun.update(0); return [n, at10]; }, a = rise(), l = rise({ ads: .88 }), h = rise({ ads: 1.2, sway: 1.3 }), sway = gun.lean.kit, junk = [rise({ ads: NaN, sway: 0 })[0], gun.lean.kit]; gun.kit(); return { a, l, h, sway, junk, old: 1 - (1 - 14 / 120) ** 10, back: [gun.adsRate, gun.lean.kit] }; });
+  check('السترة: من غير تجهيز زي القديم بالظبط، وبعده الخفيفة أسرع والتقيلة أبطأ', Math.abs(r.a[1] - r.old) < 1e-9 && r.l[0] < r.a[0] && r.h[0] > r.a[0] && r.sway === 1.3 && r.junk[0] === r.a[0] && r.junk[1] === 1 && r.back.join() === '14,1', r);
+}
+// مات والقنبلة في إيده: في نفس الماتش، وفي التدريب لحد شاشة النتيجة ومنها لتدريب جديد
+async function dies() {
+  if (process.env.BREAK) await p.evaluate(() => { __dn.gun.stow = () => { }; });
+  const hold = async () => { await p.evaluate(() => { N.down('frag'); N.move(40, -60); }); await run(700); return st(); }, pose = () => p.evaluate(() => N.bones()); await p.evaluate(async () => { const { byId } = await import('/js/weapons.js'); await __dn.gun.set(byId[__dn.S.main]); }); await run(1200); await p.evaluate(() => N.stay()); await run(50); const b0 = await pose();
+  let s = await hold(); const was = s.has; await p.evaluate(() => { N.free = true; __dn.S.alive = false; __dn.nades.cancel(); }); await run(40); s = await st(); const b1 = await pose(); check('مات والقنبلة في إيده: الإيد فضيت والعضم رجع', was && s.s === '' && s.k === 0 && !s.seen && !s.ring && diff(b0, b1) < 1e-4, { ...s, diff: diff(b0, b1) });
+  await run(1500); await p.evaluate(() => { N.peek = 0; __dn.S.alive = true; }); await run(900); let n = await p.evaluate(() => N.peek); check('رجع للعب: القنبلة مابانتش ولا فريم', n === 0, n); s = await hold(); check('وبعد الرجوع السحب شغّال عادي', s.s === 'ready' && s.has, s);
+  await p.evaluate(() => { const { S, drones } = __dn; S.hp = 1; S.sh = 0; drones.on({ t: 'hurt', dmg: 99, dir: 0 }); }); const dead = await p.evaluate(() => !__dn.S.alive && !__dn.S.live); await run(1700); s = await st(); check('موت حقيقي في التدريب: الإيد فضيت', dead && s.s === '' && !s.seen && await p.evaluate(() => __dn.S.screen === 'done'), s);
+  await p.evaluate(() => { N.peek = 0; }); await p.clock.resume(); await p.tap('#again'); await p.waitForFunction(() => __dn.S.live && __dn.S.alive && __dn.gun.gun && !__dn.gun.show); await p.waitForTimeout(900); n = await p.evaluate(() => N.peek); check('التدريب اللي بعده: القنبلة مابانتش ولا فريم', n === 0, n); await p.evaluate(() => { N.free = false; }); await lost();
+}
+// كارت الشاشة اتسحب ورجع (بيحصل على الموبايل لما اللعبة تروح الخلفية): السلاح والخصم مايسودّوش
+async function lost() {
+  if (process.env.BREAK) await p.evaluate(() => { __dn.gun.relight = () => { }; });
+  const r = await p.evaluate(async () => {
+    const { gun, held, armor } = __dn, R = gun.r, lum = () => { const c = R.getContext(), w = c.drawingBufferWidth, h = c.drawingBufferHeight, d = new Uint8Array(w * h * 4); gun.update(0); R.setRenderTarget(null); R.clear(); gun.render(); c.readPixels(0, 0, w, h, c.RGBA, c.UNSIGNED_BYTE, d); let s = 0, n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 250) { s += d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11; n++; } return [+(s / n).toFixed(2), n]; };
+    const a = lum(), env = gun.scene.environment, el = R.domElement, when = t => new Promise(ok => el.addEventListener(t, ok, { once: true })), x = R.getContext().getExtension('WEBGL_lose_context'), gone = when('webglcontextlost'), back = when('webglcontextrestored'); x.loseContext(); await gone; await new Promise(ok => setTimeout(ok, 50)); x.restoreContext(); await back; await new Promise(ok => setTimeout(ok, 50)); const b = lum(), t = R.properties.get(env).__webglTexture;
+    return { a, b, same: held.scene.environment === env && armor.scene.environment === env, alive: !!t && R.getContext().isTexture(t) };
+  }); check('كارت الشاشة رجع: السلاح بنفس النور', Math.abs(r.b[0] - r.a[0]) < r.a[0] * .02 && Math.abs(r.b[1] - r.a[1]) < r.a[1] * .02 && r.alive, r); await p.waitForTimeout(300); await shot('context');
 }
 const shotHome = async () => { await p.clock.resume(); await quit(p); await p.waitForFunction(() => __dn.S.screen === 'home'); const s = await p.evaluate(() => ({ s: __dn.gun.toss.state, seen: __dn.gun.toss.g.visible })); check('الرئيسية: مفيش قنبلة في الإيد', s.s === '' && !s.seen, s); };
 

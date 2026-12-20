@@ -1,5 +1,5 @@
-// القنبلة وهي طايرة: موديل بسيط بالكود بألوان اللعبة، ومسار واحد بيستخدمه الرسم والرمي الفعلي.
-// لما موديلات الـglb توصل: fx.setNade('frag'|'smoke'|'flash', object3D) والباقي زي ما هو.
+// القنبلة وهي طايرة وفي إيد الخصم، ومسار واحد بيستخدمه الرسم والرمي الفعلي.
+// الموديلات: fx.setNade(make) من loadNadeLow() في js/viewmodel/rig.js. لحد ما توصل: موديل بسيط بالكود بألوان اللعبة.
 import * as THREE from 'three';
 import { FRAG, FLASH } from '../gear.js';
 
@@ -27,30 +27,34 @@ export class Nades {
     this.models = {}; this.nades = []; this.arms = new Map(); this.handAt = new THREE.Vector3();
   }
   resize(w, h, fov) { this.cam.aspect = w / h; this.cam.fov = fov; this.cam.updateProjectionMatrix(); }
-  setNade(kind, object) { this.models[kind] = object; }
+  // make(kind, { held, q }) بترجّع نسخة جديدة. أو ('frag'|'smoke'|'flash', object3D) لموديل واحد
+  setNade(kind, object) { if (typeof kind !== 'function') { this.models[kind] = object; return; } this.make = kind; this.warm(kind).catch(() => { }); }
+  // تجهيز الرسم من بدري، خطوة في الفريم: لو اتعمل مرة واحدة بيوقّف اللعبة لحظة في نص التدريب
+  async warm(make) { const frame = () => new Promise(ok => requestAnimationFrame(ok)), seen = new Set(); for (const held of [false, true]) for (const k in TINT) { const g = make(k, { held, q: 2 }), maps = []; let fresh = false; g.traverse(o => { if (!o.isMesh || seen.has(o.material)) return; seen.add(o.material); fresh = true; if (o.material.map) maps.push(o.material.map); }); if (!fresh) continue; await frame(); await this.r.compileAsync(g, this.cam, this.scene); for (const m of maps) { await frame(); this.r.initTexture(m); } } }
   // فيه موديل طاير ومحتاج update() وrender()
   get busy() { return this.nades.length > 0 || this.arms.size > 0; }
   clear() { for (const n of this.nades) this.scene.remove(n.g); this.nades.length = 0; for (const id of [...this.arms.keys()]) this.drop(id); }
-  model(kind) { const g = new THREE.Group(); g.add((this.models[kind] ||= shape(kind)).clone()); return g; }
+  // held = لسه في إيد الخصم. userData.size = حجمها [في إيد الخصم، طالعة من إيدي، في الهوا]: بتطلع من الكف بنفس مقاسها على الشاشة، وبتكبر سنة عشان تتشاف من بعيد
+  model(kind, held = false) { if (this.make && !this.models[kind]) { const g = this.make(kind, { held, q: this.q ?? 2 }); g.userData.size = [1.25, Math.min(1.35, this.w * .78 / (this.k || 1)), 2.5]; return g; } const g = new THREE.Group(); g.add((this.models[kind] || (this.plain ||= {})[kind] || (this.plain[kind] = shape(kind))).clone()); g.userData.size = [1.5, 1.2, 1.2]; return g; }
   // قنبلة في إيد لاعب تاني (fx.arming). المكان بيتحسب في fx من نقط إيده.
   // النداء المتكرر بيمدّ left بس. age (طور النبض) مابيرجعش من الأول أبدًا، ولا لما النوع يتغيّر، عشان الضوء مايومضش مع الشبكة
   hold(id, kind, on) {
     let a = this.arms.get(id); if (!on) { if (a) a.on = false; return; } if (!known(kind)) return;
     const who = this.who?.(id); if (this.who && (who === undefined || who?.down)) return; // خرج أو واقع: مايتعملش موديل مع كل نداء
-    if (!a) this.arms.set(id, a = { kind: '', g: null, a: 0, age: 0, side: 0, set: false, p: new THREE.Vector3(), goal: new THREE.Vector3() });
-    if (a.kind !== kind) { if (a.g) this.scene.remove(a.g); a.kind = kind; a.g = this.model(kind); a.g.visible = false; this.scene.add(a.g); } a.on = true; a.left = HOLD;
+    if (!a) this.arms.set(id, a = { kind: '', g: null, a: 0, age: 0, side: 0, set: false, p: new THREE.Vector3(), goal: new THREE.Vector3(), dir: [0, 1], q: new THREE.Quaternion() });
+    if (a.kind !== kind) { if (a.g) this.scene.remove(a.g); a.kind = kind; a.g = this.model(kind, true); a.turned = 0; a.g.visible = false; this.scene.add(a.g); } a.on = true; a.left = HOLD; return a;
   }
-  drop(id) { const a = this.arms.get(id); if (a) { this.scene.remove(a.g); this.arms.delete(id); } }
+  drop(id) { const a = this.arms.get(id); if (a) { a.on = false; this.scene.remove(a.g); this.arms.delete(id); } }
   // مكان الإيد في العالم. at: نقطة على الشاشة (gun.hand) أو null
   hand(at, left) { const c = this.cam, h = this.handAt; if (at) { const k = this.h / 2 / Math.tan(c.fov * Math.PI / 360) * c.zoom; h.set((at.x - this.w / 2) / k, (this.h / 2 - at.y) / k, -1).multiplyScalar(.6); } else h.set(left === false ? .2 : -.2, -.26, -.5); return h.applyQuaternion(c.quaternion); }
   // from: نقطة في العالم، أو رقم لاعب = من كفّه (ولو مش ظاهر: من بعيد في اتجاه to، فالأحسن تبعت نقطة من البوصلة).
   // بترمي من الإيد لحد to، وتنادي onland(to) لما توصل. kind: 'frag'|'smoke'|'flash' (وtrue القديمة = دخان)
   toss(to, kind, onland, from) {
-    kind = kind === true ? 'smoke' : kind || 'frag'; if (!known(kind)) return; const his = from != null && !from.isVector3, g = this.model(kind); if (his) { const a = this.arms.get(from), v = this.find(from), o = new THREE.Vector3(), t = { side: 0, goal: o }; if (a?.set) o.copy(a.p); else if (!v) o.copy(to).setY(0).setLength(8); else if (!this.palm(t, v)) this.ray(v.chest.x, v.chest.y, o).multiplyScalar(v.dist); from = o; if (a) this.drop([...this.arms].find(e => e[1] === a)[0]); }
-    g.scale.setScalar(his ? 1.5 : 1.2); const n = { g, kind, warn: his && to.length() < CLOSE, from: (from || this.hand()).clone(), to: to.clone(), t: 0, land: onland, spin: 7 + Math.random() * 5, trail: 0 }; g.position.copy(n.from); this.scene.add(g); this.nades.push(n);
+    kind = kind === true ? 'smoke' : kind || 'frag'; if (!known(kind)) return; const his = from != null && !from.isVector3, g = this.model(kind), [held, first, air] = g.userData.size; if (his) { const a = this.arms.get(from), v = this.find(from), o = new THREE.Vector3(), t = { side: 0, goal: o }; if (a?.set) o.copy(a.p); else if (!v) o.copy(to).setY(0).setLength(8); else if (!this.palm(t, v)) this.ray(v.chest.x, v.chest.y, o).multiplyScalar(v.dist); from = o; if (a) this.drop([...this.arms].find(e => e[1] === a)[0]); }
+    const s0 = his ? held : first, s1 = his ? Math.max(held, air) : air; g.scale.setScalar(s0); const n = { g, kind, s0, s1, warn: his && to.length() < CLOSE, from: (from || this.hand()).clone(), to: to.clone(), t: 0, land: onland, spin: 7 + Math.random() * 5, trail: 0 }; g.position.copy(n.from); this.scene.add(g); this.nades.push(n);
   }
   update(dt) {
-    for (let i = this.nades.length; i--;) { const n = this.nades[i]; n.t += dt / (FUSE[n.kind] || 1); const t = Math.min(1, n.t); arc(n.from, n.to, t, n.g.position); n.g.rotation.x += n.spin * dt; n.g.rotation.z += n.spin * .6 * dt; this.streak?.(n, dt); if (t >= 1) { this.scene.remove(n.g); this.nades.splice(i, 1); n.land?.(n.to); } }
+    for (let i = this.nades.length; i--;) { const n = this.nades[i]; n.t += dt / (FUSE[n.kind] || 1); const t = Math.min(1, n.t); arc(n.from, n.to, t, n.g.position); n.g.scale.setScalar(n.s0 + (n.s1 - n.s0) * Math.min(1, t * 2.5)); n.g.rotation.x += n.spin * dt; n.g.rotation.z += n.spin * .6 * dt; this.streak?.(n, dt); if (t >= 1) { this.scene.remove(n.g); this.nades.splice(i, 1); n.land?.(n.to); } }
   }
   render() { if (this.busy) this.r.render(this.scene, this.cam); }
 }
