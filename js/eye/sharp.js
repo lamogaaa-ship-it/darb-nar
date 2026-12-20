@@ -39,7 +39,7 @@ export class Sharp extends Cue {
   // موديل وصل: يتركّب والـworker فاضي واللاعب هادي. فشل = المستوى اللي تحته، ولو الـworker وقع بسببه مايتجرّبش تاني
   async feed() {
     const d = this.det, n = Object.keys(this.got)[0], t = now(); if (!n || d.busy || d.checking || t - this.lastShot < SHARP.quiet && t - this.since < SHARP.hold) return; const buf = this.got[n]; delete this.got[n]; d.busy = true;
-    try { const r = await wait(d.ask({ t: 'model', name: n, buf, v: V }, [buf]), 12000); if (r.ok) this.have[n] = r; else { this.ban.add(n); console.warn(n, r.why); } } catch (e) { console.warn(e); this.ban.add(n); setTimeout(() => d.check()); }
+    try { const { r } = await wait(d.ask({ t: 'model', name: n, buf, v: V }, [buf]), 12000); if (r.ok) this.have[n] = r; else { this.ban.add(n); console.warn(n, r.why); } } catch (e) { console.warn(e); this.ban.add(n); setTimeout(() => d.check()); }
     d.busy = false; this.since = now(); if (this.on) this.jobs = this.jobs.filter(j => j.pic);
   }
 
@@ -87,7 +87,7 @@ export class Sharp extends Cue {
       const bmp = await j.pic.catch(() => null), t = now(); if (bmp && this.on && t - j.at < SHARP.stuck) {
         const B = j.back?.job.plate, ok = B?.mul && B.box, mul = this.tier === 'full' && !ok, res = await wait(d.ask({ t: 'sharp', bmp, vw: j.vw, vh: j.vh, zoom: j.zoom, pts: j.pts, r: j.r, box: j.box, mul, pose: !j.warm, v: V }, [bmp]), 4000), ms = now() - t;
         const { t: _, ...r } = res; P = { ...r, at: j.at, warm: j.warm, vw: j.vw, vh: j.vh, tier: r.mul || ok && this.tier === 'full' ? 'full' : 'light', back: !r.mul && ok && this.tier === 'full' ? { plate: B, x: j.back.x, y: j.back.y } : null }; if (P.box) P.boxes = P.boxes?.length ? P.boxes : [P.box];
-        this.ms = this.ms ? this.ms * .8 + ms * .2 : ms; this.tank -= ms; this.stat.jobs++; if (P.box && !j.warm) { const L = this.times[r.mul ? 'full' : 'light']; L.push(ms); if (L.length > 9) L.shift(); } j.plate = P; if (r.mul) this.lastBig = j; if (!this.plate || this.plate.at < P.at) this.plate = P;
+        this.ms = this.ms ? this.ms * .8 + ms * .2 : ms; this.tank -= ms; this.stat.jobs++; if (P.box && !j.warm) { const L = this.times[r.mul ? 'full' : 'light']; L.push(ms); if (L.length > 9) L.shift(); } j.plate = P; j.back = null; if (r.mul) this.lastBig = j; if (!this.plate || this.plate.at < P.at) this.plate = P;
       } else bmp?.close();
     } catch (e) { console.warn(e); this.bad++; setTimeout(() => d.check()); }
     d.busy = false; j.end = true; this.jobs = this.jobs.filter(q => q !== j); for (const s of j.shots.splice(0)) P ? this.settle(s, P) : this.give(s, s.old, 'old'); clearTimeout(this.sweep); this.sweep = setTimeout(() => this.wipe(), 1000);
