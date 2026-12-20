@@ -80,3 +80,5 @@
 /* ===== وميض أقل ===== */
 .calm .md,.calm .pc.lo .pc-hp .f{animation:none}.calm .pc-hp .g{box-shadow:none}
 @media(prefers-reduced-motion:reduce){.md,.pc.lo .pc-hp .f{animation:none}}
+/* رسمة الجسم نسخة الواجهة (#bodyfig). نسخة المؤثرات بتتشال مع دمج القنابل */
+#fxdoll{display:none}
