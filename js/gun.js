@@ -65,8 +65,8 @@ function flashTexture() {
   for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, r = i % 2 ? 20 : 44 + (i * 7) % 20; x.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
   x.fill(); return new THREE.CanvasTexture(c);
 }
-// مكان المسكة واحد لكل الأسلحة، فالتبديل مابيتنططش. الإزاحة (متر) للي جسمه عالي بس، عشان مايقربش من العلامة
-const VIEW = { gabbar: [.014, -.035, 0] }, SAME = [0, 0, 0];
+// مكان المسكة واحد لكل الأسلحة، فالتبديل مابيتنططش. الإزاحة (متر) واللفّة (راديان) للي جسمه عالي بس، عشان مايقربش من العلامة
+const VIEW = { gabbar: [.01, -.035, 0, -.028] }, SAME = [0, 0, 0, 0];
 // الإيد الساندة وهي بترمي: [وقت، x، y، z]. الحركة الكاملة (THROW في الـmanifest) ربطها موجة 3
 const TOSS = [[0, 0, 0, 0], [.3, -.06, -.3, .2], [.54, -.1, .12, .04], [.7, -.06, .06, -.12], [1, 0, 0, 0]], smooth = t => t * t * (3 - 2 * t);
 const DRAW = .75, HIDE = .18;
@@ -161,9 +161,9 @@ export class GunView {
       this.rel = Math.max(0, this.rel - dt); this.thr = Math.max(0, this.thr - dt); const r = this.relT ? Math.sin(Math.PI * Math.min(1, this.rel / this.relT)) : 0, rr = Math.min(1, r * 1.8);
       const bob = Math.sin(this.t * 1.7) * .003 * f.bob * (1 - a), land = this.cam.aspect > 1, hip = land ? .108 : Math.min(.19, hw * .62), low = w.side && !u.act ? -.17 : w.side ? -.225 : -.25, up = land ? .06 : 0; // بالعرض: أقرب للنص عشان الزراير اليمين ماتغطيهوش
       if (u.act) {
-        const [vx, vy, vz] = VIEW[w.id] || SAME, y = low + up + vy, aim = u.aimY;
+        const [vx, vy, vz, vt] = VIEW[w.id] || SAME, y = low + up + vy, aim = u.aimY;
         this.hold.position.set((hip + vx) * (1 - a) * (1 - rr * .25) + this.sway.x, y + (aim - y) * a + bob + rr * .02, z + vz * (1 - a) + k * f.back + a * .05);
-        const calm = 1 - a * .65, B = this.back; this.hold.rotation.set(k * f.up + (1 - a) * .03, (1 - a) * .07 + this.side * f.yaw * calm, this.side * f.roll * calm); this.animate(dt);
+        const calm = 1 - a * .65, B = this.back; this.hold.rotation.set(k * f.up + (1 - a) * .03, (1 - a) * (.07 + vt) + this.side * f.yaw * calm, this.side * f.roll * calm); this.animate(dt);
         B.update(dt, a, land, k, w.scope); if (B.w > .002) { // ورا الكتف: السلاح قدام كتفه اليمين وماسورته رايحة لنص الشاشة
           const p = _p.copy(B.gun); p.z += k * f.back * .8; p.y += rr * .02 + (w.side ? .05 * (1 - a) : 0); const aim = _s.set(0, 0, -9).sub(p), yaw = Math.atan2(-aim.x, -aim.z), pitch = Math.atan2(aim.y, -aim.z); this.hold.position.lerp(p, B.w);
           const R = this.hold.rotation; R.x += (pitch + k * f.up * .7 - (1 - a) * .02 - R.x) * B.w; R.y += (yaw + this.side * f.yaw - R.y) * B.w;

@@ -102,11 +102,15 @@ function animate(doc, buf, name, F, nodes, keep) {
 // كتف واحد لكل الأسلحة: مكانه ثابت من مسكة الزناد، والكوع بينه وبين الرسغ (IK بعضمتين). لو الإيد أبعد من طول الدراع الكتف بيتزحلق على نفس الخط، فالكُم بيدخل الكادر من نفس الناحية دايمًا
 // LOW: أقل مسافة بين الكف وكتفه في الارتفاع. STRETCH: لما الإيد تبعد، كُم العضد بيتمدّد لحد الكتف بدل ما آخره يبان (راجع RIM=1)
 const LOW = .6, STRETCH = .25, SHO = { L: new V3(-.3, -.4, .25), R: new V3(.2, -.15, .47) }, POLE = { L: new V3(-.6, -1, .1), R: new V3(.5, -1, .1) };
-function reach(w) {
+function reach(w, even) {
   for (const s of ['L', 'R']) {
     const e = w[s + '_elbow'], a = w[s + '_arm'], r = w[s + '_wrist'], de = e.p.clone().sub(r.p).normalize(), da = a.p.clone().sub(e.p).normalize(), S = SHO[s].clone(), D = (s === 'L' ? S.setY(Math.min(S.y, r.p.y - LOW)).setX(S.x + (r.p.x - .1 - S.x) * .5) : S).sub(r.p), d = Math.min(D.length(), (LEN.elbow + LEN.arm) * .985), far = Math.min(STRETCH, D.length() - d); D.normalize();
     const x = (LEN.elbow ** 2 - LEN.arm ** 2 + d * d) / (2 * d), X = Math.max(-LEN.elbow, Math.min(LEN.elbow, x)), h = Math.sqrt(Math.max(0, LEN.elbow ** 2 - X * X)), pole = POLE[s].clone().normalize().addScaledVector(de, .5); pole.addScaledVector(D, -pole.dot(D)).normalize();
     e.p.copy(r.p).addScaledVector(D, X).addScaledVector(pole, h); a.p.copy(r.p).addScaledVector(D, d + far); e.q.premultiply(new Q4().setFromUnitVectors(de, e.p.clone().sub(r.p).normalize())); a.q.premultiply(new Q4().setFromUnitVectors(da, a.p.clone().sub(e.p).normalize()));
+    if (even) { // هيكل لفّة عضمه غير هيكلنا: لفّة الساعد من الرسغ، والعضد من الساعد، فالكُم مايتعصرش
+      const B = master.bind, at = (o, p) => B[s + '_' + p].p.clone().sub(B[s + '_' + o].p).normalize(), from = (o, n, v) => { const q = o.q.clone().multiply(B[s + '_' + (o === r ? 'wrist' : 'elbow')].q.clone().invert()), d = at(o === r ? 'wrist' : 'elbow', n === e ? 'elbow' : 'arm').applyQuaternion(q); return new Q4().setFromUnitVectors(d, v).multiply(q).multiply(B[s + '_' + (n === e ? 'elbow' : 'arm')].q); };
+      const roll = from(r, e, e.p.clone().sub(r.p).normalize()); e.q.copy(roll); a.q.copy(from(e, a, a.p.clone().sub(e.p).normalize()));
+    }
   } return w;
 }
 // عضم الإيدين في مساحة السلاح لفريم واحد، بطول دراعنا. down: بعد reach
@@ -159,6 +163,7 @@ async function buildGun(id) {
           for (let i = 0; i < cnt; i++) { const q = g.w.slice(i * 4, i * 4 + 4), sum = q[0] + q[1] + q[2] + q[3]; let w = 0; for (let k = 1; k < 4; k++) if (q[k] > q[w]) w = k; const ji = g.j[i * 4 + w]; own.push(Math.abs(sum - 1) < .02 && part[ji] >= 0 ? ji : -1); if (own[i] >= 0) vote[ji] = (vote[ji] || 0) + 1; }
           const most = +Object.entries(vote).sort((a, b) => b[1] - a[1])[0][0], lost = own.filter(x => x < 0).length; if (lost && N0 === N) console.log(`${id}: ${lost} رأس شارد في ${g.mat.getName()} اترجّعوا لـ${J[most].getName()}`);
           for (let i = 0; i < cnt; i++) { const ji = own[i] < 0 ? most : own[i]; v.fromArray(g.pos, i * 3).applyMatrix4(B[ji]).toArray(g.pos, i * 3); v.fromArray(g.nrm, i * 3).applyMatrix3(mats[ji]).normalize().toArray(g.nrm, i * 3); g.j[i * 4] = part[ji] + 1; g.j[i * 4 + 1] = g.j[i * 4 + 2] = g.j[i * 4 + 3] = 0; g.w[i * 4] = 1; g.w[i * 4 + 1] = g.w[i * 4 + 2] = g.w[i * 4 + 3] = 0; }
+          if (C.without) { const out = new Set(C.without.map(n => names.indexOf(n) + 1)); g.idx = g.idx.filter((_, i) => !out.has(g.j[g.idx[i - i % 3] * 4])); }
           if (C.drop || C.furn) { const keep = []; g.f = new Uint8Array(cnt); for (const L of islands(g)) { const n = L.length / 3; if (C.drop?.[g.mat.getName()]?.includes(n)) continue; keep.push(...L); if (C.furn?.[g.mat.getName()]?.includes(n)) for (const i of L) g.f[i] = 1; } g.idx = keep; }
           (o[g.mat.getName()] ||= []).push(g);
         } }
@@ -184,7 +189,7 @@ async function buildGun(id) {
   const pose = an => f => { // gun وكل قطعة كمصفوفة حركة في مساحة السلاح، والإيدين بعضمهم
     const W = raw.at(an, f), Ni = N.clone().invert(), D = (n, i) => N.clone().multiply(W.get(n)).multiply(i).multiply(Ni), world = { gun: D(gunNode, inv0.gun) }; for (const k of names) world[k] = D(parts[k], inv0[k]); return { world, w: handsAt(W, map, A, N).w };
   };
-  const joints = ({ world, w }) => { const L = { rig: one(), gun: D3(world.gun) }; for (const k of names) { const o = D3(world[k], world.gun); o.t.add(pivot[k].clone().multiply(o.s).applyQuaternion(o.r)); L[k] = o; } return Object.assign(L, local(twist(reach(w)))); };
+  const joints = ({ world, w }) => { const L = { rig: one(), gun: D3(world.gun) }; for (const k of names) { const o = D3(world[k], world.gun); o.t.add(pivot[k].clone().multiply(o.s).applyQuaternion(o.r)); L[k] = o; } return Object.assign(L, local(twist(reach(w, C.even)))); };
   const sample = (an, rate = FPS) => f => joints(pose(an)(f / rate));
   const pivot = {}; for (const k of names) pivot[k] = P(W0.get(parts[k])).applyMatrix4(N);
   const F = [], clips = {}, cues = {}, ease = t => t * t * (3 - 2 * t);
@@ -202,6 +207,9 @@ async function buildGun(id) {
     return;
   }
   // آخر الكُم على الشاشة: لو جوه الكادر في أي فريم، الكتف محتاج ينزل (نفس شرط tests/guns.mjs، بس من غير متصفح)
+  // أقرب نقطة من السلاح لنص الشاشة (العلامة) وهو واقف، بالبكسل على 844×390. الاختبار عايز أكتر من 16، وVX وVY إزاحة تجربة
+  if (process.env.CLEAR) for (const v of process.env.CLEAR.split(';')) { const [vx, vy, vt = 0, low = -.19] = v.split(',').map(Number), k = 195 / Math.tan(23 * Math.PI / 180), H = new M4().compose(new V3(.108 + vx, low + vy, -.62), new Q4().setFromEuler(new THREE.Euler(.03, .07 + vt, 0)), new V3(1, 1, 1)), q = new V3(); let m = 1e9, at = null; const seg = (a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, -(a[0] * dx + a[1] * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(a[0] + dx * t, a[1] + dy * t); };
+    for (const g of all) for (let i = 0; i < g.idx.length; i += 3) { const t = [0, 1, 2].map(c => { q.fromArray(g.pos, g.idx[i + c] * 3).applyMatrix4(H); return [q.x / -q.z * k, q.y / -q.z * k]; }), s = t.map((a, c) => { const b = t[(c + 1) % 3]; return a[0] * b[1] - a[1] * b[0]; }), d = s.every(x => x > 0) || s.every(x => x < 0) ? 0 : Math.min(seg(t[0], t[1]), seg(t[1], t[2]), seg(t[2], t[0])); if (d < m) { m = d; at = g.pos.slice(g.idx[i] * 3, g.idx[i] * 3 + 3).map(x => +x.toFixed(2)); } } console.log(id, 'العلامة', v, m.toFixed(1) + 'px', at.join()); }
   if (process.env.RIM) { const { g } = await handMesh(), { bind } = master, rim = {}; for (const s of ['L', 'R']) { const j = HJ.indexOf(s + '_arm'), V = [], e = bind[s + '_elbow'].p, v = new V3(); for (let i = 0; i < g.pos.length / 3; i++) if ([0, 1, 2, 3].some(k => g.j[i * 4 + k] === j && g.w[i * 4 + k] > .5)) V.push([v.fromArray(g.pos, i * 3).distanceTo(e), v.clone().sub(bind[s + '_arm'].p).applyQuaternion(bind[s + '_arm'].q.clone().invert())]); V.sort((a, b) => b[0] - a[0]); rim[s] = V.slice(0, 40).map(x => x[1]); }
     const wr = P => { const w = {}; for (const n of HJ) { const u = up(n), o = P[n]; w[n] = u ? { p: o.t.clone().applyQuaternion(w[u].q).add(w[u].p), q: w[u].q.clone().multiply(o.r) } : { p: o.t.clone(), q: o.r.clone() }; } return w; };
     for (const [nm, asp] of [['طول', 412 / 915], ['عرض', 844 / 390]]) { const T = Math.tan((asp > 1 ? 46 : 62) * Math.PI / 360), hip = asp > 1 ? .108 : Math.min(.19, T * .62 * asp * .62), low = (id === 'ladgha' ? -.225 : id === 'gabbar' ? -.27 : -.25) + (asp > 1 ? .06 : 0), H = new M4().compose(new V3(hip, low, -.62), new Q4().setFromEuler(new THREE.Euler(.03, .07, 0)), new V3(1, 1, 1)), bad = [];

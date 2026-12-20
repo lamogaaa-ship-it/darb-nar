@@ -61,6 +61,8 @@ function accent(id, part, x, y, z, nx, wood, mz, bb) {
   if (id === 'hoga') { if (d > .05 && d < .066) return [hot, 1]; if (part === 'pump' && wood > .5 && bar(z, 9)) return null; if (part === 'base' && z > -.06 && z < -.048 && y > 0) return [hot, .95]; }
   if (id === 'gabbar') { if (d > .07 && d < .085) return [hot, 1]; if (part === 'lid' && z > -.04 && z < -.03) return [hot, .95]; if (part === 'mag' && y < -.02 && y > -.034) return [cream, .85]; }
   if (id === 'ladgha') { if (part === 'Bolt' && Math.abs(x) > .011 && Math.abs(nx) > .5 && z > .014 && z < .052) return [hot, .85]; }
+  if (id === 'sahm') { if (d > .05 && d < .062) return [hot, 1]; if (z > bb.max.z - .03 && z < bb.max.z - .018) return [hot, .95]; }
+  if (id === 'zelzal') { if (d > .078 && d < .09) return [hot, 1]; if (z > bb.max.z - .05 && z < bb.max.z - .036) return [hot, .95]; }
   return null;
 }
 function fill(d, b, f = null) { // مستطيل UV بلون متوسط محيطه
