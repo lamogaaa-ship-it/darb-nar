@@ -133,7 +133,7 @@ fx.shieldBreak({ key, at })
 fx.kill({ weapon, key, dir:{x,y} })             // بياخد الكتاف والصدر من visible بالـkey
 fx.ghost(id, on) ; fx.respawn(id)
 fx.hurt({ dir, zone, low })                     // dir: زاوية على الشاشة بالراديان أو null. low: 0..1
-fx.death(on) ; fx.smoke({ id|pos, ms }) ; fx.explosion({ pos, near }) ; fx.flash(power) ; fx.nearMiss(dir)
+fx.death(on) ; fx.smoke({ id|pos, ms }) ; fx.explosion({ pos, near }) ; fx.flash(power, ms, go) ← go: الصوت والاهتزاز، بيتنده مع النور نفسه ; fx.nearMiss(dir)
 // نور الشاشة كلها (فلاش + انفجار) حد واحد مشترك: 3 في الثانية بالكتير. أي مؤثر جديد بينوّر الشاشة كلها لازم يعدّي عليه
 fx.arming(id, kind, on = true)                  // قنبلة في إيد الخصم. kind: frag|smoke|flash، والغلط يتتجاهل. التكرار بيمدّ 9 ثواني ومابيرجّعش النبض، وon=false بينهيها. بترجّع `{ side, on }` لـheld.arm
 fx.toss(to, kind, onland, from)                 // from: نقطة في العالم، أو id لاعب = من كفّه
