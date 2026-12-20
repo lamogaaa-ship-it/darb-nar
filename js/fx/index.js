@@ -134,7 +134,7 @@ export class FX extends Nades {
   // مكان الإصابة، لكل الناس من هنا: الرقم والشرر والعلامة على جسمه بياخدوا منه. ض3 (الحكم بالبكسل) يبعت نقطته هو مكان point ومفيش حاجة تانية تتغيّر
   // point: على الشاشة {x, y}، أو null = صدره. who: رقم اللاعب، أو حاجة ليها position في العالم (طيارة)
   hitAt(point, who) {
-    const o = this.ats[this.ai = (this.ai + 1) % 8], v = who?.position ? null : this.find(who); o.who = who; o.pos = who?.position || null; if (o.pos && this.spot(o.pos, this.hit3)) { o.x = this.hit3.x; o.y = this.hit3.y; } else { const p = point || v?.chest; o.x = p ? p.x : this.w / 2; o.y = p ? p.y : this.h / 2; } return o;
+    const o = this.ats[this.ai = (this.ai + 1) % 8], v = who?.position ? null : this.find(who); o.who = who; o.pos = who?.position || null; if (o.pos && this.spot(o.pos, this.hit3)) { o.x = this.hit3.x; o.y = this.hit3.y; } else { const p = Number.isFinite(point?.x + point?.y) ? point : v?.chest; o.x = p ? p.x : this.w / 2; o.y = p ? p.y : this.h / 2; } return o;
   }
   // الرقم بيتعلّق بصاحبه: إزاحة عن صدره بمقاس جسمه، أو مكان الطيارة في العالم. باقي الرش بيقرّبه بالراحة من غير ما ينط
   attach(s, p) {

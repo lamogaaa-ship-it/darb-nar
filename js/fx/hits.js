@@ -1,6 +1,6 @@
 // أرقام الضرر: الحسبة والتجميع بس. من غير DOM ولا three، واختباره tests/dmg.mjs بـNode. الرسم في js/fx/index.js (drawNums).
 //   fire(key, foe, shot, now, soft)  طلقتي لمست خصم: نفس حسبة الحَكَم فورًا (cleanHit ثم helmet ثم damage ثم absorb). foe = { hp, sh, helm }، وshot = رسالة hit نفسها. null = مالهاش رقم
-//   confirm(key, m, now)             رد الحَكَم (رسالة hp): بيظبط الرقم بهدوء. false = مش من طلقة متوقّعة (قنبلة أو غارة)
+//   confirm(key, m, now)             رد الحَكَم (رسالة hp): بيظبط الرقم بهدوء. false = مش من طلقة متوقّعة (قنبلة أو غارة)، و'late' = طلقة اتعدّت مرفوضة وردّها جه بعد المهلة (صوتها طلع خلاص)
 //   add(key, hp, sh, head, now)      رقم مؤكد على طول (تدريب، قنبلة، المعرض)
 //   kill(key, now)                   الرقم الأخير بيبقى علامة قتل. بعد رد الحَكَم بس
 //   step(now)                        كل فريم: اللي الحَكَم ماردّش عليه بيبهت، واللي خلص بيفضي
@@ -10,6 +10,7 @@ import { absorb, cleanHit, helmet } from '../rules/referee.js';
 
 export const OPEN = 900, PER = 3, MAX = 6;         // القفل بعد كام مللي من غير إصابة، وأقصى أرقام على الخصم وعلى الشاشة
 export const LATE = 1400, SOFT_LATE = 2600;        // الحَكَم ماردّش: مرفوضة. المعلّقة (soft) بتستنى أكتر
+export const LOST = 8000;                          // والرد اللي بيتأخر أكتر من كده غريب
 export const FULL = 420, LIFE = 760;               // الرقم واضح لحد إمتى بعد آخر إصابة، وبيختفي إمتى
 export const DROP = 150, KILL = 950, FIX = 170;    // مدة بهتان المرفوض، وعلامة القتل، وتعديل الرقم
 export const WAIT = 240;                           // «مجمّعة بس»: الرقم بيطلع بعد ما الرش يقف بكده
@@ -19,10 +20,10 @@ const weight = s => (s.hp > 0) + (s.sh > 0) || 1;
 export class Hits {
   constructor() {
     this.slots = Array.from({ length: MAX }, () => ({ on: false, gen: 0, key: null, hp: 0, sh: 0, fh: 0, fs: 0, fix: -1e9, heads: 0, n: 0, sure: 0, born: 0, at: 0, end: '', endAt: 0, soft: false, ax: 0, ay: 0, pos: null, x: 0, y: 0, side: 0, set: false }));
-    this.pend = Array.from({ length: 40 }, () => ({ on: false, id: 0, key: null, slot: null, gen: 0, hp: 0, sh: 0, head: false, popped: false, soft: false, w: '', dist: 0, part: null, hd: null, at: 0 }));
+    this.pend = Array.from({ length: 40 }, () => ({ on: false, id: 0, key: null, slot: null, gen: 0, hp: 0, sh: 0, head: false, popped: false, soft: false, w: '', dist: 0, part: null, hd: null, at: 0, lost: 0 }));
     this.id = 0; this.q = { hp: 0, sh: 0, helm: false }; this.r = { slot: null, hp: 0, sh: 0, zone: 'body', broke: false, popped: false };
   }
-  clear() { for (const s of this.slots) s.on = false; for (const p of this.pend) p.on = false; }
+  clear() { for (const s of this.slots) s.on = false; for (const p of this.pend) { p.on = false; p.lost = 0; } }
   get busy() { for (const s of this.slots) if (s.on) return true; for (const p of this.pend) if (p.on) return true; return false; }
 
   // ---------- الخانات ----------
@@ -47,12 +48,13 @@ export class Hits {
     const w = byId[shot.w], h = w && cleanHit(shot, w); if (!h) return null; const q = this.q; q.hp = foe.hp ?? 100; q.sh = foe.sh || 0; q.helm = !!foe.helm;
     for (const p of this.pend) if (p.on && p.key === key) { q.hp -= p.hp; q.sh = Math.max(0, q.sh - p.sh); if (p.popped) q.helm = false; } if (q.hp <= 0) return null;   // اللي في السكة بيوقّعه خلاص: نستنى الحَكَم
     const { zone, popped } = helmet(q, h.zone), had = q.sh, { dmg, sdmg } = absorb(q, damage(w, zone, h.dist, h.n), w.shieldK), s = this.slot(key, now, soft), head = zone === 'head'; this.put(s, dmg, sdmg, head, now);
-    let p = this.pend[0]; for (const e of this.pend) { if (!e.on) { p = e; break; } if (e.id < p.id) p = e; } p.on = true; p.id = ++this.id; p.key = key; p.slot = s; p.gen = s.gen; p.hp = dmg; p.sh = sdmg; p.head = head; p.popped = popped; p.soft = soft; p.w = w.id; p.dist = h.dist; p.part = h.part; p.hd = h.hd; p.at = now;
+    let p = this.pend[0]; for (const e of this.pend) if (e.on === p.on ? e.id < p.id : p.on) p = e; p.on = true; p.lost = 0; p.id = ++this.id; p.key = key; p.slot = s; p.gen = s.gen; p.hp = dmg; p.sh = sdmg; p.head = head; p.popped = popped; p.soft = soft; p.w = w.id; p.dist = h.dist; p.part = h.part; p.hd = h.hd; p.at = now;
     const r = this.r; r.slot = s; r.hp = dmg; r.sh = sdmg; r.zone = zone; r.popped = popped; r.broke = had > 0 && !q.sh; return r;
   }
   // الرد بييجي بالترتيب ومن غير رقم للطلقة: بنعرفها من السلاح والمسافة والجزء والاتجاه. اللي قبلها ومارجعش ليها رد = مرفوضة
   confirm(key, m, now) {
     let hit = null, same = null; for (const p of this.pend) { if (!p.on || p.key !== key || p.w !== m.w) continue; if (p.dist === m.dist && p.part === (m.part ?? null) && p.hd === (m.hd ?? null) && (!hit || p.id < hit.id)) hit = p; if (!p.soft && (!same || p.id < same.id)) same = p; }
+    if (!hit) for (const p of this.pend) if (p.lost && !p.on && p.key === key && p.w === m.w && p.dist === m.dist && p.part === (m.part ?? null) && p.hd === (m.hd ?? null) && now - p.lost < LOST) { p.lost = 0; return 'late'; }
     hit ||= same; if (!hit) return false; if (!hit.soft) for (const p of this.pend) if (p.on && !p.soft && p.id < hit.id) this.refuse(p, now);
     hit.on = false; const s = hit.slot; if (!s.on || s.gen !== hit.gen || s.end) return true; s.sure++; s.soft = false; const dh = (m.dmg || 0) - hit.hp, ds = (m.sdmg || 0) - hit.sh, head = m.zone === 'head'; if (head !== hit.head) s.heads += head ? 1 : -1;
     if (dh || ds) { this.ease(s, now); s.hp += dh; s.sh += ds; this.trim(s); } return true;
@@ -68,7 +70,7 @@ export class Hits {
     s ||= this.open(key, now); s.end = 'kill'; s.endAt = now; return s;
   }
   step(now) {
-    for (const p of this.pend) if (p.on && now - p.at > (p.soft ? SOFT_LATE : LATE)) this.refuse(p, now);
+    for (const p of this.pend) if (p.on && now - p.at > (p.soft ? SOFT_LATE : LATE)) { this.refuse(p, now); p.lost = now; }
     for (const s of this.slots) if (s.on && (s.end ? now - s.endAt >= (s.end === 'kill' ? KILL : DROP) : now - s.at >= (s.soft ? SOFT_LATE : OPEN))) s.on = false;
   }
 

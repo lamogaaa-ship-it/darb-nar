@@ -12,7 +12,8 @@ export class Feel {
     if (r) this.land({ key: foe.id, w: shot.w, zone: r.zone, part: shot.part, dmg: r.hp, sdmg: r.sh, at, slot: r.slot });
   }
   judge(m, at) {
-    const known = this.fx.hits.confirm(m.id, m, this.fx.now), sdmg = m.sdmg || 0; if (!known) this.land({ key: m.id, w: m.w, zone: m.zone, part: m.part, dmg: m.dmg || 0, sdmg, at });
+    const known = this.fx.hits.confirm(m.id, m, this.fx.now), sdmg = m.sdmg || 0; if (known === 'late') this.fx.attach(this.fx.hits.add(m.id, m.dmg || 0, sdmg, m.zone === 'head', this.fx.now), at);   // الرقم بس: الصوت والهزة طلعوا وقت الطلقة
+    if (!known) this.land({ key: m.id, w: m.w, zone: m.zone, part: m.part, dmg: m.dmg || 0, sdmg, at });
     if (m.zone === 'head') this.nudge?.(m.id); if (sdmg > 0 && !m.sh) { this.fx.shieldBreak({ key: m.id, at, w: m.w }); this.sfx.crack(); this.buzz(BUZZ.broke); }   // الكسر حالة، فبييجي من الحَكَم
   }
   land(o) {
