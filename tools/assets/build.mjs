@@ -81,10 +81,10 @@ function animate(doc, buf, name, F, nodes, keep) {
     for (const c of ['t', 'r', 's']) { if (F.every(f => E[c](z[c], z[c], 0, f[j][c]) < TOL[c] * .7)) continue; const K = thin(F, f => f[j][c], E[c], TOL[c], keep); keys += K.length; const A = (a, t) => doc.createAccessor().setType(t).setArray(a).setBuffer(buf), s = doc.createAnimationSampler().setInput(A(new Float32Array(K.map(k => k / FPS)), 'SCALAR')).setOutput(c === 'r' ? A(Int16Array.from(K.flatMap(k => F[k][j].r.toArray().map(v => Math.round(v * 32767)))), 'VEC4').setNormalized(true) : A(new Float32Array(K.flatMap(k => F[k][j][c].toArray())), 'VEC3')).setInterpolation('LINEAR'); an.addSampler(s).addChannel(doc.createAnimationChannel().setTargetNode(nodes[j]).setTargetPath(PATH[c]).setSampler(s)); }
   } return keys;
 }
-// عضم الإيدين في مساحة السلاح لفريم واحد ← محلي لكل عضمة. back: صقر كتفه متني لقدام في الأصل وآخر الكُم بيبان، فبنرجّعه لورا ناحية اللاعب
-function handsAt(W, map, A, N, back = false) {
+// عضم الإيدين في مساحة السلاح لفريم واحد ← محلي لكل عضمة. down: العضد من الكوع ينزل لتحت وبرّه، لأنه في الأصل داخل في وش الكاميرا وآخر الكُم بيبان
+function handsAt(W, map, A, N, down = false) {
   const w = {}; for (const n of HJ) w[n] = { p: P(W.get(map[n])).applyMatrix4(N), q: PIV.clone().multiply(rotOf(W.get(map[n]))).multiply(A[n]) };
-  for (const s of ['L', 'R']) { const e = w[s + '_elbow'], a = w[s + '_arm'], r = w[s + '_wrist'], de = e.p.clone().sub(r.p).normalize(), da = a.p.clone().sub(e.p).normalize(); if (back) { const d = new V3(s === 'R' ? .22 : -.22, -.12, 1).normalize(); a.q.premultiply(new Q4().setFromUnitVectors(da, d)); da.copy(d); } e.p.copy(r.p).addScaledVector(de, LEN.elbow); a.p.copy(e.p).addScaledVector(da, LEN.arm); }
+  for (const s of ['L', 'R']) { const e = w[s + '_elbow'], a = w[s + '_arm'], r = w[s + '_wrist'], de = e.p.clone().sub(r.p).normalize(), da = a.p.clone().sub(e.p).normalize(); if (down && s === 'R') { const d = de.clone(); d.x = Math.max(d.x, .34); d.y = Math.min(d.y, -.24); d.normalize(); e.q.premultiply(new Q4().setFromUnitVectors(de, d)); de.copy(d); } if (down) { const d = new V3(s === 'R' ? .4 : -.4, -.75, .55).normalize(); a.q.premultiply(new Q4().setFromUnitVectors(da, d)); da.copy(d); } e.p.copy(r.p).addScaledVector(de, LEN.elbow); a.p.copy(e.p).addScaledVector(da, LEN.arm); }
   const l = {}; for (const n of HJ) { const u = up(n), one = new V3(1, 1, 1); if (!u) l[n] = { t: w[n].p.clone(), r: w[n].q.clone(), s: one }; else { const i = w[u].q.clone().invert(); l[n] = { t: w[n].p.clone().sub(w[u].p).applyQuaternion(i), r: i.multiply(w[n].q), s: one }; } } return { l, w };
 }
 const palmAt = (w, s) => ['point1', 'pink1', 'point3', 'pink3'].reduce((v, b) => v.add(w[`${s}_${b}`].p), new V3()).multiplyScalar(.25);
@@ -120,7 +120,7 @@ async function buildGun(id) {
 
   // الحركة
   const sample = an => f => {
-    const W = raw.at(an, f / FPS), l = handsAt(W, map, A, N, !!C.skinned).l, Ni = N.clone().invert(), D = (n, i) => N.clone().multiply(W.get(n)).multiply(i).multiply(Ni), world = { gun: D(gunNode, inv0.gun) }, L = { rig: one() };
+    const W = raw.at(an, f / FPS), l = handsAt(W, map, A, N, true).l, Ni = N.clone().invert(), D = (n, i) => N.clone().multiply(W.get(n)).multiply(i).multiply(Ni), world = { gun: D(gunNode, inv0.gun) }, L = { rig: one() };
     for (const k of names) world[k] = D(parts[k], inv0[k]);
     const loc = (m, p) => { const a = p ? world[p].clone().invert().multiply(m) : m.clone(), o = one(); a.decompose(o.t, o.r, o.s); return o; };
     L.gun = loc(world.gun); for (const k of names) { const pv = pivot[k], o = loc(world[k], 'gun'); o.t.add(pv.clone().multiply(o.s).applyQuaternion(o.r)); L[k] = o; } return Object.assign(L, l);
