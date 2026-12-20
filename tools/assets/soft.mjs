@@ -1,7 +1,8 @@
 // رسّام صغير على الـCPU للمنظور الأول: نفس كاميرا ومعادلات js/gun.js من غير متصفح ولا طابور. لاختيار الأماكن بس، والحكم الأخير للقطات المتصفح.
 // node tools/assets/soft.mjs out.jpg '[{"id":"ladgha","clip":"reloadFull","t":[0.2,0.5],"view":{...},"lit":0}]'   كل عنصر صف، وكل t عمود. من غير clip = واقف
 import { NodeIO } from '@gltf-transform/core'; import { ALL_EXTENSIONS } from '@gltf-transform/extensions'; import { MeshoptDecoder } from 'meshoptimizer'; import sharp from 'sharp';
-import * as THREE from '../../vendor/three.module.min.js'; import { GUNS } from '../../js/viewmodel/manifest.js'; import { VIEW as LIVE, GLOW } from '../../js/viewmodel/view.js';
+import '../three-node.mjs';
+const THREE = await import('three'), [{ GUNS }, { VIEW: LIVE, GLOW }, { stand, jolt, seat, tame }, { RECOIL, Recoil }, { Sway }, { Shoulder, armsOf }, { WEAPONS }] = await Promise.all(['viewmodel/manifest', 'viewmodel/view', 'viewmodel/pose', 'viewmodel/recoil', 'viewmodel/sway', 'viewmodel/shoulder', 'weapons'].map(f => import(`../../js/${f}.js`)));
 const { Matrix4: M4, Vector3: V3, Quaternion: Q4, Euler } = THREE, root = new URL('../../', import.meta.url).pathname, W = 844, H = 390, S = 1; await MeshoptDecoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder }), memo = {}, read = f => memo[f] ||= io.read(root + f);
 async function prim(doc, mesh) {
@@ -14,14 +15,22 @@ async function rig(id) {
   return { d, tracks, parts: [await skinOf(d), await skinOf(hd)] };
 }
 const at = (s, t) => { const T = s.getInput(), O = s.getOutput(), n = T.getCount(); let i = 0; while (i < n - 1 && T.getScalar(i + 1) <= t) i++; const a = O.getElement(i, []), k = Math.min(n - 1, i + 1), b = O.getElement(k, []), ta = T.getScalar(i), tb = T.getScalar(k), u = tb > ta ? Math.max(0, Math.min(1, (t - ta) / (tb - ta))) : 0; if (a.length === 4) return new Q4(...a).slerp(new Q4(...b), u).toArray(); return a.map((x, c) => x + (b[c] - x) * u); };
-function worlds(r, t) { const out = {}; const go = (n, P) => { const k = r.tracks[n.getName()] || {}, m = new M4().compose(new V3(...(k.translation ? at(k.translation, t) : n.getTranslation())), new Q4(...(k.rotation ? at(k.rotation, t) : n.getRotation())), new V3(...(k.scale ? at(k.scale, t) : n.getScale()))).premultiply(P); out[n.getName()] = m; n.listChildren().forEach(c => go(c, m)); }; r.d.getRoot().listScenes()[0].listChildren().forEach(n => go(n, new M4())); return out; }
-async function draw(id, clip, q, V, { ads = 0, lit = 0, glow = GLOW } = {}) {
-  const r = memo['rig' + id] ||= await rig(id), d = GUNS[id], [a, b] = d.clips[clip || 'idle'], w = worlds(r, clip ? a + (b - a) * q : a), side = id === 'ladgha', rr = clip?.startsWith('reload') ? Math.min(1, Math.sin(Math.PI * (1 - q)) * 1.8) : 0;
-  const { x = 0, y = 0, z = 0, yaw = 0, pitch = 0, lift = .02, turn = [0, 0, 0], aim = 0 } = V, under = (m, zz, top) => { const e = -(zz + aim - .57); return e > .04 ? Math.min(m, -.031 * e - .007 - top) : m; }, aimY = d.tops.reduce((m, [zz, t]) => under(m, zz, t), 0), y0 = (side ? -.225 : -.25) + .06 + y, e = 1 - ads;
-  const hold = new M4().compose(new V3((.108 + x) * e * (1 - rr * .25), y0 + (aimY - y0) * ads + rr * lift, -.62 + z * e + ads * (.05 + aim)), new Q4().setFromEuler(new Euler(e * (.03 + pitch) + rr * e * turn[0], e * (.07 + yaw) + rr * e * turn[1], rr * e * turn[2])), new V3(1, 1, 1)), K = H / 2 / Math.tan(23 * Math.PI / 180);
-  const lp = new V3(...d.muzzle).applyMatrix4(w.gun).applyMatrix4(hold); lp.y += glow.up; const I = lit * (glow.near + glow.long * d.muzzle[2] ** 2), far = .3 - glow.far * d.muzzle[2], sun = new V3(-1.5, 2.5, 1.5).normalize(), buf = Buffer.alloc(W * H * 3), Z = new Float32Array(W * H).fill(1e9), mask = new Uint8Array(W * H); for (let i = 0; i < W * H; i++) { buf[i * 3] = 150; buf[i * 3 + 1] = 158; buf[i * 3 + 2] = 164; }
+// نفس شجرة العضم في three، عشان حساب الدراع يبقى بنفس كود اللعبة
+function tree(r, t, hold) {
+  if (!r.root) { const go = n => { const o = new THREE.Object3D(); o.name = n.getName(); (r.nodes ||= []).push([o, n]); n.listChildren().forEach(c => o.add(go(c))); return o; }; r.root = new THREE.Object3D(); r.d.getRoot().listScenes()[0].listChildren().forEach(n => r.root.add(go(n))); r.root.userData.bones = armsOf(r.root); r.hold = new THREE.Object3D(); r.gun = r.root.getObjectByName('gun'); r.hold.add(r.root); r.back = new Shoulder(new THREE.Object3D()); }
+  for (const [o, n] of r.nodes) { const k = r.tracks[o.name] || {}; o.position.fromArray(k.translation ? at(k.translation, t) : n.getTranslation()); o.quaternion.fromArray(k.rotation ? at(k.rotation, t) : n.getRotation()); o.scale.fromArray(k.scale ? at(k.scale, t) : n.getScale()); }
+  return r;
+}
+const worlds = r => { const out = {}; r.hold.updateMatrixWorld(true); for (const [o] of r.nodes) out[o.name] = o.matrixWorld; return out; };
+async function draw(id, clip, q, V, { ads = 0, lit = 0, glow = GLOW, rec = null, sway = null, only = false } = {}) {
+  const r = memo['rig' + id] ||= await rig(id), d = GUNS[id], [a, b] = d.clips[clip || 'idle'], side = id === 'ladgha', rr = clip?.startsWith('reload') ? Math.min(1, Math.sin(Math.PI * (1 - q)) * 1.8) : 0, K = H / 2 / Math.tan(23 * Math.PI / 180), f = RECOIL[id];
+  const under = (m, zz, top) => { const e = -(zz + (V.aim || 0) - .57); return e > .04 ? Math.min(m, -.031 * e - .007 - top) : m; }, aimY = d.tops.reduce((m, [zz, t]) => under(m, zz, t), 0), was = LIVE[id]; LIVE[id] = V;
+  tree(r, clip ? Math.min(b, a + (b - a) * q) : a); const hold = r.hold; stand(hold, id, { a: ads, rr, hip: .108, y: (side ? -.225 : -.25) + .06, aimY }); LIVE[id] = was; if (!r.seat) { const t0 = d.clips.idle[0]; tree(r, t0); r.root.updateMatrixWorld(true); r.seat = seat(r.root, r.gun); tree(r, clip ? Math.min(b, a + (b - a) * q) : a); } tame(r.root, r.gun, r.seat, clip === 'fire' ? (f.clip ?? 1) * (1 - ads * (1 - f.ads)) : 1);
+  if (rec || sway) { hold.updateMatrix(); const m = hold.matrix.clone(); jolt(hold, rec || new Recoil(), sway, { a: ads, muzzle: new V3(...d.muzzle), center: new V3(0, .04, (d.muzzle[2] + d.back) / 2), arm: side ? .3 : .16, ads: f.ads }); hold.updateMatrix(); r.back.n = 0; r.back.arms(r.root, m.multiply(hold.matrix.clone().invert())); }
+  const w = worlds(r); if (only) { const o = new V3(...d.muzzle).applyMatrix4(w.gun); return { x: W / 2 + o.x / -o.z * K, y: H / 2 - o.y / -o.z * K }; }
+  const lp = new V3(...d.muzzle).applyMatrix4(w.gun); lp.y += glow.up; const I = lit * (glow.near + glow.long * d.muzzle[2] ** 2), far = .3 - glow.far * d.muzzle[2], sun = new V3(-1.5, 2.5, 1.5).normalize(), buf = Buffer.alloc(W * H * 3), Z = new Float32Array(W * H).fill(1e9), mask = new Uint8Array(W * H); for (let i = 0; i < W * H; i++) { buf[i * 3] = 150; buf[i * 3 + 1] = 158; buf[i * 3 + 2] = 164; }
   for (const [pi, p] of r.parts.entries()) {
-    const JM = p.names.map((n, i) => hold.clone().multiply(w[n]).multiply(p.inv[i])), v = new V3(), P = p.pos.map((q, i) => { const o = new V3(); for (let c = 0; c < 4; c++) if (p.w[i][c]) o.addScaledVector(v.fromArray(q).applyMatrix4(JM[p.j[i][c]]), p.w[i][c]); return o; }), mag = p.names.indexOf('Mag');
+    const JM = p.names.map((n, i) => w[n].clone().multiply(p.inv[i])), v = new V3(), P = p.pos.map((q, i) => { const o = new V3(); for (let c = 0; c < 4; c++) if (p.w[i][c]) o.addScaledVector(v.fromArray(q).applyMatrix4(JM[p.j[i][c]]), p.w[i][c]); return o; }), mag = p.names.indexOf('Mag');
     for (let i = 0; i < p.idx.length; i += 3) {
       const t = [0, 1, 2].map(c => p.idx[i + c]), A = P[t[0]], B = P[t[1]], C = P[t[2]]; if (A.z > -.02 || B.z > -.02 || C.z > -.02) continue; const s = [A, B, C].map(o => [W / 2 + o.x / -o.z * K, H / 2 - o.y / -o.z * K, -1 / o.z]), ar = (s[1][0] - s[0][0]) * (s[2][1] - s[0][1]) - (s[2][0] - s[0][0]) * (s[1][1] - s[0][1]); if (ar >= 0) continue;
       const n = B.clone().sub(A).cross(C.clone().sub(A)).normalize(), c = A.clone().add(B).add(C).multiplyScalar(1 / 3), L = lp.clone().sub(c), dl = Math.max(.02, L.length()), fall = dl < far ? (1 - (dl / far) ** 4) ** 2 / dl / dl : 0, pl = I * fall * Math.max(0, n.dot(L.normalize())), base = .55 + 1.5 * Math.max(0, n.dot(sun)), col = [base + pl, base + pl * .32, base + pl * .045], is = pi === 0 && p.j[t[0]][0] === mag ? 1 : pi === 0 ? 2 : 3;
@@ -35,16 +44,36 @@ async function draw(id, clip, q, V, { ads = 0, lit = 0, glow = GLOW } = {}) {
   let magPx = 0, gun = 0, near = 1e9; for (let i = 0; i < W * H; i++) if (mask[i]) { if (mask[i] === 1 && !hud(i % W, Math.floor(i / W))) magPx++; if (mask[i] < 3) gun++; near = Math.min(near, Math.hypot(i % W + .5 - W / 2, Math.floor(i / W) + .5 - H / 2)); } for (const [dx, dy] of [[0, 0], [8, 0], [-8, 0], [0, 8], [0, -8]]) { const o = ((H / 2 + dy) * W + W / 2 + dx) * 3; buf[o] = buf[o + 1] = buf[o + 2] = 255; } for (let x = 337; x < 508; x++) for (const y of [338, 382]) { const o = (y * W + x) * 3; buf[o] = buf[o + 1] = buf[o + 2] = 255; } for (let a = 0; a < 6.28; a += .02) { const o = (Math.round(332 + Math.sin(a) * 55) * W + Math.round(765 + Math.cos(a) * 55)) * 3; buf[o] = 255; buf[o + 1] = 90; buf[o + 2] = 40; }
   return { png: await sharp(buf, { raw: { width: W, height: H, channels: 3 } }).extract({ left: 330, top: 40, width: 514, height: 350 }).png().toBuffer(), mag: magPx, gun: +(gun / W / H * 100).toFixed(1), near: Math.round(near) };
 }
+const rpm = id => WEAPONS.find(w => w.id === id).rpm;
 // node tools/assets/soft.mjs rim kaser,ladgha : آخر الكُم باين في أي لحظة؟ (نفس شرط tests/guns.mjs، بالعرض والطول)
 if (process.argv[2] === 'rim') {
-  for (const id of process.argv[3].split(',')) for (const [nm, asp] of [['عرض', 844 / 390], ['طول', 412 / 915]]) {
+  for (const id of process.argv[3].split(',')) for (const [nm, asp] of [['عرض', 844 / 390], ['طول', 412 / 915]]) for (const shake of [0, 1, -1]) {
     const r = memo['rig' + id] ||= await rig(id), p = r.parts[1], bind = n => new V3().setFromMatrixPosition(p.inv[p.names.indexOf(n)].clone().invert()), R = [], V = LIVE[id] || {}, d = GUNS[id], T = Math.tan((asp > 1 ? 46 : 62) * Math.PI / 360), hip = asp > 1 ? .108 : Math.min(.19, T * .62 * asp * .62), low = (id === 'ladgha' ? -.225 : -.25) + (asp > 1 ? .06 : 0), bad = [];
     for (const s of 'LR') { const e = bind(s + '_elbow'), dir = bind(s + '_arm').sub(e).normalize(), L = []; p.pos.forEach((q, i) => { let k = 0; for (let c = 1; c < 4; c++) if (p.w[i][c] > p.w[i][k]) k = c; if (p.names[p.j[i][k]][0] === s) L.push([new V3(...q).sub(e).dot(dir), i]); }); const top = Math.max(...L.map(x => x[0])); R.push(...L.filter(x => x[0] > top - .012).map(x => x[1])); }
     for (const k of ['idle', 'fire', 'reload', 'reloadFull', 'draw']) for (let i = 0; i <= 40; i++) {
-      const q = i / 40, [a, b] = d.clips[k], w = worlds(r, a + (b - a) * q), rr = k.startsWith('reload') ? Math.min(1, Math.sin(Math.PI * q) * 1.8) : 0, t = V.turn || [0, 0, 0]; const hold = new M4().compose(new V3((hip + (V.x || 0)) * (1 - rr * .25), low + (V.y || 0) + rr * (V.lift ?? .02), -.62 + (V.z || 0)), new Q4().setFromEuler(new Euler(.03 + (V.pitch || 0) + rr * t[0], .07 + (V.yaw || 0) + rr * t[1], rr * t[2])), new V3(1, 1, 1)), JM = p.names.map((n, j) => hold.clone().multiply(w[n]).multiply(p.inv[j])), v = new V3();
+      const q = i / 40, [a, b] = d.clips[k], rr = k.startsWith('reload') ? Math.min(1, Math.sin(Math.PI * q) * 1.8) : 0; tree(r, a + (b - a) * q); const hold = r.hold; stand(hold, id, { a: 0, rr, hip, y: low, aimY: 0 }); hold.updateMatrix();
+      // أسوأ حالة: آخر الخزنة مع لفّة سريعة، في اتجاهين
+      const rec = new Recoil(), sw = new Sway(), m = hold.matrix.clone(); if (shake) { rec.use(id); for (let n = 0; n < 12; n++) { rec.fire(id); for (let f = 0; f < 4; f++) rec.step(60 / rpm(id) / 4); } rec.fire(id); rec.step(1 / 30); sw.lag = [.06 * shake, .09 * shake]; sw.roll = .13 * shake; sw.deep = [.07 * shake, .07 * shake]; jolt(hold, rec, sw, { a: 0, muzzle: new V3(...d.muzzle), center: new V3(0, .04, (d.muzzle[2] + d.back) / 2), arm: id === 'ladgha' ? .3 : .16, ads: 1 }); hold.updateMatrix(); r.back.n = 0; r.back.arms(r.root, m.multiply(hold.matrix.clone().invert())); }
+      const w = worlds(r), JM = p.names.map((n, j) => w[n].clone().multiply(p.inv[j])), v = new V3();
       if (R.some(i => { const o = new V3(); for (let c = 0; c < 4; c++) if (p.w[i][c]) o.addScaledVector(v.fromArray(p.pos[i]).applyMatrix4(JM[p.j[i][c]]), p.w[i][c]); return o.z < -.01 && Math.abs(o.x / -o.z / T / asp) < 1 && Math.abs(o.y / -o.z / T) < 1; })) bad.push(`${k} ${q.toFixed(2)}`);
     }
-    console.log(id, nm, bad.length ? 'آخر الكُم باين: ' + bad.join('، ') : 'تمام');
+    console.log(id, nm, shake ? `هزّ ${shake}` : 'ثابت', bad.length ? 'آخر الكُم باين: ' + bad.join('، ') : 'تمام');
+  } process.exit();
+}
+// node tools/assets/soft.mjs clip : حركة الضرب اللي جوه كل موديل بالبكسل، والاتنين مع بعض، وأقرب نقطة للعلامة مع التصويب
+if (process.argv[2] === 'clip') {
+  for (const { id, rpm, scope } of WEAPONS) {
+    const S = new Sway(); S.level = 'off'; const len = Math.max(.2, Math.min(GUNS[id].clips.fire[1] - GUNS[id].clips.fire[0], 57 / rpm)), z = await draw(id, null, 0, LIVE[id] || {}, { rec: new Recoil(), only: true }); let alone = 0, both = 0, near = 1e9, was = 1e9; const R = new Recoil(), keep = RECOIL[id].clip; R.use(id); R.fire(id);
+    for (let i = 1; i <= 30; i++) { R.step(1 / 60); const q = Math.min(1, i / 60 / len), on = q < 1 ? 'fire' : null; RECOIL[id].clip = 1; const a = await draw(id, on, q, LIVE[id] || {}, { rec: new Recoil(), only: true }), old = !scope && i < 14 && i % 2 ? (await draw(id, on, q, LIVE[id] || {}, { ads: 1, rec: new Recoil() })).near : 1e9; RECOIL[id].clip = keep; const b = await draw(id, on, q, LIVE[id] || {}, { rec: R, only: true }); alone = Math.max(alone, Math.hypot(a.x - z.x, a.y - z.y)); both = Math.max(both, Math.hypot(b.x - z.x, b.y - z.y)); was = Math.min(was, old); if (!scope && i < 14 && i % 2) near = Math.min(near, (await draw(id, on, q, LIVE[id] || {}, { ads: 1, rec: R })).near); }
+    console.log(id.padEnd(8), `حركة الموديل لوحدها ${alone.toFixed(1)}px | معاها الارتداد ${both.toFixed(1)}px | أقرب للعلامة بالتصويب: الموديل كامل ${scope ? '-' : was}px، بالجدول ${scope ? '-' : near}px`);
+  } process.exit();
+}
+// node tools/assets/soft.mjs feel kaser,gabbar [فولدر] : شريط 6 كادرات لطلقة، وخزنة، ولفّة سريعة
+if (process.argv[2] === 'feel') {
+  for (const id of process.argv[3].split(',')) {
+    const w = WEAPONS.find(w => w.id === id), gap = 60 / w.rpm, L = [], run = async (j, shots, ads, times, spin = 0) => { const R = new Recoil(), S = new Sway(), q = new Q4(); R.use(id); let t = 0, next = 0, n = 0, i = 0, last = 9; const dt = 1 / 120; while (i < times.length) { if (n < shots && t >= next) { R.fire(id); n++; next += Math.max(gap, dt); last = 0; } if (spin) { q.setFromEuler(new Euler(0, -spin * Math.min(t, .35), 0)); S.motion(q, dt, 0); } R.step(dt); S.update(dt, id, ads, w.scope); if (t >= times[i]) { const o = await draw(id, last < .3 ? 'fire' : null, last / Math.max(.2, 57 / w.rpm), LIVE[id] || {}, { ads, rec: R, sway: S }); L.push({ input: await sharp(o.png).resize(340, 232).png().toBuffer(), left: i * 340, top: j * 232 }); i++; } t += dt; last += dt; } };
+    const full = Math.min(w.mag, 30) * gap; await run(0, 1, 0, [0, .02, .05, .1, .2, .4]); await run(1, w.mag, 0, [0, full * .25, full * .5, full * .75, full, full + .25].map(x => Math.min(x, 6))); await run(2, 0, 0, [.02, .1, .2, .34, .5, .8], 3); await run(3, w.mag, 1, [0, .03, full * .3, full * .6, full, full + .25]);
+    await sharp({ create: { width: 2040, height: 928, channels: 3, background: '#000' } }).composite(L).jpeg({ quality: 86 }).toFile(`${process.argv[4] || '.'}/feel_${id}.jpg`);
   } process.exit();
 }
 const [out, spec] = process.argv.slice(2), rows = JSON.parse(spec), cw = 340, ch = 232, cols = Math.max(...rows.map(r => (r.t || [0]).length)), L = [];
