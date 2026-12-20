@@ -37,7 +37,7 @@ ok('المفتاح في المستودع مقفول', EYE2.pixel === false);
 }
 
 // ---------- 2: القواعد ----------
-const { PIX, rays, radius, asks, bodyCut, pick, disc, rule, judge, boxDist, stand, level } = await import('../js/eye/pixel.js'), zoneAt = Detector.prototype.zoneAt, R = radius(gun, F);
+const { PIX, rays, radius, asks, bodyCut, pick, disc, rule, part, judge, boxDist, stand, level } = await import('../js/eye/pixel.js'), zoneAt = Detector.prototype.zoneAt, R = radius(gun, F);
 // ماسك مصنوع: شكل في بكسل الكادر ← Uint8 على القصّة
 const paint = (m, f) => { const a = new Uint8Array(CW * CW); for (let j = 0; j < CW; j++) for (let i = 0; i < CW; i++) a[j * CW + i] = Math.round(f(m.sx + (i + .5) * m.k, m.sy + (j + .5) * m.k) * 255); return a; }, rect = (x0, y0, x1, y1, v = 1) => (x, y) => x > x0 && x < x1 && y > y0 && y < y1 ? v : 0, B = (x0, y0, x1, y1, score = .9) => ({ x0, y0, x1, y1, score }), zero = [{ x: 0, y: 0 }];
 const plate = (box, { sel, mul = sel, hair, boxes } = {}) => { const map = bodyCut(box, C, VW, VH); return { map, box, boxes: boxes || [box], sel: paint(map, sel), mul: mul && paint(map, mul), hair: hair && paint(map, hair) }; }, at = (p, x, y, people = [], pts = zero) => judge(p, { x, y }, pts, R, people.map(o => ({ o, x: 0, y: 0 })), zoneAt);
@@ -97,6 +97,7 @@ ok('جنب الهيكل بالسماح بس مش «ساتر»', rule(.1, .1, tru
   d.cue.lastShot = T; d.cue.pump(); await flush(); ok('وسط الضرب مابيتركّبش', d.log.length === 0); T += 2000; for (let i = 0; i < 3; i++) { d.cue.pump(); await flush(); if (i === 1) ok('بعد الصغير والكاشف: خفيف', d.cue.tier === 'light'); } ok('وبعد الكبير: كامل', d.cue.tier === 'full' && d.log.map(m => m.name).join() === 'sel,det,mul');
   d.w = {}; ok('الـworker اتبدّل: القديم لحد ما يتركّبوا تاني', !d.cue.on); const n = seen.length; feed(d); for (let i = 0; i < 40 && Object.keys(d.cue.got).length < 3; i++) await new Promise(r => setTimeout(r, 2)); ok('وبينزلوا تاني', seen.length === n + 3);
   const e = rig(() => stood, { have: ['sel', 'det'] }); console.warn = () => { }; e.cue.got = { mul: new ArrayBuffer(8) }; e.ask = async m => m.t === 'model' ? { r: { name: 'mul', ok: false, why: 'memory' } } : {}; feed(e); T += 5000; e.cue.pump(); await flush(); console.warn = warn; ok('الكبير فشل: خفيف ومايتجرّبش تاني', e.cue.tier === 'light' && e.cue.ban.has('mul') && !e.busy); }
+{ const b = B(600, 100, 700, 400); ok('من غير هيكل: صدره جسم، ورجله وطرف دراعه دراع أو رجل، والقاعد العريض وسطه جسم', part(b, 650, 180) === 'body' && part(b, 650, 330) === 'limb' && part(b, 694, 180) === 'limb' && part(B(500, 100, 800, 400), 650, 330) === 'body'); }
 // موديل مستني والعلامة على شخص: التركيب قبل التسخين. والضرب المتواصل مابيأجّلوش للأبد
 { const d = rig(() => stood, { have: ['sel', 'det'] }); d.cue.got = { mul: new ArrayBuffer(8) }; d.cue.since = T; for (let i = 0; i < 12 && !d.cue.have.mul; i++) { feed(d, () => [man(RED, 4)]); d.cue.pump(); await flush(); } ok('بينشّن على شخص: الكبير بيتركّب برضه', d.cue.tier === 'full'); const e = rig(() => stood, { have: ['sel', 'det'] }); e.cue.got = { mul: new ArrayBuffer(8) }; e.cue.since = T; let n = 0, t0 = T; for (; n < 200 && !e.cue.have.mul; n++) { feed(e, () => [man(RED, 4)]); T += 60; fire(e); await flush(); } ok('ضرب متواصل: بيتركّب بعد hold مش قبله', e.cue.have.mul && T - t0 >= 15000 && T - t0 < 17000, T - t0); }
 // كارت الشاشة ساب موديل (isContextLost)

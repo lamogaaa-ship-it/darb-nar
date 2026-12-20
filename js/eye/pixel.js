@@ -53,6 +53,8 @@ export function rule(sel, mul, pose, deep = pose) {
 //   aim: مكان العلامة في كادر الـplate. pts: الرشّات. r: نصف القطر
 //   people: [{ o, x, y }] ناس الهيكل (شكل eye-core.shape)، وx وy اللي يتجمع على النقطة عشان تبقى في كادرهم
 //   بترجع { hits, zone, p, o, box } أو { cover: true, ... } أو null. p: الرشّة اللي اتحسبت (إزاحتها عن العلامة)، وo: null لو مفيش هيكل للشخص ده
+// إصابة ومفيش هيكل على النقطة: تحت نص صندوق طويل، أو على طرفه = دراع أو رجل. غير كده جسم
+export function part(b, X, Y) { const w = b.x1 - b.x0, h = b.y1 - b.y0; return h >= w * 1.2 && Y > b.y0 + h * .5 || Math.abs((X - b.x0) / w - .5) > .35 ? 'limb' : 'body'; }
 export function judge(plate, aim, pts, r, people, zoneAt) {
   const hits = [], cover = [], { map, back } = plate;
   for (const p of pts) {
@@ -63,7 +65,7 @@ export function judge(plate, aim, pts, r, people, zoneAt) {
       const g = q.o.box, e = q.o.torso * .25; if (x > g[0] - e && x < g[2] + e && y > g[1] - e && y < g[3] + e && (!by || q.o.dist < by.dist)) by = q.o;                                       // النقطة جنب هيكله: لبس واسع أو شنطة
     }
     const v = rule(sel, mul, !!b, !!b?.deep); if (v === 'miss') continue;
-    const box = pick(plate.boxes || [], { x: X, y: Y }, [{ x: 0, y: 0 }], r) || plate.box; (v === 'hit' ? hits : cover).push({ p, o: b?.o || by, box, zone: b?.zone || skin(plate, box, X, Y, r) || 'body' });
+    const box = pick(plate.boxes || [], { x: X, y: Y }, [{ x: 0, y: 0 }], r) || plate.box; (v === 'hit' ? hits : cover).push({ p, o: b?.o || by, box, zone: b?.zone || skin(plate, box, X, Y, r) || part(box, X, Y) });
   }
   if (!hits.length) return cover.length ? { cover: true, hits: 0, ...cover[0] } : null;
   // رشّ على أكتر من واحد: اللي أخد أكتر
