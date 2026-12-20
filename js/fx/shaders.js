@@ -199,15 +199,3 @@ void main() {
   if (uBlind > 0.) { float b = uBlind; add(c, vec3(.30, .24, .42), (1. - uSoft) * ss(0., .3, b) * exp(-dot(q, q) * 2.6) * .6); add(c, mix(vec3(1., .992, .965), vec3(.60, .61, .62), uSoft), b * (1.12 - .3 * r * (1. - b))); }
   o = c;
 }`;
-
-// الكاميرا نفسها وقت الضربة بس (أقل من نص ثانية): انفصال ألوان وزغللة. الفيديو بيروح لكارت الشاشة، مفيش قراية بكسلات
-export const SPLIT_F = `
-precision highp float; precision highp int; ${SS} in vec2 vP; out vec4 o; uniform sampler2D uVid; uniform vec2 uRes, uFit, uOff, uDir; uniform float uAmt, uBlur, uGray, uScale, uWide; uniform vec4 uShock;
-vec2 at(vec2 p) { return .5 + ((p - uRes * .5 - uOff) / uScale) / uFit; }
-void main() {
-  vec2 P = vP; float lift = 0.;               // موجة الضغط: حلقة عدسة بتكبر وبتزق الصورة قدامها. uShock: مركز ونص قطر وقوة بالبكسل
-  if (uShock.w > 0.) { vec2 d = vP - uShock.xy; float r = length(d) + .01, e = (r - uShock.z) / uWide, f = exp(-e * e); P -= d / r * uShock.w * f; lift = f * (.5 - .5 * e) * uShock.w * .0035; }
-  vec2 c = (vP - uRes * .5) / uRes.y; vec2 s = uDir * uAmt + c * uAmt * 1.1 + (P - vP) * .12; vec3 v = vec3(texture(uVid, at(P + s)).r, texture(uVid, at(P)).g, texture(uVid, at(P - s)).b) + lift;
-  if (uBlur > 0.) { vec3 b = v; for (int i = 1; i < 6; i++) { float k = float(i) / 5.; b += texture(uVid, at(uRes * .5 + (vP - uRes * .5) * (1. - k * .09 * uBlur) + s * (k - .5))).rgb; } v = mix(v, b / 6. + .05 * uBlur, min(1., uBlur * 1.4)); }
-  o = vec4(mix(v, vec3(dot(v, vec3(.3, .6, .1))), uGray), 1.);
-}`;

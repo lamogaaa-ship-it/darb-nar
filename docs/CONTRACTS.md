@@ -87,7 +87,7 @@ gun.motion({ q, dt, walk })              // كل فريم قبل update(). q ل�
 gun.heat                                 // 0..1، بتسخن مع الرش وبتبرد لوحدها
 RECOIL[id] = { mass, back, up, roll, side, spring, damp, clip, ads, scope, heat, cam: { x, y, roll, zoom, ms }, buzz }  // js/viewmodel/recoil.js، الوحدات مكتوبة فوق الجدول
 ```
-شكل بس: العلامة والضرب والعين مابيتأثروش. من غير إذن حركة (`q: null`): تنفّس هادي من غير قفزات. `cam` جاهزة لـ`cine.kick`، و`buzz` لـ`buzz()`. الأرقام كلها: `node tests/feel.mjs table`.
+شكل بس: العلامة والضرب والعين مابيتأثروش. من غير إذن حركة (`q: null`): تنفّس هادي من غير قفزات. `cam` هي المصدر الوحيد لهزّة الصورة: `cine.kick(id)` بتقراها مع كل طلقة (القمة بالبكسل مظبوطة، و`ms` تقريبي لأن الزنبرك واحد في `js/fx/lens.js`)، و`buzz` لـ`buzz()`. الأرقام كلها: `node tests/feel.mjs table`.
 ### القنابل في الإيد
 `gun.throwing(sec, kind)` حيث kind = `'frag'|'smoke'|'flash'`: لحظة رفع الصباع (القنبلة نفسها بيطلّعها `fx.toss` في نفس اللحظة). `gun.hand()` → مكان القنبلة اللي في إيده على الشاشة `{x,y}`، أو null لو مش في إيده.
 `gun.thrower = nades` (الـ`Throw`): الإيد الشمال بتطلع بالقنبلة لوحدها طول ما `nades.a.shown`، وأي إلغاء بيرجّعها. `gun.onnade(name, kind)`: `pin` الحلقة اتشدّت، `throw` الرمية، `lever` الذراع طار. كل واحد مرة واحدة لكل رمية، والإلغاء بعد الحلقة مالوش `throw`. `gun.onmodels = make => fx.setNade(make)`: موديلات الطيران وإيد الخصم (`loadNadeLow` في `js/viewmodel/rig.js`). `gun.stow()`: مات أو خرج من اللعب (كل فريم من غير `update`).

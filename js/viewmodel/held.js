@@ -49,7 +49,7 @@ export class Held {
     this.sun = new THREE.DirectionalLight('#fff4e2', 2); this.sun.position.set(-1, 2.5, 2); this.scene.add(this.sun); this.map = spark(); this.slots = []; this.w = this.h = 1; this.gain = 1;
   }
   resize(w, h) { this.w = w; this.h = h; }
-  // إضاءة المكان (js/viewmodel/light.js): level حوالين 1، وtint لون خفيف
+  // إضاءة المكان (js/cine/room.js): level حوالين 1، وtint لون خفيف
   light(level, tint) { this.gain = level; this.scene.environmentIntensity = .8 * level; this.sun.intensity = 2 * level; if (tint) this.sun.color.copy(tint); }
   clear() { for (const s of this.slots) s.drop(); }
   slot(id, make) { let s = this.slots.find(s => s.id === id); if (s || !make) return s; s = this.slots.find(s => s.id === null); if (!s) this.slots.push(s = new Slot(this.scene, this.map)); s.take(id); return s; }

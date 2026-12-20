@@ -113,7 +113,7 @@ export class GunView {
     const plain = o => { const m = o.isMesh && o.material; if (!m || !(m.userData.nrm ||= m.normalMap)) return; const n = q ? m.userData.nrm : null; if (m.normalMap !== n) { m.normalMap = n; m.needsUpdate = true; } };
     this.q = q; this.toss.g.traverse(plain); for (const k in cache) cache[k].then?.(g => g.userData.rig?.root.traverse(plain)).catch(() => { });
   }
-  // إضاءة المكان من الكاميرا (js/viewmodel/light.js)
+  // إضاءة المكان من الكاميرا (js/cine/room.js)
   light(level = 1, tint = null) { this.scene.environmentIntensity = .9 * level; this.sun.intensity = 2.6 * level; if (tint) this.sun.color.setRGB(1 * tint.r, .88 * tint.g, .72 * tint.b); else this.sun.color.set('#fff1dc'); }
   // العدسة بتاعتنا شغالة؟ (الاحتياطي لأ، فالواجهة بترسم السكوب القديم)
   get lens() { return !!(this.w?.scope && this.cued); }
