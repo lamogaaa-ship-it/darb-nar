@@ -3,17 +3,17 @@
 // الأسلحة بالماسورة ناحية الشمال والكعب ناحية اليمين، viewBox 64x24.
 
 export const GUN_SHAPES = {
-  // كاسر: بندقية هجومية بخزنة منحنية وكعب
+  // ACR: بندقية هجومية بخزنة منحنية وكعب
   kaser: '<rect x="1" y="8.6" width="14" height="1.8"/><rect x="1" y="7.8" width="3" height="3.4"/><path d="M11 8.6h1.6V6.2h-1z"/><rect x="14" y="7.6" width="16" height="4.6" rx="1"/><rect x="14" y="6.4" width="14" height="1.2"/><rect x="30" y="6.4" width="17" height="6.8" rx="1"/><rect x="33" y="4.6" width="12" height="1.8"/><path d="M47 7.4h15l1 8.2-16-2.8z"/><path d="M43 13h5l-1.6 8h-4.4z"/><path d="M31 12.6h6l2.6 8.2-4.8 1.4z"/>',
-  // دبّور: رشاش خفيف بخزنة طويلة مستقيمة وكعب سلك
+  // SMG: رشاش خفيف بخزنة طويلة مستقيمة وكعب سلك
   dabbour: '<rect x="1" y="9" width="5.4" height="1.8"/><rect x="6" y="7" width="34" height="5.6" rx="1"/><rect x="10" y="5.4" width="22" height="1.6"/><rect x="22" y="12.2" width="4.6" height="10.6" rx=".6"/><path d="M33 12.2h4.4L36 20h-4.6z"/><rect x="40" y="7.4" width="22" height="1.6"/><rect x="40" y="13.4" width="22" height="1.6"/><rect x="60.4" y="7.4" width="1.8" height="7.6"/>',
-  // هوجة: شوتجن بماسورة طويلة وأنبوبة دبش وكعب خشب
+  // Pump Shotgun: شوتجن بماسورة طويلة وأنبوبة دبش وكعب خشب
   hoga: '<rect x="1" y="7.4" width="37" height="1.9"/><rect x="5" y="10.2" width="32" height="1.6"/><rect x="16" y="9.4" width="12" height="3.6" rx="1.2"/><rect x="37" y="6" width="12" height="7" rx="1"/><path d="M49 6.6l13 2 1 7.4-14-3.4z"/><path d="M43.6 13h4.4l-1.6 6.6H42z"/>',
-  // صقر: قناصة بعدسة فوقها وماسورة طويلة وعمود ثنائي
+  // Bolt-Action: قناصة بعدسة فوقها وماسورة طويلة وعمود ثنائي
   saqr: '<rect x="0" y="10.4" width="23" height="1.4"/><rect x="0" y="9.4" width="3.6" height="3.4"/><rect x="22" y="8.4" width="24" height="5" rx="1"/><rect x="17" y="3.6" width="26" height="3.4" rx="1.7"/><rect x="15" y="3" width="3" height="4.8" rx=".8"/><rect x="41" y="2.6" width="3.8" height="5.4" rx=".8"/><rect x="23" y="6.8" width="2" height="1.8"/><rect x="36" y="6.8" width="2" height="1.8"/><path d="M46 8.4l16 1.2v6.9l-16-3.1z"/><rect x="30" y="13.4" width="5" height="5" rx=".6"/><path d="M40 13.4h4.4L42.6 20H39z"/><path d="M8 11.8h1.6l-3.2 7.8H4.8zM12 11.8h1.6l3.2 7.8h-1.6z"/>',
-  // جبّار: رشاش تقيل بطبلة دايرية وماسورة بحاجز
+  // LMG: رشاش تقيل بطبلة دايرية وماسورة بحاجز
   gabbar: '<rect x="1" y="9" width="12" height="1.8"/><rect x="10" y="7.4" width="16" height="4.8" rx="1"/><rect x="26" y="6.6" width="19" height="6.6" rx="1"/><rect x="28" y="4.4" width="12" height="1.8" rx=".9"/><path d="M45 7l17 1 1 7-18-2.4z"/><path d="M44 13h4.4L47 20h-4z"/><path fill-rule="evenodd" d="M33 9.8a6.2 6.2 0 1 0 0 12.4 6.2 6.2 0 0 0 0-12.4zM33 13.8a2.2 2.2 0 1 1 0 4.4 2.2 2.2 0 0 1 0-4.4z"/>',
-  // لدغة: مسدس
+  // XD Mod.2: مسدس
   ladgha: '<rect x="16" y="5.8" width="32" height="5.2" rx="1.2"/><rect x="12.6" y="7.2" width="4.6" height="2.8" rx=".6"/><path d="M45 4.4h2.4v1.6H45zM17 4.6h2v1.4h-2z"/><path d="M22 11h24v2h-6l1.8 9.6H35l-3-8h-4.6v2H24l-2-2.6z"/>',
 };
 export const GUN_IDS = Object.keys(GUN_SHAPES);

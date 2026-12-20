@@ -25,7 +25,7 @@ await p.evaluate(async () => {
   // حالة ماتش حقيقي مزحوم: 4 لاعبين، 3 سطور أحداث، سلسلة، إسعاف سريع، ودم قليل
   window.busy = () => {
     document.body.dataset.mode = 'duel'; $('score').innerHTML = ['أنا 3', 'سعيد 2', 'منى 1', 'كريم 0'].map(t => `<div>${t}</div>`).join(''); __dn.ui.hud.score({ rows: [{ name: 'أنا', n: 13, me: true }, { name: 'سعيد', n: 12 }] });
-    $('clock').textContent = '2:41'; $('sub').textContent = 'أول واحد يوصل 10'; $('sub').classList.add('on'); $('feed').innerHTML = ['سعيد وقّع منى بـكاسر في الراس', 'أنا وقّعت كريم', 'منى رمى قنبلة'].map(t => `<li style="animation:none">${t}</li>`).join('');
+    $('clock').textContent = '2:41'; $('sub').textContent = 'أول واحد يوصل 10'; $('sub').classList.add('on'); $('feed').innerHTML = ['سعيد وقّع منى بـACR في الراس', 'أنا وقّعت كريم', 'منى رمى قنبلة'].map(t => `<li style="animation:none">${t}</li>`).join('');
     __dn.ui.combat.streak(5); __dn.ui.wheel.counts({ frag: 1, smoke: 1, flash: 1, med: 1 }); __dn.ui.wheel.hurt(30); $('hp').textContent = '30'; $('life').classList.add('num', 'struck');
     let s = $('nofx'); if (!s) { s = document.createElement('style'); s.id = 'nofx'; s.textContent = '#hud *,#hud{animation:none!important;transition:none!important}'; document.head.append(s); } $('banner').textContent = 'رجعت'; $('banner').style.opacity = 1;
     __dn.ui.combat.kill({ w: 'kaser', name: 'اسم طويل جدًا', dist: 120, zone: 'head', medals: ['head', 'far', 'streak'], streak: 5 });

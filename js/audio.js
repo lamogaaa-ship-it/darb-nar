@@ -12,7 +12,7 @@ const lastShot = Object.create(null), lastTail = Object.create(null);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 // ---------- حد الأصوات المتزامنة ----------
-// دبّور 850 طلقة/دقيقة = طلقة كل 70ms. بنحدّ العدد الكلي، وبنشيل الأقل أهمية والأقدم الأول.
+// SMG 850 طلقة/دقيقة = طلقة كل 70ms. بنحدّ العدد الكلي، وبنشيل الأقل أهمية والأقدم الأول.
 const MAX_VOICES = 28, MAX_OTHERS = 8;
 const voices = new Set(); let peakVoices = 0;
 const PRIO = { ambient: 1, others: 2, misc: 3, ui: 4, own: 5, big: 6 };

@@ -1,4 +1,4 @@
-// هندسة: مصفوفات بسيطة { pos, nrm, uv, j, w, idx }، دمج وتخفيف وكاتم صقر.
+// هندسة: مصفوفات بسيطة { pos, nrm, uv, j, w, idx }، دمج وتخفيف وكاتم Bolt-Action.
 import { MeshoptSimplifier } from 'meshoptimizer';
 await MeshoptSimplifier.ready;
 export const empty = () => ({ pos: [], nrm: [], uv: [], j: [], w: [], idx: [] });
