@@ -18,6 +18,12 @@ async function play({ ui = 'clean', init, hints, mo = true, w = 844, h = 390 } =
 // سحبة بوقت محدد بالمللي
 async function swipe(T, p, x, y, dx, dy, ms, n = 6) { await T.down(1, x, y); const t0 = Date.now(); for (let i = 1; i <= n; i++) { const wait = ms * i / n - (Date.now() - t0); if (wait > 0) await p.waitForTimeout(wait); await T.move(1, x + dx * i / n, y + dy * i / n); } }
 
+{ // ---------- لمسة نهايتها ماوصلتش، وضرب بصباعين ----------
+  const { b, p, T, S, at } = await play(), FX = 690, FY = 200;
+  await p.evaluate(() => document.getElementById('fire').dispatchEvent(new PointerEvent('pointerdown', { pointerId: 77, pointerType: 'touch', isPrimary: true, bubbles: true, cancelable: true, clientX: 690, clientY: 200 })));
+  ok((await S()).hold, 'لمسة من غير نهاية: لسه ماسكة'); await T.down(1, FX, FY); ok((await S()).hold, 'اللمسة اللي بعدها اشتغلت'); await T.up(1); ok(!(await S()).hold, 'واترفعت فالضرب وقف: مفيش لمسة عالقة');
+  const r = await at('#rel'); await T.down(1, FX, FY); await T.down(2, r.x, r.y); const two = await S(); await T.up(2); const one = await S(); await T.up(1); const none = await S(); ok(two.hold && !two.rel && one.hold && !none.hold, 'صباعين بيضربوا: رفع واحد مايوقفش التاني'); await b.close();
+}
 { // ---------- الضرب والسحبات ----------
   const { b, p, T, S, at } = await play(), FX = 690, FY = 200, AX = 170, AY = 210; let n = 0;
   // وقت الضرب من أول لمسة: الحدث نفسه بينده الضرب من غير مؤقّت

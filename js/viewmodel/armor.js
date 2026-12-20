@@ -10,6 +10,7 @@ import { quality } from './held.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (x, a, b) => Math.max(a, Math.min(b, x)), step = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 const KINDS = ['vest1', 'vest2', 'vest3', 'helmet', 'face', 'pad2', 'pad3'], MAX = 8, NEAR = [5.5, 6.3], FAR = [10.5, 12], FULL = [0, 2, 3]; // متر بعد التكبير: تفاصيل كاملة لحد 5.5، ومن غير قطع بعد 12
 const TINT = { 0: '#a9aca6', 1: '#e6d2a6', 2: '#98a37f', 3: '#767b83' }; // الخوذة والواقي بلون درجة السترة
+const GLINT = .4; // ثانية بين كل لمعة إصابة واللي بعدها، لكل الخصوم مع بعض: 2.5 في الثانية بالكتير (الحد 3)
 const HOT = '#ff5a1f', GIRTH = 1.14, CAP = 1.1; // اللبس فوق الهدوم أعرض من مفاصل الكتف، والخوذة فوق الشعر
 let file = null; const load = () => file ||= fetchGlb('assets/weapons/v2/armor.glb').then(g => { const o = {}; g.scene.updateMatrixWorld(true); g.scene.traverse(m => { if (m.isMesh) o[m.name] = plain(m); }); return o; }).catch(e => { file = null; throw e; });
 // المقاسات المضغوطة بترجع متر، عشان الخامة ترسم الشرايط من مكان النقطة على القطعة
@@ -136,7 +137,7 @@ export class Armor {
   // اللي سلاح الخصم محتاجه: إطارات الجسم لو متحسبة الفريم ده
   body(id) { const m = this.men.get(id); return m?.seen ? this.frames.get(id) : null; }
 
-  hit(id, part) { const m = this.men.get(id), [k, at] = PART[part] || PART.body, h = m?.h[k]; if (!h || part === 'leg') return; const side = this.frames.get(id)?.facing < 0 ? -1 : 1, j = () => (Math.random() - .5) * .05; h.at.set(at[0] + j(), at[1] + j(), at[2] * side); h.flash = 1; h.hurt = Math.min(1, h.hurt + .2); m.jv += 3.2; }
+  hit(id, part) { const m = this.men.get(id), [k, at] = PART[part] || PART.body, h = m?.h[k]; if (!h || part === 'leg') return; const side = this.frames.get(id)?.facing < 0 ? -1 : 1, j = () => (Math.random() - .5) * .05; h.at.set(at[0] + j(), at[1] + j(), at[2] * side); if (!(this.glint > 0)) { h.flash = this.calm ? .35 : 1; this.glint = GLINT; } h.hurt = Math.min(1, h.hurt + .2); m.jv += 3.2; }
   // الخوذة بتطير: بتاخد مكانها وسرعتها من راسه، وبتقع بالجاذبية
   drop(id, what = 'helmet') {
     const m = this.men.get(id), b = this.frames.get(id); if (what !== 'helmet' || !m?.kit?.helmet || m.lost || !b) return false; m.lost = true; if (m.show < .05 || m.on.helmet < .1) return true; const side = Math.random() < .5 ? -1 : 1;
@@ -147,7 +148,7 @@ export class Armor {
     const q = quality(), c = this.cam, calm = document.body.classList.contains('calm'); c.fov = cam.fov; c.zoom = cam.zoom || 1; c.aspect = this.w / this.h; c.quaternion.copy(cam.quaternion); c.updateProjectionMatrix(); c.updateMatrixWorld(); this.sun.position.set(-1, 2.5, 2).applyQuaternion(_q.copy(c.quaternion)); this.sun.target.position.set(0, 0, 0);
     for (const m of this.men.values()) m.seen = false; this.px.n = 0; for (const k in this.b) this.b[k].count = 0;
     if (q <= 0) { if (this.any) this.clear(); this.any = false; return; }
-    if (this.wait > 0) this.wait -= dt; let left = FULL[clamp(q, 0, 2)], drawn = 0; const cx = this.w / 2, cy = this.h / 2;
+    if (this.wait > 0) this.wait -= dt; if (this.glint > 0) this.glint -= dt; let left = FULL[clamp(q, 0, 2)], drawn = 0; const cx = this.w / 2, cy = this.h / 2;
     for (const v of visible) {
       if (!v.pts || drawn >= MAX) continue; const kit = kitOf(v.id); let m = this.men.get(v.id); if (!m) { if (!kit) continue; this.men.set(v.id, m = new Wearer(v.id)); } if (!this.geo && !this.ready && !(this.wait > 0)) this.load();
       const b = this.frames.step(v, c, this.w, this.h, dt), far = b.dist / c.zoom, aimed = Math.abs(v.chest.x - cx) < v.chest.r * 1.4 && Math.abs(v.chest.y - cy) < v.chest.r * 3; m.seen = true; drawn++;

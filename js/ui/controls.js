@@ -20,7 +20,7 @@ export const did = (what, x, y) => document.dispatchEvent(new CustomEvent('dn-di
 const $ = id => document.getElementById(id), run = (f, ...a) => { try { f?.(...a); } catch (e) { console.error(e); } };
 
 export function bindControls(h = {}) {
-  const offs = [], held = new Map(); let lastFire = -1e9;
+  const offs = [], held = new Map(); let lastFire = -1e9, fingers = 0;
   const on = (t, ev, fn, o) => { t.addEventListener(ev, fn, o); offs.push(() => t.removeEventListener(ev, fn, o)); };
   const aim = v => { const a = h.aim; if (typeof a === 'function') run(a, v); else if (v !== false) run(a?.down); else run(a?.up); };
   const zones = () => settings.v.level !== 'full';
@@ -34,6 +34,7 @@ export function bindControls(h = {}) {
     const el = $(id); if (!el) return; let g = null;
     const end = (e, lost) => { if (!g || e && e.pointerId !== g.id) return; const s = g; g = null; held.delete(el); el.classList.remove('down'); stop?.(s, e, lost); };
     on(el, 'pointerdown', e => {
+      if (g && (e.isPrimary || e.pointerId === g.id)) end(null, true);   // لمسة قديمة نهايتها ماوصلتش: الجديدة بتفكها بدل ما تتجاهل
       if (g || e.button > 0) return; e.preventDefault(); const s = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, done: false }; if (start(s, e) === false) return;
       g = s; held.set(el, () => end(null, true)); try { el.setPointerCapture(e.pointerId); } catch { } el.classList.add('down');
     });
@@ -42,12 +43,14 @@ export function bindControls(h = {}) {
   }
 
   // ---------- الضرب ----------
-  const shootAt = s => { lastFire = performance.now(); run(h.fire?.down ?? h.fire); if (zones()) ringF.at(s.x, s.y); };
+  // الضرب بيقف لما آخر صباع بيضرب يترفع
+  const lift = s => { if (!s.on) return; s.on = false; if (--fingers === 0) run(h.fire?.up); };
+  const shootAt = s => { s.on = true; fingers++; lastFire = performance.now(); run(h.fire?.down ?? h.fire); if (zones()) ringF.at(s.x, s.y); };
   const swipe = (s, e) => {
     if (s.done || !zones() || s.old) return; const g = swipeOf(e.clientX - s.x, e.clientY - s.y, e.timeStamp - s.t); if (!g) return;
-    s.done = true; run(h.fire?.up); run(g === 'reload' ? h.reload : h.swap, 'swipe'); ringF.say(g); did(g);
+    s.done = true; lift(s); run(g === 'reload' ? h.reload : h.swap, 'swipe'); ringF.say(g); did(g);
   };
-  track('fire', { start: shootAt, move: swipe, stop(s, e, lost) { if (e && !lost) swipe(s, e); ringF.off(); if (!s.done) { run(h.fire?.up); if (!lost) did('fire'); } } });
+  track('fire', { start: shootAt, move: swipe, stop(s, e, lost) { if (e && !lost) swipe(s, e); ringF.off(); lift(s); if (!s.done && !lost) did('fire'); } });
 
   // ---------- التصويب ----------
   track('aim', {
@@ -59,7 +62,7 @@ export function bindControls(h = {}) {
   // ---------- العدّاد: لمسة عليه تعمّر. بس لو إنت بتضرب دلوقتي، اللمسة دي ضرب ----------
   track('rel', {
     start(s) { s.fire = zones() && performance.now() - lastFire < BURST; if (s.fire) { s.old = true; shootAt(s); } else { run(h.reload); did('reload'); } },
-    stop(s) { if (s.fire) { ringF.off(); run(h.fire?.up); } },
+    stop(s) { if (s.fire) { ringF.off(); lift(s); } },
   });
   for (const [id, key] of [['swp', 'swap'], ['frag', 'frag'], ['smk', 'smoke'], ['med', 'med']]) if (h[key]) track(id, { start: () => { run(h[key]); } });
 

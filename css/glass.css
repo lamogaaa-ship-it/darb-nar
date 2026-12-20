@@ -16,7 +16,7 @@
 .glass.round{border-radius:999px}
 /* المضغوط والمختار: اللون المميّز الواحد */
 .glass.on,button.glass:active{background:var(--accent);border-color:#ffffff8c;color:var(--accent-ink)}
-/* q=0: شفافية من غير تمويه، وأغمق شوية عشان الكلام يتقري */
-body[data-q="0"]{--glass-bg:rgba(20,17,22,.56);--glass-strong:rgba(20,17,22,.8);--glass-light:rgba(255,240,222,.42);--glass-blur:none}
-body[data-q="0"] .glass{-webkit-backdrop-filter:none;backdrop-filter:none}
+/* q=0 وq=1 (الموبايل هنّج مرة): شفافية من غير تمويه، وأغمق شوية عشان الكلام يتقري. التمويه فوق الفيديو من أغلى حاجة على الشاشة */
+body[data-q="0"],body[data-q="1"]{--glass-bg:rgba(20,17,22,.56);--glass-strong:rgba(20,17,22,.8);--glass-light:rgba(255,240,222,.42);--glass-blur:none}
+body[data-q="0"] .glass,body[data-q="1"] .glass{-webkit-backdrop-filter:none;backdrop-filter:none}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){:root{--glass-bg:rgba(20,17,22,.56);--glass-strong:rgba(20,17,22,.8);--glass-light:rgba(255,240,222,.42)}}

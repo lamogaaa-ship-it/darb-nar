@@ -24,7 +24,7 @@ import { Anchors } from './anchors.js';
 import { enterPlay, leavePlay, onturn } from './ui/screen.js';
 import { cards } from './ui/cards.js';
 import { combat } from './ui/combat.js';
-import { gunSVG } from './ui/icons.js';
+import { gunSVG, installIcons } from './ui/icons.js';
 import { bindControls } from './ui/controls.js';
 import { settings } from './ui/settings.js';
 import { hud } from './ui/hud.js';
@@ -38,7 +38,7 @@ const store = { get: (k, d) => { try { return localStorage.getItem('dn-' + k) ??
 const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), alpha: true, antialias: true, powerPreference: 'high-performance' });
 renderer.autoClear = false; renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.outputColorSpace = THREE.SRGBColorSpace;
 const gun = new GunView(renderer), eye = new Detector(video), cam = new Camera(video, store), mo = new Motion(), quat = mo.quat, fx = new FX(renderer), gallery = new Gallery(fx), held = new Held(renderer, gun.scene.environment), armor = new Armor(renderer, gun.scene.environment), closet = new Closet(armor, held), ambient = new RoomLight(video); let drones = null, room = null;
-for (const o of [gun.flash, ...gun.shells]) o.material.visible = false; body.dataset.q = 2; // الألوان بتتطبّق من settings.palette (js/fx/colors.js). النار والفوارغ بقوا في fx.muzzle، والنور على السلاح زي ما هو
+for (const o of [gun.flash, ...gun.shells]) o.material.visible = false; body.dataset.q = 2; installIcons(); // الألوان بتتطبّق من settings.palette (js/fx/colors.js). النار والفوارغ بقوا في fx.muzzle، والنور على السلاح زي ما هو
 eye.drift = t => mo.drift(t);
 const over = $('over').getContext('2d');
 
@@ -76,7 +76,7 @@ function pick(d = 0) {
 $('prev').onclick = () => { unlock(); pick(-1); }; $('next').onclick = () => { unlock(); pick(1); };
 let sx = null; $('pick').addEventListener('pointerdown', e => sx = e.clientX); addEventListener('pointerup', e => { if (S.screen === 'home' && sx != null && Math.abs(e.clientX - sx) > 45) pick(e.clientX > sx ? 1 : -1); sx = null; });
 function home() {
-  hints.stop(); reticle.clear(); gallery.close(); closet.close(); leavePlay(); S.mode = ''; S.live = false; S.hold = false; body.dataset.mode = ''; clearGear(); setAds(false); body.classList.remove('scoped'); banner(''); room?.close(); room = null; if (drones) drones.run = false;
+  hints.stop(); reticle.clear(); gallery.close(); closet.close(); leavePlay(); S.mode = ''; S.live = false; letGo(); body.dataset.mode = ''; clearGear(); setAds(false); body.classList.remove('scoped'); banner(''); room?.close(); room = null; if (drones) drones.run = false;
   cam.stop(); eye.people = []; eye.aim = null; eye.roster = []; eye.me = null; $('enter').hidden = false; $('room').hidden = true;
   if (Q.get('r')) { Q.delete('r'); history.replaceState(null, '', location.pathname + (Q.toString() ? '?' + Q : '')); } show('home'); pick();
 }
@@ -194,7 +194,7 @@ let dipped = 0; function dip(now) { if (!mo.on || !S.live || !settings.v.dip) re
 function setHp(v) { S.hp = Math.max(0, Math.min(100, Math.round(v))); $('hp').textContent = S.hp; wheel.hurt(S.hp); $('hpbar').style.width = S.hp + '%'; $('hpbar').style.background = S.hp < 35 ? '#ff3d1c' : '#fff'; const lowHp = S.hp < 30 && S.hp > 0; fx.low = lowHp ? .45 + (30 - S.hp) / 30 * .55 : 0; sfx.heart(lowHp, 1 + (30 - S.hp) / 30); sfx.muffle(lowHp ? (30 - S.hp) / 30 * .45 : 0); }
 // dir: زاوية على الشاشة، أو null لحد ما البوصلة تيجي
 function hurt(o = {}) { fx.hurt(o); o.shield ? sfx.shield() : sfx.hurt(); buzz([70, 30, 50]); }
-function enterHud(mode) { S.mode = body.dataset.mode = mode; $('feed').innerHTML = ''; $('sub').textContent = ''; $('clock').textContent = ''; $('score').textContent = ''; $('radar').innerHTML = ''; S.alive = true; S.med = mode === 'solo' ? 2 : 1; medUI(); stock(); clearGear(); setHp(100); $('hurt').classList.remove('low'); banner(''); S.paused = S.held = false; reticle.clear(); show('hud'); if (mode !== 'lab') arm(); }
+function enterHud(mode) { S.mode = body.dataset.mode = mode; $('feed').innerHTML = ''; $('sub').textContent = ''; $('clock').textContent = ''; $('score').textContent = ''; $('radar').innerHTML = ''; S.alive = true; S.med = mode === 'solo' ? 2 : 1; medUI(); stock(); clearGear(); setHp(100); $('hurt').classList.remove('low'); banner(''); letGo(); S.paused = false; reticle.clear(); show('hud'); if (mode !== 'lab') arm(); }
 
 // ---------- التدريب ----------
 $('go-solo').onclick = () => permit(solo);
@@ -205,7 +205,7 @@ async function solo() {
     if (m.t === 'wave') { banner(m.boss ? 'الزعيم وصل' : 'موجة ' + m.n); }
     if (m.t === 'clear') { if (m.n) setHp(S.hp + 20); if (m.n % 2 === 0) { S.med = Math.min(3, S.med + 1); medUI(); } S.frag = Math.min(3, S.frag + 1); if (m.n % 3 === 0) S.smk = Math.min(2, S.smk + 1); gearUI(); }
     if (m.t === 'down' && m.zone === 'head') banner('في العين!');
-    if (m.t === 'hurt' && S.alive) { hurt({ dir: m.dir, power: .7 + m.dmg / 40 }); setHp(S.hp - m.dmg); if (!S.hp) { fx.death(true); nades.cancel(); S.alive = false; S.live = false; S.hold = false; drones.run = false; sfx.dead(); banner('وقعت', true); setTimeout(() => S.mode === 'solo' && soloEnd(), 1500); } }
+    if (m.t === 'hurt' && S.alive) { hurt({ dir: m.dir, power: .7 + m.dmg / 40 }); setHp(S.hp - m.dmg); if (!S.hp) { fx.death(true); letGo(); S.alive = false; S.live = false; drones.run = false; sfx.dead(); banner('وقعت', true); setTimeout(() => S.mode === 'solo' && soloEnd(), 1500); } }
     $('clock').textContent = drones.score; hud.note('موجة ' + drones.wave);
   }); $('clock').textContent = 0; hud.note('موجة 1'); $('sub').textContent = mo.on ? 'لف حواليك' : 'لف بالموبايل أو بصباعك';
 }
@@ -291,7 +291,7 @@ function net(m) {
   if (m.t === 'smoke') { const now = performance.now(); if (m.id === me) m.ms ? hide(m.ms) : unhide(); else { hidden[m.id] = now + m.ms; if (m.ms) { fx.cloud(m.id, m.ms); sfx.hiss(); } else fx.uncloud(m.id); } }
   if (m.t === 'kill') { const a = P(m.from), b = P(m.to); if (a) a.kills = m.kills; if (b) { b.alive = false; b.deaths++; b.hp = 0; b.backAt = performance.now() + (m.wait || 4000); } combat.feed({ from: m.from, to: m.to, w: m.w, zone: m.zone, fromName: nameOf(m.from), toName: nameOf(m.to), me }); if (m.to !== me) { if (m.zone === 'head') armor.drop(m.to, 'helmet'); fx.ghost(m.to, true); } if (m.from === me) { felled({ weapon: m.w, key: m.to, at: eye.aim?.who?.id === m.to && m.w !== 'frag' ? mid() : undefined }); sfx.killShot(m.w); combat.kill({ w: m.w, name: nameOf(m.to), dist: m.dist, zone: m.zone, medals: m.medals, streak: m.streak }); combat.streak(m.streak); } fx.uncloud(m.to); delete seen[m.to]; delete hidden[m.to]; if (m.to === me) { unhide(); letGo(); S.alive = false; setAds(false); sfx.dead(); buzz(300); hints.stop(); banner(''); fx.death(true); combat.death({ by: nameOf(m.from), w: m.w, dist: m.dist, left: m.left, hits: m.hits, hd: m.hd, facing: null, wait: m.wait, zone: m.zone }); } roster(); board(); }
   if (m.t === 'spawn') { const p = P(m.id); if (p) { p.alive = true; p.hp = m.hp ?? 100; p.sh = m.sh ?? p.sh; p.backAt = 0; p.safeUntil = performance.now() + (m.shield ?? 2000); } if (m.id === me) { S.alive = true; S.med = 1; medUI(); stock(); setHp(m.hp ?? 100); S.sh = m.sh ?? 50; combat.alive(); hints.start(); combat.vitals({ sh: S.sh }); seeKey = ''; arm(); sfx.respawn(); fx.death(false); banner('رجعت'); } else fx.respawn(m.id, m.shield || 2000); roster(); }
-  if (m.t === 'end') { hints.stop(); shotReport.show(typeof report === 'undefined' ? null : report.summary(), { mode: m.mode === 'teams' ? 'فرق' : 'كل واحد لنفسه', info: `${innerWidth}x${innerHeight}، الكشف ${Math.round(eye.ms) || 0} مللي و${Math.round(eye.fps) || 0} في الثانية` }); S.live = false; S.hold = false; const L = [...m.players].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths), win = L[0]; const T = m.mode === 'teams', mine = L.find(p => p.id === me), ts = [0, 1].map(t => sumOf(L, t)); clearGear(); $('dtitle').textContent = T ? ts[0] === ts[1] ? 'تعادل' : ts[mine?.team] > ts[1 - mine?.team] ? 'فريقك كسب' : `الفريق ال${TEAMS[ts[0] > ts[1] ? 0 : 1].name} كسب` : L[1] && L[1].kills === win?.kills ? 'تعادل' : win?.id === me ? 'كسبت' : `${win?.name} كسب`; $('dbig').textContent = T ? `${ts[mine?.team ?? 0]} - ${ts[1 - (mine?.team ?? 0)]}` : mine?.kills ?? 0; $('dlist').innerHTML = ''; for (const p of L) { const li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('b'); a.textContent = p.name; if (T) a.prepend(chip(p.team)); b.textContent = `${p.kills} قتلة، ${p.deaths} وقعة`; li.append(a, b); $('dlist').append(li); } S.mode = body.dataset.mode = ''; banner(''); body.classList.remove('scoped'); $('again').textContent = 'ارجع للغرفة'; $('again').onclick = () => { if (!room) return home(); show('lobby'); lobbyUI(); }; show('done'); }
+  if (m.t === 'end') { hints.stop(); shotReport.show(typeof report === 'undefined' ? null : report.summary(), { mode: m.mode === 'teams' ? 'فرق' : 'كل واحد لنفسه', info: `${innerWidth}x${innerHeight}، الكشف ${Math.round(eye.ms) || 0} مللي و${Math.round(eye.fps) || 0} في الثانية` }); S.live = false; letGo(); const L = [...m.players].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths), win = L[0]; const T = m.mode === 'teams', mine = L.find(p => p.id === me), ts = [0, 1].map(t => sumOf(L, t)); clearGear(); $('dtitle').textContent = T ? ts[0] === ts[1] ? 'تعادل' : ts[mine?.team] > ts[1 - mine?.team] ? 'فريقك كسب' : `الفريق ال${TEAMS[ts[0] > ts[1] ? 0 : 1].name} كسب` : L[1] && L[1].kills === win?.kills ? 'تعادل' : win?.id === me ? 'كسبت' : `${win?.name} كسب`; $('dbig').textContent = T ? `${ts[mine?.team ?? 0]} - ${ts[1 - (mine?.team ?? 0)]}` : mine?.kills ?? 0; $('dlist').innerHTML = ''; for (const p of L) { const li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('b'); a.textContent = p.name; if (T) a.prepend(chip(p.team)); b.textContent = `${p.kills} قتلة، ${p.deaths} وقعة`; li.append(a, b); $('dlist').append(li); } S.mode = body.dataset.mode = ''; banner(''); body.classList.remove('scoped'); $('again').textContent = 'ارجع للغرفة'; $('again').onclick = () => { if (!room) return home(); show('lobby'); lobbyUI(); }; show('done'); }
 }
 
 // ---------- اللفة الرئيسية ----------

@@ -16,6 +16,8 @@ class Calm {
     let s = 0; for (let i = 0; i < x.length; i++) { v[i] += ((a[i] - x[i]) / dt - v[i]) * ease(1.2, dt); s += v[i] * v[i]; } const m = ease(this.hz + this.beta * Math.sqrt(s), dt); for (let i = 0; i < x.length; i++) x[i] += (a[i] - x[i]) * m; return x;
   }
 }
+// مصفوفة واحدة لكل النداءات: put بتنسخ منها، فمفيش حاجة جديدة كل فريم
+const _n = [0, 0, 0], nums = (x, y, z) => { _n[0] = x; _n[1] = y; _n[2] = z; return _n; };
 const frame = () => ({ p: V(), q: Q(), v: 0 });
 
 class Body {
@@ -35,7 +37,7 @@ export class Frames {
     let b = this.map.get(v.id); if (!b) this.map.set(v.id, b = new Body(v.id)); b.at = this.t;
     const P = v.pts, F = h / 2 / Math.tan(cam.fov * Math.PI / 360) * (cam.zoom || 1), cq = cam.quaternion, iq = _iq.copy(cq).invert(), up0 = _u0.set(0, 1, 0).applyQuaternion(iq), vs = Math.min(P.shL.v, P.shR.v), vh = Math.min(P.hipL.v, P.hipR.v); dt = Math.max(dt, .004);
     // المسافة: هادية جدًا والشخص واقف، فالقطع ماتكبرش وتصغر مع كل كادر
-    const d = Math.exp(b.far.put([Math.log(clamp(v.dist, .5, 60))], dt)[0]), k = F / d, sx = (P.shL.x + P.shR.x) / 2, sy = (P.shL.y + P.shR.y) / 2; b.dist = d; b.k = k;
+    const d = Math.exp(b.far.put(nums(Math.log(clamp(v.dist, .5, 60))), dt)[0]), k = F / d, sx = (P.shL.x + P.shR.x) / 2, sy = (P.shL.y + P.shR.y) / 2; b.dist = d; b.k = k;
     // محور الجذع على الشاشة: من الوسط للكتاف لو الوسط باين، وإلا فوق الحقيقي من الجيروسكوب
     const ux = sx - (P.hipL.x + P.hipR.x) / 2, uy = (P.hipL.y + P.hipR.y) / 2 - sy, ul = Math.hypot(ux, uy) || 1, g = Math.hypot(up0.x, up0.y) || 1, hw = step(.2, .55, vh) * step(.12, .3, ul / k); let ax = up0.x / g + (ux / ul - up0.x / g) * hw * .85, ay = up0.y / g + (uy / ul - up0.y / g) * hw * .85; const al = Math.hypot(ax, ay) || 1; ax /= al; ay /= al;
     // عرض الكتاف بالمتر: أعلى القيم على مدى طويل (وهو ملفوف العرض بيبان أقل)، وبيثبت مع الوقت
@@ -48,11 +50,11 @@ export class Frames {
     const uz = clamp(up0.z, -.8, .8), us = Math.sqrt(1 - uz * uz); _u.set(ax * us, ay * us, uz); _f.set(sin, 0, cos); if (_f.lengthSq() < .04) _f.set(Math.sign(b.turn) || 1, 0, cos); _f.addScaledVector(_u, -_f.dot(_u)).normalize();
     _f.applyQuaternion(cq); _u.applyQuaternion(cq); const first = b.n < .02 || !b.dir.on; b.up.lerp(_u, first ? 1 : ease(1.1 + 3 * b.up.angleTo(_u), dt)).normalize(); slew(b.f, _f, b.up, first ? 1 : ease(.9 + 2.2 * b.f.angleTo(_f), dt));
     // الأصل: اتجاه في العالم الثابت × البعد، فلفّة الموبايل مابتعملش تأخير
-    _p.set((sx - w / 2) / F, -(sy - h / 2) / F, -1).applyQuaternion(cq); const o = b.dir.put([_p.x, _p.y, _p.z], dt); b.chest.p.set(o[0], o[1], o[2]).multiplyScalar(d); basis(b.chest.q, b.f, b.up); b.chest.v = vs * (1 - hw * (1 - step(-.1, .4, (ux * up0.x + uy * up0.y) / ul / g))); // كشف مقلوب (راسه تحت): مش لاعب واقف، فالقطع تبهت
+    _p.set((sx - w / 2) / F, -(sy - h / 2) / F, -1).applyQuaternion(cq); const o = b.dir.put(nums(_p.x, _p.y, _p.z), dt); b.chest.p.set(o[0], o[1], o[2]).multiplyScalar(d); basis(b.chest.q, b.f, b.up); b.chest.v = vs * (1 - hw * (1 - step(-.1, .4, (ux * up0.x + uy * up0.y) / ul / g))); // كشف مقلوب (راسه تحت): مش لاعب واقف، فالقطع تبهت
     const c = _c.copy(b.f).applyQuaternion(iq); b.facing += (clamp(c.z * 1.25, -1, 1) - b.facing) * (first ? 1 : ease(1.5, dt)); b.side = c.x;
     const H = step(.2, .5, vh), off = (P.hipL.y + P.hipR.y) / 2 > h - 4; b.low += ((off ? 1 : H) - b.low) * ease(1.5, dt);
     // الراس: مكانها المتوقع من الكتاف، وبنصحّحه من نقطة الراس في حدود المعقول بس
-    const s = b.scale, pre = _q0.copy(b.chest.p).addScaledVector(b.up, SIZE.neck * (.6 + .4 * s)).addScaledVector(b.f, .035); _p.copy(pre).applyQuaternion(iq); const hz = -_p.z; _h.set((P.head.x - w / 2) / F * hz, -(P.head.y - h / 2) / F * hz, -hz).sub(_p); const hl = _h.length(), lim = .17; if (hl > lim) _h.multiplyScalar(lim / hl * step(.55, .2, hl)); _h.applyQuaternion(cq); const ho = b.hd.put([_h.x, _h.y, _h.z], dt); b.head.p.copy(pre); b.head.p.x += ho[0]; b.head.p.y += ho[1]; b.head.p.z += ho[2];
+    const s = b.scale, pre = _q0.copy(b.chest.p).addScaledVector(b.up, SIZE.neck * (.6 + .4 * s)).addScaledVector(b.f, .035); _p.copy(pre).applyQuaternion(iq); const hz = -_p.z; _h.set((P.head.x - w / 2) / F * hz, -(P.head.y - h / 2) / F * hz, -hz).sub(_p); const hl = _h.length(), lim = .17; if (hl > lim) _h.multiplyScalar(lim / hl * step(.55, .2, hl)); _h.applyQuaternion(cq); const ho = b.hd.put(nums(_h.x, _h.y, _h.z), dt); b.head.p.copy(pre); b.head.p.x += ho[0]; b.head.p.y += ho[1]; b.head.p.z += ho[2];
     // اتجاه الراس: مع الجذع، ومايلة مع خط الرقبة، وملفوفة شوية لينا (بينشّن علينا)
     _hu.copy(b.head.p).sub(b.chest.p).normalize().lerp(b.up, .55).normalize(); _hf.copy(b.f).addScaledVector(_c2.copy(b.chest.p).normalize(), -.45 * Math.max(0, b.facing)).normalize(); basis(b.head.q, _hf, _hu); b.head.v = Math.min(1, P.head.v) * step(.15, .4, Math.max(P.shL.v, P.shR.v));
     this.arms(b, v, F, w, h, cq, iq, dt); b.real = false; if (v.frames) this.take(b, v); return b;
