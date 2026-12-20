@@ -57,6 +57,7 @@
 | سهم (اتعدّل، لسه مش ظاهر في اللعبة) | [BarcodeGames على Sketchfab](https://sketchfab.com/3d-models/m4-fps-weapon-animations-pack-v1-662fc74dda2646cfb48fc610705768ef) | CC BY 4.0 |
 | زلزال (اتعدّل، لسه مش ظاهر في اللعبة) | [LokitoBlu على Sketchfab](https://sketchfab.com/3d-models/ak-74m-animations-blender-effd52406532433eaac9454740572c57)، السلاح FJH | CC BY 4.0 |
 | القنبلة اليدوية (اتعدّلت) | [Firewarden على Sketchfab](https://sketchfab.com/3d-models/m67-52dc34ff97984927b0322326e3171467) | CC BY 4.0 |
+| ملحقات الأسلحة، في التطبيق بس (اتعدّلت، وملفاتها مش في المستودع ولا الرابط) | [CuiGames](https://cuigames.itch.io/accessory-kit) | رخصة الصانع: للاستخدام جوه الألعاب، ومن غير إعادة نشر |
 | مسكة الصوابع على القنبلة (اتعدّلت) | ["Fps Arms throwing" by DJMaesen](https://sketchfab.com/3d-models/fps-arms-throwing-99ff0b0e5b144cbfbf67cb34f8ce83bb) | CC BY 4.0 |
 | موديلات الأسلحة الاحتياطي (لو التحميل فشل) | Quaternius، Ultimate Guns Pack | CC0 1.0 |
 | جسم منظور الكتف (`assets/weapons/v2/body.glb`) | معمول للعبة: متولّد بالكود من `tools/assets/body.mjs`، من غير أصل خارجي | بتاعنا |

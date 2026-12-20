@@ -10,5 +10,5 @@ export function heatable(m) {
 }
 // heat من 0 لـ1 بعد ما مصفوفة السلاح تتحسب. تحت النص مابيبانش
 export const hotBarrel = () => ({
-  set(heat, u) { const h = U.hot.value = Math.max(0, (heat - .3) / .7); if (!h) return; const M = u.joint.matrixWorld; u.joint.updateWorldMatrix(true, false); U.hotAt.value.copy(u.muzzle).applyMatrix4(M); U.hotDir.value.set(0, 0, -1).transformDirection(M); U.hotLen.value = Math.min(.2, -u.muzzle.z * .4); },
+  set(heat, u) { const h = U.hot.value = Math.max(0, (heat - .3) / .7); if (!h) return; const M = u.joint.matrixWorld, m = (u.stock || u).muzzle; u.joint.updateWorldMatrix(true, false); U.hotAt.value.copy(m).applyMatrix4(M); U.hotDir.value.set(0, 0, -1).transformDirection(M); U.hotLen.value = Math.min(.2, -m.z * .4); },
 });

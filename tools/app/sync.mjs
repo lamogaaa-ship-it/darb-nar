@@ -1,5 +1,6 @@
-// بينسخ ملفات اللعبة لـapp/www، بيوحّد رقم النسخة في المنصتين، وبعدها cap sync.
+// بينسخ ملفات اللعبة لـapp/www، ومعاها ملحقات السلاح من assets-private/kit لو موجودة (للتطبيق بس، من غيرها التطبيق كامل بشكل الرابط)، بيوحّد رقم النسخة في المنصتين، وبعدها cap sync.
 // الاستخدام: node tools/app/sync.mjs [android|ios] [--no-cap]
+import { PRIVATE, home } from './private.mjs';
 import { cp, rm, mkdir, readFile, writeFile, readdir, stat } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import { join, dirname, basename, relative } from 'node:path';
@@ -12,6 +13,15 @@ const keep = f => { const b = basename(f); return !b.startsWith('.') && !b.endsW
 
 await rm(WWW, { recursive: true, force: true }); await mkdir(WWW, { recursive: true });
 for (const n of TAKE) await cp(join(ROOT, n), join(WWW, n), { recursive: true, filter: keep });
+
+// الملحقات: ملفاتها مكان assets/kit والـmanifest مكان الفاضي. لو ناقص ملف من المكتوبين: من غير ملحقات خالص، عشان التطبيق مايطلبش ملف مش موجود
+const kit = join(home(dirname(fileURLToPath(import.meta.url))), 'kit'), list = await readFile(join(kit, 'manifest.js'), 'utf8').catch(() => null); let extra = 0;
+if (list) {
+  const urls = [...list.matchAll(/"url": "assets\/kit\/([a-z]+\.glb)"/g)].map(m => m[1]), got = await Promise.all(urls.map(f => readFile(join(kit, f)).catch(() => null)));
+  if (urls.length && got.every(b => b?.includes(PRIVATE))) { await mkdir(join(WWW, 'assets/kit'), { recursive: true }); await Promise.all(urls.map((f, i) => writeFile(join(WWW, 'assets/kit', f), got[i]))); await writeFile(join(WWW, 'js/viewmodel/manifest-kit.js'), list); extra = urls.length; }
+  else console.warn('assets-private/kit ناقصة ملفات، فالبناء من غير ملحقات. شغّل node tools/assets/kit.mjs');
+}
+console.log(extra ? `ملحقات التطبيق: ${extra} ملف من assets-private` : 'من غير ملحقات التطبيق (assets-private/kit مش موجودة)');
 
 // ممنوع أي كود أو موديل يتحمّل من برّه (Apple 2.5.2): أي script أو import أو fetch برابط كامل بيوقّف البناء.
 const files = async d => (await Promise.all((await readdir(d, { withFileTypes: true })).map(e => e.isDirectory() ? files(join(d, e.name)) : join(d, e.name)))).flat();

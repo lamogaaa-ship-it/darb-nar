@@ -2,7 +2,7 @@
 // node tests/pages.mjs [ref]   بيفتح الرئيسية والتدريب واختبار الكشف، وبيحسب حجم التحميل. محاكاة، مش موبايل حقيقي.
 process.env.PLAYWRIGHT_BROWSERS_PATH = '0';
 import { createServer } from 'node:http';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { gzipSync } from 'node:zlib';
 import { extname } from 'node:path';
 const { chromium } = await import('playwright');
@@ -13,6 +13,11 @@ const links = git('-C', root, 'ls-tree', '-r', ref).toString().split('\n').filte
 if (links.length) { console.log('FAIL لينكات في git بتوقّع نشر GitHub Pages:', links.join('، ')); process.exit(1); }
 const T = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.glb': 'model/gltf-binary', '.webmanifest': 'application/manifest+json' };
 const bad = [], sent = new Map(); let stage = 'الرئيسية'; const size = {};
+// أصول التطبيق بس (assets-private، رخصتها بتمنع النشر): ولا ملف منهم متسجّل، لا باسمه ولا باسم تاني، والـmanifest بتاعهم فاضي
+{ const { PRIVATE } = await import('../tools/app/private.mjs'), grep = spawnSync('git', ['-C', root, 'grep', '-a', '-l', '-F', PRIVATE, ref], { encoding: 'utf8' }); if (grep.status > 1) bad.push('git grep: ' + grep.stderr.slice(0, 160));
+  for (const f of grep.stdout.split('\n').filter(Boolean).map(l => l.slice(ref.length + 1))) if (f !== 'tools/app/private.mjs') bad.push('ملف للتطبيق بس متسجّل في git: ' + f);
+  for (const f of files) if (/^(assets-private|assets\/kit|app\/www)\//.test(f)) bad.push('فولدر للتطبيق بس متسجّل في git: ' + f);
+  if (files.has('js/viewmodel/manifest-kit.js') && !/export const KIT = null;/.test(git('-C', root, 'cat-file', 'blob', `${ref}:js/viewmodel/manifest-kit.js`).toString())) bad.push('manifest-kit.js المتسجّل مش فاضي: ده بتاع التطبيق'); }
 const srv = createServer((q, r) => {
   let p = decodeURIComponent(new URL(q.url, 'http://x').pathname); if (p === '/favicon.ico') { r.writeHead(204).end(); return; }
   const f = p === BASE ? 'index.html' : p.startsWith(BASE) ? p.slice(BASE.length) : null;

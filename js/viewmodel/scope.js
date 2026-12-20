@@ -38,7 +38,12 @@ export class Scope {
     this.body.add(mask, ring([[1, -.02], [1.005, .05], [1.04, .085], [1.1, .09], [1.15, .05], [1.16, -.06], [1.14, -.1]], rubber), ring([[1.14, -.1], [1.2, -.13], [1.2, -.3], [1.13, -.34], [1.1, -.9]], metal), ring([[1.201, -.2], [1.206, -.2], [1.206, -.235], [1.201, -.235]], hot));
     const knob = (a, s) => { const g = new THREE.Group(), n = 22, c = new THREE.Mesh(new THREE.CylinderGeometry(.2 * s, .2 * s, .3, n), metal), cap = new THREE.Mesh(new THREE.CylinderGeometry(.16 * s, .19 * s, .05, n), rubber), t = new THREE.Mesh(new THREE.BoxGeometry(.02, .006, .13), hot); c.position.y = 1.24; cap.position.y = 1.41; t.position.y = 1.437; for (let i = 0; i < 16; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(.018, .2, .03), rubber), q = i / 16 * 6.283; b.position.set(Math.sin(q) * .2 * s, 1.25, Math.cos(q) * .2 * s); b.rotation.y = q; g.add(b); } g.add(c, cap, t); g.rotation.z = a; g.position.z = -.55; return g; };
     this.body.add(knob(-Math.PI / 2, 1), knob(0, .9)); const strap = new THREE.Mesh(new THREE.BoxGeometry(.5, .5, .5), metal); strap.position.set(0, -1.2, -.7); this.body.add(strap);
-    this.sway = this.u.sway.value; this.t = 0;
+    this.sway = this.u.sway.value; this.t = 0; this.own = this.body.children.filter(o => o !== mask); this.real = null;
+  }
+  // منظار من الملحقات: جسمه الحقيقي حوالين العدسة بدل المرسوم بالكود. العمق مضغوط عشان العجل يبان من ورا الحافة. k = null بيرجّع المرسوم
+  wear(k) {
+    this.real?.removeFromParent(); this.real = null; for (const o of this.own) o.visible = !k; if (!k) return; const g = k.scene.clone(), [x, y, z] = k.eye, s = 1 / k.eye[3]; g.traverse(o => { if (o.isMesh && o.material.name === 'glass') o.visible = false; });
+    g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); g.scale.set(s, s, s * .15); g.position.set(-x * s, -y * s, -z * s * .15 + .05); this.real = g; this.body.add(g);
   }
   resize(w, h) { this.u.res.value.set(w, h); this.asp = w / h; }
   // k: 0..1 دخول السكوب، kick ارتداد. tan = ظل نص زاوية الكاميرا الرأسية
@@ -48,4 +53,14 @@ export class Scope {
     const D = .2, s = D * tan * Math.min(1, this.asp) ; this.body.scale.setScalar(s * R); this.body.position.set(this.sway.x * s, this.sway.y * s, -D + (1 - k) * .12); this.body.rotation.set(-this.sway.y * .8, this.sway.x * .8, kick * .05);
   }
   render(r, cam) { if (this.on) r.render(this.scene, cam); }
+}
+
+// علامة الهولو: حلقة مننا على نص الشاشة بالظبط (مكان الضربة)، جوه شباك المنظار، وبتبان بس والعين وراه
+export class Holo {
+  constructor() {
+    const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.strokeStyle = '#fff'; x.lineWidth = 5; x.beginPath(); x.arc(64, 64, 50, 0, 7); x.stroke(); x.lineWidth = 6; for (const a of [0, 1, 2, 3]) { const p = a * Math.PI / 2, k = Math.cos(p), s = Math.sin(p); x.beginPath(); x.moveTo(64 + k * 50, 64 + s * 50); x.lineTo(64 + k * 62, 64 + s * 62); x.stroke(); }
+    this.g = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), color: '#ff5a1f', transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending })); this.g.visible = false; this.g.renderOrder = 5; this.g.position.set(0, 0, -.5); this.on = false;
+  }
+  wear(k) { this.on = !!k; if (!k) this.g.visible = false; }
+  update(a, cam) { const k = this.on ? Math.max(0, (a - .75) / .25) : 0; this.g.visible = k > 0; if (k) { this.g.material.opacity = k * .9; this.g.scale.setScalar(.5 * Math.tan(cam.fov * Math.PI / 360) * .13); } }
 }
