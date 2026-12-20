@@ -6,7 +6,7 @@ import { score, decide } from '../look.js';
 
 export const CUE = {
   at: [12, 3], fit: 1.25,            // مسافة كل قصّة بالمتر، وطول الشخص فيها
-  min: 2.5, gap: .8, own: 2, teams: false, // هوية اللي القصّة بس لقته: أشد من RULE. own: أقل درجة للقصّة نفسها لو كان متتبّع. teams: ينفع يتحسب في الفرق من غير تتبّع؟
+  close: -1, min: 2.5, gap: .8, own: 2, teams: false, // هوية اللي القصّة بس لقته: أشد من RULE. own: أقل درجة للقصّة نفسها لو كان متتبّع. close: أقل شبه بالخصم في مكان خاص لاتنين، للي القصّة بس لقته (القصّة الضيقة بتتخيّل ناس). teams: ينفع يتحسب في الفرق من غير تتبّع؟
   keep: 700, fresh: 400, join: 160,  // مللي: ذاكرة التتبّع، وعمر نتيجة القصّة، والطلقة اللي بتلحق قصّة شغالة
   share: .06, burst: 2, stuck: 900,   // جزء من الوقت للقصّات، ورصيد البداية (عدد قصّات)، وأقصى انتظار للطلقة
 };
@@ -35,17 +35,21 @@ export class Cue {
   judge(people, snap, w, spread, o = { x: 0, y: 0 }) {
     const d = this.det; let best = null; const mine = [];
     for (const q of people) {
+      if (d.close() && d.odd(q)) continue;
       const p = place(q), here = { ...p, x: p.x - o.x, y: p.y - o.y }; if (snap.on.some(t => twin(t, here)) || mine.some(t => twin(t, here))) continue; mine.push(here); // الكشف العادي شايفه: حكمه هو اللي ماشي
       const x = (q.m.vw / 2 + o.x - q.m.sx) / q.m.k, y = (q.m.vh / 2 + o.y - q.m.sy) / q.m.k; if (d.zoneAt(q, x, y, q.torso * .03) && (!best || q.dist < best.q.dist)) best = { q, here, x, y };
     }
     if (!best) return null; const h = d.pellets(best.q, best.x, best.y, focalOf(best.q.m.vw, best.q.m.vh) / best.q.m.k, w, spread); if (!h) return { miss: true };
-    const v = this.who(best.q, best.here, snap); return { who: v.who, ally: v.ally, status: v.status, zone: h.zone, hits: h.hits, dist: best.q.dist, cue: true };
+    const v = this.who(best.q, best.here, snap); return { who: v.who, ally: v.ally, status: v.status, zone: h.zone, hits: h.hits, dist: best.q.dist, cue: true, ...v.lock && { lock: v.lock } };
   }
   // مين ده؟ اللي كان متتبّع من لحظة ومعروف: نفس قاعدة الكشف العادي على متوسط درجاته. غير كده: أشد قاعدة.
   // واللاعب اللي الكشف العادي شايفه دلوقتي في مكان تاني ماينفعش يكون هنا كمان.
   who(o, here, snap) {
     const d = this.det, all = d.known(), t = snap.lost.find(t => twin(t, here)), old = t?.id != null ? t : null;
-    const v = decide(all.map(r => { const s = score(o.sig, r.sig), q = old?.sum[r.id]; return { id: r.id, self: r.self, s: q?.sig === r.sig ? q.s + (s - q.s) / (old.w + 1) : s }; }), old ? undefined : CUE);
+    const S = all.map(r => { const s = score(o.sig, r.sig), q = old?.sum[r.id]; return { id: r.id, self: r.self, s: q?.sig === r.sig ? q.s + (s - q.s) / (old.w + 1) : s }; }), room = d.close();
+    // مكان خاص: نفس سؤال «أنهي لاعب». اتنين بس: أي حد. أكتر من كده: اللي باين في مكان تاني مايبقاش هنا، وفي الفرق من غير تتبّع مفيش ضرر
+    if (room) { const v = d.which(o, S, room); if (!v.who) return v; if (d.roster.length + room.down.length < 2) return !old && (S.find(q => q.id === v.id)?.s ?? 0) < CUE.close ? { ...v, who: undefined, status: 'unsure' } : v; return snap.on.some(q => q.id === v.id) || (!old && !CUE.teams && d.roster.some(r => r.ally)) ? { ...v, who: undefined, status: 'unsure' } : v; }
+    const v = decide(S, old ? undefined : CUE);
     if (v.status !== 'enemy') return v; if (old && score(o.sig, all.find(r => r.id === v.id).sig) < CUE.own) return { ...v, status: 'unsure' }; if (snap.on.some(q => q.id === v.id)) return { ...v, status: 'stranger' };
     const r = d.roster.find(r => r.id === v.id); if (r?.ally) return { ...v, status: 'ally', ally: r };
     if (!old && !CUE.teams && d.roster.some(r => r.ally)) return { ...v, status: 'unsure' }; return { ...v, who: r };

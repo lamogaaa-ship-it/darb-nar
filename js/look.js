@@ -52,3 +52,16 @@ export function decide(scores, rule = RULE) {
   if (b && a.s - b.s < rule.gap) return { status: 'unsure', score };
   return { status: 'enemy', id: a.id, score };
 }
+
+// مكان خاص (HIT_PLAN 4.1): كل اللي في الكاميرا لاعبين، فالسؤال «أنهي واحد» مش «لاعب ولا غريب». mate: لو زميل وخصم أقرب لبعض من كده مفيش ضرر
+export const CLOSE = { mate: 1.2 };
+// players: [{ id, sig, ally, down }] كل الباقيين، الأحياء والواقعين. lit: لبسه متشاف في اللقطة. lock بتقول القرار ده من لبسه ولا من المكان
+export function among(scores, players, lit = true, rule = CLOSE) {
+  const v = decide(scores); if (v.status === 'mirror' || !players.length) return v;                      // فحص المراية زي 0.8 بالظبط
+  const yes = (id, score) => ({ status: 'enemy', id, score, lock: v.status === 'enemy' && v.id === id ? 'look' : 'place' });
+  if (players.length === 1 && !players[0].ally) return players[0].down ? { status: 'down', score: v.score } : yes(players[0].id, 1);   // اتنين بس: أي حد قدامي هو الخصم
+  if (players.some(p => !p.sig)) return v; if (!lit) return { status: 'unsure', score: 0 };             // حد من غير بصمة، أو لبسه مش باين: مفيش «أقرب» نثق فيه
+  const r = players.map(p => ({ p, s: scores.find(q => q.id === p.id)?.s ?? -9 })).sort((a, b) => b.s - a.s), [a] = r, score = 1 / (1 + Math.exp(-a.s));
+  if (r.some(q => !q.p.ally !== !a.p.ally && a.s - q.s < rule.mate)) return { status: 'unsure', score }; // أقرب اتنين خصم وزميل: مفيش ضرر
+  return a.p.down ? { status: 'down', score } : yes(a.p.id, score);                                      // أقرب اتنين خصوم: الأقرب
+}

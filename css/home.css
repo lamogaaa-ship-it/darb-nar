@@ -49,6 +49,11 @@ html:not(.ready) #home :is(button,nav){pointer-events:none}html:not(.ready) #hom
 #lb-kit button{justify-content:center;min-height:44px;gap:6px;padding:2px 4px;flex-direction:column;gap:1px}#lb-kit .gi{width:38px;height:14px}#lb-kit .ic{width:15px;height:15px}#lb-kit b{font-size:11.5px;line-height:1.2}
 #ready{min-height:52px;font-weight:600;font-size:17px}#ready[aria-pressed=true]{background:var(--ink);color:var(--sun)}#plist .rdy{width:22px;height:22px;border-radius:50%;background:var(--ink);color:var(--sun);display:inline-grid;place-items:center;flex:none}#plist .rdy svg{width:14px;height:14px}
 
+/* ===== اللوبي: نوع المكان ===== */
+#place{display:grid;grid-template-columns:1.35fr 1fr;padding:3px;gap:3px}#place[hidden]{display:none}#place button{border-radius:11px;min-height:44px;padding:0 6px;font-weight:600;font-size:14px;line-height:1.2}#place button.on{background:var(--ink);color:var(--pale)}#place button.hint{box-shadow:inset 0 0 0 2px var(--ink)}
+#place p{grid-column:1/-1;margin:0;padding:1px 10px 4px;font-size:12.5px;line-height:1.35}#place #place-t{font-weight:600;font-size:15px;padding:5px 10px 0}#place-t:empty{display:none}#place-n.hint{font-weight:600}
+@media(orientation:landscape){#room .rr #place{flex:none}}
+
 /* ===== شاشة الانتظار ===== */
 #load,#noboot{position:fixed;inset:0;z-index:20;background:var(--fire);display:none;place-content:center;justify-items:center;gap:10px;text-align:center;padding:20px}#load.on,.noboot #noboot{display:grid}#lo-t,#noboot b{font:400 38px/1.05 Lalezar,Readex,sans-serif}#lo-pct{font:400 64px/.9 Lalezar,Readex,sans-serif;font-variant-numeric:tabular-nums;padding-top:8px}#lo-pct:empty{display:none}
 #lo-bar{width:min(320px,74vw);height:10px;border-radius:99px;background:#17120e33;overflow:hidden}#lo-bar i{display:block;width:100%;height:100%;background:var(--ink);transform-origin:100% 50%;border-radius:99px;transition:transform .2s linear}#lo-bar.any i{width:40%;transition:none;animation:ld 1s infinite alternate ease-in-out}@keyframes ld{to{transform:translateX(-150%)}}#load.bad #lo-bar{display:none}#load.bad #lo-pct{display:none}

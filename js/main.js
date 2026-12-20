@@ -40,6 +40,7 @@ import { loadout } from './ui/loadout.js';
 import { menu } from './ui/home.js';
 import { loading } from './ui/loading.js';
 import { eyeFiles } from './ui/eyefiles.js';
+import { placeUI } from './ui/place.js';
 
 const $ = id => document.getElementById(id), body = document.body, video = $('cam'), Q = new URLSearchParams(location.search);
 const store = { get: (k, d) => { try { return localStorage.getItem('dn-' + k) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem('dn-' + k, v); } catch { } } };
@@ -50,6 +51,9 @@ const cine = new Cine(renderer, { video, pose: t => worldAt(t), look: Q.get('loo
 const gun = new GunView(renderer), eye = new Detector(video), cam = new Camera(video, store), mo = new Motion(), quat = mo.quat, fx = new FX(renderer, { cine }), gallery = new Gallery(fx), held = new Held(renderer, gun.scene.environment), armor = new Armor(renderer, gun.scene.environment), closet = new Closet(armor, held); let drones = null, room = null;
 for (const o of [gun.flash, ...gun.shells]) o.material.visible = false; body.dataset.q = 2; installIcons(); // الألوان بتتطبّق من settings.palette (js/fx/colors.js). النار والفوارغ بقوا في fx.muzzle، والنور على السلاح زي ما هو
 eye.drift = (t, to) => mo.drift(t, to); const CUE = EYE2.cue; if (Q.get('cue') === '1') EYE2.cue = true; // الرابط بيفتح القصّات في «اختبار الكشف» بس. الماتش بياخد المفتاح اللي في الملف (CUE)، فمفيش لاعب بياخد ميزة من الرابط
+// نوع المكان للعين (EYE2.place، js/detect.js): الواقعين معاه عشان الطلقة على واقف ميت ماتروحش لغيره. وميل الموبايل وقت اللقطة، لحراسة «رجلي أنا»
+eye.room = () => S.mode === 'duel' && room ? { place: room.place, down: ghosts } : null;
+eye.tilt = t => { if (!mo.on || !mo.log.length) return null; const f = new THREE.Vector3(0, 0, -1).applyQuaternion(mo.at(t, new THREE.Quaternion())); return Math.asin(Math.max(-1, Math.min(1, f.y))) * 180 / Math.PI; };
 const over = $('over').getContext('2d');
 
 // ---------- حالة اللاعب ----------
@@ -135,7 +139,7 @@ function shoot(now) {
     const pass = first ? null : passedBy(), verdict = h => {
       const by = h ? null : pass; if (by) { room.send({ t: 'near', target: by.id, miss: by.miss, hd, side: by.side }); reticle.mark('near', by.side); }
       if (h?.who && hidden[h.who.id] > now) reticle.why(P(h.who.id)?.away ? 'away' : 'smoke');
-      else if (h?.who) { room.send({ t: 'hit', target: h.who.id, w: w.id, zone: h.zone, part: h.part, n: h.hits, dist: +h.dist.toFixed(1), hd, last, ads }); }
+      else if (h?.who) { room.send({ t: 'hit', target: h.who.id, w: w.id, zone: h.zone, part: h.part, n: h.hits, dist: +h.dist.toFixed(1), hd, last, ads, ...h.lock === 'place' && { lock: 'place' } }); }
       else if (!by && !ghostOf(eye.aim?.o)) reticle.why(h ? h.why || (h.status === 'none' ? 'unscanned' : h.status) : 'none');
     };
     // مالقاش حد والقصّات مفتوحة: الحكم بييجي بعد كشف أو اتنين على لقطة لحظة الضغط نفسها
@@ -291,6 +295,7 @@ function lobbyUI() {
     if (L.length > 1 && p.id !== 'host' && p.ready) { const r = document.createElement('i'); r.className = 'rdy'; r.innerHTML = icon('check'); r.setAttribute('role', 'img'); r.setAttribute('aria-label', p.name + ' جاهز'); li.lastElementChild.prepend(r); }
     if (teams) { const t = TEAMS[p.team] || TEAMS[0], b = document.createElement('button'); b.className = 'team'; b.textContent = t.name; b.style.background = t.color; b.disabled = !room.isHost && p.id !== me; b.setAttribute('aria-label', `فريق ${p.name}: ${t.name}`); b.onclick = () => room?.send({ t: 'team', target: p.id }); li.lastElementChild.prepend(b); } ul.append(li);
   }
+  placeUI.draw(room);
   for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = room.sigOf(L[i]), b = room.sigOf(L[j]); if (a && b && similar(a, b) > .7) close = [L[i].name, L[j].name]; }
   const all = L.length > 1 && L.every(p => L.every(q => p === q || p.sigs[q.id])), wait = L.filter(p => p.id !== 'host' && !p.ready), my = P(me); $('ready').hidden = room.isHost; $('ready').setAttribute('aria-pressed', !!my?.ready);
   $('tip').textContent = L.length < 2 ? 'ابعت الرابط لصاحبك، أو خليه يصوّر المربع.' : close ? `لبس ${close[0]} و${close[1]} قريب من بعض. لو حد يغيّر التيشيرت هتبقى أدق.` : todo ? 'كل واحد يصوّر لبس التانيين، عشان اللعبة تعرفكم من الغُرب.' : !full ? 'لازم كل فريق يبقى فيه واحد على الأقل. دوس على لون الفريق عشان تنقل.' : !all ? 'مستنيين الباقي يصوّر.' : wait.length ? wait.some(p => p.id === me) ? 'راجع تجهيزك ودوس «جاهز».' : 'مستنيين ' + wait.map(p => p.name).join(' و') + ' يدوس «جاهز».' : 'كله جاهز.'; $('start').hidden = !room.isHost; $('start').disabled = !all || !full || wait.length > 0; roster();
@@ -418,6 +423,8 @@ function tellPose(dt) {
 }
 function tellSee() { if (S.mode !== 'duel' || !S.live || !room) return; const ids = S.alive ? eye.people.map(o => eye.identify(o).who?.id).filter(Boolean) : [], k = ids.sort().join(); if (k !== seeKey) { seeKey = k; room.send({ t: 'see', ids }); } }
 eye.onresult = now => { if (S.screen === 'done') return forget(); spot(now); tellSee(); if (S.screen === 'scan') scanStep(now); overlay(); if (S.mode === 'lab') labDraw(); aimUI(); };
+// موبايل بيصوّر في اللوبي وشايف ناس أكتر من اللاعبين: اقتراح «مكان فيه ناس» عنده هو (مفيش رسالة ولا تغيير لوحده)
+const onEye = eye.onresult; eye.onresult = now => { onEye(now); if (S.screen === 'scan' && room?.list && placeUI.crowd(eye.people, room)) lobbyUI(); };
 function radar() { const t = drones.threats().slice(0, 6), el = $('radar'), rx = innerWidth * .34, ry = innerHeight * .33; while (el.children.length < t.length) el.append(document.createElement('i')); [...el.children].forEach((n, i) => { const x = t[i]; n.style.display = x ? '' : 'none'; if (x) { n.className = x.hot ? 'hot' : ''; n.style.transform = `translate(${Math.sin(x.a) * rx}px,${-Math.cos(x.a) * ry}px) rotate(${x.a}rad)`; } }); }
 const now2 = () => performance.now();
 let helpAt = 0; // العلامة على زميل واقع: نداء كل نص ثانية، والحَكَم بيقوّمه بعد 3 ثواني

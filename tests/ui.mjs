@@ -21,13 +21,15 @@ const SCREENS = {
     document.getElementById('plist').innerHTML = ['أنا (إنت)', 'سعيد', 'منى', 'كريم'].map((n, i) => `<li><span class="sw"><i style="background:oklab(.6 .1 .05)"></i><i style="background:oklab(.3 0 0)"></i></span><div><span>${n}</span><small>${i ? 'لسه ماصوّرتوش' : 'لبسك متسجّل'}</small></div><div class="act">${i ? '<button>صوّره</button>' : ''}</div></li>`).join('');
     const s = document.getElementById('start'); s.hidden = false; document.body.dataset.screen = 'lobby';
   },
+  // نوع المكان (EYE2.place، هنا بس): صاحب الغرفة، والاقتراح وهو أطول سطر، والضيف. بعدهم بيرجع مقفول ومخفي
+  ...Object.fromEntries(['host', 'hint', 'guest', 'off'].map(k => ['lobby-' + k, `async () => { const { EYE2 } = await import(new URL('js/eye/flags.js', location.href).href), { placeUI } = await import(new URL('js/ui/place.js', location.href).href), r = { list: [1, 2], place: 'private', isHost: '${k}' !== 'guest', send() { } }; EYE2.place = '${k}' !== 'off'; placeUI.draw(r); if ('${k}' === 'hint') { for (let i = 0; i < 8; i++) placeUI.crowd([{ torso: 40 }, { torso: 40 }], r); placeUI.draw(r); } document.body.dataset.screen = 'lobby'; }`])),
   scan: () => { document.getElementById('scname').textContent = 'سعيد'; document.body.dataset.screen = 'scan'; },
   done: () => { document.getElementById('dtitle').textContent = 'كسبت'; document.getElementById('dbig').textContent = '10'; document.getElementById('dlist').innerHTML = ['أنا', 'سعيد', 'منى', 'كريم'].map((n, i) => `<li><span>${n}</span><b>${10 - i * 3}</b></li>`).join(''); document.body.dataset.screen = 'done'; },
   credits: () => { document.body.dataset.screen = 'credits'; },
 };
 // الأزرار اللي لازم تفضل باينة كاملة من غير سكرول في العرض
 const HOME = ['go-duel', 'go-solo', 'go-set', 'me-card', 'show', 'strip'], LOAD = ['ld-ok', 'ld-tabs', 'ld-pick', 'ld-card'];
-const MUST = { home: HOME, 'home-full': [...HOME, 'last'], 'home-play': ['mk', 'nick', 'rc', 'play-x'], 'home-me': ['me-in', 'me-marks', 'me-x'], 'loadout-main': LOAD, 'loadout-side': LOAD, 'loadout-kit': LOAD, 'loadout-vest': LOAD, warn: ['okwarn'], 'lobby-room': ['start', 'share', 'lb-kit'], scan: ['sccancel'], done: ['again', 'dhome'], credits: ['crback'] };
+const MUST = { home: HOME, 'home-full': [...HOME, 'last'], 'home-play': ['mk', 'nick', 'rc', 'play-x'], 'home-me': ['me-in', 'me-marks', 'me-x'], 'loadout-main': LOAD, 'loadout-side': LOAD, 'loadout-kit': LOAD, 'loadout-vest': LOAD, warn: ['okwarn'], 'lobby-room': ['start', 'share', 'lb-kit'], 'lobby-host': ['start', 'share', 'lb-kit', 'place', 'place-n'], 'lobby-hint': ['start', 'share', 'lb-kit', 'place', 'place-n'], 'lobby-guest': ['start', 'lb-kit', 'place', 'place-t', 'place-n'], 'lobby-off': ['start', 'lb-kit'], scan: ['sccancel'], done: ['again', 'dhome'], credits: ['crback'] };
 {
   const { b, c } = await open(process.env.KIND || 'chromium', { w: 568, h: 320 }), p = watch(await c.newPage());
   await p.goto(base + '/?debug'); await p.waitForFunction(() => window.__dn?.gun.gun);
@@ -54,9 +56,9 @@ const MUST = { home: HOME, 'home-full': [...HOME, 'last'], 'home-play': ['mk', '
         for (const id of must) { const e = document.getElementById(id), r = e.getBoundingClientRect(); if (!r.width) { o.push(id + ' مش باين'); continue; } if (land && (r.top < -.5 || r.left < -.5 || r.right > W + .5 || r.bottom > H + .5)) o.push(id + ' بيقطع برّه الشاشة'); if (e.tagName === 'BUTTON' && Math.min(r.width, r.height) < 44) o.push(id + ' أصغر من 44px'); }
         for (const e of document.querySelectorAll('.screen button')) { const r = e.getBoundingClientRect(); if (r.width && e.scrollWidth > e.clientWidth + 2) o.push('نص بيفيض في زرار ' + (e.id || e.textContent.trim().slice(0, 10))); }
         return o;
-      }, { must: MUST[sn], sn, land: name === 'العرض' || !['lobby-room', 'credits', 'home-play', 'home-me'].includes(sn) });
+      }, { must: MUST[sn], sn, land: name === 'العرض' || !sn.startsWith('lobby') && !['credits', 'home-play', 'home-me'].includes(sn) });
       // «ابدأ» في اللوبي بـ4 لاعبين لازم تبقى باينة من غير سكرول حتى بالطول (sticky)
-      const ss = sn === 'lobby-room' ? await p.evaluate(() => { const r = document.getElementById('start').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + .5 && r.height > 40; }) : true;
+      const ss = sn.startsWith('lobby') ? await p.evaluate(() => { const r = document.getElementById('start').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + .5 && r.height > 40; }) : true;
       if (!ss) r.push('زرار ابدأ مقطوع');
       if (r.length) bad++; if (r.length || (out && w === 568) || (out && w === 844)) console.log(r.length ? 'FAIL' : 'OK  ', `${name} ${w}x${h} ${sn}`, r.join('، '));
       if (out) await p.screenshot({ path: `${out}/${sn}_${w}x${h}.png` });
