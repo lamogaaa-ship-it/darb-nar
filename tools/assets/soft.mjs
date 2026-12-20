@@ -47,8 +47,15 @@ async function draw(id, clip, q, V, { ads = 0, lit = 0, glow = GLOW, rec = null,
     }
   }
   const hud = (x, y) => x > 336 && x < 508 && y > 337 && y < 383; // رقم الدم وشريطه فوق السلاح، فاللي تحتهم مش باين
-  let magPx = 0, gun = 0, shell = 0, near = 1e9; for (let i = 0; i < W * H; i++) if (mask[i]) { if (mask[i] === 1 && !hud(i % W, Math.floor(i / W))) magPx++; if (mask[i] < 3) gun++; if (mask[i] === 4) shell++; near = Math.min(near, Math.hypot(i % W + .5 - W / 2, Math.floor(i / W) + .5 - H / 2)); } for (const [dx, dy] of [[0, 0], [8, 0], [-8, 0], [0, 8], [0, -8]]) { const o = ((H / 2 + dy) * W + W / 2 + dx) * 3; buf[o] = buf[o + 1] = buf[o + 2] = 255; } for (let x = 337; x < 508; x++) for (const y of [338, 382]) { const o = (y * W + x) * 3; buf[o] = buf[o + 1] = buf[o + 2] = 255; } for (let a = 0; a < 6.28; a += .02) { const o = (Math.round(332 + Math.sin(a) * 55) * W + Math.round(765 + Math.cos(a) * 55)) * 3; buf[o] = 255; buf[o + 1] = 90; buf[o + 2] = 40; }
-  return { png: await sharp(buf, { raw: { width: W, height: H, channels: 3 } }).extract(toss ? { left: 110, top: 60, width: 440, height: 330 } : { left: 330, top: 40, width: 514, height: 350 }).png().toBuffer(), mag: magPx, gun: +(gun / W / H * 100).toFixed(1), near: Math.round(near), shell };
+  let magPx = 0, gun = 0, shell = 0, near = 1e9, mid = 0; for (let i = 0; i < W * H; i++) if (mask[i]) { if (Math.hypot(i % W + .5 - W / 2, Math.floor(i / W) + .5 - H / 2) < 40) mid++; if (mask[i] === 1 && !hud(i % W, Math.floor(i / W))) magPx++; if (mask[i] < 3) gun++; if (mask[i] === 4) shell++; near = Math.min(near, Math.hypot(i % W + .5 - W / 2, Math.floor(i / W) + .5 - H / 2)); } for (const [dx, dy] of [[0, 0], [8, 0], [-8, 0], [0, 8], [0, -8]]) { const o = ((H / 2 + dy) * W + W / 2 + dx) * 3; buf[o] = buf[o + 1] = buf[o + 2] = 255; } for (let x = 337; x < 508; x++) for (const y of [338, 382]) { const o = (y * W + x) * 3; buf[o] = buf[o + 1] = buf[o + 2] = 255; } for (let a = 0; a < 6.28; a += .02) { const o = (Math.round(332 + Math.sin(a) * 55) * W + Math.round(765 + Math.cos(a) * 55)) * 3; buf[o] = 255; buf[o + 1] = 90; buf[o + 2] = 40; }
+  return { png: await sharp(buf, { raw: { width: W, height: H, channels: 3 } }).extract(toss ? { left: 110, top: 60, width: 440, height: 330 } : { left: 330, top: 40, width: 514, height: 350 }).png().toBuffer(), mag: magPx, gun: +(gun / W / H * 100).toFixed(1), near: Math.round(near), shell, mid: mid / (Math.PI * 1600) };
+}
+// node tools/assets/soft.mjs cover gabbar,hoga ['{"gabbar":{"lift":-.14}}'] : التعمير بيغطي كام من دايرة 40 بكسل حوالين العلامة، ولمدة قد إيه (فوق 15%). التاني أرقام مقترحة فوق اللي في view.js
+if (process.argv[2] === 'cover') {
+  const more = JSON.parse(process.argv[4] || '{}'); for (const id of process.argv[3].split(',')) for (const k of ['reload', 'reloadFull']) {
+    const sec = WEAPONS.find(w => w.id === id)[k], N = 24, L = []; for (let i = 0; i <= N; i++) L.push((await draw(id, k, i / N, { ...LIVE[id], ...more[id] })).mid * 100); const hip = (await draw(id, null, 0, { ...LIVE[id], ...more[id] })).mid * 100;
+    console.log(id.padEnd(8), k.padEnd(10), `واقف ${hip.toFixed(0)}% | أقصى ${Math.max(...L).toFixed(0)}% | متوسط ${(L.reduce((a, b) => a + b) / L.length).toFixed(0)}% | مغطي ${Math.round(sec * L.filter(x => x > 15).length / L.length * 1000)} مللي من ${Math.round(sec * 1000)}`);
+  } process.exit();
 }
 const rpm = id => WEAPONS.find(w => w.id === id).rpm;
 // node tools/assets/soft.mjs rim kaser,ladgha : آخر الكُم باين في أي لحظة؟ (نفس شرط tests/guns.mjs، بالعرض والطول)

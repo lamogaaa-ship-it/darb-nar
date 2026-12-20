@@ -16,6 +16,6 @@ function fakeCam() {
     const s = c.captureStream(30), t = s.getVideoTracks()[0], stop = t.stop.bind(t); t.stop = () => { clearInterval(id); stop(); }; return s;
   };
 }
-export async function lab(c, url, q = '') { const p = await c.newPage(); p.setDefaultTimeout(60000); p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); p.on('console', m => m.type() === 'warning' && /worker eye|failed/.test(m.text()) && p.errs.push(m.text())); await p.goto(`${url}/?debug${q}`); await p.waitForFunction(() => window.__dn); await p.tap('#go-set'); await p.tap('#go-lab'); await p.waitForFunction(() => __dn.S.mode === 'lab' && __dn.eye.map && __dn.eye.at > 0); return p; }
+export async function lab(c, url, q = '') { const p = await c.newPage(); p.setDefaultTimeout(60000); p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); p.on('console', m => m.type() === 'warning' && /worker eye|failed/.test(m.text()) && p.errs.push(m.text())); await p.goto(`${url}/?debug${q}`); await p.waitForFunction(() => window.__dn); if (await p.locator('#go-set').count()) await p.tap('#go-set'); await p.tap('#go-lab'); /* 0.6 مالهاش زرار إعدادات، وperf بيقارن بيها */ await p.waitForFunction(() => __dn.S.mode === 'lab' && __dn.eye.map && __dn.eye.at > 0); return p; }
 // الخروج من اللعب: الإيقاف وبعده خروج
 export const quit = async p => { await p.tap('#pause'); await p.tap('#quit'); };

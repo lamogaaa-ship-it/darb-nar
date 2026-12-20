@@ -18,7 +18,7 @@ export const RECOIL = {
   dabbour: { mass: .75,  back: 1.8, up: 1.6, roll: .8,  spring: 3.2,  damp: .7,  clip: 1,   ads: .45, scope: 0, heat: .022, side: [.6, -.5, .4, -.65],                                  cam: { x: .6, y: .8,  roll: .04, zoom: .002, ms: 60 },  buzz: 10 },
   hoga:    { mass: 1.15, back: 6,   up: 5.5, roll: 2.2, spring: 1.35, damp: .68, clip: .35, ads: .32, scope: 0, heat: .12,  side: [1.2, -.9],                                          cam: { x: 0,  y: 4.5, roll: .22, zoom: .02,  ms: 190 }, buzz: [70] },
   saqr:    { mass: 1.5,  back: 8,   up: 5.5, roll: 1,   spring: .95,  damp: .9,  clip: 1,   ads: .4,  scope: 1, heat: .14,  side: [.9],                                                cam: { x: .8, y: 5,   roll: .12, zoom: .028, ms: 260 }, buzz: [90, 30, 30] },
-  gabbar:  { mass: 1.7,  back: 3.6, up: 1.5, roll: 1.6, spring: 1.5,  damp: .55, clip: 1,   ads: .45, scope: 0, heat: .014, side: [-.6, .8, .2, -.9, .7, -.4],                         cam: { x: 1,  y: 1.4, roll: .1,  zoom: .006, ms: 80 },  buzz: 28 },
+  gabbar:  { mass: 1.7,  back: 5,   up: 1.5, roll: 2.2, spring: 1.5,  damp: .55, clip: 1,   ads: .45, scope: 0, heat: .014, side: [-.6, .8, .2, -.9, .7, -.4],                         cam: { x: 1,  y: 1.4, roll: .1,  zoom: .006, ms: 80 },  buzz: 28 },
   ladgha:  { mass: .55,  back: 1.2, up: 4.5, roll: .7,  spring: 2.7,  damp: .66, clip: .25, ads: .35, scope: 0, heat: .03,  side: [.4, -.2, .5, -.3],                                  cam: { x: 0,  y: 1.4, roll: .05, zoom: .003, ms: 80 },  buzz: 12 },
 };
 

@@ -1,5 +1,6 @@
 // القنبلة: السحب والحلقة والرمية والإلغاء في إيدي، الطيران، وإيد الخصم (عروسة مرسومة). الساعة واقفة والاختبار بيمشّيها، فالتوقيت بالمللي.
 // node tests/nade.mjs [url]      OUT=فولدر الصور      WK=1 لـWebKit
+// المخزون بيترجع 9 قبل السحبات المتأخرة: رمية ممكن توقّع الموجة بالصدفة، واللعبة ساعتها بترجّعه 3
 // BREAK=1 بيلغي تصليح الموت والانعكاسات، والاختبار ساعتها لازم يقع
 import { open, quit } from './lib.mjs';
 const base = process.argv[2] || 'http://127.0.0.1:8080', out = process.env.OUT, errs = []; let bad = 0; const check = (n, ok, v) => { if (!ok) bad++; console.log(ok ? 'OK  ' : 'FAIL', n, v === undefined ? '' : JSON.stringify(v)); };
@@ -33,7 +34,7 @@ async function mine() {
   // وهو بيعمّر: التعمير بيكمّل والقنبلة بتطلع عادي
   await p.evaluate(() => { __dn.S.ammo[__dn.S.cur] = 5; document.getElementById('rel')?.click(); if (!__dn.S.reloading) __dn.gun.reload(2, false); }); await run(200); const rel = await p.evaluate(() => __dn.gun.rel > 0); await p.evaluate(() => { N.down('frag'); N.move(40, -60); }); await run(450); s = await st(); await shot('reload'); check('وهو بيعمّر الإيد بتكمّل التعمير', rel && s.k === 0 && !s.seen, { rel, ...s }); const n = await p.evaluate(() => { N.up(); return N.tossed.splice(0).length; }); check('والقنبلة بتطلع عادي', n === 1, n); await run(2600);
   // الإيد مابتغطيش العلامة ولا رقم الدم في أي لحظة: أقرب نقطة في الدراع الشمال لنص الشاشة
-  const near = await p.evaluate(async () => { const { gun, THREE } = __dn, v = new THREE.Vector3(), R = {}, { byId } = await import('/js/weapons.js'); for (const id of ['kaser', 'ladgha', 'gabbar', 'hoga']) { await gun.set(byId[id]); R[id] = null; } return R; }); for (const id of Object.keys(near)) { await p.evaluate(async id => { const { byId } = await import('/js/weapons.js'); await __dn.gun.set(byId[id]); }, id); await run(1200); await p.evaluate(() => { __dn.gun.adsTo = 0; N.down('frag'); N.move(40, -60); }); await run(700); await shot('hold_' + id); await p.evaluate(() => N.up(0, 0)); await run(600); }
+  const near = await p.evaluate(async () => { const { gun, THREE } = __dn, v = new THREE.Vector3(), R = {}, { byId } = await import('/js/weapons.js'); for (const id of ['kaser', 'ladgha', 'gabbar', 'hoga']) { await gun.set(byId[id]); R[id] = null; } return R; }); for (const id of Object.keys(near)) { await p.evaluate(async id => { const { byId } = await import('/js/weapons.js'); await __dn.gun.set(byId[id]); }, id); await run(1200); await p.evaluate(() => { __dn.gun.adsTo = 0; __dn.S.frag = 9; N.down('frag'); N.move(40, -60); }); await run(700); await shot('hold_' + id); await p.evaluate(() => N.up(0, 0)); await run(600); }
   await p.evaluate(() => N.tossed.splice(0)); await vest(); await dies(); await shotHome();
 }
 // gun.kit: السترة بتغيّر سرعة رفع التصويب. 1 و1 = الأرقام القديمة بالظبط
@@ -44,7 +45,7 @@ async function vest() {
 // مات والقنبلة في إيده: في نفس الماتش، وفي التدريب لحد شاشة النتيجة ومنها لتدريب جديد
 async function dies() {
   if (process.env.BREAK) await p.evaluate(() => { __dn.gun.stow = () => { }; });
-  const hold = async () => { await p.evaluate(() => { N.down('frag'); N.move(40, -60); }); await run(700); return st(); }, pose = () => p.evaluate(() => N.bones()); await p.evaluate(async () => { const { byId } = await import('/js/weapons.js'); await __dn.gun.set(byId[__dn.S.main]); }); await run(1200); await p.evaluate(() => N.stay()); await run(50); const b0 = await pose();
+  const hold = async () => { await p.evaluate(() => { __dn.S.frag = 9; N.down('frag'); N.move(40, -60); }); await run(700); return st(); }, pose = () => p.evaluate(() => N.bones()); await p.evaluate(async () => { const { byId } = await import('/js/weapons.js'); await __dn.gun.set(byId[__dn.S.main]); }); await run(1200); await p.evaluate(() => N.stay()); await run(50); const b0 = await pose();
   let s = await hold(); const was = s.has; await p.evaluate(() => { N.free = true; __dn.S.alive = false; __dn.nades.cancel(); }); await run(40); s = await st(); const b1 = await pose(); check('مات والقنبلة في إيده: الإيد فضيت والعضم رجع', was && s.s === '' && s.k === 0 && !s.seen && !s.ring && diff(b0, b1) < 1e-4, { ...s, diff: diff(b0, b1) });
   await run(1500); await p.evaluate(() => { N.peek = 0; __dn.S.alive = true; }); await run(900); let n = await p.evaluate(() => N.peek); check('رجع للعب: القنبلة مابانتش ولا فريم', n === 0, n); s = await hold(); check('وبعد الرجوع السحب شغّال عادي', s.s === 'ready' && s.has, s);
   await p.evaluate(() => { const { S, drones } = __dn; S.hp = 1; S.sh = 0; drones.on({ t: 'hurt', dmg: 99, dir: 0 }); }); const dead = await p.evaluate(() => !__dn.S.alive && !__dn.S.live); await run(1700); s = await st(); check('موت حقيقي في التدريب: الإيد فضيت', dead && s.s === '' && !s.seen && await p.evaluate(() => __dn.S.screen === 'done'), s);
