@@ -4,6 +4,7 @@
 //   lootUI.frame(now)       كل فريم: بيقرا الحالة من loot مباشرة (من غير view() ومن غير objects جديدة)، ويكتب transform وopacity بس، والكلام لما يتغيّر
 //   lootUI.duck(ms)         البانر الكبير طالع: الكبسولة تستخبى تحته المدة دي (Infinity = لحد duck(0))
 //   lootUI.clear()          آخر الماتش أو الخروج
+// الكلام قصير ومن غير أسامي: الكبسولة لازم تفضل بين سطور الأحداث وشمال الشاشة على 568×320 من غير قص.
 // مفيش حاجة على جسم حد: السهم والخطوات والشريط على الشاشة بس، والصندوق نفسه في js/fx/loot.js. النص اللي تحت من الشاشة فاضي (الكاميرا ظاهرة وإنت ماشي).
 // الحركة: transform وopacity بس، ومن غير وميض. «وميض أقل» و«حركة أقل» بيقفلوا الهزّة ونبضة أول إنزال (css/loot.css).
 import { icon } from './icons.js';
@@ -18,12 +19,12 @@ export const giftName = w => GIFT[w] || byId[w]?.name || 'حاجة';
 // الخطوات بالعربي: 1 خطوة، 2 خطوتين، 3..10 خطوات، 11+ خطوة
 export const stepWord = n => n === 1 ? 'خطوة' : n === 2 ? 'خطوتين' : n >= 3 && n <= 10 ? 'خطوات' : 'خطوة';
 // سبب وقوف الفتح (why من js/loot/drop.js)
-export const WHY = { hit: 'اتضربت، الفتح وقف', shot: 'ضربت، الفتح وقف', away: 'النت قطع، الفتح وقف', stop: 'سبته، الفتح وقف', far: 'لسه ماوصلتش', fast: 'استنى ثانية وجرّب', taken: 'حد سبقك', gone: 'الصندوق راح' };
+export const WHY = { hit: 'اتضربت، وقف', shot: 'ضربت، وقف', away: 'النت قطع', stop: 'سبته', far: 'لسه ماوصلتش', fast: 'استنى ثانية', taken: 'حد سبقك', gone: 'الصندوق راح' };   // قصيرة: جنب «وصلت» على 568
 const MSG_MS = 1800, END_MS = 2600, FIRST_MS = 3200;
 
 let L = null, io = null, box = null, ar = null, nEl = null, tEl = null, kEl = null, bar = null, go = null, css = null;
 // اللي اتكتب آخر مرة، عشان الـDOM يتلمس لما حاجة تتغيّر بس
-const was = { s: '', n: -1, t: '', k: '', deg: 1e9, open: -1, on: false, duck: false, tier: '', off: null, go: false };
+const WAS = { s: '', n: -2, t: null, k: null, deg: 1e9, open: -1, on: false, duck: false, tier: '', off: undefined, go: false }, was = { ...WAS };
 const st = { msg: '', msgUntil: 0, end: '', endUntil: 0, other: '', power: null, powerAt: 0, powerMs: 0, duckUntil: 0, first: 0, holding: false };
 
 function mount() {
@@ -44,22 +45,22 @@ function say(n, t, k) { if (n !== was.n) { was.n = n; T(nEl, n < 0 ? '' : String
 export const lootUI = {
   bind(loot, o) {
     io = o; if (L === loot) return; L = loot; mount();
-    loot.on('drop', e => { if (L !== loot) return; st.end = ''; st.other = ''; st.msg = ''; const t = TIER[e.tier] || TIER.common; io.feed(`صندوق ${t} نزل، ${e.steps} ${stepWord(e.steps)}`); if (e.first) { st.first = performance.now() + FIRST_MS; io.toast('صندوق نزل. امشي وبص حواليك، مش في الشاشة بس', 3800); } });
+    loot.on('drop', e => { if (L !== loot) return; st.end = ''; st.other = ''; st.msg = ''; const t = TIER[e.tier] || TIER.common; io.feed(`صندوق ${t} نزل`); if (e.first) { st.first = performance.now() + FIRST_MS; io.toast('صندوق نزل. امشي وبص حواليك، مش في الشاشة بس', 3800); } });
     loot.on('open', e => {
       if (L !== loot) return; const now = performance.now();
-      if (!e.mine) { st.other = e.on ? io.name(e.by) : ''; if (e.on) io.feed(io.name(e.by) + ' بيفتح الصندوق'); return; }
+      if (!e.mine) { st.other = e.on ? 'x' : ''; if (e.on) io.feed(io.name(e.by) + ' بيفتح الصندوق'); return; }
       if (!e.on && e.why && e.why !== 'stop' && e.why !== 'taken' && e.why !== 'gone') { st.msg = WHY[e.why] || ''; st.msgUntil = now + MSG_MS; }
-      if (!e.on) { st.holding = false; go?.classList.remove('down'); }   // اتقطع وصباعك لسه على الزرار: ترفعه وتدوس تاني
+      if (e.on) st.msg = ''; else { st.holding = false; go?.classList.remove('down'); }   // اتقطع وصباعك لسه على الزرار: ترفعه وتدوس تاني
     });
     loot.on('taken', e => {
       if (L !== loot) return; const now = performance.now(), g = giftName(e.what); st.other = ''; st.holding = false; go?.classList.remove('down');
-      if (e.mine) { st.end = 'خدت ' + g; io.feed('خدت ' + g); if (e.ms > 0) { st.power = g; st.powerAt = now; st.powerMs = e.ms; } } else { st.end = io.name(e.by) + ' خده'; io.feed(io.name(e.by) + ' خد ' + g); }
+      if (e.mine) { st.end = 'خدت ' + g; io.feed('خدت ' + g); if (e.ms > 0) { st.power = g; st.powerAt = now; st.powerMs = e.ms; } } else { st.end = 'اتاخد'; io.feed(io.name(e.by) + ' خد ' + g); }
       st.endUntil = now + END_MS;
     });
   },
   duck(ms) { st.duckUntil = ms ? performance.now() + ms : 0; },
   clear() {
-    st.msg = st.end = st.other = ''; st.power = null; st.first = st.duckUntil = 0; st.holding = false; if (!box) return; box.classList.remove('on', 'off', 'first', 'pw'); go.hidden = true; go.classList.remove('down'); box.removeAttribute('data-s'); was.s = ''; was.on = false;
+    st.msg = st.end = st.other = ''; st.power = null; st.first = st.duckUntil = 0; st.holding = false; if (!box) return; box.classList.remove('show', 'duck', 'first', 'lost', 'nodir', 'btn'); go.hidden = true; go.classList.remove('down'); box.removeAttribute('data-s'); Object.assign(was, WAS);
   },
   frame(now) {
     if (!box || !L) return; const d = L.d, alive = io.can(), pw = st.power && now - st.powerAt < st.powerMs;
@@ -67,11 +68,11 @@ export const lootUI = {
     // الحالة: ماشي، وصلت، بيتفتح، خلص (اتاخد)، قوة مؤقتة، أو مفيش
     let s = !d ? '' : d.state === 'taken' ? (now < st.endUntil ? 'end' : '') : d.state; if (!s && pw) s = 'pw'; if (s === 'end' && pw && now > st.endUntil - END_MS / 2) s = 'pw';
     const on = !!s && alive, duck = now < st.duckUntil;
-    if (on !== was.on) { was.on = on; box.classList.toggle('on', on); if (!on) { go.hidden = true; was.go = false; if (st.holding) { st.holding = false; L.hold(false); go.classList.remove('down'); } } }
+    if (on !== was.on) { was.on = on; box.classList.toggle('show', on); if (!on) { go.hidden = true; was.go = false; if (st.holding) { st.holding = false; L.hold(false); go.classList.remove('down'); } } }
     if (duck !== was.duck) { was.duck = duck; box.classList.toggle('duck', duck); }
     const first = now < st.first; if (first !== box.classList.contains('first')) box.classList.toggle('first', first);
     if (!on) { if (d && (d.state === 'here' || d.state === 'open') && !alive) L.hold(false); return; }
-    if (s !== was.s) { was.s = s; box.dataset.s = s; }
+    if (s !== was.s) { if (s === 'open') st.msg = ''; was.s = s; box.dataset.s = s; }   // فتح جديد: سبب الوقفة اللي قبله يتمسح
     if (d && d.tier !== was.tier) { was.tier = d.tier; box.dataset.t = d.tier; }
     // الاتجاه: بوصلة اللوت نفسها. dir موجب = الصندوق على يمينك
     const h = d && (s === 'walk' || s === 'here' || s === 'open') ? L.heading?.() : null, dir = h?.ok ? Math.round(turn(d.hd, h.deg)) : null;
@@ -79,10 +80,10 @@ export const lootUI = {
     if (dir !== null && dir !== was.deg) { was.deg = dir; ar.style.transform = `rotate(${dir}deg)`; }
     const off = dir === null ? null : Math.abs(dir) > io.cone; if (off !== was.off) { was.off = off; box.classList.toggle('lost', off === true); box.classList.toggle('nodir', off === null); }
     let goOn = false, fill = -1;
-    if (s === 'walk') { const left = d.steps - d.walked; say(left, stepWord(left), L.running ? 'امشي، ماتجريش' : msg || (off === null ? 'أي اتجاه' : off ? 'لف ناحية السهم' : tier)); }
+    if (s === 'walk') { const left = d.steps - d.walked; say(left, stepWord(left), L.running ? 'ماتجريش' : msg || (off === null ? 'أي اتجاه' : off ? 'لف مع السهم' : tier)); }
     else if (s === 'here') {
       // التثبيت: العلامة على الصندوق (في حدود aim) = بيبدأ يفتح لوحده. من غير بوصلة: الزرار
-      if (dir !== null) { L.hold(Math.abs(dir) <= io.aim && alive); say(-1, 'وصلت', msg || (st.other ? st.other + ' بيفتحه!' : Math.abs(dir) <= io.aim ? 'ثبّت عليه' : 'لف ناحية السهم')); }
+      if (dir !== null) { L.hold(Math.abs(dir) <= io.aim && alive); say(-1, 'وصلت', msg || (st.other ? 'حد بيفتحه!' : Math.abs(dir) <= io.aim ? 'ثبّت عليه' : 'لف مع السهم')); }
       else { goOn = true; say(-1, '', ''); }
       fill = 0;
     }

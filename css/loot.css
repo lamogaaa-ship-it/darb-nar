@@ -3,18 +3,20 @@
    ألوان الندرة من js/fx/loot.js (--loot-common و--loot-rare و--loot-epic)، وجنبها اسم الندرة مكتوب عشان عمى الألوان.
    الحركة transform وopacity بس. «وميض أقل» و«حركة أقل»: من غير نبضة أول إنزال ومن غير لفّ ناعم للسهم. */
 #lt{display:none;position:relative;align-items:center;gap:6px;height:26px;padding:0 11px 1px;font-weight:600;font-size:13px;line-height:1;white-space:nowrap;background:rgba(14,12,18,.74);transition:opacity .2s;--tc:var(--loot-common,#e6ebf5)}
-#lt.on{display:flex}#lt[data-t=rare]{--tc:var(--loot-rare,#9e70ff)}#lt[data-t=epic]{--tc:var(--loot-epic,#ffb824)}
+#lt.show{display:flex}#lt[data-t=rare]{--tc:var(--loot-rare,#9e70ff)}#lt[data-t=epic]{--tc:var(--loot-epic,#ffb824)}
 .lt-ar{display:block;width:17px;height:17px;flex:none;color:var(--go);transition:transform .2s linear;filter:drop-shadow(0 0 1px #000)}.lt-ar svg{display:block;width:100%;height:100%;fill:currentColor}
 #lt.lost .lt-ar{color:var(--sun)}#lt.nodir .lt-ar,#lt:is([data-s=end],[data-s=pw]) .lt-ar{display:none}
 .lt-n{font-size:18px;padding-top:2px;font-variant-numeric:tabular-nums}.lt-n[hidden],.lt-k[hidden]{display:none}
 .lt-k{display:flex;align-items:center;gap:5px;font-size:12px;color:rgba(255,255,255,.82);padding-inline-start:7px;border-inline-start:1px solid #ffffff3d}.lt-k::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--tc);box-shadow:0 0 0 1px #0006}
 .lt-bar{position:absolute;inset-inline:11px;bottom:3px;height:3px;border-radius:2px;background:#ffffff26;overflow:hidden;text-decoration:none}.lt-bar[hidden]{display:none}.lt-bar i{display:block;height:100%;background:var(--tc);transform-origin:100% 50%;transform:scaleX(0)}
 #lt[data-s=open],#lt[data-s=pw]{padding-bottom:5px}
+/* الموبايلات الضيقة (568 و640): نفس الكلام بمسافات أقل، عشان يفضل 5px بعيد عن سطور الأحداث */
+@media(max-width:660px){#lt{gap:5px;padding-inline:9px;font-size:12.5px}.lt-k{padding-inline-start:5px;font-size:11.5px}.lt-bar{inset-inline:9px}}
 /* من غير بوصلة: زرار «استمر هنا: افتح» هو الكبسولة كلها، 44px */
 #lt.btn{height:44px;padding:0;background:none;border-color:transparent}#lt.btn>:not(.lt-go):not(.lt-bar){display:none}#lt.btn .lt-bar{bottom:5px;inset-inline:18px}
 #hud #lt-go{position:static;display:flex;align-items:center;height:44px;padding:0 18px;border-radius:99px;font-size:14px;background:var(--accent);color:var(--accent-ink);text-shadow:none;border:1px solid #ffffff8c}#hud #lt-go[hidden]{display:none}#hud #lt-go.down{background:var(--sun)}
 /* مكانه: بدل سطر الهدف. شريط الزمايل بيزقّه لتحت، والبانر وبانر القتل بيغطّوا عليه، وبيختفي وإنت واقع */
-#top:has(#lt.on) #sub{display:none}#top:has(~#bear.on) #lt{margin-top:20px}
+#top:has(#lt.show) #sub{display:none}#top:has(~#bear.on) #lt{margin-top:26px;height:22px;padding-bottom:0}#top:has(~#bear.on) #lt .lt-bar{bottom:1px}   /* تحت الشريط بـ5px، وفوق نص الشاشة على 320 */
 #lt.duck,#hud:has(#kb.on) #lt,.dead #lt{opacity:0}.ads #lt{opacity:.6}.edit #hud #lt{display:none!important}
 /* أول إنزال في الماتش: 3 نبضات، أقل من نبضة في الثانية */
 #lt.first{animation:lt-in 1.1s var(--ease) 3}@keyframes lt-in{0%,100%{transform:none}35%{transform:scale(1.07)}}
