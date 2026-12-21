@@ -1,5 +1,5 @@
 // إعدادات الواجهة: قيمها، حفظها، وشاشتها. محفوظة في dn-ui كـJSON واحد، ولو localStorage مقفول بتشتغل عادي لحد ما الصفحة تتقفل.
-//   settings.v.level       القيمة الحالية (شوف DEF)
+//   settings.v.level       القيمة الحالية (شوف DEF). settings.v.sens: حساسية التصويب (SENS)
 //   settings.set(k, v)     بيحفظ ويطبّق وينده اللي مسجّلين
 //   settings.on(k, fn)     fn(value) دلوقتي وكل ما تتغيّر
 //   settings.open() / close()
@@ -7,14 +7,17 @@
 import { icon } from './icons.js';
 import { PALETTES, setColors } from '../fx/colors.js';
 
-export const DEF = { level: 'clean', hand: 'right', aim: 'hold', dip: true, view: 'first', calm: null, nums: 'on', buzz: true, size: 1, palette: 'normal', kit: 'smoke', sway: 'normal', pos: {} };
+export const DEF = { level: 'clean', hand: 'right', aim: 'hold', dip: true, view: 'first', calm: null, nums: 'on', buzz: true, size: 1, palette: 'normal', kit: 'smoke', sway: 'normal', sens: 1, pos: {} };
 const SIZE = { small: .86, mid: 1, big: 1.2 };
+// حساسية التصويب: بتضرب في سرعة اللف بالصباع لما إذن الحركة مقفول (main.js، السحب على شاشة اللعب). 1 = زي ما كانت بالظبط. الحركة بالموبايل والسكوب والعلامة مالهمش دعوة
+export const SENS = [.5, .75, 1, 1.4, 2];
 const ROWS = [
   ['level', 'الشاشة', [['full', 'كامل'], ['clean', 'نضيف'], ['cine', 'سينمائي']], 'كامل: زراير واضحة. نضيف: الضرب والتصويب من غير زراير. سينمائي: العلامة بس'],
   ['hand', 'الضرب بإيدك', [['right', 'اليمين'], ['left', 'الشمال']]],
   ['aim', 'التصويب', [['hold', 'باستمرار'], ['tap', 'بضغطة']]],
   ['size', 'حجم الزراير', [[SIZE.small, 'صغير'], [SIZE.mid, 'وسط'], [SIZE.big, 'كبير']]],
   ['view', 'المنظور', [['first', 'من عينك'], ['shoulder', 'من ورا الكتف']]],
+  ['sens', 'حساسية التصويب', [[SENS[0], 'أبطأ'], [SENS[1], 'بطيئة'], [SENS[2], 'عادية'], [SENS[3], 'سريعة'], [SENS[4], 'أسرع']], 'سرعة اللف لما بتسحب بصباعك (من غير إذن الحركة)'],
   ['sway', 'قوة التمايل', [['off', 'مقفول'], ['light', 'خفيف'], ['normal', 'عادي']], 'السلاح بيتأخر سنة ورا لفّة موبايلك. شكل بس، العلامة والضرب ثابتين'],
   ['kit', 'معدّة «كامل»', [['smoke', 'دخان'], ['flash', 'فلاش']], 'في الماتش التغيير بيتلبس مع الرجوع الجاي'],
   ['dip', 'وطّي الموبايل تعمّر', [[true, 'شغّال'], [false, 'مقفول']], 'وجّه الموبايل ناحية الأرض وارفعه'],
@@ -23,7 +26,7 @@ const ROWS = [
   ['calm', 'وميض أقل', [[true, 'شغّال'], [false, 'مقفول']]],
   ['palette', 'ألوان الخصم والزميل', Object.entries(PALETTES).map(([k, p]) => [k, p.name, [p.foe, p.mate]]), 'بتتلخبط بين لونين؟ اختارهم من هنا'],
 ];
-const OK = { nums: ['on', 'sum', 'off'], level: ['full', 'clean', 'cine'], hand: ['right', 'left'], aim: ['hold', 'tap'], view: ['first', 'shoulder'], kit: ['smoke', 'flash'], sway: ['off', 'light', 'normal'], palette: Object.keys(PALETTES), size: Object.values(SIZE) };
+const OK = { nums: ['on', 'sum', 'off'], level: ['full', 'clean', 'cine'], hand: ['right', 'left'], aim: ['hold', 'tap'], view: ['first', 'shoulder'], kit: ['smoke', 'flash'], sway: ['off', 'light', 'normal'], palette: Object.keys(PALETTES), size: Object.values(SIZE), sens: SENS };
 const read = () => { try { return JSON.parse(localStorage.getItem('dn-ui')) || {}; } catch { return {}; } };
 const old = k => { try { return localStorage.getItem('dn-' + k); } catch { return null; } };   // view وkit وpalette كانوا محفوظين لوحدهم قبل الشاشة دي
 const doc = typeof document !== 'undefined', quiet = () => doc && matchMedia('(prefers-reduced-motion: reduce)').matches;
