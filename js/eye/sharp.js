@@ -100,7 +100,7 @@ export class Sharp extends Cue {
     return k || b ? { k, b } : null;
   }
   // الضلمة والضباب والحركة (الرجوع لـ0.8 بيحكم بالهيكل بس): العين السريعة بتقف dim بعد آخر مرة عشان الهيكل ياخد كل الكشف بسلّم القصّات القديم (البوابة المزدوجة: الليل كان بيخسر 6 نقط)
-  dim(t) { const d = this.det, F = PIX.fall; if (d.luma >= 0 && d.luma <= F.luma) this.dimAt = t; return t - (this.dimAt ?? -1e9) < SHARP.dim; }
+  dim(t) { const d = this.det, F = PIX.fall; return d.luma >= 0 && d.luma <= F.luma * 1.15 || t - (this.dimAt ?? -1e9) < SHARP.dim; }   // الضلمة من الكادر نفسه (بهامش عشان ماتقلبش كل لقطة)، والباقي من آخر رجوع وقت الضغط
   // «هتتحسب» (العلامة، EYE2.fast): آخر ماسك عليه صندوق عمره أقل من count، والعلامة دلوقتي (بعد لفّة الموبايل) على بكسلات شخص بنفس قاعدة الحكم من غير الهيكل. مش وعد: الحكم وقت الضغط هو اللي بيقرر
   hot() {
     const P = this.plate, d = this.det, t = now(); if (!P?.box || !P.sel || t - P.at > SHARP.count || !this.on) return false; const o = this.off(P.at), x = P.vw / 2 + o.x, y = P.vh / 2 + o.y, m = P.map; if (x < m.sx || x > m.sx + m.w || y < m.sy || y > m.sy + m.h) return false;
