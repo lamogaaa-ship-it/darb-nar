@@ -215,6 +215,7 @@ export class Detector {
   spot(o) { const m = this.map, f = focalOf(m.vw, m.vh) / m.k, d = o.dist; return { x: ((o.sh.x + o.hip.x) / 2 - CW / 2) / f * d, y: -((o.sh.y + o.hip.y) / 2 - m.H / 2) / f * d, z: -d }; }
   // مين تحت العلامة دلوقتي
   look() {
+    if (!this.map) return null;   // العين السريعة: أول خطوة ممكن تبقى كشف صناديق، قبل أي لقطة هيكل
     const { x, y } = this.cross(), guard = this.close(); let best = null;
     for (const o of this.people) { if (guard && this.odd(o)) continue; const d = this.moved(o), z = this.zoneAt(o, x - d.x, y - d.y, o.torso * .03); if (z && (!best || o.dist < best.o.dist)) best = { o, zone: z }; }
     if (!best) return null;
