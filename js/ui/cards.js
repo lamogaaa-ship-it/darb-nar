@@ -78,7 +78,7 @@ export class Cards {
       c.sh = sh; for (const s of c.shb) s.style.transform = `scaleX(${sh / Math.max(num(p.shMax, 50), sh)})`; }
     const hs = sh > 0; if (hs !== c.hs) { c.hs = hs; cl.toggle('hs', hs); }
     // التجهيز تحت السلاح: السترة طول ما فيها درع، والخوذة لو معروفة.
-    const helm = typeof p.helm === 'boolean' ? p.helm : null; setMark(c.hm, helm); setMark(c.vs, hs, sh < (num(p.shMax, 50) || 50) / 2, num(p.vest, 0)); const gr = hs || !!helm; if (gr !== c.gr) { c.gr = gr; cl.toggle('gr', gr); }
+    const helm = typeof p.helm === 'boolean' ? p.helm : null; setMark(c.hm, helm); setMark(c.vs, hs, sh < (num(p.shMax, 50) || 50) / 2, num(p.vest, 0), true); /* true: الدرع اتكسر = العلامة مشروخة لحد ما يرجع */ const gr = hs || !!helm; if (gr !== c.gr) { c.gr = gr; cl.toggle('gr', gr); }
     // وقع: دايرة عدّ. لو وقت الرجوع عدّى ومفيش رسالة، الشارة تختفي بدل ما تقف على صفر
     const du = untilOf(p.down), down = !!du; if (down && du !== c.dnT) { c.dnT = du; c.dnAt = now; c.late = false; c.ring = c.cnt = -1; }
     if (down !== !!c.dn) { c.dn = down ? 1 : 0; cl.toggle('dn', down); if (!down) { c.dnT = 0; c.late = false; c.dnn.textContent = ''; } }

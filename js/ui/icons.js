@@ -94,11 +94,19 @@ export const icon = (name, cls) => `<svg class="${cls || 'ic'}" viewBox="0 0 24 
 // علامة تجهيز (خوذة، سترة): نصين فوق بعض مقسومين بخط متعرّج، عشان تتشرخ وتتكسر من غير رسمة تانية. الشكل في css/combat.css (.gm)
 export const gearMark = (name, cls) => `<span class="gm ${cls || ''}" aria-hidden="true">${icon(name, 'h1')}${icon(name, 'h2')}<i></i></span>`;
 // on: true لسه عليه، false راحت (بتتكسر وتختفي لو كانت باينة)، null مش معروفة: من غير علامة ولا مكان. cut: اتشرخت. rank: الدرجة 1..3، و0 مش معروفة
-export function setMark(e, on, cut = false, rank = 0) {
+// keep (الشارة فوق الراس، REVIEW 47): لما تروح بتتشرخ لحظة وتفضل باينة مكسورة (.br) لحد ما ترجع، بدل ما تقع. في «وميض أقل» الشرخ ثابت من غير حركة.
+//   الحركة: نطّة واحدة ونور واحد في 520ms (أقل من 3 وميض في الثانية)، وكلها transform وfilter على عنصر 9px، فعرض الشارة مابيتغيّرش
+export function setMark(e, on, cut = false, rank = 0, keep = false) {
   const was = e.dn; if (was === on && e.cut === cut && e.rank === rank) return; e.dn = on; e.cut = cut; e.rank = rank;
-  if (on) e.classList.add('k'); else if (on == null) e.classList.remove('k'); e.classList.toggle('on', !!on); e.classList.toggle('cut', !!on && cut); if (rank) e.dataset.r = rank; else delete e.dataset.r;
+  const br = on === false && keep && e.classList.contains('k');
+  if (on) e.classList.add('k'); else if (on == null) e.classList.remove('k'); e.classList.toggle('on', !!on); e.classList.toggle('cut', !!on && cut); e.classList.toggle('br', br); if (rank) e.dataset.r = rank; else delete e.dataset.r;
   if (was && on === false && e.animate) {
-    const t = 700, d = [-1, 1], k = document.body.classList.contains('calm') ? .4 : 1; e.animate([{ opacity: 1 }, { opacity: 1, offset: .55 }, { opacity: 0 }], t);
+    const calm = document.body.classList.contains('calm'), d = [-1, 1];
+    if (br) { if (calm) return; const t = 520, h = [e.children[0], e.children[1]], from = i => was && e.classList.contains('cut') ? `translate(${d[i] * 6}%,${i ? 4 : 1}%) rotate(${d[i] * (i ? 6 : 5)}deg)` : 'none';
+      e.animate([{ transform: 'scale(1)', filter: 'brightness(1)' }, { transform: 'scale(1.35)', filter: 'brightness(1.9)', offset: .2 }, { transform: 'scale(1)', filter: 'brightness(1)' }], { duration: t, easing: 'ease-out' });
+      h.forEach((x, i) => x.animate([{ transform: from(i) }, { transform: `translate(${d[i] * 26}%,${i ? 9 : 3}%) rotate(${d[i] * 20}deg)`, offset: .3, easing: 'ease-out' }, { transform: `translate(${d[i] * 14}%,${i ? 7 : 2}%) rotate(${d[i] * 12}deg)` }], { duration: t, easing: 'ease-in-out' }));
+      return; }
+    const t = 700, k = calm ? .4 : 1; e.animate([{ opacity: 1 }, { opacity: 1, offset: .55 }, { opacity: 0 }], t);
     [e.children[0], e.children[1]].forEach((h, i) => h.animate([{ transform: 'none' }, { transform: `translate(${d[i] * 8 * k}%,2%) rotate(${d[i] * 7 * k}deg)`, offset: .28, easing: 'ease-in' }, { transform: `translate(${d[i] * 42 * k}%,${70 * k}%) rotate(${d[i] * 48 * k}deg)` }], { duration: t, easing: 'ease-out' }));
   }
 }
