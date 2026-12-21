@@ -85,6 +85,11 @@ ok(!/report\.[a-z]+\([^)]*\b(sig|bmp|people)\b/.test(m), 'main.js مابيبعت
   try { const { tidy, asText } = await import('../js/ui/shotreport.js'); const v = tidy({ ...S, why: {} }), t = asText(v), u = tidy({ ...S, ref: { hits: 99 } }), z = tidy({ ...S, ref: { hits: -3 } });
     ok(v.ref === 4 && (t.match(/الحَكَم قبل 4 من 10/g) || []).length === 1, 'الواجهة: سطر الحَكَم مرة واحدة في المنسوخ:\n' + t);
     ok(u.ref === 10 && z.ref === null && tidy({ shots: 3, hits: 1 }).ref === null, 'tidy: ref بيتقص على الطلقات، والسالب والناقص null'); } catch (e) { ok(false, 'tidy مع ref: ' + e.message); }
+  { const R = new Report(); for (let i = 0; i < 10; i++) R.add(shots[0][0], null); R.judge({ shots: 10, hits: 3, deny: { down: 4, safe: 2, fast: 1, zz: 5, gun: -1 } }); const S2 = R.summary(), D2 = R.dump(); const { tidy, asText } = await import('../js/ui/shotreport.js'), v = tidy({ ...S2, why: {} }), t = asText(v);
+    ok(S2.text.includes('رفض: واقع 4، محمي 2، سريع 1') && S2.text.indexOf('رفض: واقع 4، محمي 2، سريع 1') === S2.text.indexOf('الحَكَم قبل 3 من 10') + 1, 'سطر الرفض تحت سطر الحَكَم: ' + S2.text.join(' | '));
+    ok(JSON.stringify(D2.summary.ref.deny) === '{"down":4,"safe":2,"fast":1}', 'الرفض في الـJSON بالمفاتيح المعروفة بس: ' + JSON.stringify(D2.summary.ref.deny));
+    ok(v.deny === 'رفض: واقع 4، محمي 2، سريع 1' && (t.match(/رفض:/g) || []).length === 1 && !/\b(down|safe|fast|zz)\b/.test(t), 'الواجهة: سطر الرفض مرة واحدة ومن غير مفاتيح إنجليزي:\n' + t);
+    R.judge({ shots: 10, hits: 3 }); ok(!R.summary().text.some(x => x.startsWith('رفض:')), 'مفيش رفض: مفيش سطر'); }
   ok(/report\.judge\(m\.players[^;]*\.st\);\s*shotReport\.show\(report\.summary\(\)/.test(src('js/main.js')), 'main.js: judge قبل ما التقرير يظهر'); }
 
 console.log(bad ? `FAIL ${bad}` : 'OK   الكل'); process.exit(bad ? 1 : 0);
