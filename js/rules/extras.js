@@ -3,7 +3,24 @@ import { flag, heading, oneOf } from './limits.js';
 
 // near صفير الطلقة، revenge التار، heal الاستخبا بيداوي، streaks السلاسل، medals الميداليات، revive الإنعاش، sway اتجاه الموبايل.
 // compass وglint (مؤشر الاتجاه ولمعة السكوب) رسم عند اللاعب بس: الحَكَم بيوصّل المفتاح
-export const RULES = Object.freeze({ swap: true, near: true, revenge: true, heal: true, streaks: true, medals: true, revive: true, sway: true, compass: true, glint: true, loot: false });
+// warm الإحماء قبل الماتش (PLAY_PLAN 4): بيتفتح لوحده لما اللاعبين 6 أو أكتر، وصاحب الغرفة يقفله أو يفتحه. مقفول افتراضيًا
+export const RULES = Object.freeze({ swap: true, near: true, revenge: true, heal: true, streaks: true, medals: true, revive: true, sway: true, compass: true, glint: true, loot: false, warm: false });
+
+// الإحماء: كل الموبايلات تبص حواليها وتقفل هوية كل لاعب قبل ما الضرب يتفتح. صاحب الغرفة بيزوّد wait بمدته، وبيبعت warm في start (وفي sync الباقي منه).
+// الضرر والقنابل مرفوضة طول المدة (الحَكَم، سبب «محمي»)، والدرع بيبدأ بعد ما تخلص. min: أقل عدد لاعبين يفتحه تلقائي. hold: كام مللي لازم الهوية تثبت في العين قبل ما تتعدّ
+export const WARM = { ms: 20000, min: 6, hold: 300, max: 30000 };
+export const autoWarm = n => n >= WARM.min;
+export const warmOf = rules => rules?.warm === true ? WARM.ms : 0;
+// عند اللاعب: مدة الإحماء من start أو sync. صاحب غرفة قديم مابيبعتش warm = 0. أي قيمة باظة = 0، ومش أكتر من wait ولا من max
+export const warmIn = m => { const w = isFinite(m?.warm) && typeof m.warm === 'number' ? Math.trunc(m.warm) : 0; return w > 0 ? Math.min(w, WARM.max, Math.max(0, Math.trunc(+m.wait) || 0)) : 0; };
+// الهويات اللي اتقفلت عندي: feed(id, now) كل فريم بالـid اللي العلامة عليه (eye.aim.who أو ally) أو null. الهوية بتتعدّ لما تثبت hold مللي على نفس الشخص. محلي تمامًا، مفيش حاجة بتتبعت
+export class Known {
+  constructor(hold = WARM.hold) { this.hold = hold; this.set = new Set(); this.id = null; this.since = 0; }
+  feed(id, now) { if (typeof id !== 'string' || !id) { this.id = null; return false; } if (id !== this.id) { this.id = id; this.since = now; return false; } if (this.set.has(id) || now - this.since < this.hold) return false; this.set.add(id); return true; }
+  has(id) { return this.set.has(id); }
+  // العدّاد: اللي اتقفلوا من اللي لسه في الغرفة (ids). اللي خرج مابيتعدّش
+  count(ids) { let n = 0; for (const id of ids) if (this.set.has(id)) n++; return n; }
+}
 export const LOCKED = [];                         // مفاتيح مالهاش منطق لسه ومابتتفتحش. اللوت اتفتح في المرحلة 7 (js/rules/loot.js)، ومقفول افتراضيًا
 // مفاتيح جاية في رسالة: المعروف منها وبس، وtrue أو false وبس. can: المفاتيح المقفولة من اللعبة نفسها
 export function cleanRules(m, old, can = () => true) { const out = { ...old }; for (const k of Object.keys(old)) { const v = Object.hasOwn(m, k) ? flag(m[k]) : null; if (v !== null) out[k] = v && can(k); } return out; }
@@ -35,7 +52,7 @@ export function reviveStep(p, id, now, slack = 150) {
 
 export const newStats = () => ({ shots: 0, hits: 0, heads: 0, dmg: 0, far: 0, best: 0, revenge: 0, revives: 0, deny: {} });
 // أسباب رفض hit عند الحَكَم، للتقرير بس. ترتيب الفحص بيحدد اسم السبب، والقبول والرفض زي ما هم
-// down واقع، safe محمي بعد الرجوع، fast أسرع من السلاح أو مكررة، smoke في الدخان، away النت قاطع، gun مش السلاح اللي في إيده، shape المسافة أو الجزء باظ،
+// down واقع، safe محمي بعد الرجوع وطول الإحماء، fast أسرع من السلاح أو مكررة، smoke في الدخان، away النت قاطع، gun مش السلاح اللي في إيده، shape المسافة أو الجزء باظ،
 // lock القفل مش مسموح، mate زميله، dead الضارب نفسه واقع، who هدف مش موجود أو نفسه، off قبل الماتش أو بعده، flood رسايل كتير
 export const DENY = ['down', 'safe', 'fast', 'smoke', 'away', 'gun', 'shape', 'lock', 'mate', 'dead', 'who', 'off', 'flood'];
 export function deny(st, k) { if (st) { const d = st.deny ||= {}; d[k] = (d[k] || 0) + 1; } }

@@ -139,4 +139,19 @@ const w0 = room.waits.size; room.close(); check('close(): مؤقتات الـhel
   // أول دخول فشل قبل الرد: مفيش كارت بيفضل وراه
   { const h2 = new Room(() => { }), c2 = await h2.host('س'), add = h2.add, x = new Room(() => { }); h2.add = function (id, n, c, m) { const send = c.send; c.send = y => y.t !== 'welcome' && send.call(c, y); add.call(this, id, n, c, m); }; const go = x.join(c2, 'ص').then(() => 'دخل', e => e.message); const was = await until(() => Object.keys(h2.players).length === 2, 500); x.oops(new Error('timeout')); const r = await go; check('أول دخول فشل والرد تاه: مفيش كارت محجوز 65 ثانية', was && r === 'timeout' && await until(() => Object.keys(h2.players).length === 1, 1000), [was, r]); x.close(); h2.close(); }
 }
+// 12) الإحماء: ستة على سلك وهمي. الرسايل بتعدّي بالنبضات الحقيقية، والضرر مرفوض طول الإحماء من الحَكَم
+{ const h = new Room(() => { }), hc = await h.host('سلمى'), g = []; const join = async name => { const x = new Room(m => x.ev.push(m)); x.ev = []; await x.join(hc, name); g.push(x); return x; };
+  for (const name of ['نور', 'كريم', 'منى', 'سعيد']) await join(name); await until(() => g.every(x => x.list?.length === 5));
+  check('5 لاعبين: مفتاح warm مقفول عند الكل', h.rules.warm === false && await until(() => g.every(x => x.rules.warm === false)), g.map(x => x.rules.warm));
+  const six = await join('هدى'); await until(() => g.every(x => x.list?.length === 6));
+  check('6 لاعبين: المفتاح اتفتح لوحده وواصل لكل الضيوف', h.rules.warm === true && await until(() => g.every(x => x.rules.warm === true)), g.map(x => x.rules.warm));
+  six.close(); g.pop(); await until(() => h.rules.warm === false && g.every(x => x.rules.warm === false), 3000); check('وراجع لـ5: اتقفل تاني', h.rules.warm === false && g.every(x => x.rules.warm === false), g.map(x => x.rules.warm));
+  const last = await join('هدى تاني'); await until(() => g.every(x => x.list?.length === 6)); check('ورجع لـ6: اتفتح', await until(() => g.every(x => x.rules.warm === true)));
+  const a = g[0], b = g[1]; h.send({ t: 'start' }); await until(() => g.every(x => x.ev.some(m => m.t === 'start'))); const st = a.ev.find(m => m.t === 'start');
+  check('start: warm 20000 وwait 24000، والضيف الجديد شايف نفس الحقول', st.warm === 20000 && st.wait === 24000 && st.players.every(p => p.shield > 24000 && p.shield <= 25000) && g.every(x => x.phase === 'play'), [st.warm, st.wait, st.players[0].shield]);
+  const hit = () => a.send({ t: 'hit', target: b.id, w: 'kaser', zone: 'body', n: 1, dist: 4 }); off += 3000; hit(); await wait(400); const q = h.players[a.id];
+  check('ضرر بعد 3 ثواني من البداية (جوه الإحماء): الحَكَم رفضه «محمي» ومفيش دم نزل', q.st.deny.safe === 1 && q.st.hits === 0 && h.players[b.id].hp === 100 && h.players[b.id].sh === VESTS[h.players[b.id].kit.vest].sh, q.st);
+  off += 20000; a.send({ t: 'toss', kind: 'frag' }); await wait(300); check('قنبلة بعدها (بعد 23 ثانية، العدّ لسه): ماتتعملش', !a.ev.some(m => m.t === 'toss') && !b.ev.some(m => m.t === 'toss'));
+  { const sy = a.ev.filter(m => m.t === 'sync').length; a.up.close(); await until(() => a.ev.filter(m => m.t === 'sync').length > sy, 4000); const m = a.ev.filter(m => m.t === 'sync').at(-1); check('ضيف قطع ورجع بعد الإحماء: sync من غير warm وwait باقي العدّ بس', m && !('warm' in m) && m.wait > 0 && m.wait < 4000, m && [m.warm, m.wait]); }
+  for (const x of [h, ...g]) x.close(); void last; }
 process.exit(bad ? 1 : 0);
