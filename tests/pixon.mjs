@@ -33,7 +33,7 @@ const lobby = async p => { await p.tap('#go-duel'); await p.tap('#mk'); await p.
 
 // 3) التدريب لوحده: مفيش أي حاجة من الحكم بالبكسل بتنزل
 { const { b, p, got, errs } = await page(); await p.tap('#go-solo'); await p.waitForFunction(() => __dn.S.live); await p.waitForTimeout(5000);
-  ok('التدريب: مفيش تنزيل موديلات ولا رسالة model', !got.some(f => f.endsWith('.tflite')) && !(await p.evaluate(() => __msg.some(m => m[0] === 'model'))), got); ok('من غير أخطاء', !errs.length, errs.slice(0, 3)); await b.close(); }
+  ok('التدريب: مفيش تنزيل موديلات ولا رسالة model، ولا sharp.js ولا pixel.js اتحمّلوا', !got.length && !(await p.evaluate(() => __msg.some(m => m[0] === 'model'))) && await p.evaluate(() => __dn.eye.cue?.constructor.name !== 'Sharp'), got); ok('من غير أخطاء', !errs.length, errs.slice(0, 3)); await b.close(); }
 
 // 4) ?pixel=0: زي المقفول. لا sharp ولا pixel ولا models ولا موديلات، والـworker نفسه بيرفض
 { const { b, p, got, errs } = await page('&pixel=0'); await lobby(p); await match(p); await p.waitForTimeout(3000);

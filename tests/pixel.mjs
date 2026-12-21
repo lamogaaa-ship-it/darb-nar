@@ -150,6 +150,15 @@ ok('جنب الهيكل بالسماح بس مش «ساتر»', rule(.1, .1, tru
   globalThis.fetch = async (u, o) => { asked.push(u); return real(u, o); }; b.room = () => ({ place: 'private', down: [] }); feed(b, () => [man(RED, 4)], 2); await until(() => Object.keys(b.cue.got).length === 3); ok('ودخل ماتش بعدها: التنزيل بيكمّل زي الأول', asked.length === 4, asked.length);
   asked = []; const c = lobby(); feed(c, () => [man(RED, 4)], 6); await new Promise(r => setTimeout(r, 50)); ok('التدريب واختبار الكشف (مفيش غرفة): مفيش تنزيل', !asked.length && c.cue.tier === 'old');
   globalThis.fetch = wf; console.warn = warn; }
+// التحميل المتأخر: العين بتفتح من غير sharp.js، والحكم بالبكسل بيتحمّل مع اللوبي (early) أو أول ماتش. أول طلقة قبله بتمشي زي المقفول بالحرف
+{ const asked = [], wf = globalThis.fetch; globalThis.fetch = async u => { asked.push(u); throw new Error('net'); }; const mk = async () => { const d = new Detector(video); await d.load(); d.roster = [P('foe', RED)]; return d; };
+  const a = await mk(); a.room = () => null; a.take([man(RED, 5)], BIG, T, 50); ok('فتح العين واختبار الكشف والتدريب: Cue المقفول، ومفيش تحميل للحكم بالبكسل', a.cue.constructor === Cue && !a.sharpP && a.pixOn);
+  const m = await mk(); m.room = () => ({ place: 'private', down: [] }); m.take([man(RED, 5)], BIG, T, 50); const old = m.cue, first = m.shoot(gun, .01), was = m.cue.on;
+  ok('أول ماتش: التحميل بيبدأ، والطلقة اللي قبله على مسار المقفول (Cue من غير on، والكشف العادي حكم فورًا)', !!m.sharpP && old.constructor === Cue && was === undefined && first?.who?.id === 'foe', first?.who);
+  await m.sharpP; ok('وبعد التحميل: Sharp، والـCue القديم بقى v08 بطلقاته', m.cue.constructor === Sharp && m.cue.v08 === old);
+  const e = await mk(); e.room = () => null; e.early(); e.drop(); const s = await e.sharpP; await flush(); await new Promise(r => setTimeout(r, 30)); ok('اللوبي وخرج قبل ما الملف يتحمّل: مفيش تنزيل بعدها', s.constructor === Sharp && !asked.length && !s.tick, asked.length);
+  EYE2.pixel = false; const z = await mk(); z.room = () => ({ place: 'private', down: [] }); z.early(); z.take([man(RED, 5)], BIG, T, 50); ok('?pixel=0: ولا early ولا الماتش بيحمّلوا sharp.js', !z.sharpP && !z.pixOn && z.cue.constructor === Cue && !asked.length); EYE2.pixel = true;
+  globalThis.fetch = wf; }
 // الربط القديم: main.js بينده shoot() الأول
 { const d = feed(rig(() => stood), () => [man(RED, 4)], 3), h = d.shoot(gun, .0005); ok('shoot() وهي مفتوحة: نفس 0.8 وعليها at', h.who.id === 'foe' && Math.hypot(h.at.x - 640, h.at.y - 360) < 2, h.at); EYE2.pixel = false; ok('ومقفولة: من غير at', !('at' in d.shoot(gun, .0005))); }
 console.log(bad ? `FAIL ${bad}` : 'كله تمام'); process.exit(bad ? 1 : 0);

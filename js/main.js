@@ -103,7 +103,7 @@ const sendKit = () => room?.send({ t: 'kit', ...loadout.v }); loadout.on(v => { 
 // البصمات عمرها ماتش واحد (EYE_PLAN): العين مابيفضلش فيها لبس حد بعد end أو الخروج. net.js بيمسح اللي عنده لوحده
 const forget = () => { eye.people = []; eye.aim = null; eye.roster = []; eye.me = null; eye.tracks = []; ghosts = []; };
 function home() {
-  hints.stop(); reticle.clear(); gallery.close(); closet?.close(); looks.close(); cine.clear(); leavePlay(); S.mode = ''; S.live = false; letGo(); body.dataset.mode = ''; clearGear(); setAds(false); body.classList.remove('scoped'); banner(''); room?.close(); room = null; eye.cue?.drop?.(); lobby.hide(); scanning?.done(null); if (drones) drones.run = false;
+  hints.stop(); reticle.clear(); gallery.close(); closet?.close(); looks.close(); cine.clear(); leavePlay(); S.mode = ''; S.live = false; letGo(); body.dataset.mode = ''; clearGear(); setAds(false); body.classList.remove('scoped'); banner(''); room?.close(); room = null; eye.drop(); lobby.hide(); scanning?.done(null); if (drones) drones.run = false;
   lootOff(); cam.stop(); eyeFiles.hold(false); report.clear(); eye.people = []; eye.aim = null; eye.roster = []; eye.me = null; $('room').hidden = true; menu.invite('');
   if (Q.get('r')) { Q.delete('r'); history.replaceState(null, '', location.pathname + (Q.toString() ? '?' + Q : '')); } show('home'); loadout.show(true);
   forget(); body.classList.remove('dazed');
@@ -296,7 +296,7 @@ async function connect(make) {
   const n = nick(), back = () => { const c = $('rc').value; home(); menu.play(); $('rc').value = c; }; if (!n) return; show('lobby'); if (!await eyes()) return back(); busyText('بندخل الغرفة'); busy(true); const r = new Room(net); room = r; r.light.calm = settings.calm;
   loading.leave(() => { r.close(); if (room === r) back(); });
   try { await preload([S.main, SIDEARM]); if (room !== r) return; await make(r, n); } catch (e) { r.close(); if (room !== r) return; room = null; busy(false); back(); toast(NETERR[e.type] || NETERR[e.message === 'version' && !(e.v > PROTO) ? 'older' : e.message] || 'النت مش واصل، جرّب تاني', 3800); return; }
-  if (room !== r) return r.close(); busy(false); $('room').hidden = false; invite(r.code); sendKit(); show('lobby'); lobbyUI(); eye.cue?.early?.();   // الحكم بالبكسل: الموديلات بتنزل وتتركّب في اللوبي، عشان التركيب مايوقّفش العين في الماتش
+  if (room !== r) return r.close(); busy(false); $('room').hidden = false; invite(r.code); sendKit(); show('lobby'); lobbyUI(); eye.early();   // الحكم بالبكسل: الموديلات بتنزل وتتركّب في اللوبي، عشان التركيب مايوقّفش العين في الماتش
 }
 const enter = make => { if (nick()) permit(() => connect(make)); };
 $('mk').onclick = () => enter(async (r, n) => { await r.host(n, menu.mark); if (menu.mode === 'teams' || menu.mode === 'duel') r.send({ t: 'mode', mode: menu.mode }); }); $('jf').onsubmit = e => { e.preventDefault(); const c = $('rc').value.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, ''); if (c.length !== 5) return toast('رقم الغرفة 5 أرقام'); document.activeElement.blur(); enter((r, n) => r.join(c, n, menu.mark)); };

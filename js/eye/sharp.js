@@ -1,5 +1,5 @@
 // العين الحادة (HIT_PLAN 3.1): طابور الحكم بالبكسل على كادر لحظة الضغط. الحساب في pixel.js والموديلات في models.js جوه نفس الـworker.
-// بيتحمّل لما EYE2.pixel يبقى true بس. مبني على Cue: نفس الطابور والميزانية والهوية، من غير القصّتين العميانيتين. لحد ما الموديلات توصل (on = false) هو Cue بالظبط.
+// بيتحمّل لما EYE2.pixel يبقى true بس، مع اللوبي أو أول ماتش (Detector.pix). old: الـCue اللي كان شغّال قبله، بيبقى v08 بطلقاته. مبني على Cue: نفس الطابور والميزانية والهوية، من غير القصّتين العميانيتين. لحد ما الموديلات توصل (on = false) هو Cue بالظبط.
 // الاستخدام (main.js):  on ? fire(w, spread, done) لكل طلقة : shoot() زي 0.8. done بتتنده مرة واحدة، وساعات جوه fire نفسها، بنفس شكل shoot() وعليه at وby وwhy:'cover'
 // مفيش صورة ولا ماسك بيطلع من الجهاز، وكله بيتمسح بعد آخر حكم بثانية.
 import { focalOf } from '../lens.js';
@@ -26,7 +26,7 @@ async function file(name, stop) {
 }
 
 export class Sharp extends Cue {
-  constructor(det) { super(det, { ...CUE, close: -Infinity, share: SHARP.share, burst: SHARP.burst }); this.have = {}; this.ban = new Set(); this.got = {}; this.times = { full: [], light: [] }; this.plate = null; this.src = null; this.lastShot = -1e9; this.stat = { ...this.stat, by: { full: 0, light: 0, old: 0 }, cover: 0, none: 0, joined: 0, warm: 0, refused: 0, cheap: 0, skip: 0, part: {} }; this.lastJob = this.scanAt = -1e9; this.scanN = 0; this.v08 = new Cue(det); this.stat.back = { dark: 0, move: 0, blur: 0, box: 0 }; this.stat.fit = {}; this.why = null; this.loading = new Set(); }
+  constructor(det, old) { super(det, { ...CUE, close: -Infinity, share: SHARP.share, burst: SHARP.burst }); this.have = {}; this.ban = new Set(); this.got = {}; this.times = { full: [], light: [] }; this.plate = null; this.src = null; this.lastShot = -1e9; this.stat = { ...this.stat, by: { full: 0, light: 0, old: 0 }, cover: 0, none: 0, joined: 0, warm: 0, refused: 0, cheap: 0, skip: 0, part: {} }; this.lastJob = this.scanAt = -1e9; this.scanN = 0; this.v08 = old instanceof Cue ? old : new Cue(det); this.stat.back = { dark: 0, move: 0, blur: 0, box: 0 }; this.stat.fit = {}; this.why = null; this.loading = new Set(); }
   // المستوى دلوقتي. الموبايل اللي الكامل تقيل عليه بيفضل خفيف لآخر الجلسة
   get tier() { const { have: h, times: t } = this, sum = (...k) => k.reduce((s, n) => s + (h[n]?.ms || 0), this.det.info?.ms || 0), T = (L, first) => L.length > 4 ? mid(L) : first; return !this.det.w || this.det.w !== this.src || this.bad > 1 ? 'old' : level({ det: h.det, sel: h.sel, mul: h.mul, full: T(t.full, sum('sel', 'mul')), light: T(t.light, sum('sel')) }); }
   get on() { return this.tier !== 'old'; }

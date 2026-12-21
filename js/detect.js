@@ -25,11 +25,21 @@ export class Detector {
       try {
         this.w = new Worker(new URL('./eye-worker.js', import.meta.url)); this.talk(this.w);
         const r = await wait(this.ask({ t: 'load', force: dg, pixel: !!EYE2.pixel }), 45000, 'worker timeout'); this.info = { ...r.info, where: 'worker' };
-        if (EYE2.pixel) await import('./eye/sharp.js').then(({ Sharp }) => this.cue ||= new Sharp(this)).catch(e => console.warn(e)); else if (EYE2.cue) await import('./eye/cue.js').then(({ Cue }) => this.cue ||= new Cue(this)).catch(e => console.warn(e)); return; // في الـworker بس: في الصفحة كل قصّة هتوقّف الرسم
+        if (EYE2.cue) await import('./eye/cue.js').then(({ Cue }) => this.cue ||= new Cue(this)).catch(e => console.warn(e)); return; // في الـworker بس: في الصفحة كل قصّة هتوقّف الرسم. الحكم بالبكسل مش هنا: pix()
       } catch (e) { console.warn('worker eye failed, using page', e); this.w?.terminate(); this.w = null; }
     }
     const { Core } = await import('./eye-core.js'); this.core = new Core(); this.info = { ...await this.core.load(dg), where: 'page' };
   }
+  // الحكم بالبكسل (EYE2.pixel) بيتحمّل مع اللوبي (early) أو أول ماتش، مش مع العين: «اختبار الكشف» والتدريب و?pixel=0 مابيحمّلوش sharp.js ولا pixel.js.
+  // لحد ما يتحمّل، this.cue هو Cue المقفول بالحرف (أو مفيش)، فالطلقة بتمشي زي 0.9. وبعدها Cue ده بيبقى v08 جوه Sharp بطلقاته اللي لسه مستنية
+  pix() {
+    if (!EYE2.pixel || !this.w) return null;
+    return this.sharpP ||= import('./eye/sharp.js').then(({ Sharp }) => { if (!(this.cue instanceof Sharp)) this.cue = new Sharp(this, this.cue); return this.cue; }).catch(e => { console.warn(e); this.sharpP = null; return null; });
+  }
+  // اللوبي: early بيحمّل وينزّل ويركّب. drop: خرج من الغرفة، والتحميل لو لسه ماخلصش مابيبدأش تنزيل بعد كده
+  get pixOn() { return !!EYE2.pixel && !!this.w; }   // الحكم بالبكسل هيتحمّل في الماتش (للاختبارات والتقرير)
+  early() { this.want = true; this.pix()?.then(s => this.want && s?.early?.()); }
+  drop() { this.want = false; this.cue?.drop?.(); }
   // كل سؤال للـworker برقم، والرد بيرجع لصاحبه. كده تركيب موديل (EYE2.pixel) مابيمسكش busy، والكشف العادي بيكمّل وهو مستني تحميل أو تجهيز.
   // الرد المتأخر بعد ما سؤاله اتلغى بالوقت بيتساب، ومايتفهمش إنه رد سؤال تاني
   talk(w) { const P = this.pend = new Map(); this.qid = 0; w.onmessage = ({ data }) => { const q = P.get(data.id); if (!q) return; P.delete(data.id); data.t === 'err' ? q.no(new Error(data.msg)) : q.ok(data); }; w.onerror = e => { const L = [...P.values()]; P.clear(); for (const q of L) q.no(new Error(e.message || 'worker error')); }; }
@@ -72,7 +82,7 @@ export class Detector {
     const t = people[0]; // اختيار القصّة الجاية
     if (!t) { this.miss++; if (this.miss >= 2) { this.ci = (this.ci + 1) % CROPS.length; this.miss = 0; } }
     else { this.miss = 0; const b = Math.max(...people.map(p => p.hCanvas)) / m.H; if (b > .92 && this.ci > 0) this.ci--; else if (b < .28 && this.ci < CROPS.length - 1) this.ci++; }
-    this.follow(); if (this.close()) this.rank(); this.aim = this.look(); this.cue?.seen();
+    this.follow(); if (this.close()) this.rank(); this.aim = this.look(); if (EYE2.pixel && this.w && !this.sharpP && (this.want || this.room?.())) this.want ? this.early() : this.pix(); this.cue?.seen();   // العين اتحمّلت بعد اللوبي، أو ماتش من غير لوبي
   }
   // كل شخص بيتتبع لوحده عبر اللقطات، ودرجات الشبه بتتجمع عليه هو. لقطة واحدة وحشة ماتقلبش الحكم.
   follow() {
