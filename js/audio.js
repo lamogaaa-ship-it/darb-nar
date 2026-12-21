@@ -99,6 +99,9 @@ export function unlock() {
   ac.resume?.();
   if (wantLoad) wantLoad(); else setTimeout(() => sfx.load(curId ? [curId] : []), 250);   // تحميل متأخر بعد أول لمسة، من غير ما يأخّر اللمسة نفسها
 }
+// التسجيل من جوه اللعبة (js/cine/clip.js): نفس الصوت اللي طالع للسماعات بعد الحد النهائي (من tap). null لو السياق لسه ماتعملش. stop() بتفصله
+export function listen() { if (!ac?.createMediaStreamDestination || !tap) return null; const d = ac.createMediaStreamDestination(); tap.connect(d); return { stream: d.stream, stop() { try { tap.disconnect(d); } catch { } } }; }
+
 // للاختبارات: يربط المحرك بـOfflineAudioContext (مفيش سماعات، مفيش صوت). مش بيتنده من اللعبة.
 export function useContext(ctx) { ac = ctx; build(); if (wantLoad) wantLoad(); return ac; }
 
