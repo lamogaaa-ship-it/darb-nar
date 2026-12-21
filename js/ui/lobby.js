@@ -1,5 +1,5 @@
 // اللوبي: كروت اللاعبين، رقم الغرفة، شرايح الإعدادات، و«ابدأ» بالسبب مكتوب عليه.
-//   lobby.bind({ send, scan, toast, sound })   main.js مرة واحدة. scan(p) بيصوّر لبس لاعب، وsound(kind) صوت خفيف: in | out | ready | kit | team
+//   lobby.bind({ send, scan, toast, sound, north })   main.js مرة واحدة. scan(p) بيصوّر لبس لاعب، وsound(kind) صوت خفيف: in | out | ready | kit | team، وnorth() البوصلة
 //   lobby.draw(room)                           بعد أي رسالة. بيقارن وبيغيّر اللي اتغيّر بس: كل لاعب كارت واحد ثابت بالـid (data-pid)، ومابيتبنيش تاني
 //   lobby.link(url, share)                     رابط الدعوة: الـQR وزرار «ابعت الرابط»
 // الشكل (data-v): teams عمودين (البرتقالي شمال والأزرق يمين)، duel كارتين وش لوش، ffa لستة واحدة. الدويل اللي دخله تالت بيبقى «الكل ضد الكل» لوحده.
@@ -20,11 +20,13 @@ const T = (e, s) => { if (e.textContent !== s) e.textContent = s; }, A = (e, k, 
 const say = (e, parts) => { const L = (Array.isArray(parts) ? parts : [parts]).filter(Boolean), key = JSON.stringify(L); if (e.dataset.s === key) return; e.dataset.s = key; e.replaceChildren(...L.map(x => { if (!x.n) return x; const b = el('bdi'); b.textContent = x.n; return b; })); };
 const names = L => L.flatMap((p, i) => i ? [' و', { n: p.name }] : [{ n: p.name }]), kills = n => n + (n <= 10 ? ' قتلات' : ' قتلة');
 const MODES = { duel: ['دويل', '1 ضد 1'], teams: ['فرق', '4 ضد 4'], ffa: ['الكل ضد الكل', 'لحد 8'] }, VIEW = { duel: 'دويل', teams: 'فرق', ffa: 'الكل' };
+// مفاتيح القواعد لصاحب الغرفة: اللي ليها أثر بس (glint وloot لسه مالهمش رسم ولا منطق، وswap ليه زرار القفل). «الإنعاش» في الفرق بس
+const RULE = [['heal', 'الاستخبا بيداوي', 'الدم بيرجع لو ماتضربتش'], ['streaks', 'مكافأة السلسلة', 'كشّاف ودرع وغارة'], ['near', 'صفير الطلقة', 'تسمع اللي عدّت جنبك'], ['revenge', 'التار', 'نقطة شرف على اللي وقّعك'], ['medals', 'الميداليات', 'في الراس ومن بعيد'], ['compass', 'مؤشر الاتجاه', 'منين جتلك الضربة'], ['sway', 'حركة سلاح الخصم', 'بتشوفه بيصوّب ويعمّر'], ['revive', 'الإنعاش', 'تقوّم زميلك الواقع']];
 const oklab = a => a ? `oklab(${+a[0]} ${+a[1]} ${+a[2]})` : '#999';
 
 // لاعب النت قاطع عنده: 20 ثانية «ابدأ» بتستناه، وبعدها صاحب الغرفة يقدر يبدأ من غيره (مكانه بيفضل محجوز)
 const WAIT_AWAY = 20000, late = (r, p) => p.away && r.isHost && Date.now() - (r.players[p.id]?.away || Infinity) > WAIT_AWAY;
-let io = {}, of = null, timer = 0, cards = new Map(), first = true, moving = false, room = null;
+let calmTip = false, io = {}, of = null, timer = 0, cards = new Map(), first = true, moving = false, room = null;
 const pop = (e, from) => { if (!calm()) e.animate?.(from === 'in' ? [{ opacity: 0, transform: 'translateY(8px) scale(.97)' }, { opacity: 1, transform: 'none' }] : [{ transform: 'scale(1.18)' }, { transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.2,.8,.25,1)' }); };
 
 function build(p) {
@@ -36,8 +38,8 @@ function build(p) {
 // بيرجّع إيه اللي اتغيّر، للصوت
 function fill(c, p, teams) {
   const w = c.was, me = p.id === room.id, sg = room.sigOf(p), mine = !!p.sigs[room.id], ready = p.id === 'host' || !!p.ready, gun = p.kit?.main || 'kaser', col = teams ? 't' + p.team : 'tn'; let what = '';
-  if (w.col !== col) { if (w.col) { c.li.classList.remove(w.col); what = 'team'; } c.li.classList.add(col); } if (w.mark !== p.mark) c.av.innerHTML = markSVG(p.mark); C(c.li, 'me', me); C(c.li, 'away', p.away);
-  T(c.n, p.name); C(c.nm, 'lg', p.name.length > 11); T(c.note, p.away ? 'بيرجع...' : me ? 'إنت' : ''); A(c.note, 'data-x', me && sg && !p.away ? ' · اتصوّرت' : '');
+  if (w.col !== col) { if (w.col) { c.li.classList.remove(w.col); what = 'team'; } c.li.classList.add(col); } if (w.mark !== p.mark) c.av.innerHTML = markSVG(p.mark); C(c.li, 'me', me); C(c.li, 'away', p.away); C(c.li, 'rec', p.rec && !p.away);
+  T(c.n, p.name); C(c.nm, 'lg', p.name.length > 11); T(c.note, p.away ? 'بيرجع...' : me ? 'إنت' : p.rec ? 'بيسجّل' : ''); A(c.note, 'data-x', me && sg && !p.away ? ' · اتصوّرت' : '');
   // النت قاطع عنده: صاحب الغرفة يقدر يفضّي الخانة
   if (!!p.away && room.isHost && !me) { if (!c.out) { const b = c.out = el('button', 'out'); b.type = 'button'; b.textContent = 'شيله'; b.onclick = () => io.send({ t: 'kick', target: p.id }); } A(c.out, 'aria-label', `شيل ${p.name} من الغرفة`); if (!c.out.isConnected) c.li.append(c.out); } else if (c.out?.isConnected) c.out.remove();
   if (c.scan) { H(c.scan, p.away); T(c.st, mine ? 'اتصوّر' : 'صوّره'); C(c.scan, 'ok', mine); const k = sg?.up ? oklab(sg.up) + oklab(sg.low) : ''; if (w.sw !== k) { H(c.sw, !k); c.sw.style.background = k ? `linear-gradient(${oklab(sg.up)} 50%,${oklab(sg.low)} 50%)` : ''; w.sw = k; } A(c.scan, 'aria-label', `${mine ? 'صوّر لبس ' + p.name + ' تاني' : 'صوّر لبس ' + p.name}`); }
@@ -56,18 +58,32 @@ let sheet = null;
 function open(kind) {
   const box = $('lb-pop'), L = $('lb-opts'); sheet = kind; H(box, !kind); if (!kind) return; io.sound?.('tap'); T($('lb-pop-t'), kind === 'mode' ? 'نوع اللعب' : 'نوع المكان'); L.replaceChildren();
   const add = (key, ic, t, note, on, off, m) => { const b = el('button'), s = el('span'), k = el('b'), n = el('small'); b.type = 'button'; b.dataset[kind === 'mode' ? 'm' : 'p'] = key; b.innerHTML = icon(ic); k.textContent = t; n.textContent = note; s.append(k, n); b.append(s); b.disabled = !!off; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.onclick = () => { io.send(m); open(null); }; L.append(b); };
+  box.dataset.k = kind; if (kind === 'rules') { T($('lb-pop-t'), room.isHost ? 'قواعد الماتش' : 'قواعد الماتش (صاحب الغرفة بيغيّرها)'); return rules(); }
   if (kind === 'mode') { const now = view(); for (const k in MODES) add(k, 'm-' + k, MODES[k][0], k === 'duel' && room.list.length > 2 ? 'للاعبين اتنين بس' : MODES[k][1], k === now, k === 'duel' && room.list.length > 2, { t: 'mode', mode: k }); }
   else for (const k in PLACE) add(k, k === 'private' ? 'house' : 'people', PLACE[k], placeUI.note(k), k === room.place, false, { t: 'place', place: k });
 }
-// الوقت الباقي على محاولات الرجوع. مؤقّت واحد، شغّال بس طول ما حد النت قاطع عنده
+function rules() {
+  const L = $('lb-opts'), R = RULE.filter(([k]) => k !== 'revive' || room.mode === 'teams'); if (L.children.length !== R.length || !L.firstChild?.dataset?.r) L.replaceChildren(...R.map(([k, t, n]) => { const b = el('button'), s = el('span'), h = el('b'), m = el('small'), w = el('i', 'tg'); b.type = 'button'; b.dataset.r = k; b.setAttribute('role', 'switch'); h.textContent = t; m.textContent = n; s.append(h, m); b.append(s, w); b.onclick = () => { io.sound?.('tap'); io.send({ t: 'rules', [k]: room.rules?.[k] === false }); }; return b; }));
+  for (const b of L.children) { const on = room.rules?.[b.dataset.r] !== false; C(b, 'on', on); A(b, 'aria-checked', on); D(b, !room.isHost); }
+}
+// iPhone: البوصلة بتاخد الشمال والموبايل نايم وشاشته لفوق. بيظهر بدل التلميح لما مفيش حاجة تانية مطلوبة منه. بيرجّع true لو لسه محتاجها
+let nOk = 0, nWas = false;
+function north(free) {
+  const c = io.north?.(), box = $('lb-north'), apple = c?.on && c.acc != null && room?.rules?.compass !== false, need = !!apple && !c.set, now = Date.now(); if (need) { nWas = true; nOk = 0; } else if (nWas && apple) { nWas = false; nOk = now; }
+  const done = nOk && now - nOk < 2500, on = free && (need || done); H(box, !on); H($('tip'), on); if (on) { const p = done ? 1 : clamp(c.sum / (3 + 3 * c.odd)), hard = need && c.odd > .5; box.style.setProperty('--p', p.toFixed(2)); C(box, 'done', done); T(box.querySelector('b'), done ? 'الاتجاهات شغّالة' : hard ? 'ابعد عن أي حديد' : p > .05 ? 'خليه ثابت...' : 'نيّم الموبايل 3 ثواني'); T(box.querySelector('small'), done ? 'السهم والرادار هيعرفوا مكان الخصم.' : hard ? 'أو شيل الجراب لو فيه مغناطيس.' : 'الشاشة لفوق، عشان السهم يعرف مكان الخصم.'); } return need || !!done;
+}
+const clamp = x => Math.max(0, Math.min(1, x || 0));
+// الوقت الباقي على محاولات الرجوع. مؤقّت واحد، شغّال بس طول ما حد النت قاطع عنده أو البوصلة محتاجة الموبايل ينام
 function ticking(r) {
-  const lost = r && !r.closed && !r.over && !r.isHost && !r.up && r.phase !== 'play' && r.left, on = lost || r?.isHost && !r.closed && r.phase !== 'play' && r.list.some(p => p.away);
-  H($('cut'), !lost); if (lost) T($('cut-s'), String(Math.max(0, Math.ceil((r.left.ms - (Date.now() - r.left.at)) / 1000)))); if (on && !timer) timer = setInterval(() => { if (room.isHost && !room.closed && room.phase !== 'play') lobby.draw(room); else ticking(room); }, 500); else if (!on && timer) timer = clearInterval(timer) || 0;
+  const lost = r && !r.closed && !r.over && !r.isHost && !r.up && r.phase !== 'play' && r.left, on = lost || r && !r.closed && r.phase !== 'play' && (r.isHost && r.list.some(p => p.away) || north(calmTip));
+  H($('cut'), !lost); if (lost) T($('cut-s'), String(Math.max(0, Math.ceil((r.left.ms - (Date.now() - r.left.at)) / 1000)))); if (on && !timer) timer = setInterval(() => { if (!room.closed && room.phase !== 'play' && (room.isHost || room.up)) lobby.draw(room); else ticking(room); }, 500); else if (!on && timer) timer = clearInterval(timer) || 0;
 }
 const view = () => room.mode === 'teams' ? 'teams' : room.duel && room.list.length < 3 ? 'duel' : 'ffa';
 
 export const lobby = {
-  bind(o) { io = o; },
+  bind(o) {   // أول قراية من بوصلة iPhone ممكن تيجي بعد ما اللوبي اترسم. 60 حدث من غيرها = مش iPhone
+    io = o; let n = 0; const f = e => { const apple = Number.isFinite(e.webkitCompassHeading); if (!apple && ++n < 60) return; removeEventListener('deviceorientation', f); if (apple && of) setTimeout(() => of && ticking(room), 0); }; addEventListener('deviceorientation', f);
+  },
   link(url, share) { const q = qrcode(0, 'M'); q.addData(url); q.make(); $('qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); $('share').onclick = share; },
   hide() { of = null; ticking(null); },   // خرجنا من الغرفة
   draw(r) {
@@ -89,14 +105,15 @@ export const lobby = {
     const why = N.length < 2 ? 'مستني لاعب' : gone.length ? [{ n: gone[0].name }, ' بيرجع...'] : !full ? 'كل فريق محتاج لاعب' : todo ? 'صوّر لبس الباقي' : !all ? 'مستنيين الباقي يصوّر' : wait.length > 1 ? `${wait.length} مش جاهزين` : wait.length ? [{ n: wait[0].name }, ' مش جاهز'] : '';
     const s = $('start'), g = $('ready'); H(s, !host); D(s, why !== ''); say($('start-n'), why); H(g, host); if (me && !host) { D(g, cut); A(g, 'aria-pressed', !!me.ready); say($('ready-n'), me.ready ? 'مستنيين صاحب الغرفة' : ''); }
     say($('tip'), moving ? 'دوس على أي لاعب ينتقل للفريق التاني.' : L.length < 2 ? 'ابعت الرابط لصاحبك، أو خليه يصوّر المربع.' : close ? ['لبس ', { n: close[0].name }, ' و', { n: close[1].name }, ' قريب من بعض. لو حد يغيّر التيشيرت هتبقى أدق.'] : todo ? 'كل واحد يصوّر لبس التانيين: دوس على كارت صاحبك.' : !full ? 'دوس على خانة فاضية في الفريق التاني عشان تنقل.' : !all ? 'مستنيين الباقي يصوّر.' : wait.length ? wait.some(p => p.id === r.id) ? 'راجع تجهيزك ودوس «جاهز».' : ['مستنيين ', ...names(wait.slice(0, 2)), wait.length > 2 ? ' والباقي' : '', ' يدوس «جاهز».'] : 'كله جاهز.');
+    calmTip = !moving && !close && !(L.length > 1 && todo); if (sheet === 'rules') rules();
     if (!first) for (const k of sounds) io.sound?.(k); first = false; ticking(r);
   },
 };
 
 if ($('lobby')) {
-  for (const [i, n] of [['lb-back', 'back'], ['share', 'share'], ['lb-move', 'swap'], ['lb-pop-x', 'close']]) $(i).insertAdjacentHTML('afterbegin', icon(n)); $('copy').insertAdjacentHTML('beforeend', icon('copy')); for (const [i, n] of [['len', 'clock'], ['goal', 'cup'], ['place', 'house']]) $(i).firstElementChild.innerHTML = icon(n);
+  for (const [i, n] of [['lb-back', 'back'], ['share', 'share'], ['lb-move', 'swap'], ['lb-pop-x', 'close']]) $(i).insertAdjacentHTML('afterbegin', icon(n)); $('copy').insertAdjacentHTML('beforeend', icon('copy')); for (const [i, n] of [['len', 'clock'], ['goal', 'cup'], ['place', 'house']]) $(i).firstElementChild.innerHTML = icon(n); $('lb-north').firstElementChild.innerHTML = icon('compass');
   $('copy').onclick = async () => { const t = $('code').textContent; try { await navigator.clipboard.writeText(t); io.toast('الرقم اتنسخ'); } catch { io.toast('رقم الغرفة ' + t); } };
-  $('mode').onclick = () => open(sheet === 'mode' ? null : 'mode'); $('place').onclick = () => open(sheet === 'place' ? null : 'place'); $('lb-pop-x').onclick = () => open(null); $('lb-pop').onclick = e => { if (e.target === $('lb-pop')) open(null); };
+  $('mode').onclick = () => open(sheet === 'mode' ? null : 'mode'); $('place').onclick = () => open(sheet === 'place' ? null : 'place'); $('goal').onclick = () => open(sheet === 'rules' ? null : 'rules'); $('lb-pop-x').onclick = () => open(null); $('lb-pop').onclick = e => { if (e.target === $('lb-pop')) open(null); };
   $('lb-move').onclick = () => { moving = !moving; io.sound?.('tap'); lobby.draw(room); }; $('lb-lock').onclick = () => { io.sound?.('tap'); io.send({ t: 'rules', swap: room.rules?.swap === false }); };
   $('start').onclick = () => io.send({ t: 'start' }); $('ready').onclick = () => { const p = room?.list?.find(q => q.id === room.id); if (p) io.send({ t: 'ready', on: $('ready').getAttribute('aria-pressed') !== 'true' }); };
 }

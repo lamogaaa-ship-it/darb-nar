@@ -24,7 +24,7 @@ await p.evaluate(async () => {
   };
   // حالة ماتش حقيقي مزحوم: 4 لاعبين، 3 سطور أحداث، سلسلة، إسعاف سريع، ودم قليل
   window.busy = () => {
-    document.body.dataset.mode = 'duel'; $('score').innerHTML = ['أنا 3', 'سعيد 2', 'منى 1', 'كريم 0'].map(t => `<div>${t}</div>`).join(''); __dn.ui.hud.score({ rows: [{ name: 'أنا', n: 13, me: true }, { name: 'سعيد', n: 12 }] });
+    document.body.dataset.mode = 'duel'; document.body.classList.add('can-ping'); __dn.ui.hud.rec(['عبدالرحمن المصري', 'كريم']); $('score').innerHTML = ['أنا 3', 'سعيد 2', 'منى 1', 'كريم 0'].map(t => `<div>${t}</div>`).join(''); __dn.ui.hud.score({ rows: [{ name: 'أنا', n: 13, me: true }, { name: 'سعيد', n: 12 }] });
     $('clock').textContent = '2:41'; $('sub').textContent = 'أول واحد يوصل 10'; $('sub').classList.add('on'); $('feed').innerHTML = ['سعيد وقّع منى بـACR في الراس', 'أنا وقّعت كريم', 'منى رمى قنبلة'].map(t => `<li style="animation:none">${t}</li>`).join('');
     __dn.ui.combat.streak(5); __dn.ui.wheel.counts({ frag: 1, smoke: 1, flash: 1, med: 1 }); __dn.ui.wheel.hurt(30); $('hp').textContent = '30'; $('life').classList.add('num', 'struck');
     let s = $('nofx'); if (!s) { s = document.createElement('style'); s.id = 'nofx'; s.textContent = '#hud *,#hud{animation:none!important;transition:none!important}'; document.head.append(s); } $('banner').textContent = 'رجعت'; $('banner').style.opacity = 1;
@@ -33,13 +33,13 @@ await p.evaluate(async () => {
   };
   window.check = ({ level, gun }) => {
     const cs = getComputedStyle(document.documentElement), v = n => parseFloat(cs.getPropertyValue(n)) || 0, L = v('--l'), Rr = v('--r'), B = v('--b'), T = v('--t'), W = innerWidth, H = innerHeight, o = [];
-    const TOUCH = level === 'full' ? ['fire', 'aim', 'rel', 'swp', 'med', 'frag', 'smk', 'pause'] : ['gear', 'rel', 'med', 'pause'], LOOK = ['pill', 'sub', 'feed', 'streak', 'life', 'score'];
+    const TOUCH = level === 'full' ? ['fire', 'aim', 'rel', 'swp', 'med', 'frag', 'smk', 'ping', 'pause'] : ['gear', 'rel', 'med', 'ping', 'pause'], LOOK = ['pill', 'sub', 'feed', 'streak', 'life', 'score'];
     const shown = e => { if (!e) return null; const r = e.getBoundingClientRect(); if (!r.width || !r.height || getComputedStyle(e).visibility === 'hidden') return null; return r; };
-    const R = []; for (const id of [...TOUCH, ...LOOK]) { const r = shown($(id)); if (r) R.push({ id, r, round: level === 'full' && TOUCH.includes(id) && id !== 'pause' || id === 'gear' || id === 'med' ? r.width / 2 : 0, touch: TOUCH.includes(id), cx: r.x + r.width / 2, cy: r.y + r.height / 2 }); }
+    const R = []; for (const id of [...TOUCH, ...LOOK]) { const r = shown($(id)); if (r) R.push({ id, r, round: level === 'full' && TOUCH.includes(id) && id !== 'pause' || id === 'gear' || id === 'med' || id === 'ping' ? r.width / 2 : 0, touch: TOUCH.includes(id), cx: r.x + r.width / 2, cy: r.y + r.height / 2 }); }
     const gap = (a, b) => a.round && b.round ? Math.hypot(a.cx - b.cx, a.cy - b.cy) - a.round - b.round : Math.max(Math.max(a.r.left - b.r.right, b.r.left - a.r.right), Math.max(a.r.top - b.r.bottom, b.r.top - a.r.bottom));
     const E = level === 'full' ? .36 : .3, inMid = r => r.left < W * (1 - E) && r.right > W * E && r.top < H * (1 - E) && r.bottom > H * E;   // «كامل» زرايره ظاهرة فالنص الفاضي 28%، و«نضيف» 40%
     const onGun = r => { const { m, cols, rows, C } = __mask; let n = 0; for (let y = Math.max(0, r.top / C | 0); y <= Math.min(rows - 1, (r.bottom - .01) / C | 0); y++) for (let x = Math.max(0, r.left / C | 0); x <= Math.min(cols - 1, (r.right - .01) / C | 0); x++) n += m[y * cols + x]; return n; };
-    const must = level === 'full' ? TOUCH : ['gear', 'rel', 'med', 'pause', 'pill', 'life', 'feed']; for (const id of must) if (!R.some(x => x.id === id)) o.push(id + ' مش باين');
+    const must = level === 'full' ? TOUCH : ['gear', 'rel', 'med', 'ping', 'pause', 'pill', 'life', 'feed']; for (const id of must) if (!R.some(x => x.id === id)) o.push(id + ' مش باين');
     R.forEach((a, i) => {
       if (a.r.left < L - .5 || a.r.top < T - 5.5 || a.r.right > W - Rr + .5 || a.r.bottom > H - B + .5) o.push(a.id + ' برّه المساحة الآمنة');
       if (a.touch && Math.min(a.r.width, a.r.height) < 43.5) o.push(`${a.id} أصغر من 44px (${Math.round(Math.min(a.r.width, a.r.height))})`);

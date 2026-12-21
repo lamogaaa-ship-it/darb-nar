@@ -11,7 +11,7 @@
 import { gearMark, icon, installIcons, setMark } from './icons.js';
 
 export const SIZE = { open: [92, 24], big: [140, 36], mini: [40, 10], far: [18, 18], ring: [26, 26] };   // مقاس التصميم قبل المقياس. big: نفس الشكل المفتوح بس لما العلامة عليه أو لسه متصاب: التجهيز بيتقري هنا (مفيش حاجة على الجسم)
-const KEEP = ['pill', 'pts', 'gear', 'rel', 'med', 'life', 'feed', 'score', 'streak', 'fire', 'aim', 'swp', 'frag', 'smk'];
+const KEEP = ['pill', 'pts', 'gear', 'rel', 'med', 'life', 'feed', 'score', 'streak', 'fire', 'aim', 'swp', 'frag', 'smk', 'ping', 'recs'];
 const S_MIN = .94, S_MAX = 1.2, FAR_IN = 15, FAR_OUT = 13, NEAR_DEG = 6, HIT_MS = 1600, MAX_OPEN = 3, LOST_MS = 2000, GHOST_MS = 620, GHOST_HOLD = 400;   // الدم الشبح: الجزء اللي راح بيفضل أبيض 400 وبعدين يختفي
 const BIG_HOLD = 350;                                // الكبيرة بتفضل شوية بعد ما العلامة تعدّي، عشان ماترجّش على حافة الجسم
 const LATE = 1500, BLIND = 8000;                     // «وقع» بعد ما وقته يخلص من غير رسالة رجوع: نستنى كده وبعدها الشارة تختفي

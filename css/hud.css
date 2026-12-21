@@ -4,7 +4,7 @@
 [data-hand=left] #hud{--ss:var(--l);--se:var(--r)}
 #hud button{pointer-events:auto;position:absolute;color:#fff;font-weight:600;touch-action:none;direction:rtl}[data-hand=left] #hud button{direction:ltr}
 #hud button svg.ic{width:46%;height:46%}#hud .glass{text-shadow:0 1px 2px #0006}
-#hud,#pill,#gear,#rel,#life,#med,#tl,#feed,#sub,#swp,#frag,#smk{transition:opacity .16s}
+#hud,#pill,#gear,#rel,#life,#med,#tl,#feed,#sub,#swp,#frag,#smk,#ping{transition:opacity .16s}
 
 /* ---------- فوق: كبسولة الوقت والنتيجة ---------- */
 #top{position:absolute;top:calc(8px + var(--t));left:50%;transform:translateX(-50%);display:grid;justify-items:center;gap:5px;z-index:3}
@@ -44,7 +44,7 @@
 #banner{position:absolute;left:0;right:0;top:calc(47px + var(--t));text-align:center;font-size:clamp(28px,calc(var(--vh1)*12.5),52px);opacity:0;white-space:pre-line}#top:has(#sub.on)~#banner{top:calc(66px + var(--t));font-size:clamp(26px,calc(var(--vh1)*9),38px)}#hud:has(#kb.on) #sub{opacity:0}#banner.on{animation:pop 1.6s}#banner.stay{opacity:1}@keyframes pop{0%{opacity:0;transform:scale(1.35)}12%{opacity:1;transform:none}75%{opacity:1}to{opacity:0}}
 #hurt{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at center,transparent 45%,#d0160cdd 115%)}#hurt.on{animation:hurt .5s}#hurt.low{opacity:.55}@keyframes hurt{0%{opacity:1}to{opacity:0}}
 /* main.js بيخلّي #hud نفسه يستقبل اللمس، فكل حاجة للعرض بس لازم تتقفل صراحةً، وإلا بتاكل طلقة */
-#hurt,#banner,#scope,#radar,#cross,#tag,#why,#feed,#life,#score,#fog,#top,#tl,#kb,#dc,#cards,#wheel,#hint,.ring{pointer-events:none}
+#hurt,#banner,#scope,#radar,#bear,#sweep,#cross,#tag,#why,#feed,#life,#score,#fog,#top,#tl,#kb,#dc,#cards,#wheel,#hint,.ring{pointer-events:none}
 
 /* ---------- مساحات اللمس وحلقة الصباع ---------- */
 #hud #fire,#hud #aim{top:0;bottom:0;width:50%;background:none;border:0;border-radius:0;outline:0}#hud #fire{inset-inline-start:0}#hud #aim{inset-inline-end:0}#fire svg,#aim svg{display:none}
@@ -70,18 +70,26 @@
 #hpbar,#shbar{display:block;height:100%;border-radius:9px;width:100%}#hpbar{background:#fff;transition:width .18s}#shbar{background:var(--shield,var(--ice));transform-origin:100% 50%;transform:scaleX(0);transition:transform .2s}
 #hp{position:absolute;bottom:12px;right:0;font-size:27px;line-height:1;opacity:0;transition:opacity .25s}#life:is(.num,.low) #hp{opacity:1}#life.low #hp{color:#ff8a70}
 #bodyfig{position:absolute;left:0;bottom:16px;width:24px;height:48px;opacity:0;transition:opacity .25s}#life.struck #bodyfig{opacity:1}#bodyfig .fig{width:100%;height:100%;display:block;fill:#fff;fill-opacity:.28;filter:drop-shadow(0 0 1.5px #000b)}
+/* ---------- الاتجاهات: «علّم» وشريط الزمايل ورادار الكشّاف. «علّم» في الفرق بس، ومع بوصلة شغّالة بس (body.can-ping من js/ui/dirs.js) ---------- */
+#hud #ping{inset-inline-end:calc(var(--se) + 12px);bottom:calc(var(--b) + 12px + (var(--g) + 12px)*2);width:var(--g);height:var(--g);display:grid;place-items:center;color:var(--foe);font-size:0}#hud #ping svg{width:50%;height:50%}[data-hand=left] #hud #ping{bottom:calc(var(--b) + var(--vh1)*26);inset-inline-end:calc(var(--se) + 24px + var(--g))}#hud #ping.did{background:#ffffffd9}body:not(.can-ping):not(.edit) #hud #ping{display:none}
+/* مسك القنبلة في «كامل»: الباقي يبهت عشان الصباع والمسار */
+[data-ui=full] #hud:has(:is(#frag,#smk).down) :is(#med,#ping,#swp,#frag:not(.down),#smk:not(.down)){opacity:.3}
+#bear{--sw:min(230px,34vw);position:absolute;top:calc(46px + var(--t));left:50%;width:var(--sw);height:22px;margin-left:calc(var(--sw)/-2);border-radius:7px;opacity:0;transition:opacity .2s;z-index:3;background:linear-gradient(90deg,transparent,#0c1114b3 22%,#0c1114b3 78%,transparent);}#bear.on{opacity:1}#bear::before{content:"";position:absolute;left:calc(50% - 1px);bottom:0;width:2px;height:6px;background:#fff}#bear.on~#banner{top:calc(70px + var(--t))}#top:has(~#bear.on) #sub{opacity:0}
+.mk{position:absolute;inset-inline:0;margin:auto;width:max-content;max-width:60%;height:22px;display:flex;align-items:center;gap:4px;padding:0 7px;border-radius:7px;background:#fff;color:#17120e;font-size:11.5px;font-weight:600;line-height:22px;text-shadow:none;direction:rtl}.mk.foe{background:var(--foe)}.mk.go,.mk.help{background:var(--mate)}.mk svg{flex:none;width:12px;height:12px}.mk bdi{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mk[data-off]:not([data-off=""])::before{content:"";width:0;height:0;border:5px solid transparent;border-left:6px solid currentColor;border-right:0}.mk[data-off=r]::before{order:-1}.mk[data-off=l]::before{order:9;transform:scaleX(-1)}
+#sweep{position:absolute;left:50%;top:50%;width:calc(var(--vh1)*76);height:calc(var(--vh1)*76);transform:translate(-50%,-50%);opacity:0;transition:opacity .25s}#sweep.on{opacity:1}#sweep svg{width:100%;height:100%;overflow:visible}#sweep path{fill:none;stroke:var(--foe);stroke-width:9;stroke-opacity:.3}
+#pill{position:relative}#recs{position:absolute;top:-3px;inset-inline-start:-3px;width:11px;height:11px;border-radius:50%;background:#ff3b30;box-shadow:0 0 0 2px #0c1114}#recs[hidden]{display:none}
 /* وقت التصويب: الواجهة تشف وتسيبلك العلامة */
-.ads :is(#pill,#gear,#rel,#med,#tl,#feed,#swp,#frag,#smk){opacity:.2}.ads #life{opacity:.45}.wheel :is(#life,#med){opacity:0}
-.dead :is(#gear,#rel,#med,#life,#swp,#frag,#smk,#feed,#sub,#hint){opacity:0!important;pointer-events:none!important}.dead :is(#fire,#aim){pointer-events:none!important;opacity:0}
+.ads :is(#pill,#gear,#rel,#med,#tl,#feed,#swp,#frag,#smk,#ping){opacity:.2}.ads #life{opacity:.45}.wheel :is(#life,#med){opacity:0}
+.dead :is(#gear,#rel,#med,#life,#swp,#frag,#smk,#ping,#bear,#sweep,#feed,#sub,#hint){opacity:0!important;pointer-events:none!important}.dead :is(#fire,#aim){pointer-events:none!important;opacity:0}
 
 /* ---------- سينمائي: العلامة بس. أول 5 ثواني بيبان مكان الزراير، واللمس شغّال بعدها ---------- */
-[data-ui=cine] #hud:not(.fresh) :is(#pill,#gear:not(.down),#rel,#life:not(.low):not(.struck),#tl,#sub,#feed){opacity:0}[data-ui=cine] #hud #rel{pointer-events:none}[data-ui=cine] .ring::before{border-color:#ffffff4d}
+[data-ui=cine] #hud:not(.fresh) :is(#pill,#ping:not(.did),#gear:not(.down),#rel,#life:not(.low):not(.struck),#tl,#sub,#feed){opacity:0}[data-ui=cine] #hud #rel{pointer-events:none}[data-ui=cine] .ring::before{border-color:#ffffff4d}
 [data-ui=cine] #hud :is(#pill,#gear,#life){transition:opacity .8s}
 
 /* ---------- كامل: زراير واضحة على قوس حوالين كل صباع ---------- */
 [data-ui=full] #hud{--cx:calc(var(--ss) + 22px + var(--fs)/2);--cy:calc(var(--b) + 18px + var(--fs)/2);--d:calc((var(--fs) + var(--bs))/2 + var(--gap));--pl:calc(var(--se) + 18px + var(--bs)/2);--pb:calc(var(--b) + 14px + var(--bs)/2);--rho:calc((var(--bs) + var(--gap))/.765)}
 [data-ui=full] #hud #gear{display:none}
-[data-ui=full] #hud :is(#aim,#rel,#swp,#med,#frag,#smk){display:grid;place-content:center;justify-items:center;top:auto;margin:0;inset-inline-end:auto;width:var(--bs);height:var(--bs);border-radius:50%;background:var(--glass-bg);border:1px solid var(--glass-edge);font-size:clamp(10px,calc(var(--vh1)*3.3),12px);line-height:1.15;color:#fff;-webkit-backdrop-filter:blur(9px) saturate(1.35);backdrop-filter:var(--glass-blur)}
+[data-ui=full] #hud :is(#aim,#rel,#swp,#med,#frag,#smk,#ping){display:grid;place-content:center;justify-items:center;top:auto;margin:0;inset-inline-end:auto;width:var(--bs);height:var(--bs);border-radius:50%;background:var(--glass-bg);border:1px solid var(--glass-edge);font-size:clamp(10px,calc(var(--vh1)*3.3),12px);line-height:1.15;color:#fff;-webkit-backdrop-filter:blur(9px) saturate(1.35);backdrop-filter:var(--glass-blur)}
 [data-ui=full] #hud button svg,[data-ui=full] #hud #med svg{display:block;width:clamp(19px,calc(var(--vh1)*6.6),25px);height:clamp(19px,calc(var(--vh1)*6.6),25px);order:-1}[data-ui=full] #med>b{display:block}[data-ui=full] #hud #swp .gi{width:34px;height:13px}
 [data-ui=full] #aim::after{content:"تصويب"}[data-ui=full] #aim.on{background:var(--sun)!important;color:var(--accent-ink)!important;text-shadow:none!important}
 [data-ui=full] #hud #fire{top:auto;inset-inline-start:calc(var(--cx) - var(--fs)/2);bottom:calc(var(--cy) - var(--fs)/2);width:var(--fs);height:var(--fs);border-radius:50%;background:#ff5a1fd9;border:3px solid #ffffffd9;display:grid;place-items:center}[data-ui=full] #hud #fire svg{width:42%;height:42%;fill:#fff}[data-ui=full] #fire.down{background:#d93a05}
@@ -92,6 +100,7 @@
 [data-ui=full] #hud #med{font-size:clamp(10px,calc(var(--vh1)*3.3),12px);line-height:1.15;inset-inline-end:calc(var(--pl) + var(--rho) - var(--bs)/2);bottom:calc(var(--pb) - var(--bs)/2);color:#fff}
 [data-ui=full] #hud #frag{inset-inline-end:calc(var(--pl) + var(--rho)*.707 - var(--bs)/2);bottom:calc(var(--pb) + var(--rho)*.707 - var(--bs)/2)}
 [data-ui=full] #hud #smk{inset-inline-end:calc(var(--pl) - var(--bs)/2);bottom:calc(var(--pb) + var(--rho) - var(--bs)/2)}
+[data-ui=full] #hud #ping{inset-inline-end:calc(var(--pl) - var(--bs)/2);bottom:calc(var(--pb) - var(--bs)/2);color:#fff}
 [data-ui=full] #life{left:50%;width:min(170px,22vw);transform:translateX(-50%);bottom:calc(var(--b) + 10px)}
 /* جنب الزراير الشمال مش في النص، عشان الكُم والسلاح مايقعوش تحت الرقم. الشمال: جنب «ضرب» */
 [data-ui=full]:not([data-view=shoulder]) #life{left:calc(var(--pl) + var(--rho) + var(--bs)/2 + 8px);transform:none}[data-ui=full][data-hand=left]:not([data-view=shoulder]) #life{left:calc(var(--cx) + var(--fs)/2 + 8px)}
@@ -111,7 +120,7 @@
 #labui{display:none;position:absolute;right:calc(var(--r) + 12px);bottom:calc(var(--b) + 12px);width:min(310px,42vw);pointer-events:auto;padding:12px;text-shadow:none}#labui>div:last-child{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:8px;margin-top:8px}
 #hud #labui button{position:static;min-height:44px;font-size:13px;padding:0 6px;border-radius:12px;direction:rtl}#hud #labscan{background:var(--accent);color:var(--accent-ink);text-shadow:none}#hud #labkit{background:#ffc42e}
 #labtxt{display:grid;grid-template-columns:1fr 1fr;gap:2px 14px;font-size:12.5px;line-height:1.45}#labtxt b{float:left;font-weight:600}
-[data-mode=lab] #labui{display:block}[data-mode=lab] :is(#fire,#aim,#rel,#swp,#med,#frag,#smk,#life,#score,#radar,#gear,#hint){display:none!important}[data-mode=solo] #feed{display:none}
+[data-mode=lab] #labui{display:block}[data-mode=lab] :is(#fire,#aim,#rel,#swp,#med,#frag,#smk,#ping,#life,#score,#radar,#gear,#hint){display:none!important}[data-mode=solo] #feed{display:none}
 
 /* ---------- الإيقاف ---------- */
 #sheet{position:fixed;inset:0;z-index:12;display:grid;place-items:center;background:#0000004d}#sheet>div{width:min(330px,80vw);padding:16px 18px 18px;display:grid;gap:10px;text-align:center}#sh-t{font:400 clamp(28px,calc(var(--vh1)*10),38px)/1.1 Lalezar,Readex,sans-serif}#sh-n{font-size:13px;font-weight:600;color:var(--glass-dim)}#sh-n:empty{display:none}
@@ -126,7 +135,9 @@
 .st-seg{display:flex;gap:4px;background:#00000047;border-radius:12px;padding:3px}.st-seg button{flex:1;min-height:44px;border-radius:9px;font-size:13.5px;font-weight:600;padding:0 5px;display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}.st-seg button.on{background:#fff;color:var(--accent-ink)}[data-k=level] .st-seg button.on{background:var(--accent)}.st-seg i{width:13px;height:13px;border-radius:50%;box-shadow:0 0 0 1px #0005;flex:none}.st-seg span{display:flex;gap:4px}.st-row[data-k=palette] button{flex-direction:column;gap:3px;font-size:12px;line-height:16px;padding:5px 2px 3px}
 #st-move{display:flex;align-items:center;justify-content:center;gap:9px;min-height:48px;align-self:end;border:1px solid var(--glass-edge);border-radius:12px;font-weight:600;font-size:14px}#st-move svg{width:19px;height:19px}
 /* تحريك الزراير */
-body.edit #hud{display:flex!important;z-index:28;background:#120f14a6}.edit #hud :is(#top,#tl,#feed,#cross,#tag,#why,#life,#cards,#hint,#banner,#radar,#scope,#labui,.ring){display:none!important}.edit:not([data-ui=full]) #hud :is(#fire,#aim){display:none}body.edit #hud #med{display:grid!important}
-.edit #hud :is(#gear,#rel,#med,#fire,#aim,#swp,#frag,#smk){opacity:1!important;outline:2px dashed #ffffff8c;outline-offset:3px;animation:none}.edit #hud .drag{outline-color:var(--accent)}.edit #sheet,.edit #settings{display:none}.edit #home>*{visibility:hidden}
+body.edit #hud{display:flex!important;z-index:28;background:#120f14a6}.edit #hud :is(#top,#tl,#bear,#sweep,#feed,#cross,#tag,#why,#life,#cards,#hint,#banner,#radar,#scope,#labui,.ring){display:none!important}.edit:not([data-ui=full]) #hud :is(#fire,#aim){display:none}body.edit #hud #med{display:grid!important}
+.edit #hud :is(#gear,#rel,#med,#fire,#aim,#swp,#frag,#smk,#ping){opacity:1!important;outline:2px dashed #ffffff8c;outline-offset:3px;animation:none}.edit #hud .drag{outline-color:var(--accent)}.edit #sheet,.edit #settings{display:none}.edit #home>*{visibility:hidden}
 #editbar{position:absolute;top:calc(10px + var(--t));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:5px 6px 5px 16px;padding-inline:16px 6px;font-weight:600;font-size:13px;white-space:nowrap;pointer-events:auto}#hud #editbar button{position:static;min-height:44px;padding:0 15px;font-size:13px;direction:rtl}#hud #ed-ok{background:var(--accent);color:var(--accent-ink);border-radius:99px;text-shadow:none}
 @media(prefers-reduced-motion:reduce){#hint.on i{animation:none!important}#banner.on,#hurt.on{animation-duration:.01s}}.calm #hint.on i{animation:none!important}.calm #mark.phone s{animation-duration:.6s;box-shadow:none}
+/* «حركة أقل»: الاتجاهات بتظهر وتختفي من غير تلاشي */
+.calm :is(#bear,#sweep,#ping){transition:none}@media(prefers-reduced-motion:reduce){:is(#bear,#sweep,#ping){transition:none}}

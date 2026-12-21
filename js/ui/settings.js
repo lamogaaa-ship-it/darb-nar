@@ -37,7 +37,7 @@ function clean(raw) {
   return v;
 }
 const fns = new Map(), raw = read(); for (const k of ['view', 'kit', 'palette']) if (raw[k] === undefined && old(k)) raw[k] = old(k);
-export const MOVE = { clean: ['gear', 'rel', 'med'], full: ['fire', 'aim', 'rel', 'swp', 'frag', 'smk', 'med'] };
+export const MOVE = { clean: ['gear', 'rel', 'med', 'ping'], full: ['fire', 'aim', 'rel', 'swp', 'frag', 'smk', 'med', 'ping'] };
 let v = clean(raw), panel = null, back = null;
 if (doc) { const q = new URLSearchParams(location.search).get('ui'); if (OK.level.includes(q)) v.level = q; } // ?ui=full للتجربة
 

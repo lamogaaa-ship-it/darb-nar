@@ -79,6 +79,7 @@
 "./js/ui/combat.js":"./js/ui/combat.js?v=0.9",
 "./js/ui/controls.js":"./js/ui/controls.js?v=0.9",
 "./js/ui/credits.js":"./js/ui/credits.js?v=0.9",
+"./js/ui/dirs.js":"./js/ui/dirs.js?v=0.9",
 "./js/ui/eyefiles.js":"./js/ui/eyefiles.js?v=0.9",
 "./js/ui/gunstats.js":"./js/ui/gunstats.js?v=0.9",
 "./js/ui/hall.js":"./js/ui/hall.js?v=0.9",
@@ -164,6 +165,7 @@
 'js/ui/cards.js',
 'js/ui/combat.js',
 'js/ui/controls.js',
+'js/ui/dirs.js',
 'js/ui/eyefiles.js',
 'js/ui/hall.js',
 'js/ui/hints.js',
@@ -268,11 +270,11 @@
     <div id="plist"><section class="tm b"><h3><span id="tn1"></span><b id="tc1"></b></h3><ul id="tm1"></ul></section><section class="tm a"><h3><span id="tn0"></span><b id="tc0"></b></h3><ul id="tm0"></ul></section></div>
     <div id="lb-mid">
       <div id="inv"><div class="cd"><button id="copy" aria-label="انسخ رقم الغرفة"><small>رقم الغرفة</small><b id="code" dir="ltr"></b></button><button id="share" class="rb" aria-label="ابعت الرابط"></button></div><div id="qr" role="img" aria-label="مربع الدعوة"></div><p>امسح عشان تدخل</p></div>
-      <div id="lb-set"><button id="mode" class="ch" aria-label="نوع اللعب"><i></i><span><b id="mode-t"></b><small id="mode-n"></small></span></button><button id="place" class="ch" hidden><i></i><span><small>المكان</small><b id="place-t"></b></span></button><div id="len" class="ch"><i></i><span><b id="len-t"></b></span></div><div id="goal" class="ch"><i></i><span><b id="goal-t"></b></span></div></div>
+      <div id="lb-set"><button id="mode" class="ch" aria-label="نوع اللعب"><i></i><span><b id="mode-t"></b><small id="mode-n"></small></span></button><button id="place" class="ch" hidden><i></i><span><small>المكان</small><b id="place-t"></b></span></button><div id="len" class="ch"><i></i><span><b id="len-t"></b></span></div><button id="goal" class="ch" aria-label="قواعد الماتش"><i></i><span><b id="goal-t"></b><small>القواعد</small></span></button></div>
       <button id="start" class="cta" hidden><span>ابدأ</span><small id="start-n"></small></button><button id="ready" class="cta" aria-pressed="false" hidden><span>جاهز</span><small id="ready-n"></small></button>
     </div>
     <div id="lb-kit" class="slots" role="group" aria-label="تجهيزك"><button data-slot="main"><i></i><span><b></b></span></button><button data-slot="side"><i></i><span><b></b></span></button><button data-slot="kit"><i></i><span><b></b></span></button><button data-slot="vest"><i></i><span><b></b></span></button></div>
-    <div id="lb-say"><p id="tip" aria-live="polite"></p><p id="place-n"></p></div>
+    <div id="lb-say"><div id="lb-north" role="status" hidden><i></i><span><b></b><small></small></span><u></u></div><p id="tip" aria-live="polite"></p><p id="place-n"></p></div>
   </div>
   <div id="lb-pop" role="dialog" aria-modal="true" hidden><div><header><span id="lb-pop-t"></span><button id="lb-pop-x" class="rb" aria-label="اقفل"></button></header><div id="lb-opts"></div></div></div>
 </section>
@@ -287,7 +289,7 @@
   <div id="ring-f" class="ring" aria-hidden="true"></div><div id="ring-a" class="ring" aria-hidden="true"></div>
   <div id="cross" data-state="none"><i></i><i></i><i></i><i></i><u></u><svg id="lock" viewBox="-40 -40 80 80" aria-hidden="true"><path d="M-17.5 17.5A24.7 24.7 0 0 0 17.5 17.5M-17.5-17.5A24.7 24.7 0 0 1 17.5-17.5"/></svg><svg id="mag" viewBox="-40 -40 80 80" aria-hidden="true"><circle class="t" r="33" pathLength="100"/><circle id="magarc" r="33" pathLength="100"/></svg><div id="mark" aria-hidden="true"><s></s><s></s><s></s><s></s><s></s><s></s></div></div>
   <div id="tag"></div><div id="why" role="status"></div><div id="scope"></div><div id="radar"></div>
-  <div id="top"><div id="pill" class="glass round"><button id="pause" aria-label="إيقاف"></button><b id="clock"></b><span id="pts"></span></div><span id="sub"></span></div>
+  <div id="top"><div id="pill" class="glass round"><button id="pause" aria-label="إيقاف"></button><i id="recs" role="img" hidden></i><b id="clock"></b><span id="pts"></span></div><span id="sub"></span></div><div id="bear" aria-hidden="true"></div><div id="sweep" aria-hidden="true"></div>
   <div id="tl"><div id="score" class="glass strong"></div></div>
   <ol id="feed"></ol>
   <div id="banner"></div><div id="hurt"></div>
@@ -296,7 +298,7 @@
   <button id="med" class="glass round">إسعاف<b>1</b></button>
   <button id="frag" class="glass round">قنبلة<b>1</b></button><button id="smk" class="glass round">دخان<b>1</b></button>
   <button id="rel" class="glass" aria-label="عمّر"><b id="ammo"></b><small id="magz"></small></button><button id="swp" class="glass round" aria-label="بدّل السلاح">بدّل</button>
-  <button id="gear" class="glass round" aria-label="المعدّات"><svg></svg><b>1</b></button><div id="wheel" hidden aria-hidden="true"></div>
+  <button id="ping" class="glass round" aria-label="علّم مكان الخصم للفريق"><span>علّم</span></button><button id="gear" class="glass round" aria-label="المعدّات"><svg></svg><b>1</b></button><div id="wheel" hidden aria-hidden="true"></div>
   <div id="hint" aria-live="polite"><i></i><span class="glass strong round"></span></div>
   <div id="labui" class="glass strong"><div id="labtxt"></div><div><button id="labscan">صوّر لبسه</button><button id="labclr" class="glass">امسح</button><button id="lablens" class="glass" hidden>غيّر العدسة</button></div></div>
   <div id="editbar" class="glass strong round" hidden><span>اسحب الزراير لمكانها</span><button id="ed-reset" class="glass round">رجّع الأصلي</button><button id="ed-ok">تمام</button></div>

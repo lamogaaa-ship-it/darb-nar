@@ -45,6 +45,7 @@ import { loading } from './ui/loading.js';
 import { eyeFiles } from './ui/eyefiles.js';
 import { placeUI } from './ui/place.js';
 import { lobby } from './ui/lobby.js';
+import { dirs } from './ui/dirs.js';
 import { nameOf as cleanName } from './rules/limits.js';
 
 const $ = id => document.getElementById(id), body = document.body, video = $('cam'), Q = new URLSearchParams(location.search);
@@ -174,7 +175,7 @@ const VEST_N = { light: 1, mid: 2, heavy: 3 }, gearOf = (p, o) => { o.vest = VES
 const WORN = { vest: 2, helmet: true }, kits = {};
 const kitOf = id => { const c = closet?.kitOf(id); if (c !== undefined) return c; const p = playerOf(id); if (!p || p.down) return null; const k = kits[id] ||= {}; const n = P(id); k.vest = VEST_N[n?.kit?.vest] ?? WORN.vest; k.helmet = n?.kit ? !!n.helm : WORN.helmet; k.color = p.ally ? COLORS.mate : COLORS.foe; return k; };
 const vitals = () => combat.vitals(gearOf(P(room?.id), { sh: S.sh, max: S.shMax }));
-function clearGear() { $('tag').textContent = ''; anchors.clear(); held?.clear(); armor?.clear(); seenNow = []; cards.clear(); combat.reset(); unhide(); fx.clear(); sfx.heart(false); sfx.muffle(0); for (const o of [hidden, seen]) for (const k in o) delete o[k]; }
+function clearGear() { dirs.clear(); $('tag').textContent = ''; anchors.clear(); held?.clear(); armor?.clear(); seenNow = []; cards.clear(); combat.reset(); unhide(); fx.clear(); sfx.heart(false); sfx.muffle(0); for (const o of [hidden, seen]) for (const k in o) delete o[k]; }
 // هزة الصورة جوه fx.explosion حسب البعد، وهنا الصوت والاهتزاز
 function shake(near = 1) { sfx.blast(Math.max(.35, near)); if (near > .25) buzz(near > .6 ? [120, 40, 80] : 60); }
 const ready = () => S.live && S.alive;
@@ -303,7 +304,8 @@ const lobbyUI = () => { if (!room?.list) return; if (scanning?.id && !P(scanning
 // تصوير لاعب من كارته. لو الماتش بدأ أو الغرفة اتقفلت وإنت بتصوّر: مابيرجّعش للوبي
 async function snap(p) { const r = room, s = await scan(p.name, p.id); if (room !== r) return; if (S.screen === 'scan') { show('lobby'); lobbyUI(); } if (s) r.send({ t: 'sig', target: p.id, sig: s }); }
 const TICK = { in: () => sfx.beep(true), out: () => sfx.beep(false), ready: () => sfx.hit(), kit: () => sfx.swap(), team: () => sfx.swap(), tap: () => sfx.swap() };
-lobby.bind({ send: m => { unlock(); room?.send(m); }, scan: snap, toast, sound: k => { if (S.screen === 'lobby') TICK[k]?.(); } });
+dirs.bind({ heading, on: () => S.mode === 'duel' && S.alive && S.live, teams: () => room?.mode === 'teams', allowed: () => room?.rules?.compass !== false, send: m => room?.send(m), sound: () => sfx.beep(true) });
+lobby.bind({ north: () => compass, send: m => { unlock(); room?.send(m); }, scan: snap, toast, sound: k => { if (S.screen === 'lobby') TICK[k]?.(); } });
 // كارت الخصم: كل اللي فوق راسه من الحَكَم. null = مفيش كارت (مش في الغرفة، أو في الدخان، أو أنا في الدخان)
 const cardMem = {}, LABCARD = { name: 'صاحبك', hp: 100, sh: 50, gun: 'kaser', ally: false, down: false, back: 0 }, cardOpt = { aim: null, ppd: 10, muzzle: id => worn('held') ? held.point(id, 'muzzle') : null };
 function playerOf(id) {
@@ -344,7 +346,7 @@ function net(m) {
   if (m.t === 'sync') { banner(''); if (S.mode !== 'duel') { if (m.phase === 'play') return net({ ...m, t: 'start' }); lobbyUI(); } else if (m.phase !== 'play') return net({ ...m, t: 'end' }); else resync(m); }
   if (m.t === 'away') { const p = P(m.id); if (S.mode === 'duel') { feed(nameOf(m.id) + (m.on ? ' النت قطع عنده' : ' رجع')); if (m.on) { hidden[m.id] = Infinity; fx.uncloud(m.id); } else delete hidden[m.id]; if (p && m.shield) p.safeUntil = performance.now() + m.shield; } else lobbyUI(); }
   if (m.t === 'sig') S.mode === 'duel' ? roster() : lobbyUI();
-  if ((m.t === 'lobby' || m.t === 'kit' || m.t === 'ready') && S.mode !== 'duel') lobbyUI();
+  if ((m.t === 'lobby' || m.t === 'kit' || m.t === 'ready' || m.t === 'rec') && S.mode !== 'duel') lobbyUI();
   if (m.t === 'lost') { const t = S.mode === 'duel' ? 'الماتش اتقفل' : 'الغرفة اتقفلت'; home(); toast(m.why === 'bye' ? `صاحب الغرفة خرج، ${t}` : NETERR[m.why] || `صاحب الغرفة مش بيرد، ${t}`, 3800); }
   if (m.t === 'left' && S.mode === 'duel') { feed(nameOf(m.id) + ' خرج'); room.list = room.list.filter(p => p.id !== m.id); roster(); board(); }
   if (m.t === 'start') { report.clear(); scanning?.done(null); enterHud('duel'); S.live = false; vitals(); seeKey = ''; for (const k in theirGun) delete theirGun[k]; roster(); board(); endAt = performance.now() + m.wait + m.len * 1000; $('sub').textContent = `${m.mode === 'teams' ? 'أول فريق' : 'أول واحد'} يوصل ${m.goal}`; [3, 2, 1].forEach((n, i) => m.wait - 3000 + i * 1000 >= 0 && setTimeout(() => { if (linked()) { banner(n); sfx.beep(); } }, m.wait - 3000 + i * 1000)); setTimeout(() => { if (linked()) { banner('اضرب!'); sfx.beep(1); S.live = true; hints.start(); } }, m.wait); }
@@ -353,6 +355,9 @@ function net(m) {
   if (m.t === 'shot' && m.id !== me) { if (worn('held')) held.fire(m.id); cards.fire(m.id); sfx.gun(m.w, { own: false, dist: 12, pan: 0 }); }
   if (m.t === 'near' && m.target === me) { sfx.whizz(m.side); fx.nearMiss?.(foeDir(m.hd)); buzz(20); }
   if (m.t === 'seen') S.seenBy = m.n;
+  if (m.t === 'radar' && S.alive) dirs.radar(m.l);
+  if (m.t === 'mark' && S.mode === 'duel' && dirs.mark(m.id, m.hd, m.kind, nameOf(m.id))) { feed(nameOf(m.id) + (m.kind === 'help' ? ' محتاج مساعدة' : m.kind === 'go' ? ' بينادي' : ' علّم خصم')); sfx.beep(); }
+  if (m.t === 'rec' || m.t === 'start' || m.t === 'sync' || m.t === 'left') for (const n of hud.rec(room.list.filter(p => p.rec && p.id !== me).map(p => p.name), m.t === 'start')) if (S.mode === 'duel') feed(n + ' بدأ يسجّل');
   if (worn('held') && m.t === 'arm') held.arm(m.id, fx.arming(m.id, m.kind, m.on)); // القنبلة بإيد والسلاح في التانية
   if (m.t === 'toss' && m.id !== me) { feed(nameOf(m.id) + (m.kind === 'flash' ? ' رمى فلاش' : ' رمى قنبلة')); sfx.pin(); const to = lands[m.id + m.kind] = landing(m.id, m); if (to) fx.toss(to, m.kind, null, m.id); if (worn('held')) held.arm(m.id, fx.arming(m.id, m.kind, false)); }
   if (m.t === 'boom' && m.id !== me) { const at = lands[m.id + m.kind]; delete lands[m.id + m.kind]; if (!m.ids.includes(me)) { if (at && m.kind === 'frag') shake(fx.explosion({ pos: at })); else if (at) fx.burstFlash(at), sfx.blast(.4); else sfx.blast(.35); } }
@@ -411,7 +416,7 @@ function frame(now) {
   if (S.screen === 'hud') fx.front();
   cine.end(); // آخر رسمة في الفريم: التلوين على الصورة كلها، وCSS الـ<video>
   if (S.mode === 'duel' && S.screen === 'hud') { const s = Math.max(0, Math.min(180, Math.ceil((endAt - now) / 1000))); $('clock').textContent = `${s / 60 | 0}:${String(s % 60).padStart(2, '0')}`; }
-  if (S.mode === 'duel' && S.screen === 'hud') { tellPose(dt); body.classList.toggle('dazed', fx.lens.blind > .35); }
+  if (S.mode === 'duel' && S.screen === 'hud') { tellPose(dt); dirs.frame(now); body.classList.toggle('dazed', fx.lens.blind > .35); }
   if (!window.__hold) requestAnimationFrame(frame);
 }
 // مين من الخصوم شايفه الموبايل ده: بيتبلّغ للحَكَم لما القايمة تتغير (العميل نفسه بيحدّها بمرتين في الثانية)
@@ -434,5 +439,5 @@ function aimUI() { const a = eye.aim, d = S.mode === 'duel' && a && !a.who && !a
 
 size(); loadout.show(); if (Q.get('r')) menu.invite(Q.get('r')); menu.ready();
 platform.onInvite(c => { if (S.mode || room) return; Q.set('r', c); menu.invite(c); });
-if (Q.has('debug')) window.__dn = { S, eye, gun, LOOK, dress, get held() { return held; }, get armor() { return armor; }, get closet() { return closet; }, cine, looks, get drones() { return drones; }, get room() { return room; }, frame, scan, THREE, cam, mo, compass, pc, size, fx, gallery, nades, sfx, hidden, seen, anchors, get seenNow() { return seenNow; }, home, ui: { loadout, menu, armory, hall, lobby, loading, eyeFiles, settings, hud, wheel, reticle, hints, shotReport, cards, combat } };
+if (Q.has('debug')) window.__dn = { S, eye, gun, LOOK, dress, get held() { return held; }, get armor() { return armor; }, get closet() { return closet; }, cine, looks, get drones() { return drones; }, get room() { return room; }, frame, scan, THREE, cam, mo, compass, pc, size, fx, gallery, nades, sfx, hidden, seen, anchors, get seenNow() { return seenNow; }, home, ui: { loadout, menu, armory, hall, lobby, dirs, loading, eyeFiles, settings, hud, wheel, reticle, hints, shotReport, cards, combat } };
 requestAnimationFrame(frame);
