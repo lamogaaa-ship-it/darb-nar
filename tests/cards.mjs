@@ -23,7 +23,7 @@ await p.evaluate(async () => {
   window.reset = (P = {}, aim = null) => { cards.clear(); window.P = P; window.AIM = aim; window.MZ = null; };
   // الشارات الباينة بمكانها المحسوب (الشكل المعروض × المقياس)
   window.rects = () => [...cards.m.values()].filter(c => c.shown).map(c => { const s = SIZE[c.bg ? 'big' : c.shape]; return { id: c.name, key: c.id, s: c.shape, x: c.tx, y: c.ty, w: s[0] * c.ts, h: s[1] * c.ts, op: +c.el.style.opacity, fs: 11.5 * c.ts }; });
-  window.blockers = () => ['pill', 'gear', 'rel', 'med', 'life', 'feed', 'score', 'streak', ...(document.body.dataset.ui === 'full' ? ['fire', 'aim', 'swp', 'frag', 'smk'] : [])].map(i => { const r = $(i).getBoundingClientRect(); return { id: i, x: r.left, y: r.top, w: r.width, h: r.height }; }).filter(r => r.w);
+  window.blockers = () => ['pill', 'gear', 'rel', 'med', 'life', 'feed', 'score', 'streak', ...(document.body.dataset.ui === 'full' ? ['fire', 'aim', 'swp', 'frag', 'smk'] : []), ...(document.getElementById('banner').classList.contains('warm') ? ['banner'] : [])].map(i => { const r = $(i).getBoundingClientRect(); return { id: i, x: r.left, y: r.top, w: r.width, h: r.height }; }).filter(r => r.w);
   window.inter = (a, b, g = 0) => a.x < b.x + b.w + g && b.x < a.x + a.w + g && a.y < b.y + b.h + g && b.y < a.y + a.h + g;
   // الجسم اللي مايتغطاش: الراس، والصدر بالكتاف والإيدين (والسلاح في الإيدين)
   window.bodyOf = e => { const t = e.pts, r = t.head.r, o = [{ id: 'الراس', x: t.head.x - r * .9, y: t.head.y - r, w: r * 1.8, h: r * 2 }]; if (t.shL) { const xs = [t.shL.x, t.shR.x, t.elL.x, t.elR.x, t.wrL.x, t.wrR.x], x = Math.min(...xs), y = t.shL.y; o.push({ id: 'الصدر والإيدين', x, y, w: Math.max(...xs) - x, h: t.hipL.y - y }); } if (window.MZ) o.push({ id: 'الماسورة', x: MZ.x - 4, y: MZ.y - 4, w: 8, h: 8 }); return o; };
@@ -197,6 +197,59 @@ for (const [w, h] of SIZES) {
   ok(await page(() => !document.querySelector('.dc-c') && document.querySelector('.dc-r').hidden && /M67/.test(document.querySelector('.dc-w').textContent)), 'من غير hd: مفيش سهم. ومن غير wait: مفيش عدّاد. والقنبلة بتتسمّى');
   await page(() => __combat.alive()); ok(await page(() => document.getElementById('dc').hidden && !document.getElementById('hud').classList.contains('dead')), 'الرجوع بيقفل كارت الوقعة');
   await page(() => { __combat.reset(); });
+}
+// أيقونة M4 (sahm) وAK-74M (zelzal): كل واحدة ليها رسمتها هي (مش ACR) في بانر القتل وقايمة القتل وكارت الوقعة، من غير أي كتابة على السلاح، والاسم الحقيقي نص جنبها
+{
+  await p.setViewportSize({ width: 844, height: 390 }); await p.waitForTimeout(150);
+  const sh = await page(() => { const g = id => { const m = document.querySelector(`#gi-sprite #gi-${id}`); return m ? m.innerHTML : null; }; return { has: ['kaser', 'sahm', 'zelzal'].map(g).every(Boolean), diff: new Set(['kaser', 'sahm', 'zelzal', 'saqr', 'ladgha'].map(g)).size === 5, text: [...document.querySelectorAll('#gi-sprite text, #gi-sprite image, #gi-sprite tspan')].length }; });
+  ok(sh.has && sh.diff && sh.text === 0, `السبرايت فيه sahm وzelzal برسمة لكل واحد غير ACR وباقي الأسلحة، ومفيش text ولا image جواه (${JSON.stringify(sh)})`);
+  const box = await page(() => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), o = {}; s.setAttribute('viewBox', '0 0 64 24'); s.style.cssText = 'position:absolute;left:0;top:0;width:640px;height:240px'; document.body.append(s); for (const id of ['sahm', 'zelzal']) { const g = document.querySelector(`#gi-sprite #gi-${id} g`)?.cloneNode(true); if (!g) continue; s.append(g); const b = g.getBBox(); o[id] = [b.x, b.y, b.x + b.width, b.y + b.height].map(v => +v.toFixed(1)); g.remove(); } s.remove(); return o; });
+  ok(Object.keys(box).length === 2 && Object.values(box).every(([x0, y0, x1, y1]) => x0 >= 0 && y0 >= 0 && x1 <= 64 && y1 <= 24 && x1 - x0 > 52 && y1 - y0 > 14), `الرسمتين جوه 64x24 وعريضتين (${JSON.stringify(box)})`);
+  for (const [w, nm, nm2] of [['sahm', 'M4', 'AK-74M'], ['zelzal', 'AK-74M', 'M4']]) {
+    const o = w === 'sahm' ? 'zelzal' : 'sahm';
+    await page(([w, o]) => { document.getElementById('feed').textContent = ''; __combat.kill({ w, name: 'سعيد', dist: 18, zone: 'body' }); __combat.feed({ from: 'me', to: 'x', w, fromName: 'أنا', toName: 'سعيد', me: 'me' }); __combat.feed({ from: 'y', to: 'me', w: o, fromName: 'منى', toName: 'أنا', me: 'me' }); }, [w, o]); await p.waitForTimeout(500);
+    const k = await page(() => ({ b: document.querySelector('#kb .gi use')?.getAttribute('href'), f: [...document.querySelectorAll('#feed li .gi use')].map(e => e.getAttribute('href')), t: document.querySelector('.kb-main').textContent })); await shot('kill_' + w);
+    ok(k.b === '#gi-' + w && k.f.join() === `#gi-${w},#gi-${o}`, `${nm}: بانر القتل وقايمة القتل برسمته (${k.b} · ${k.f.join(' ')})`);
+    await page(w => __combat.death({ by: 'كريم', w, dist: 22, left: 40, hits: [{ part: 'chest', dmg: 50 }], hd: 140, facing: 90, wait: 3600, zone: 'body' }), w); await p.waitForTimeout(350);
+    const d = await page(() => ({ u: document.querySelector('.dc-w .gi use')?.getAttribute('href'), t: document.querySelector('.dc-w').textContent, tags: [...document.querySelectorAll('.dc-w svg text')].length })); await shot('death_' + w);
+    ok(d.u === '#gi-' + w && d.t.includes(nm) && !d.t.includes(nm2) && d.tags === 0, `${nm}: كارت الوقعة برسمته والاسم الحقيقي نص جنبها (${d.u} · ${d.t})`);
+    await page(() => __combat.alive());
+  }
+  await page(() => { document.getElementById('feed').textContent = ''; __combat.reset(); });
+}
+// بانر الإحماء («إحماء: بص حواليك · 14» و«اتعرّف على 3 من 7»): كبسولة زجاج بعرض المحتوى. مايغطّيش العلامة ولا النتيجة ولا الزراير ولا الشارات، والعدّ مقروء، ومن غير animation ولا وميض، ومفيش حركة في «وميض أقل»
+for (const [w, h] of [[568, 320], [740, 360], [844, 390]]) {
+  await p.setViewportSize({ width: w, height: h }); await p.waitForFunction(w => innerWidth === w, w); const tag = `${w}x${h}`;
+  const r = await page(({ w, h }) => {
+    const b = document.getElementById('banner'), sub = document.getElementById('sub'), bear = document.getElementById('bear'), out = [], box = e => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; };
+    b.className = 'stay warm'; b.textContent = 'إحماء: بص حواليك · 14\nاتعرّف على 3 من 7'; b.style.setProperty('--wp', .7);
+    const res = { cases: [] }; let hit = 0;
+    for (const [nm, sb, br] of [['عادي', 0, 0], ['ومعاه سطر الهدف', 1, 0], ['ومعاه البوصلة', 0, 1]]) {
+      sub.classList.toggle('on', !!sb); sub.textContent = sb ? 'أول واحد يوصل 5' : ''; bear.classList.toggle('on', !!br);
+      const q = box(b), cs = getComputedStyle(b), cx = w / 2, cy = h / 2, o = [];
+      if (q.x < 0 || q.y < 0 || q.x + q.w > w || q.y + q.h > h) o.push('برّه الشاشة');
+      if (Math.abs(q.x + q.w / 2 - cx) > 1.5) o.push('مش في النص');
+      if (Math.hypot(Math.max(q.x - cx, cx - q.x - q.w, 0), Math.max(q.y - cy, cy - q.y - q.h, 0)) < 28) o.push('على العلامة');
+      for (const k of blockers()) if (k.id !== 'banner' && inter(q, k, 2)) o.push('على ' + k.id);
+      for (const id of ['tl', 'cross', 'bear', 'sub']) { const e = document.getElementById(id); if (e && id !== (br ? '' : 'bear') && id !== (sb ? '' : 'sub')) { const k = box(e); if (k.w && k.h && inter(q, k, 1)) o.push('على ' + id); } }
+      if (q.w > w * .54 + 1) o.push('أعرض من 54% من الشاشة');
+      res.cases.push([nm, o.join('، ') || 'سليم', Math.round(q.x), Math.round(q.y), Math.round(q.w), Math.round(q.h)]); out.push(...o.map(x => nm + ': ' + x));
+    }
+    sub.classList.remove('on'); bear.classList.remove('on'); sub.textContent = '';
+    const cs = getComputedStyle(b), fl = getComputedStyle(b, '::first-line'), af = getComputedStyle(b, '::after'), q = box(b);
+    res.out = out; res.anim = cs.animationName; res.op = +cs.opacity; res.fs = [parseFloat(fl.fontSize), parseFloat(cs.fontSize)]; res.fam = fl.fontFamily.split(',')[0]; res.tr = af.transitionDuration; res.bar = [af.width, getComputedStyle(b, '::before').width];
+    document.body.classList.add('calm'); res.calm = getComputedStyle(b, '::after').transitionDuration; document.body.classList.remove('calm');
+    // الشارات: رأس خصم في كل مكان تحت البانر وحواليه. الشارة تتزحزح من تحته
+    reset({ a: { name: 'سعيد', hp: 80, sh: 20, gun: 'kaser' } }, null); const bad = []; let n = 0;
+    for (let ix = 0; ix < 9; ix++) for (let iy = 0; iy < 6; iy++) for (const d of [3, 6]) { const x = q.x + q.w * (ix / 8 * 1.4 - .2), y = q.y + q.h * (iy / 5 * 2.4 - .6); reset({ a: { name: 'سعيد', hp: 80, sh: 20, gun: 'kaser' } }, null); const L = [mk('a', x, Math.max(y, 6), d)]; step(L, 40); n++; const R = rects()[0]; if (R && inter({ x: R.x, y: R.y, w: R.w, h: R.h }, q, 0)) bad.push(`${Math.round(x)},${Math.round(y)}@${d}`); const is = issues(L).filter(t => /banner|بانر/.test(t)); if (is.length) bad.push(...is); }
+    res.n = n; res.bad = bad; reset(); return res;
+  }, { w, h });
+  ok(r.cases.every(c => c[1] === 'سليم'), `${tag} بانر الإحماء: ${r.cases.map(c => `${c[0]} ${c[1]} [${c[2]},${c[3]} ${c[4]}x${c[5]}]`).join(' | ')}`);
+  ok(r.anim === 'none' && r.op === 1 && r.tr === '1s' && r.calm === '0s', `${tag} من غير animation (${r.anim})، ظاهر ثابت (${r.op})، والشريط ${r.tr} خطي وفي «وميض أقل» ${r.calm}`);
+  ok(r.fs[0] >= 17 && r.fs[0] <= 23 && r.fs[1] >= 12 && r.fs[1] <= 14 && /Lalezar/.test(r.fam), `${tag} سطر العدّ ${r.fs[0]}px Lalezar وتحته ${r.fs[1]}px`);
+  ok(!r.bad.length, `${tag} ${r.n} مكان لراس خصم تحت البانر: الشارة بتتزحزح ومابتركبش عليه ${r.bad.slice(0, 4).join('، ')}`);
+  if (w === 568 || w === 844) { await page(() => { const b = document.getElementById('banner'); b.className = 'stay warm'; b.textContent = 'إحماء: بص حواليك · 14\nاتعرّف على 3 من 7'; b.style.setProperty('--wp', .7); }); await p.waitForTimeout(1200); await shot('warm_banner_' + tag); }
+  await page(() => { const b = document.getElementById('banner'); b.className = ''; b.textContent = ''; });
 }
 // كل دوال الواجهة بتشتغل بحقول ناقصة (undefined) من غير error
 {
