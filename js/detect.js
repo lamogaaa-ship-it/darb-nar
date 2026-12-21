@@ -24,7 +24,7 @@ export class Detector {
     if (force !== 'main' && typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined' && typeof createImageBitmap === 'function') {
       try {
         this.w = new Worker(new URL('./eye-worker.js', import.meta.url)); this.talk(this.w);
-        const r = await wait(this.ask({ t: 'load', force: dg }), 45000, 'worker timeout'); this.info = { ...r.info, where: 'worker' };
+        const r = await wait(this.ask({ t: 'load', force: dg, pixel: !!EYE2.pixel }), 45000, 'worker timeout'); this.info = { ...r.info, where: 'worker' };
         if (EYE2.pixel) await import('./eye/sharp.js').then(({ Sharp }) => this.cue ||= new Sharp(this)).catch(e => console.warn(e)); else if (EYE2.cue) await import('./eye/cue.js').then(({ Cue }) => this.cue ||= new Cue(this)).catch(e => console.warn(e)); return; // في الـworker بس: في الصفحة كل قصّة هتوقّف الرسم
       } catch (e) { console.warn('worker eye failed, using page', e); this.w?.terminate(); this.w = null; }
     }
@@ -102,7 +102,7 @@ export class Detector {
     return k ? { x: t.vx * k, y: t.vy * k } : STILL;
   }
   // مكان خاص: { place, down } من room() (main.js بيديهالنا: نوع المكان والواقعين)، أو null = قواعد 0.8
-  // القصّتين العميانيتين (Cue) مسموحين في الماتش ده؟ نفس cueOn في main.js بالحرف: 'duel' = مكان خاص لاتنين بس. Sharp بيسأله قبل ما يرجع لـ0.8، عشان الرجوع مايفتحش القصّات في مكان فيه ناس
+  // القصّتين العميانيتين (Cue) مسموحين في الماتش ده؟ main.js (لما الحكم بالبكسل مش جاهز) وSharp (وهو بيرجع لـ0.8) بيسألوا هنا: 'duel' = مكان خاص لاتنين بس. Sharp بيسأله قبل ما يرجع لـ0.8، عشان الرجوع مايفتحش القصّات في مكان فيه ناس
   crops() { if (CUE0 !== 'duel') return CUE0; const r = this.close(); return !!r && this.roster.length + r.down.length < 2; }
   close() { const r = EYE2.place && this.room?.(); return r?.place === 'private' ? r : null; }
   // الأشبه بلاعب الأول: لو اتنين اتحسبوا نفس اللاعب، الشارة تروح للأشبه
