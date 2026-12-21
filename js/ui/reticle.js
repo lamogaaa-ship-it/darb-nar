@@ -7,7 +7,7 @@
 // أي حقل ناقص في eye.aim بيتحسب من القديم (status وwho)، فبتشتغل مع العين القديمة والجديدة.
 export const WHY = { away: 'النت قطع عنده', none: 'مش شايف حد', lost: 'ضاع من الكاميرا', far: 'قرّب', dark: 'الدنيا ضلمة', ally: 'ده معاك', stranger: 'مش معانا', mirror: 'دي صورتك', unsure: 'مش واضح مين', blind: 'مش شايف قدامي', smoke: 'مستخبي', unscanned: 'لسه ماصوّرتوش بعض', down: 'واقع', cover: 'ورا ساتر', safe: 'محمي' };
 const $ = id => document.getElementById(id), num = v => typeof v === 'number' && isFinite(v);
-const STATES = ['none', 'person', 'locked']; let last = { state: '', cls: '', text: '' }, whyT = 0, whyAt = -1e9, whyCode = '', markT = 0, magV = -1, magR = null;
+const STATES = ['none', 'person', 'locked']; let last = { state: '', cls: '', text: '', sure: '', at: -1e9 }, whyT = 0, whyAt = -1e9, whyCode = '', markT = 0, magV = -1, magR = null;
 
 export function stateOf(a) {
   if (!a) return 'none'; if (STATES.includes(a.state)) return a.state;
@@ -21,7 +21,9 @@ export function labelOf(a) {
 export const reticle = {
   aim(a, { live = true, note } = {}) {
     const c = $('cross'); if (!c) return; const s = stateOf(a), cls = s === 'locked' ? (a.ally && !a.who || a.status === 'ally' ? 'ally' : 'enemy') : s === 'person' ? 'person' : ''; if (cls !== last.cls) { if (last.cls) c.classList.remove(last.cls); if (cls) c.classList.add(cls); last.cls = cls; }
-    if (s !== last.state) { c.dataset.state = s; last.state = s; } const t = live ? note || labelOf(a) : ''; if (t !== last.text) { last.text = t; $('tag').textContent = t; }
+    if (s !== last.state) { c.dataset.state = s; last.state = s; }
+    // العين السريعة (EYE2.fast): «شايف شخص» (sure-seen) و«هتتحسب» (sure-count)، class بس والشكل في ض7. تغيير واحد كل 340 مللي بالكتير: مفيش وميض أكتر من 3 في الثانية
+    const u = a?.sure ? 'sure-' + a.sure : '', T = performance.now(); if (u !== last.sure && T - last.at >= 340) { if (last.sure) c.classList.remove(last.sure); if (u) c.classList.add(u); last.sure = u; last.at = T; } const t = live ? note || labelOf(a) : ''; if (t !== last.text) { last.text = t; $('tag').textContent = t; }
   },
   mark(kind, side = 0) {
     const m = $('mark'); if (!m) return; m.className = ''; m.dataset.side = side < 0 ? 'l' : side > 0 ? 'r' : ''; void m.offsetWidth; m.className = kind; clearTimeout(markT); markT = setTimeout(() => { m.className = ''; }, 520); if (kind === 'near') this.why('near');

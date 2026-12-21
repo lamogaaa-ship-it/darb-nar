@@ -2,6 +2,7 @@
 //   node tests/hit.mjs game [url] tests/data/coco/game --set=tune --from=0 --to=60 [--src=pixel|rec] [--pages=2] [--every=1] [--kinds=body,ring] [--light=normal|dark] [--blur=0] [--near] [--tag=اسم]
 //     src=pixel: طلقات ميدان ض1 (tests/data/coco/pixel/cases.json). src=rec: طلقات rec-04 (فيها المنطقة الحقيقية والموبايل المرسوم قدام الوش).
 //     cases=cases-v2: طلقات العفش والساتر اللي برّه سماح المغناطيس (hit-pixel-data.py --tag=v2)
+//     fast: العين السريعة بالصناديق (EYE2.fast) شغّالة في الكشف اللي قبل الضغط وفي الحكم (استعمله مع --tag عشان ملفاته تبقى لوحدها)
 //     near: نفس طلقات 3 متر متقرّبة لـ1.5 و1 متر (الشخص مالي الكادر)، بقصّة لحد 720 وبقصّة الصندوق كله
 //   node tests/hit.mjs game-judge tests/data/coco/game --set=tune [--light=dark] [--blur=12] [--src=rec] [--near] [--scatter] [--tag=] [--out=ملف]
 // «صح» و«غلط» هندسي: الحكم قال إصابة ولا لأ، في دويل خاص. الهوية مش هنا (tests/hit.mjs). صور ثابتة على الماك، مش موبايل.
@@ -52,8 +53,8 @@ export async function record(a) {
   const { open } = await import('./lib.mjs'), t0 = Date.now();
   const shard = async i => {
     const { b, c } = await open('chromium', { w: 800, h: 800 }), p = await c.newPage(); await p.exposeFunction('__save', l => appendFileSync(part, l + '\n')); p.on('pageerror', e => console.log('ERR', e.message)); p.on('console', m => (m.type() === 'warning' && /sharp|worker|failed|stuck|lost/.test(m.text()) || /^#/.test(m.text())) && console.log(i, m.text().slice(0, 200), ((Date.now() - t0) / 1000).toFixed(0) + 's')); await p.goto(url + '/css/style.css');
-    await p.evaluate(async ({ cases, light, blur, near, grain, img, RAD, move, lab, nofall }) => {
-      const { EYE2 } = await import('/js/eye/flags.js'); EYE2.pixel = true; const { Detector } = await import('/js/detect.js'), { focalOf } = await import('/js/lens.js'), X = await import('/js/eye/pixel.js'), { SHARP } = await import('/js/eye/sharp.js'), { Cue } = await import('/js/eye/cue.js'), { byId } = await import('/js/weapons.js');
+    await p.evaluate(async ({ cases, light, blur, near, grain, img, RAD, move, lab, nofall, fast }) => {
+      const { EYE2 } = await import('/js/eye/flags.js'); EYE2.pixel = true; EYE2.fast = fast; const { Detector } = await import('/js/detect.js'), { focalOf } = await import('/js/lens.js'), X = await import('/js/eye/pixel.js'), { SHARP } = await import('/js/eye/sharp.js'), { Cue } = await import('/js/eye/cue.js'), { byId } = await import('/js/weapons.js');
       const VW = 1280, VH = 720, F = focalOf(VW, VH), gun = byId.kaser, rd = v => v === null ? null : +v.toFixed(3), random = Math.random; let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
       const canvas = (w, h, o) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d', o)]; }, [V, x] = canvas(VW, VH), [T, tx] = canvas(VW, VH), [U, ux] = canvas(VW, VH); V.videoWidth = VW; V.videoHeight = VH;
       const [N, nx] = canvas(512, 512), nd = nx.createImageData(512, 512); for (let k = 0; k < nd.data.length; k += 4) { for (let c = 0; c < 3; c++) nd.data[k + c] = 128 + (rnd() + rnd() - 1) * 127; nd.data[k + 3] = 255; } nx.putImageData(nd, 0, 0); const LIGHT = { normal: { g: 1, cast: [1, 1, 1], n: .03 }, dark: { g: .17, cast: [1.1, 1, .8], n: .12 }, night: { g: .045, cast: [1.15, 1, .75], n: .22 } }[light];
@@ -99,7 +100,7 @@ export async function record(a) {
           seed = (o.id * 31 + s.x * 7 + s.y * 13 + (s.d * 10 | 0)) % 2147483646 + 1; for (let z = 0; z < 4; z++) rnd(); let src = im; if (s.phone) { if (!px) { px = canvas(im.width, im.height, { willReadFrequently: true })[1]; px.drawImage(im, 0, 0); } src = phones[s.n] ||= held(im, o.people.find(p => p.n === s.n), px); }
           const an = rnd() * 6.283, q = rnd(), way = rnd() * Math.PI, turns = 6 + (rnd() * 6 | 0); paint(src, s.s, s.x, s.y, s.rect, grain ? way : 0, mk); while (det.busy) await new Promise(r => setTimeout(r, 2));
           // 0.8 زي اللعبة: الكشف العادي شغّال من قبل الضغط (turns لقطة، من غير ما يقف عند أول إصابة)، والطلقة بتتحكم على آخر لقطة بس (detect.js take وshoot)، ولو مفيش حد: قصّتين كمان من نفس الكادر (cue.js CUE.at). one: أول لقطة لوحدها
-          Object.assign(det, { people: [], tracks: [], aim: null, at: 0, ci: 0, miss: 0, times: [] }); cue.past = []; wipe(); if (nofall) X.PIX.fall = { luma: -1, move: Infinity, blur: Infinity };   // --nofall: من غير رجوع لـ0.8، عشان العتبات تتظبط على نفس الطلقات
+          Object.assign(det, { people: [], tracks: [], aim: null, at: 0, ci: 0, miss: 0, times: [], boxes: [], scanAt: -1e9 }); cue.past = []; wipe(); if (nofall) X.PIX.fall = { luma: -1, move: Infinity, blur: Infinity };   // --nofall: من غير رجوع لـ0.8، عشان العتبات تتظبط على نفس الطلقات
           det.drift = null; let first = null; for (let fr = 0; fr < turns; fr++) { det.last = -1e9; await det.step(performance.now()); if (!fr) first = det.look(); }
           // --move: التتبع شايف الهدف بيتحرك (بنفس سقف detect.js: 5 أحجام في نص ثانية)، في اتجاه المسحة
           if (move) for (const k of det.tracks) { const v = Math.min(move / X.PIX.expo, 5 * k.size / 500), W2 = grain ? way : 0; k.vx = v * Math.cos(W2); k.vy = v * Math.sin(W2); }
@@ -113,7 +114,7 @@ export async function record(a) {
         }
         im.close(); n += out.length; await window.__save(JSON.stringify({ id: o.id, out })); if (++done % 5 === 0) console.log(`# ${done}/${cases.length} صور، ${n} طلقة`);
       }
-    }, { cases: cases.filter((_, n) => n % pages === i), light: o('light', 'normal'), blur: +o('blur', 0), near: a.includes('--near'), grain: a.includes('--grain'), img: '/' + o('data', 'tests/data/coco').replace(/^\.?\//, '').replace(/\/$/, '') + '/img', RAD, nofall: a.includes('--nofall'), move: +o('move', 0), lab: `${web}/${labRel || 'pixel/lab'}` }); await b.close();
+    }, { cases: cases.filter((_, n) => n % pages === i), light: o('light', 'normal'), blur: +o('blur', 0), near: a.includes('--near'), grain: a.includes('--grain'), img: '/' + o('data', 'tests/data/coco').replace(/^\.?\//, '').replace(/\/$/, '') + '/img', RAD, nofall: a.includes('--nofall'), fast: a.includes('--fast'), move: +o('move', 0), lab: `${web}/${labRel || 'pixel/lab'}` }); await b.close();
   };
   await Promise.all(Array.from({ length: pages }, (_, i) => shard(i))); if (!existsSync(part)) die(`الصفحات خلصت ومفيش ولا صورة اتسجّلت (${cases.length} صورة كانت مستنية)`); const all = readFileSync(part, 'utf8').split('\n').slice(0, -1).flatMap(l => JSON.parse(l).out); writeFileSync(file + '.tmp', JSON.stringify(all)); renameSync(file + '.tmp', file); rmSync(part); console.log(file, 'طلقات', all.length, Math.round((Date.now() - t0) / 1000) + 's');
 }
