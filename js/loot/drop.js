@@ -36,7 +36,8 @@ export class Loot {
       const mine = m.by === me; this.emit('open', { id: m.id, by: m.by, on: m.on, mine, ms: m.ms || 0, why: m.on ? null : WHY.includes(m.why) ? m.why : 'stop' });
       if (!mine) return; if (m.on) { d.state = 'open'; d.at = this.clock(); d.ms = m.ms || DROPS.open; } else if (d.state !== 'taken') { d.state = d.walked >= d.steps ? 'here' : 'walk'; d.holding = false; d.wait = this.clock() + 1000; }   // مرفوض أو اتقطع: ثانية قبل المحاولة الجاية
     }
-    if (m.t === 'taken') { d.state = 'taken'; d.holding = false; this.emit('taken', { id: m.id, by: m.by, what: m.what, mine: m.by === me, ms: POWERS[m.what]?.ms || 0 }); }
+    if (m.t === 'taken') { if (d.state === 'taken') return; d.state = 'taken';   // نفس الصندوق وصل مرتين (رجوع أو sync): الهدية مرة واحدة
+      d.holding = false; this.emit('taken', { id: m.id, by: m.by, what: m.what, mine: m.by === me, ms: POWERS[m.what]?.ms || 0 }); }
   }
   // قراية واحدة من الحساس. بيرجع الخطوات اللي اتعدّت للصندوق
   motion(t, a, r) {
