@@ -37,3 +37,10 @@ export const newStats = () => ({ shots: 0, hits: 0, heads: 0, dmg: 0, far: 0, be
 export function countHit(st, h) { st.hits++; if (h.part === 'head' || (!h.part && h.zone === 'head')) st.heads++; st.far = Math.max(st.far, h.dist || 0); }
 // shots ممكن تنقص طلقة أو اتنين لو الماتش خلص وهي لسه في السكة، فماتبقاش أقل من اللي صاب
 export const statsOf = st => ({ ...st, shots: Math.max(st.shots, st.hits) });
+// عند اللاعب: الحَكَم قبل كام من طلقاتي، من st بتاعي في end. للعرض في تقرير الضرب بس، والدم والقتل مالهمش دعوة بيه.
+// رقم صحيح من 0 لحد مليون، وإلا null. hits مايعدّيش shots اللي وصلت الحَكَم، ولا sent (اللي الموبايل عدّها)
+const whole = v => Number.isInteger(v) && v >= 0 && v <= 1e6 ? v : null;
+export function judged(st, sent = Infinity) {
+  if (!st || typeof st !== 'object' || Array.isArray(st)) return null; const shots = whole(st.shots), hits = whole(st.hits); if (shots === null || hits === null) return null;
+  return { hits: Math.min(hits, shots, whole(sent) ?? Infinity), shots };
+}

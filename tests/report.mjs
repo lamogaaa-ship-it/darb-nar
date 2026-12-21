@@ -73,4 +73,18 @@ ok(!/typeof report === 'undefined'/.test(m), 'مفيش typeof report تاني');
 ok((m.match(/report\.add\(/g) || []).length === 1, 'report.add في مكان واحد (حكم الطلقة)');
 ok(!/report\.[a-z]+\([^)]*\b(sig|bmp|people)\b/.test(m), 'main.js مابيبعتش بصمات ولا صور للتقرير');
 
+// 8. الحَكَم قبل كام: st بتاعي من end (عرض بس، الدم والقتل عند الحَكَم)
+{ const q = new Report({ debug: true }); for (let i = 0; i < 10; i++) q.add(i < 6 ? shots[0][0] : null, i < 6 ? null : 'ghost', 'ak', i);
+  ok(q.summary().ref === null && !q.summary().text.some(t => t.startsWith('الحَكَم')), 'قبل end: مفيش سطر حَكَم');
+  const J = q.judge({ shots: 9, hits: 4, heads: 1, dmg: 80 }), S = q.summary(), D = q.dump();
+  ok(J.hits === 4 && J.shots === 9 && S.ref.hits === 4 && S.text.includes('الحَكَم قبل 4 من 10'), 'الحَكَم قبل 4 من 10: ' + S.text.join(' | '));
+  ok(D.summary.ref.hits === 4 && D.summary.ref.shots === 9, 'في الـJSON: ' + JSON.stringify(D.summary.ref));
+  ok(q.judge({ shots: 50, hits: 40 }).hits === 10, 'الحَكَم مايعدّيش طلقاتي (40 → 10)');
+  ok([null, undefined, 7, 'x', [], { shots: 9 }, { shots: 9, hits: -1 }, { shots: 9, hits: 2.5 }, { shots: 9, hits: '4' }, { shots: 9, hits: 1e9 }].every(v => q.judge(v) === null && q.summary().ref === null), 'st باظ: مفيش ref');
+  q.judge({ shots: 9, hits: 4 }); q.clear(); ok(q.summary().ref === null, 'clear بيمسح ref');
+  try { const { tidy, asText } = await import('../js/ui/shotreport.js'); const v = tidy({ ...S, why: {} }), t = asText(v), u = tidy({ ...S, ref: { hits: 99 } }), z = tidy({ ...S, ref: { hits: -3 } });
+    ok(v.ref === 4 && (t.match(/الحَكَم قبل 4 من 10/g) || []).length === 1, 'الواجهة: سطر الحَكَم مرة واحدة في المنسوخ:\n' + t);
+    ok(u.ref === 10 && z.ref === null && tidy({ shots: 3, hits: 1 }).ref === null, 'tidy: ref بيتقص على الطلقات، والسالب والناقص null'); } catch (e) { ok(false, 'tidy مع ref: ' + e.message); }
+  ok(/report\.judge\(m\.players[^;]*\.st\);\s*shotReport\.show\(report\.summary\(\)/.test(src('js/main.js')), 'main.js: judge قبل ما التقرير يظهر'); }
+
 console.log(bad ? `FAIL ${bad}` : 'OK   الكل'); process.exit(bad ? 1 : 0);

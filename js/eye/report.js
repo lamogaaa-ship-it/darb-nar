@@ -2,9 +2,11 @@
 //   report.add(h, why, w, at)   بعد حكم كل طلقة في الماتش. h: نتيجة eye.shoot أو القصّة (أو null)، why: سبب إنها ماتحسبتش ('near' = قريبة، null = اتحسبت)
 //                               w: رقم السلاح، at: وقت الضغط (performance.now). الاتنين للمسجّل بس
 //   report.summary()            { shots, hits, head, body, limb, phone, near, why:{...}, other:{...}, lock:{...}, text:[...] }
+//   report.judge(st)            مع end: st بتاعي من الحَكَم. بيضيف ref:{hits,shots} وسطر «الحَكَم قبل X من Y» (عرض بس). st باظ = مفيش ref
 //   report.clear()              أول الماتش وآخره
 //   report.button(el)           ?debug بس: زرار «نزّل الأرقام» جوه el، بينزّل كل طلقة JSON على الموبايل نفسه (EYE_PLAN 7.5)
 // why فيها مفاتيح WHY اللي في js/ui/shotreport.js بس. أي سبب تاني بيتعدّ في other ومابيترسمش، لحد ما الواجهة يبقى ليها كلام ليه.
+import { judged } from '../rules/extras.js';
 export const KNOWN = ['none', 'lost', 'far', 'dark', 'ally', 'stranger', 'mirror', 'unsure', 'blind', 'smoke', 'away', 'unscanned', 'down', 'ghost'];
 const ZONES = ['head', 'body', 'limb'], CAP = 4000;   // المسجّل: آخر 4000 طلقة بالكتير (حوالي 500KB)
 const DEBUG = (() => { try { return new URLSearchParams(globalThis.location?.search || '').has('debug'); } catch { return false; } })();
@@ -13,7 +15,7 @@ const bump = (o, k) => { o[k] = (o[k] || 0) + 1; };
 
 export class Report {
   constructor({ debug = DEBUG } = {}) { this.debug = debug; this.clear(); }
-  clear() { this.s = { shots: 0, hits: 0, head: 0, body: 0, limb: 0, phone: 0, near: 0, why: {}, other: {}, lock: {} }; this.log = this.debug ? [] : null; this.t0 = now(); }
+  clear() { this.s = { shots: 0, hits: 0, head: 0, body: 0, limb: 0, phone: 0, near: 0, why: {}, other: {}, lock: {}, ref: null }; this.log = this.debug ? [] : null; this.t0 = now(); }
   add(h, why, w, at) {
     const s = this.s, ok = !why && !!h?.who; s.shots++;
     if (ok) { s.hits++; if (ZONES.includes(h.zone)) s[h.zone]++; if (h.part === 'phone') s.phone++; if (h.lock) bump(s.lock, h.lock); }
@@ -25,15 +27,18 @@ export class Report {
       dist: typeof h?.dist === 'number' ? +h.dist.toFixed(1) : null, status: h?.status ?? null, lock: h?.lock ?? null, cue: h?.cue ? 1 : 0, late: at == null ? null : Math.round(now() - at),
     });
   }
+  // ref.hits: اللي الحَكَم قبله ومايعدّيش طلقاتي هنا. ref.shots: رسايل shot اللي الحَكَم عدّها، ودي متقيدة 4 في الثانية عند العميل، فبتبقى أقل من طلقاتي في السلاح السريع. المقارنة بطلقاتي هنا
+  judge(st) { this.s.ref = judged(st, this.s.shots); return this.s.ref; }
   summary() {
     const s = this.s, pc = s.shots ? Math.round(s.hits / s.shots * 100) : 0, text = [];
     if (!s.shots) text.push('ماضربتش ولا طلقة');
     else {
       text.push(`ضربت ${s.shots} طلقة، اتحسب منهم ${s.hits} (${pc}%)`);
       if (s.hits) text.push(`راس ${s.head}، جسم ${s.body}، أطراف ${s.limb}${s.phone ? `، ومنهم ${s.phone} على الموبايل` : ''}`);
+      if (s.ref) text.push(`الحَكَم قبل ${s.ref.hits} من ${s.shots}`);
       if (s.near) text.push(`قريبة من الخصم: ${s.near}`);
     }
-    return { ...s, why: { ...s.why }, other: { ...s.other }, lock: { ...s.lock }, text };
+    return { ...s, why: { ...s.why }, other: { ...s.other }, lock: { ...s.lock }, ref: s.ref && { ...s.ref }, text };
   }
   // نسخة ثابتة من الأرقام وقت الزرار ما اتعمل: الماتش اللي بعده بيبدأ من الصفر ومايغيّرهاش
   dump(extra = {}) { return { kind: 'darb-nar-shots', v: 1, ...extra, summary: this.summary(), shots: this.log ? this.log.slice() : [] }; }

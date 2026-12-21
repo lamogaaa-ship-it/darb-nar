@@ -284,4 +284,17 @@ EYE2.beam = false;
   check('زميل: مرفوضة بأي lock وفي أي مكان', ['private', 'public'].every(p => [undefined, 'place', 'track'].every(l => go(p, 'teams', F, 'c', l) === 0)) && go('private', 'teams', F, 'b', 'place') === K); check('lock مش معروف أو مش نص: مرفوض', ['magic', 5, true, ['place'], {}].every(l => go('private', 'ffa', F, 'b', l) === 0)); check('والنور مقفول: كلامه بيتتجاهل زي ما كان', ['beam', 'look', 'rule'].every(l => go('public', 'ffa', F, 'b', l) === K)); }
 { const r = new Room(() => { }); check('الضيف قبل أي رسالة: public (القاعدة المتشددة)', r.place === 'public'); r.apply({ t: 'lobby', place: 'private', players: [] }); const a = r.place; r.apply({ t: 'lobby', place: 'x', players: [] }); check('الضيف: بياخد المكان من الحَكَم، والباظ مابيغيّرش حاجة', a === 'private' && r.place === 'private'); r.apply({ t: 'sync', phase: 'play', place: 'public', players: [] }); check('وبعد الرجوع من القطع: من sync', r.place === 'public'); r.close(); }
 { const r = new Room(() => { }), sent = []; r.up = { open: true, send: m => sent.push(...unpack(m, 'up')) }; now(r); for (let i = 0; i < 9; i++) r.send({ t: 'place', place: i % 2 ? 'public' : 'private' }); check('المكان حالة مش حدث: الزيادة بتتأجّل وآخر قيمة هي اللي بتفضل', sent.length === 4 && r.pend.place?.place === 'private', [sent.length, r.pend.place]); r.close(); }
+// ---------- تقرير الضرب: الحَكَم قبل كام (st.hits في end، من غير تغيير PROTO) ----------
+{ const { r, P, ev, last } = match('ffa', ['host', 'b']); const gap = Math.ceil(60000 / byId.kaser.rpm) + 5; let shots = 0, sent = 0; P.host.hp = 1e4;
+  for (let i = 0; i < 20; i++) { T += gap; r.handle('b', { t: 'shot', w: 'kaser' }); for (let k = 0; k < 3; k++) { r.handle('b', hit('host')); sent++; } }   // 3 hit في نفس اللحظة: أسرع من السلاح، والحَكَم بيقبل اللي يعدّي معدّله بس
+  const ok = ev.filter(e => e.t === 'hp' && e.from === 'b').length; shots = ev.filter(e => e.t === 'shot' && e.id === 'b').length;   // shot متقيدة 6 في الثانية عند الحَكَم
+  T += gap; r.handle('b', hit('b')); r.handle('b', hit('zz')); r.handle('b', hit('host', { w: 'dabbour' }));   // نفسه، لاعب مش موجود، سلاح مش في إيده
+  r.handle('b', { t: 'end' }); check('end من ضيف: مالهاش أثر', r.phase === 'play');
+  r.end(); const st = last('end').players.find(p => p.id === 'b').st, J = X.judged(st, 20);
+  check(`end: st.hits = اللي الحَكَم قبله بس (${ok} من ${sent + 3} hit)، وshots = طلقاته (${shots})`, ok > 0 && ok < sent / 2 && st.hits === ok && st.shots === Math.max(shots, ok) && J.hits === Math.min(ok, 20) && J.shots === st.shots, [st, J]);
+  check('st في end: أرقام صحيحة بس', Object.values(st).every(v => Number.isInteger(v) && v >= 0), st);
+  check('judged: الإصابات مابتعدّيش طلقاتي ولا اللي وصل الحَكَم', X.judged({ shots: 5, hits: 9 }).hits === 5 && X.judged({ shots: 50, hits: 9 }, 4).hits === 4 && X.judged({ shots: 50, hits: 9 }, 'x').hits === 9);
+  check('judged: الباظ = null', [null, 5, 'x', [], { hits: 3 }, { shots: 3 }, { shots: 3, hits: -1 }, { shots: 3, hits: 1.5 }, { shots: 3, hits: '2' }, { shots: 3, hits: NaN }, { shots: 3, hits: 1e7 }, { shots: Infinity, hits: 1 }].every(v => X.judged(v) === null));
+  const g = new Room(() => { }); let err = null; try { g.apply({ t: 'end', players: [{ id: 'b', name: 'b', st: { hits: 'x'.repeat(50), shots: -4 } }, { id: 'c', st: null }] }); } catch (e) { err = e.message; } check('الضيف: end بـst باظ مابيكسرش حاجة', !err, err); }
+
 process.exit(bad ? 1 : 0);
