@@ -16,6 +16,7 @@ import { setColors, COLORS } from './colors.js';
 import { FLASH, SMOKE as GAS } from '../gear.js';
 import { LOOK } from '../viewmodel/look.js';
 import { Hits } from './hits.js';
+import { LootFX } from './loot.js';
 
 const R = Math.random, rnd = (a, b) => a + R() * (b - a), NONE = [], PALE = [1, .95, .86], WHITE = [1, 1, 1], INK = [.06, .05, .04], SMOKE = [1.35, 1.32, 1.28], DUST = [1.75, 1.6, 1.4], BRASS = [.86, .62, .24], EMBER = [1, .55, .16], TURQ = ZONES.shield;
 const QK = [.4, .7, 1];                       // نصيب الجسيمات في كل مستوى جودة
@@ -32,6 +33,7 @@ export class FX extends Nades {
     this.now = 0; this.w = this.vw = 1; this.h = this.vh = 1; this.visible = NONE; this.q = 2; this.calm = false; this.stats = { calls: 0, live: 0, ms: 0 }; this.numbers = true; this.lowHp = 0; this.few = 1; this.k = 1; this.tmp = [0, 0, 0]; this.hit3 = new THREE.Vector3(); this.iq = new THREE.Quaternion(); this.cv = new THREE.Vector3(); this.clouds = new Clouds(); this.overlays = new Set(); this.pid = 0;
     this.motion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)'); this.pq = new THREE.Quaternion(); this.hasQ = false; this.tq = new THREE.Quaternion(); this.tv = new THREE.Vector3(); this.yaw = 0; this.stop = 0;
     this.mark = { type: '', t: 9, c: WHITE, n: 0 }; this.seal = { t: 9, id: null, c: WHITE, x: 0, y: 0, r: 0 }; this.arcs = Array.from({ length: 4 }, () => ({ t: 9, a: 0, yaw: 0, p: 1, c: WHITE })); this.hits = new Hits(); this.ats = Array.from({ length: 8 }, () => ({ x: 0, y: 0, who: null, pos: null })); this.ai = 0; this.card = null; this.cov = { t: 9, at: -1e9, x: 0, y: 0, who: null, ax: 0, ay: 0 }; // card(id): مكان شارته على الشاشة، عشان الرقم مايركبش عليها
+    this.loot = new LootFX(this); // fx.loot.bind(loot) من main.js ورا rules.loot (js/fx/loot.js)
     this.find = id => { if (id == null) return null; for (const v of this.visible) if ((v.id === id || v.key === id) && !v.lost && v.fade > .05) return v; return null; };
   }
 
@@ -42,7 +44,7 @@ export class FX extends Nades {
     this.glyph = this.digits(); this.tex = { uRes: res, uAtlas: { value: blank }, uGlyph: { value: this.glyph }, uReady: { value: 0 }, uNoise: { value: this.noise() } };
     this.scenes = Array.from({ length: 2 }, () => { const s = new THREE.Scene(); s.matrixWorldAutoUpdate = false; return s; }); const [back, front] = this.scenes; this.ortho = new THREE.Camera();
     this.B = new Batch(940, this.tex); this.F = new Batch(680, this.tex); this.P = new Particles(520); this.lens = new Lens(res, this.cine); this.cracks = new Cracks(); this.bodies = BODY.on ? new Bodies(back, res) : NOBODY;   // مقفول: مفيش رسم على جسم حد (js/fx/body.js)
-    back.add(this.B.mesh); this.B.mesh.renderOrder = 3; this.lens.over.renderOrder = 1; this.F.mesh.renderOrder = 2; front.add(this.lens.over, this.F.mesh); this.kit = true; this.lens.low = this.lowHp;
+    if (this.loot.from) this.loot.warm(this.r, this.cam); back.add(this.B.mesh); this.B.mesh.renderOrder = 3; this.lens.over.renderOrder = 1; this.F.mesh.renderOrder = 2; front.add(this.lens.over, this.F.mesh); this.kit = true; this.lens.low = this.lowHp;
     this.warm(); try {
       const img = new Image(); img.src = ATLAS.url; await img.decode(); const t = new THREE.Texture(img); t.flipY = false; t.premultiplyAlpha = true; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; this.r.initTexture(t); this.tex.uAtlas.value = t; this.tex.uReady.value = 1; return true;
     } catch (e) { console.warn('fx atlas', e); return false; }      // من غير الصور: كله بيتحوّل لنور ناعم
@@ -82,14 +84,14 @@ export class FX extends Nades {
   spot(p, out) { const v = this.cv.copy(p).applyQuaternion(this.iq); if (v.z > -.12) return false; out.set(this.w / 2 + this.k * v.x / -v.z, this.h / 2 - this.k * v.y / -v.z, -v.z); return true; }
   ray(x, y, out) { return out.set((x - this.w / 2) / this.k, (this.h / 2 - y) / this.k, -1).normalize().applyQuaternion(this.cam.quaternion); }
   side(p) { const v = this.cv.copy(p).applyQuaternion(this.iq); return Math.atan2(v.z > 0 ? Math.abs(v.z) : -v.y, v.x); }
-  clear() { super.clear(); this.late = null; this.lowHp = 0; this.stop = 0; this.mark.t = this.seal.t = 9; for (const a of this.arcs) a.t = 9; this.hits.clear(); this.cov.t = 9; this.cov.at = -1e9; this.clouds.clear(); for (const o of this.overlays) o.cancel(); if (!this.kit) return; this.P.clear(); this.cracks.clear(); this.bodies.clear(); this.lens.low = 0; this.lens.reset(); this.B.begin(); this.B.end(); this.F.begin(); this.F.end(); this.hasQ = false; }
+  clear() { super.clear(); this.late = null; this.lowHp = 0; this.stop = 0; this.mark.t = this.seal.t = 9; for (const a of this.arcs) a.t = 9; this.hits.clear(); this.cov.t = 9; this.cov.at = -1e9; this.clouds.clear(); for (const o of this.overlays) o.cancel(); this.loot.clear(); if (!this.kit) return; this.P.clear(); this.cracks.clear(); this.bodies.clear(); this.lens.low = 0; this.lens.reset(); this.B.begin(); this.B.end(); this.F.begin(); this.F.end(); this.hasQ = false; }
   // الحواف والألوان الباهتة مع الدم القليل: 0 مفيش، 1 على الآخر
   set low(v) { this.lowHp = Math.max(0, Math.min(1, v || 0)); if (this.kit) this.lens.low = this.lowHp; }
   get low() { return this.lowHp; }
   // ألوان الخصم والزميل والدرع من الإعدادات: normal | redgreen | blueyellow
   set colors(name) { setColors(name); }
   get colors() { return COLORS.name; }
-  get active() { return !!this.kit && (this.P.live > 0 || this.clouds.live || this.aiming || this.bodies.live || this.cracks.live || this.lens.busy || this.mark.t < 1 || this.seal.t < SEAL || this.arms.size > 0 || this.warns || this.arcs.some(a => a.t < 2) || this.cov.t < 1 || this.hits.slots.some(s => s.on)); }
+  get active() { return !!this.kit && (this.P.live > 0 || this.clouds.live || this.aiming || this.bodies.live || this.cracks.live || this.lens.busy || this.mark.t < 1 || this.seal.t < SEAL || this.arms.size > 0 || this.warns || this.arcs.some(a => a.t < 2) || this.cov.t < 1 || this.hits.slots.some(s => s.on) || this.loot.live); }
   get aiming() { for (const o of this.overlays) if (o.a) return true; return false; }
   // few: أقل من 1 لما النور ممنوع أو الخصم مالي الشاشة، عشان الشرر الكتير مايبقاش هو الوميض
   count(n) { return Math.max(1, Math.round(n * QK[this.q] * this.few)); }
@@ -97,13 +99,13 @@ export class FX extends Nades {
   // ---------- كل فريم ----------
   // playerOf: نفس دالة الشارة (cards). بتدّي الدرع والزميل والواقع، والباقي على fx. null = مستخبي (دخان)، undefined = خرج من الغرفة
   frame({ now, dt, visible, w, h, cam, playerOf }) {
-    if (!this.kit) this.load(); const t0 = performance.now(); this.now = now; this.visible = visible || NONE; this.who = this.player || playerOf; this.lens.now = now; this.w = w; this.h = h; this.res.value.set(w, h); const b = document.body, q = b.dataset.q; this.q = q === '0' ? 0 : q === '1' ? 1 : 2; this.calm = b.classList.contains('calm') || !!this.motion?.matches; this.stats.calls = 0; if (cam) this.focal(cam); if (this.late?.kill && now - this.late.t > SOON) this.late = null; if (this.late && this.lens.light(this.late)) { const l = this.late, v = this.find(l.id); this.late = null; if (v) l.run(v); } if (LOOK.shield) this.bodies.look(this.visible, this.who, w, h); this.hits.step(now);
+    if (!this.kit) this.load(); const t0 = performance.now(); this.now = now; this.visible = visible || NONE; this.who = this.player || playerOf; this.lens.now = now; this.w = w; this.h = h; this.res.value.set(w, h); const b = document.body, q = b.dataset.q; this.q = q === '0' ? 0 : q === '1' ? 1 : 2; this.calm = b.classList.contains('calm') || !!this.motion?.matches; this.stats.calls = 0; if (cam) this.focal(cam); if (this.late?.kill && now - this.late.t > SOON) this.late = null; if (this.late && this.lens.light(this.late)) { const l = this.late, v = this.find(l.id); this.late = null; if (v) l.run(v); } if (LOOK.shield) this.bodies.look(this.visible, this.who, w, h); this.hits.step(now); if (cam) this.loot.tick(now, dt, cam);
     let sx = 0, sy = 0; // لفّة الموبايل من الفريم اللي فات: الشرر بيفضل على الحيطة مش على الشاشة
     if (cam) { const k = this.k; if (this.hasQ) { const v = this.tv.set(0, 0, -1).applyQuaternion(this.pq).applyQuaternion(this.tq.copy(cam.quaternion).invert()); if (v.z < -.5) { sx = k * v.x / -v.z; sy = -k * v.y / -v.z; } } this.pq.copy(cam.quaternion); this.hasQ = true; const f = this.tv.set(0, 0, -1).applyQuaternion(cam.quaternion); if (Math.abs(f.x) + Math.abs(f.z) > .05) this.yaw = Math.atan2(f.x, -f.z); }
     if (!this.active) { if (this.was) { this.B.begin(); this.B.end(); this.F.begin(); this.F.end(); this.lens.step(now, dt, w, h, this.calm, this.q); this.was = false; } this.stats.live = 0; this.stats.ms = 0; return; } this.was = true;
     this.stop = Math.max(0, this.stop - dt); const kdt = this.stop > 0 ? dt * .12 : dt; // الوقفة بتبطّأ المؤثرات بس
     this.B.begin(); this.F.begin(); this.bodies.step(now, dt, kdt, sx, sy, this.find, this.calm, this.q); this.lens.step(now, dt, w, h, this.calm, this.q);
-    this.cracks.step(dt, this.F, this.calm ? .45 : 1); this.clouds.step(dt, this); this.P.step(kdt, sx, sy, this.B, this.F); this.drawArms(dt); this.motes(dt); this.drawWarns(); this.drawArcs(dt); for (const o of this.overlays) o.draw(this.F, now); this.drawNums(dt, sx, sy); this.drawSeal(dt, sx, sy); this.drawMark(dt); this.B.end(); this.F.end(); this.stats.live = this.P.live;
+    this.cracks.step(dt, this.F, this.calm ? .45 : 1); this.clouds.step(dt, this); this.P.step(kdt, sx, sy, this.B, this.F); this.drawArms(dt); this.loot.draw(this.B); this.motes(dt); this.drawWarns(); this.drawArcs(dt); for (const o of this.overlays) o.draw(this.F, now); this.drawNums(dt, sx, sy); this.drawSeal(dt, sx, sy); this.drawMark(dt); this.B.end(); this.F.end(); this.stats.live = this.P.live;
     this.stats.ms = performance.now() - t0;
   }
   pass(i) { this.r.render(this.scenes[i], this.ortho); this.stats.calls += this.r.info.render.calls; }
