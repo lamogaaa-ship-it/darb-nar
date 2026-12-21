@@ -26,7 +26,7 @@ async function file(name) {
 }
 
 export class Sharp extends Cue {
-  constructor(det) { super(det, { ...CUE, close: -Infinity, share: SHARP.share, burst: SHARP.burst }); this.have = {}; this.ban = new Set(); this.got = {}; this.times = { full: [], light: [] }; this.plate = null; this.src = null; this.lastShot = -1e9; this.stat = { ...this.stat, by: { full: 0, light: 0, old: 0 }, cover: 0, none: 0, joined: 0, warm: 0, refused: 0, cheap: 0, skip: 0, part: {} }; this.lastJob = this.scanAt = -1e9; this.scanN = 0; this.v08 = new Cue(det); this.stat.back = { dark: 0, move: 0, blur: 0 }; this.why = null; }
+  constructor(det) { super(det, { ...CUE, close: -Infinity, share: SHARP.share, burst: SHARP.burst }); this.have = {}; this.ban = new Set(); this.got = {}; this.times = { full: [], light: [] }; this.plate = null; this.src = null; this.lastShot = -1e9; this.stat = { ...this.stat, by: { full: 0, light: 0, old: 0 }, cover: 0, none: 0, joined: 0, warm: 0, refused: 0, cheap: 0, skip: 0, part: {} }; this.lastJob = this.scanAt = -1e9; this.scanN = 0; this.v08 = new Cue(det); this.stat.back = { dark: 0, move: 0, blur: 0, box: 0 }; this.why = null; }
   // المستوى دلوقتي. الموبايل اللي الكامل تقيل عليه بيفضل خفيف لآخر الجلسة
   get tier() { const { have: h, times: t } = this, sum = (...k) => k.reduce((s, n) => s + (h[n]?.ms || 0), this.det.info?.ms || 0), T = (L, first) => L.length > 4 ? mid(L) : first; return !this.det.w || this.det.w !== this.src || this.bad > 1 ? 'old' : level({ det: h.det, sel: h.sel, mul: h.mul, full: T(t.full, sum('sel', 'mul')), light: T(t.light, sum('sel')) }); }
   get on() { return this.tier !== 'old'; }
@@ -80,22 +80,24 @@ export class Sharp extends Cue {
   fire(w, spread, done) {
     const d = this.det, t = this.lastShot = now(); if (!this.on || !d.map) return super.fire(w, spread, done);
     // الرجوع لـ0.8 بالظبط (نفس main.js لما الحكم بالبكسل مقفول): الكشف العادي، ولو مالقاش حد قصّتين Cue
-    const e = this.why = this.env(t), F = PIX.fall, fall = e.luma >= 0 && e.luma <= F.luma ? 'dark' : e.spd >= F.move ? 'move' : e.sm >= F.blur ? 'blur' : null;
+    // ومفيش صندوق تحت العلامة من العين السريعة أو الكاشف (نفس نافذة push) = الحكم هيسأل الكاشف على كادر قديم: برضه 0.8
+    const { videoWidth: vw, videoHeight: vh } = d.v, f = focalOf(vw, vh), pts = rays(w, spread, f), r = radius(w, f), cheap = t - this.lastJob < SHARP.spray, box = this.gate(t, pts, r, cheap ? SHARP.far : SHARP.box);
+    const e = this.why = this.env(t), F = PIX.fall, fall = e.luma >= 0 && e.luma <= F.luma ? 'dark' : e.spd >= F.move ? 'move' : e.sm >= F.blur ? 'blur' : F.box && !box ? 'box' : null;
     if (fall) { this.stat.back[fall]++; const h = d.shoot(w, spread); if (h) { done(h); return true; } return this.v08.fire(w, spread, done); }
-    const { videoWidth: vw, videoHeight: vh } = d.v, f = focalOf(vw, vh), pts = rays(w, spread, f), r = radius(w, f), snap = this.snap(); this.stat.shots++;
+    const snap = this.snap(); this.stat.shots++;
     const shot = { t, pts, r, snap, old: d.shoot(w, spread), done: h => { this.stat.late.push(now() - t); if (this.stat.late.length > 200) this.stat.late.shift(); done(h); } };
     const on = at => { const o = this.off(at), dt = t - at; return { ...shot, o: { x: o.x - snap.v.x * dt, y: o.y - snap.v.y * dt } }; }, P = this.plate;   // العلامة فين في كادر أقدم: لفّة الموبايل ناقص حركة الهدف
     const use = age => P && t - P.at <= age && (P.box || !P.warm) && this.holds(P, on(P.at));
     if (use(SHARP.every)) { this.stat.reuse++; this.settle(on(P.at), P); return true; }
     const L = this.jobs.filter(j => !j.end && !j.warm), live = L.find(j => t - j.at <= SHARP.join) || (L.length > 1 && t - L.at(-1).at <= SHARP.stale ? L.at(-1) : null); if (live) { this.stat.joined++; const s = on(live.at); live.shots.push(s); live.pts.push(...pts.map(p => ({ x: p.x + s.o.x, y: p.y + s.o.y }))); return true; }
     if (!this.pay(t)) { this.stat.refused++; if (use(SHARP.stale)) this.settle(on(P.at), P); else this.give(shot, shot.old, 'old'); return true; }
-    const cheap = t - this.lastJob < SHARP.spray; if (!this.push(t, pts, r, false, { ...shot, o: { x: 0, y: 0 } }, cheap)) { this.stat.skip++; if (use(SHARP.stale)) this.settle(on(P.at), P); else this.give(shot, shot.old, 'old'); return true; }
+    if (!this.push(t, pts, r, false, { ...shot, o: { x: 0, y: 0 } }, cheap, box)) { this.stat.skip++; if (use(SHARP.stale)) this.settle(on(P.at), P); else this.give(shot, shot.old, 'old'); return true; }
     this.jobs = this.jobs.filter(j => !j.warm || j.run || j.at === t); this.lastJob = t; if (cheap) this.stat.cheap++; this.pump(); return true;
   }
   // false = مفيش حكم: رشّة مفيهاش صندوق تحت العلامة، والكاشف لسه سائل من أقل من scan
-  push(t, pts, r, warm, shot, cheap = false) {
-    // في الرشّة صندوق الكاشف بيعيش لحد far بتزحيق لفّة الموبايل
-    const box = this.gate(t, pts, r, cheap ? SHARP.far : SHARP.box); let ask; if (!box && !warm) { if (cheap && t - this.scanAt < SHARP.scan) return false; this.scanAt = t; if (cheap) ask = this.scanN++; }
+  push(t, pts, r, warm, shot, cheap = false, had) {
+    // في الرشّة صندوق الكاشف بيعيش لحد far بتزحيق لفّة الموبايل. had = الصندوق اللي fire جابته بنفس النافذة
+    const box = had !== undefined ? had : this.gate(t, pts, r, cheap ? SHARP.far : SHARP.box); let ask; if (!box && !warm) { if (cheap && t - this.scanAt < SHARP.scan) return false; this.scanAt = t; if (cheap) ask = this.scanN++; }
     const v = this.det.v, pic = createImageBitmap(v), last = [...this.jobs].reverse().find(j => j.big) || this.lastBig; pic.catch(() => { }); let back = null;
     const g = shot?.snap.v || { x: 0, y: 0 }, shift = at => { const o = this.off(at); return { x: o.x - g.x * (t - at), y: o.y - g.y * (t - at) }; }, Q = this.plate;
     if (last && t - last.at < (cheap ? SHARP.far : SHARP.back)) back = { job: last, ...shift(last.at) };
@@ -105,7 +107,7 @@ export class Sharp extends Cue {
   }
   // اللي بيقرر الرجوع لـ0.8: ضلمة الكادر من الكشف العادي، وسرعة الهدف تحت العلامة من التتبع (عرض كادر في الثانية، بعد ما لفّة الموبايل اتشالت)، ومسحة الجيرو
   env(t) {
-    const d = this.det, vw = d.v.videoWidth, vh = d.v.videoHeight, c = { x: vw / 2, y: vh / 2 }, at = q => Math.hypot(q.x - c.x, q.y - c.y) / q.size, T = t - d.at < SHARP.stale ? [...d.tracks].filter(q => at(q) < 1.5).sort((a, b) => at(a) - at(b))[0] : null;
+    const d = this.det, vw = d.v.videoWidth, vh = d.v.videoHeight, c = { x: vw / 2, y: vh / 2 }, at = q => Math.hypot(q.x - c.x, q.y - c.y) / q.size, on = q => { if (!q.o?.box || !q.o.m || d.odd(q.o)) return false; const [x0, y0, x1, y1] = q.o.box, M = q.o.m, e = q.o.torso * SHARP.pad; return c.x > M.sx + (x0 - e) * M.k && c.x < M.sx + (x1 + e) * M.k && c.y > M.sy + (y0 - e) * M.k && c.y < M.sy + (y1 + e) * M.k; }, T = t - d.at < SHARP.stale ? [...d.tracks].filter(on).sort((a, b) => at(a) - at(b))[0] : null;   // الشخص اللي العلامة جوه صندوقه
     return { luma: d.luma ?? -1, spd: T ? Math.hypot(T.vx || 0, T.vy || 0) * 1000 / vw : 0, sm: this.smear(t) };
   }
   // المسحة على الكادر (بكسل) لحظة t: لفّة الموبايل في زمن التعريض، من الجيرو. من غير جيرو: صفر

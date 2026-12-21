@@ -38,6 +38,8 @@ ok('المفتاح في المستودع مقفول', EYE2.pixel === false);
 
 // ---------- 2: القواعد ----------
 const { PIX, rays, radius, asks, bodyCut, smearOf, darkOf, pick, disc, rule, part, judge, boxDist, stand, level } = await import('../js/eye/pixel.js'), zoneAt = Detector.prototype.zoneAt, R = radius(gun, F);
+// الرجوع لـ0.8 مقفول في فحوص الحكم بالبكسل، وبيتفحص لوحده تحت. القيم اللي في اللعبة من تسجيلات tune
+const FALL0 = { ...PIX.fall }; ok('عتبات الرجوع لـ0.8 في اللعبة: ضلمة 55، هدف 0.2 كادر/ث، مسحة 12px، ومفيش صندوق', FALL0.luma === 55 && FALL0.move === .2 && FALL0.blur === 12 && FALL0.box === true, FALL0); Object.assign(PIX.fall, { luma: -1, move: Infinity, blur: Infinity, box: false });
 // ماسك مصنوع: شكل في بكسل الكادر ← Uint8 على القصّة
 const paint = (m, f) => { const a = new Uint8Array(CW * CW); for (let j = 0; j < CW; j++) for (let i = 0; i < CW; i++) a[j * CW + i] = Math.round(f(m.sx + (i + .5) * m.k, m.sy + (j + .5) * m.k) * 255); return a; }, rect = (x0, y0, x1, y1, v = 1) => (x, y) => x > x0 && x < x1 && y > y0 && y < y1 ? v : 0, B = (x0, y0, x1, y1, score = .9) => ({ x0, y0, x1, y1, score }), zero = [{ x: 0, y: 0 }];
 const plate = (box, { sel, mul = sel, hair, boxes } = {}) => { const map = bodyCut(box, C, VW, VH); return { map, box, boxes: boxes || [box], sel: paint(map, sel), mul: mul && paint(map, mul), hair: hair && paint(map, hair) }; }, at = (p, x, y, people = [], pts = zero) => judge(p, { x, y }, pts, R, people.map(o => ({ o, x: 0, y: 0 })), zoneAt);
@@ -95,10 +97,11 @@ const stood = { boxes: [body], sel: him, pose: m => [man(RED, 4, 640, 360, m)] }
   ok('نص ضلمة: متدرّج', rule(.5, .95, false, false, 0, .5) === 'hit' && rule(.4, .95, false, false, 0, .5) === 'miss');
   ok('الساتر مايتأثرش بالضلمة', rule(.05, .05, true, true, 0, 1) === 'cover'); }
 // الرجوع لـ0.8 بالظبط: ضلمة الكادر، أو هدف سريع، أو مسحة جيرو كبيرة. مفيش حكم بالبكسل، والرد من الكشف العادي أو قصّات Cue
-{ const keepFall = { ...PIX.fall }; Object.assign(PIX.fall, { luma: 20, move: .5, blur: 40 });
+{ const keepFall = { ...PIX.fall }; Object.assign(PIX.fall, { luma: 20, move: .5, blur: 40, box: false });
   const d = feed(rig(() => stood)); d.luma = 10; const r = fire(d); await flush(); ok('ضلمة الكادر تحت العتبة: 0.8 ومفيش حكم بالبكسل', sharps(d).length === 0 && d.cue.stat.back.dark === 1 && r.n <= 1, d.cue.stat.back);
   const e = feed(rig(() => stood)); e.luma = 90; e.drift = (a, b) => b === undefined ? null : { x: 50 / F * (b - a) / PIX.expo, y: 0, z: -1 }; const q = fire(e); await flush(); ok('مسحة جيرو فوق العتبة: 0.8', sharps(e).length === 0 && e.cue.stat.back.blur === 1, [e.cue.why, e.cue.stat.back, sharps(e).length]);
   const g = feed(rig(() => stood)); g.luma = 90; const k = fire(g); await flush(); ok('غير كده: حكم بالبكسل زي ما هو', sharps(g).length === 1 && k.n === 1 && !Object.values(g.cue.stat.back).some(Boolean));
+  PIX.fall.box = true; const n = feed(rig(() => stood)); n.luma = 90; const z = fire(n); await flush(); ok('مفيش صندوق تحت العلامة (العين السريعة مش شايفاه): 0.8 ومفيش حكم بالبكسل', sharps(n).length === 0 && n.cue.stat.back.box === 1 && z.n <= 1, [n.cue.why, n.cue.stat.back]);
   Object.assign(PIX.fall, keepFall); }
 // الرش المتواصل
 { const d = feed(rig(() => stood, { ms: 60 })), L = []; const t0 = T; for (let i = 0; i < 30; i++) { const at = t0 + i * 100; if (T < at) T = at; L.push(fire(d)); await flush(); if (i % 2) { d.take([man(RED, 4)], BIG, T, 50); } } await flush(); ok('مفيش سلسلة أحكام قديمة ماسكة في بعض', d.cue.lastBig && d.cue.lastBig.back === null); ok('رش 3 ثواني: كل طلقة ليها حكم واحد ومعظمها بالبكسل', L.every(r => r.n === 1 && r.h?.who) && d.cue.stat.by.old <= 3, { ...d.cue.stat, late: undefined }); const g = sharps(d); ok('حكم حاد كل 120 مللي تقريبًا، والكبير مش في كل حكم', g.length >= 10 && g.length <= 26 && g.filter(m => m.mul).length < g.length * .7, [g.length, g.filter(m => m.mul).length]); }
