@@ -54,6 +54,9 @@ try {
     check('forced: الهوية اتقفلت عند الاتنين: العدّاد «اتعرّف على 1 من 1»', await till(a, () => /اتعرّف على 1 من 1/.test(document.getElementById('banner').textContent), null, 20000) && await till(b, () => /اتعرّف على 1 من 1/.test(document.getElementById('banner').textContent), null, 20000));
     check('forced: والشارة اتلوّنت (مفيش wm) ومفيش «محمي» عليها وهما في الإحماء', await till(a, () => { const e = [...document.querySelectorAll('#cards .pc')].find(x => x.style.display !== 'none'); return e && !e.classList.contains('wm') && !e.classList.contains('bk'); }));
     await sleep(300); await shot(a, 'warm_locked_844x390'); await shot(b, 'warm_locked_b');
+    // بانر تاني وسط الإحماء: بيظهر، وبعده بانر الإحماء بيرجع بكلاسه وعدّاده
+    await a.evaluate(() => __dn.banner('رجعت')); check('بانر تاني وسط الإحماء: بيظهر كلامه', await a.evaluate(() => document.getElementById('banner').textContent === 'رجعت'));
+    check('وبعده بانر الإحماء بيرجع (كلاس warm وسطرين والعدّاد)', await till(a, () => { const b = document.getElementById('banner'); return b.classList.contains('warm') && b.classList.contains('stay') && /^إحماء: بص حواليك · \d+\nاتعرّف على \d من 1$/.test(b.textContent); }, null, 6000));
     // «وميض أقل»: التبديل فوري. وعادي: تدرّج .35 ثانية بس (مفيش أي animation)
     const tr = await a.evaluate(() => { const d = document.querySelector('#cards .pc .pc-d'), g = () => getComputedStyle(d); const r = { anim: g().animationName, normal: g().transitionDuration }; document.body.classList.add('calm'); r.calm = g().transitionDuration; document.body.classList.remove('calm'); return r; });
     check('الوميض: من غير animation أصلًا، والتدرّج .35 ثانية بس، وفي «وميض أقل» مفيش حركة', tr.anim === 'none' && /^0\.35s(, 0\.35s)*$/.test(tr.normal) && /^0s(, 0s)*$/.test(tr.calm), tr);
