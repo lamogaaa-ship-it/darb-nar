@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { byId, SIDEARM } from './weapons.js';
 import { sfx, unlock, buzz } from './audio.js';
-import { GunView, preload } from './gun.js';
+import { GunView, preload, warmRare } from './gun.js';
 import { RECOIL } from './viewmodel/recoil.js';
 import { Steps } from './viewmodel/sway.js';
 import { LOOK } from './viewmodel/look.js';
@@ -22,7 +22,7 @@ import { Feel } from './fx/feel.js';
 import { platform } from './platform.js';
 import { inviteURL } from './rules/invite.js';
 import { Gallery } from './fx/gallery.js';
-import { DROPS, FLASH, FRAG, GIFTS, SMOKE, STOCK, TEAMS, VESTS, blast, dazzle } from './gear.js';
+import { BOXES, DROPS, FLASH, FRAG, GIFTS, SMOKE, STOCK, TEAMS, VESTS, blast, dazzle } from './gear.js';
 import { Throw } from './fx/throw.js';
 import { Anchors } from './anchors.js';
 import { enterPlay, leavePlay, onturn } from './ui/screen.js';
@@ -248,7 +248,7 @@ function setHp(v) { S.hp = Math.max(0, Math.min(100, Math.round(v))); combat.cou
 function hurt(o = {}) { fx.hurt(o); o.shield ? sfx.shield(true) : sfx.hurt(); buzz([70, 30, 50]); }
 // تجهيزي زي ما الحَكَم لبّسهولي: السلاح وأقصى درع وسرعة التصويب
 function suit() { const p = P(room.id), v = VESTS[p?.kit?.vest] || VESTS.mid; S.main = p?.kit?.main || S.main; S.kit = KIT[p?.kit?.kit] ? p.kit.kit : S.kit; gun.kit({ ads: v.ads, sway: v.sway }); S.shMax = v.sh; S.sh = p?.sh ?? v.sh; }
-function enterHud(mode) { if (mode === 'duel') suit(); else { S.main = loadout.v.main; S.kit = myKit(); gun.kit({ ads: 1, sway: 1 }); } S.mode = body.dataset.mode = mode; $('feed').innerHTML = ''; $('sub').textContent = ''; $('clock').textContent = ''; $('score').textContent = ''; $('radar').innerHTML = ''; S.alive = true; S.med = mode === 'solo' ? 2 : 1; medUI(); stock(); clearGear(); setHp(100); $('hurt').classList.remove('low'); banner(''); letGo(); S.paused = false; reticle.clear(); show('hud'); if (mode !== 'lab') arm(); }
+function enterHud(mode) { S.rare = null; if (mode === 'duel') suit(); else { S.main = loadout.v.main; S.kit = myKit(); gun.kit({ ads: 1, sway: 1 }); } S.mode = body.dataset.mode = mode; $('feed').innerHTML = ''; $('sub').textContent = ''; $('clock').textContent = ''; $('score').textContent = ''; $('radar').innerHTML = ''; S.alive = true; S.med = mode === 'solo' ? 2 : 1; medUI(); stock(); clearGear(); setHp(100); $('hurt').classList.remove('low'); banner(''); letGo(); S.paused = false; reticle.clear(); show('hud'); if (mode !== 'lab') arm(); }
 
 // ---------- التدريب ----------
 $('go-solo').onclick = () => permit(solo);
@@ -353,7 +353,7 @@ let loot = null, lootUI = null, lootGo = null, lootLive = false; const lootQ = [
 const LOOT_T = new Set(['drop', 'open', 'taken', 'hp', 'start', 'end', 'lost']);
 function lootLoad() {
   return lootGo ||= Promise.all([import('./loot/drop.js'), import('./ui/loot.js'), fx.lootFX()]).then(([{ Loot }, U]) => {
-    loot = new Loot({ send: m => room?.send(m), me: () => room?.id, heading: () => compass.heading() }); lootUI = U.lootUI; loot.on('taken', gift);
+    loot = new Loot({ send: m => room?.send(m), me: () => room?.id, heading: () => compass.heading() }); lootUI = U.lootUI; loot.on('taken', gift); loot.on('drop', e => { if (BOXES[e.tier]?.has.some(x => byId[x]?.rare)) warmRare(); });   // صندوق ممكن يطلّع سلاح نادر: ملفاته تنزل من دلوقتي
     lootUI.bind(loot, { feed, toast, name: nameOf, can: () => S.mode === 'duel' && S.live && S.alive, aim: DROPS.aim, cone: DROPS.cone });
     if (lootLive) lootStart(); for (const m of lootQ.splice(0)) loot.hear(m);
   }).catch(e => { lootGo = null; lootQ.length = 0; console.warn('loot', e); });
@@ -365,9 +365,17 @@ function lootOff() { lootLive = false; lootQ.length = 0; if (!loot) return; loot
 // اللي اتاخد من الصندوق عندي: نفس اللي الحَكَم ادّاهولي في give() (js/rules/loot.js). الدرع بييجي في رسالة hp، والقوى المؤقتة عند الحَكَم
 function gift(e) {
   if (!e.mine) { if (e.what === 'mask' && e.ms) masked[e.by] = performance.now() + e.ms; return; }
-  if (e.what === 'ammo') { for (const id in S.ammo) S.ammo[id] = byId[id].mag; ammoUI(); } else if (e.what === 'med') { S.med = Math.min(3, S.med + GIFTS.med); medUI(); } else if (e.what === 'nades') { S.frag += GIFTS.frag; S.smk += GIFTS.tac; gearUI(); }
+  if (byId[e.what]?.rare) takeRare(e.what);
+  else if (e.what === 'ammo') { for (const id in S.ammo) S.ammo[id] = byId[id].mag; ammoUI(); } else if (e.what === 'med') { S.med = Math.min(3, S.med + GIFTS.med); medUI(); } else if (e.what === 'nades') { S.frag += GIFTS.frag; S.smk += GIFTS.tac; gearUI(); }
   sfx.swap(); buzz([30, 40, 30]);
 }
+// سلاح نادر من الصندوق (weapons.js LOOT_GUNS): بيبدّل الأساسي بخزنة مليانة لحد ما أقع أو الماتش يخلص. الحَكَم ادّاهولي (p.rare) فبيقبل رسالة gun بيه، وبيحسب ضربي بأرقامه
+async function takeRare(id) {
+  const w = byId[id]; S.rare = id; await gun.ready(w); if (S.rare !== id || S.mode !== 'duel' || !S.alive) return;
+  S.main = id; S.ammo[id] = w.mag; equip(id);
+}
+// وقعت: النادر راح (الحَكَم بيشيله هو كمان). الرجوع أو الإنعاش بيطلع بالأساسي بتاع التجهيز
+function dropRare() { if (!S.rare) return; S.rare = null; if (byId[S.main]?.rare) S.main = P(room?.id)?.kit?.main || loadout.v.main; }
 function net(m) {
   if (!room) return; const me = room.id;
   if (m.t === 'lobby' && m.rules?.loot === true) lootLoad();   // تحميل بس: الربط والحساس مع start
@@ -401,7 +409,7 @@ function net(m) {
   // العمى بيعدّي على حد الوميض المشترك جوه fx.flash (js/fx/lens.js)
   if (m.t === 'flash') { if (m.id === me) fx.flash(m.power, m.ms, () => { sfx.flashbang(); buzz(60); }); else if (m.from === me) feed(nameOf(m.id) + ' مش شايف'); }
   if (m.t === 'smoke') { const now = performance.now(); if (m.id === me) m.ms ? hide(m.ms) : unhide(); else { hidden[m.id] = now + m.ms; if (m.ms) { fx.cloud(m.id, m.ms); sfx.hiss(); } else fx.uncloud(m.id); } }
-  if (m.t === 'kill') { const a = P(m.from), b = P(m.to); if (a) a.kills = m.kills; if (b) { b.alive = false; b.deaths++; b.hp = 0; b.backAt = performance.now() + (m.wait || 4000); } combat.feed({ from: m.from, to: m.to, w: m.w, zone: m.zone, fromName: nameOf(m.from), toName: nameOf(m.to), me }); if (m.to !== me) { if (worn('armor') && m.zone === 'head') armor.drop(m.to, 'helmet'); fx.ghost(m.to, true); } if (m.from === me) { felled({ weapon: m.w, key: m.to, at: eye.aim?.who?.id === m.to && m.w !== 'frag' ? mid() : undefined }); sfx.killShot(m.w); combat.kill({ w: m.w, name: nameOf(m.to), dist: m.dist, zone: m.zone, medals: m.medals, streak: m.streak }); combat.streak(m.streak); } fx.uncloud(m.to); delete seen[m.to]; delete hidden[m.to]; if (m.to === me) { unhide(); letGo(); S.alive = false; setAds(false); sfx.dead(); buzz(300); hints.stop(); banner(''); fx.death(true); combat.death({ by: nameOf(m.from), w: m.w, dist: m.dist, left: m.left, hits: m.hits, hd: room.rules?.compass === false ? null : behind(m.hd), facing: heading(), wait: m.wait, zone: m.zone }); } roster(); board(); }
+  if (m.t === 'kill') { const a = P(m.from), b = P(m.to); if (a) a.kills = m.kills; if (b) { b.alive = false; b.deaths++; b.hp = 0; b.backAt = performance.now() + (m.wait || 4000); } combat.feed({ from: m.from, to: m.to, w: m.w, zone: m.zone, fromName: nameOf(m.from), toName: nameOf(m.to), me }); if (m.to !== me) { if (worn('armor') && m.zone === 'head') armor.drop(m.to, 'helmet'); fx.ghost(m.to, true); } if (m.from === me) { felled({ weapon: m.w, key: m.to, at: eye.aim?.who?.id === m.to && m.w !== 'frag' ? mid() : undefined }); sfx.killShot(m.w); combat.kill({ w: m.w, name: nameOf(m.to), dist: m.dist, zone: m.zone, medals: m.medals, streak: m.streak }); combat.streak(m.streak); } fx.uncloud(m.to); delete seen[m.to]; delete hidden[m.to]; if (m.to === me) { dropRare(); unhide(); letGo(); S.alive = false; setAds(false); sfx.dead(); buzz(300); hints.stop(); banner(''); fx.death(true); combat.death({ by: nameOf(m.from), w: m.w, dist: m.dist, left: m.left, hits: m.hits, hd: room.rules?.compass === false ? null : behind(m.hd), facing: heading(), wait: m.wait, zone: m.zone }); } roster(); board(); }
   if (m.t === 'end') { forget(); body.classList.remove('dazed'); }
   if (m.t === 'spawn' && m.id === me) { suit(); vitals(); } // لبسي الجديد قبل ما العدد والدم يترسموا
   if (m.t === 'spawn') { const p = P(m.id); if (p) { p.alive = true; p.hp = m.hp ?? 100; p.sh = m.sh ?? p.sh; p.backAt = 0; p.safeUntil = performance.now() + (m.shield ?? 2000); } if (m.id === me) { S.alive = true; S.med = 1; medUI(); stock(); setHp(m.hp ?? 100); S.sh = m.sh ?? 50; combat.alive(); hints.start(); vitals(); seeKey = ''; arm(); sfx.respawn(); fx.death(false); banner('رجعت'); } else fx.respawn(m.id, m.shield || 2000); roster(); }

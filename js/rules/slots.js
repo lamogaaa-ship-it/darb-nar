@@ -2,7 +2,7 @@
 import { WEAPONS } from '../weapons.js';
 import { flag, heading, int, oneOf } from './limits.js';
 
-// السلاحين النادرين من اللوت: المعرّف مقبول من أول PROTO 6، وبيشتغلوا لما أرقامهم تنزل في weapons.js والحَكَم يدّيهم للاعب (p.rare)
+// السلاحين النادرين من اللوت: المعرّف مقبول من أول PROTO 6، وأرقامهم في weapons.js LOOT_GUNS (من 0.9.2). الحَكَم بيدّيهم للاعب (p.rare، rules/loot.js)
 export const RARE = ['sahm', 'zelzal'], GUN_IDS = [...new Set([...WEAPONS.map(w => w.id), ...RARE])];
 export const MARKS = ['foe', 'go', 'help'];
 export const cleanMark = m => { const hd = heading(m.hd), kind = m.kind === undefined ? 'foe' : oneOf(m.kind, MARKS); return hd === null || !kind ? null : { hd, kind }; };

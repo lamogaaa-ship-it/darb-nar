@@ -34,9 +34,23 @@ export const WEAPONS = [
     grip: { p: [-.012, .002], t: 18, hw: .028, hd: .039, s: 1.08, k: 88, pa: 66, w: [.012, -.035, .115], e: [.14, -.38, .55], tr: [.036, -.074], th: [10, .1] },
     hold: { p: [-.036, .01], t: 18, hw: .047, hd: .055, s: 1.08, k: 100, w: [-.066, -.075, .1], e: [-.2, -.42, .5], th: [66, .1, 1], tu: .006 }, magAt: [0, -.09, .03] },
 ];
-export const byId = Object.fromEntries(WEAPONS.map(w => [w.id, w]));
+// النادرين من صندوق اللوت بس (PLAY_PLAN 3.4 و5.4، ARSENAL ت6): مش في التجهيز. اللي ياخده بيبدّل سلاحه الأساسي لحد ما يقع أو الماتش يخلص.
+// نفس شكل WEAPONS بالظبط، والموديل من js/viewmodel/manifest-rare.js بيتحمّل لما صندوق نادر ينزل (gun.js warmRare). سلاح جديد من اللوت = سطر هنا + الـid في rules/slots.js RARE + صف في الـmanifest.
+// old = الموديل القديم اللي بيترسم لو الجديد ماوصلش، بمسكته (grip/hold/magAt). rare = مايتختارش من التجهيز
+const OLD = (id, paint) => { const w = WEAPONS.find(w => w.id === id); return { old: id, paint, grip: w.grip, hold: w.hold, magAt: w.magAt }; };
+export const LOOT_GUNS = [
+  // M4: دقيقة ونضيفة. ضرر أقل سنة من ACR وأسرع، تشتت وارتداد أقل، وسقوط الضرر أبعد. التعمير أبطأ شوية (التمن)
+  { id: 'sahm', name: 'M4', kind: 'بندقية هجومية', rare: true, dmg: 17, rpm: 720, auto: true, mag: 30, reload: 2.1, reloadFull: 2.5, spread: .006, range: 26, zoom: 1.7, kick: .7, len: .8,
+    cls: 'هجومية', fall: [16, 34, .6], zone: { head: 1.8, limb: .75 }, shieldK: 1, adsMs: 220, drawMs: 400, bloom: { add: .18, max: 1.6, back: 6 }, sway: .9, reserve: 150,
+    snd: { body: 185, crack: 2900, len: .14, boom: .7 }, ...OLD('kaser', ['#5a5f52', '#26292c', '#17191c']) },
+  // AK-74M: ضرر أعلى وارتداد أقوى. بيكسر الدرع أسرع (shieldK)، بس الضرر بيقع بدري والتصويب والتشتت أتقل
+  { id: 'zelzal', name: 'AK-74M', kind: 'بندقية هجومية', rare: true, dmg: 23, rpm: 600, auto: true, mag: 30, reload: 2, reloadFull: 2.8, spread: .014, range: 20, zoom: 1.5, kick: 1.35, len: .82,
+    cls: 'هجومية', fall: [8, 24, .5], zone: { head: 1.8, limb: .75 }, shieldK: 1.15, adsMs: 280, drawMs: 480, bloom: { add: .34, max: 2.4, back: 4 }, sway: 1.2, reserve: 120,
+    snd: { body: 140, crack: 2200, len: .2, boom: .95 }, ...OLD('kaser', ['#6e3a22', '#2b2f33', '#17191c']) },
+];
+export const byId = Object.fromEntries([...WEAPONS, ...LOOT_GUNS].map(w => [w.id, w]));
 export const SIDEARM = 'ladgha';
-export const RARE_NAMES = { sahm: 'M4', zelzal: 'AK-74M' };   // النادرين (rules/slots.js)، لسه مش في WEAPONS
+export const RARE_NAMES = Object.fromEntries(LOOT_GUNS.map(w => [w.id, w.name]));   // M4 وAK-74M (tests/names.mjs)
 // سقوط الضرر: كامل لحد fall[0] متر، وبينزل بالتدريج لحد fall[1]، وبعدها ثابت على fall[2] من الضرر
 export const falloff = (w, dist) => { const [a, b, k] = w.fall; return dist <= a ? 1 : dist >= b ? k : 1 - (1 - k) * (dist - a) / (b - a); };
 

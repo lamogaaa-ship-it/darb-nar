@@ -288,7 +288,7 @@ async function buildBody() { // جسم اللاعب لمنظور ورا الكت
 }
 if (process.env.DRY) { for (const id of process.argv.slice(2)) await buildGun(id); process.exit(0); }
 const js = o => JSON.stringify(o, null, 1).replace(/"(\w+)":/g, '$1:').replace(/\[\s+([^\[\]{}]*?)\s+\]/g, (_, a) => `[${a.replace(/\s+/g, ' ')}]`).replace(/\{\s+((?:magOut|magIn|bolt|pump|release)[^{}]*?)\s+\}/g, (_, a) => `{ ${a.replace(/\s+/g, ' ')} }`);
-let only = process.argv.slice(2); if (only[0] === 'rare') { const R = {}; for (const id in RARE) R[id] = await buildGun(id); writeFileSync(path.join(root, 'js/viewmodel/manifest-rare.js'), `// متولّد من tools/assets/build.mjs rare. الأسلحة النادرة: جاهزة ومش مربوطة في اللعبة (نفس شكل GUNS في manifest.js).\nexport const RARE = ${js(R)};\n`); process.exit(0); }
+let only = process.argv.slice(2); if (only[0] === 'rare') { const R = {}; for (const id in RARE) R[id] = await buildGun(id); writeFileSync(path.join(root, 'js/viewmodel/manifest-rare.js'), `// متولّد من tools/assets/build.mjs rare. الأسلحة النادرة من اللوت (نفس شكل GUNS في manifest.js). gun.js بيحمّله لما صندوق نادر ينزل، مش في أول فتحة.\nexport const RARE = ${js(R)};\n`); process.exit(0); }
 if (only.includes('hands')) only = []; // الإيدين مقياس وعضم كل الأسلحة: لما تتغيّر كله بيتبني
 const file = path.join(root, 'js/viewmodel/manifest.js'), old = only.length && existsSync(file) ? await import(file) : null, want = k => !only.length || only.includes(k);
 if (want('hands')) await buildHands(); if (want('body')) await buildBody();

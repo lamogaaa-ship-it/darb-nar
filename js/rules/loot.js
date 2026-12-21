@@ -48,5 +48,7 @@ export function give(p, what, now) {
   else if (RARE.includes(what)) p.rare = what;   // لحد ما يقع
   return false;   // ammo: الخزنة عند اللاعب نفسه. mask: رسم عند الكل من رسالة taken نفسها، والحَكَم مالوش دعوة بيه
 }
+// اللي هياخده اللاعب ده فعلًا: نسخة قديمة (hello من غير rare، قبل 0.9.2) مابتعرفش تمسك سلاح نادر، فبتاخد ضرر مضاعف من نفس الصندوق بداله
+export const fit = (p, what) => RARE.includes(what) && !p.rareOk ? 'double' : what;
 // مضاعف ضرر السلاح دلوقتي
 export const boost = (p, now) => p.double > now ? POWERS.double.k : 1;

@@ -39,7 +39,7 @@ export const GUNS = {
     metal: { to: '#373c40', k: 1 }, wood: { to: '#5f6a45', k: .55 }, tris: 11500,
   },
 };
-// النادرين (ت6): بيتبنوا بـ`node tools/assets/build.mjs rare` لـmanifest لوحده (js/viewmodel/manifest-rare.js)، ومفيش حاجة في اللعبة بتحمّلهم لسه
+// النادرين (ت6): بيتبنوا بـ`node tools/assets/build.mjs rare` لـmanifest لوحده (js/viewmodel/manifest-rare.js). أرقامهم في js/weapons.js LOOT_GUNS، وgun.js بيحمّلهم من اللوت بس
 export const RARE = {
   sahm: { // M4. خط زمني واحد، وكل حركة ليها وقتها فيه
     src: 'new/rifle_m4_barcodegames.glb', q: 79, level: true, even: true, auto: true, root: 'Main_j_049', parts: { Body: 'Main', Bolt: 'Bolt', Catch: 'BoltCatch', Trigger: 'Trigger', Safety: 'Safety', Mag: 'Mag1' }, mag: 'Mag', bolt: 'Bolt', brass: [],

@@ -54,8 +54,8 @@
 | Bolt-Action (اتعدّل) | ["FPS animations sniper rifle" by Cransh](https://sketchfab.com/3d-models/fps-animations-sniper-rifle-c15ae8393d824f5b929e3f69691cdd31)، السلاح Oleg Anufriev والإيدين DJMaesen | CC BY 4.0 |
 | LMG (اتعدّل) | ["LMG animated" by DJMaesen](https://sketchfab.com/3d-models/lmg-animated-50d67a9e586148a49c086fe3127e7abb) | CC BY 4.0 |
 | XD Mod.2 (اتعدّل) | ["FPS pistol animations" by Cransh](https://sketchfab.com/3d-models/fps-pistol-animations-0d7a343dcb6f401197a73c91aee93f6d)، السلاح raimeiyonke والإيدين bumstrum/DJMaesen | CC BY 4.0 |
-| M4 (اتعدّل، لسه مش ظاهر في اللعبة) | ["M4 - FPS Weapon Animations Pack (v.1)" by BarcodeGames](https://sketchfab.com/3d-models/m4-fps-weapon-animations-pack-v1-662fc74dda2646cfb48fc610705768ef) | CC BY 4.0 |
-| AK-74M (اتعدّل، لسه مش ظاهر في اللعبة) | ["AK-74M Animations (BLENDER)" by LokitoBlu](https://sketchfab.com/3d-models/ak-74m-animations-blender-effd52406532433eaac9454740572c57)، السلاح FJH | CC BY 4.0 |
+| M4 (اتعدّل، سلاح نادر من اللوت) | ["M4 - FPS Weapon Animations Pack (v.1)" by BarcodeGames](https://sketchfab.com/3d-models/m4-fps-weapon-animations-pack-v1-662fc74dda2646cfb48fc610705768ef) | CC BY 4.0 |
+| AK-74M (اتعدّل، سلاح نادر من اللوت) | ["AK-74M Animations (BLENDER)" by LokitoBlu](https://sketchfab.com/3d-models/ak-74m-animations-blender-effd52406532433eaac9454740572c57)، السلاح FJH | CC BY 4.0 |
 | القنبلة M67 (اتعدّلت) | ["M67" by Firewarden](https://sketchfab.com/3d-models/m67-52dc34ff97984927b0322326e3171467) | CC BY 4.0 |
 | ملحقات الأسلحة، في التطبيق بس (اتعدّلت، وملفاتها مش في المستودع ولا الرابط) | [CuiGames](https://cuigames.itch.io/accessory-kit) | رخصة الصانع: للاستخدام جوه الألعاب، ومن غير إعادة نشر |
 | مسكة الصوابع على القنبلة (اتعدّلت) | ["Fps Arms throwing" by DJMaesen](https://sketchfab.com/3d-models/fps-arms-throwing-99ff0b0e5b144cbfbf67cb34f8ce83bb) | CC BY 4.0 |

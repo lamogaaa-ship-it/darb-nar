@@ -47,6 +47,9 @@ check('نسخة جديدة: بتدخل، والـwelcome فيه v', cl.id && roo
 await until(() => cl.list?.length === 2); check('القايمة وصلت للعميل بـsh وgun', cl.list.length === 2 && cl.list.every(p => p.sh === 50 && 'gun' in p), cl.list.map(p => [p.name, p.hp, p.sh, p.gun]));
 // الاسم القديم يفضل شغال: hello فيه name وكمان الحقول القديمة في الـlobby
 check('lobby القديمة: نفس الحقول + الجديدة', ['id', 'name', 'hp', 'kills', 'deaths', 'alive', 'sigs', 'team'].every(k => k in cl.list[0]));
+// السلاح النادر من اللوت (ARSENAL ت6): العميل الجديد بيقول في hello إنه يعرف يمسكه (rare: 1)، والحَكَم بيدّيه لده بس. حقل اختياري: PROTO زي ما هو
+check('hello فيها rare: 1، والحَكَم عارف إن العميل ده يقدر ياخد سلاح نادر', room.players[cl.id]?.rareOk === true && room.players.host.rareOk === true);
+{ const o = raw(code, { t: 'hello', name: 'قديمة', v: PROTO }); await until(() => o.got.some(m => m.t === 'welcome')); const id = o.got.find(m => m.t === 'welcome')?.id; check('hello من غير rare (0.9.1): بتدخل عادي، والحَكَم مابيدّيهاش سلاح نادر', id && room.players[id]?.rareOk === false, id); room.drop(id); await until(() => cl.list.length === 2); }
 // 5) ماتش حقيقي صغير بين الاتنين
 room.send({ t: 'kit', main: 'dabbour', side: 'ladgha', kit: 'flash', vest: 'mid', helmet: false }); cl.send({ t: 'kit', main: 'kaser', side: 'ladgha', kit: 'flash', vest: 'heavy', helmet: true }); cl.send({ t: 'ready', on: true }); await until(() => room.players[cl.id].ready && cl.list.find(p => p.id === cl.id).ready);
 check('kit وready: وصلوا للحَكَم وللعميل، والقايمة اتحدّثت', room.players[cl.id].kit.vest === 'heavy' && cl.list.find(p => p.id === cl.id).kit.helmet === true && cl.list.find(p => p.id === 'host').kit.main === 'dabbour');
@@ -139,4 +142,11 @@ const w0 = room.waits.size; room.close(); check('close(): مؤقتات الـhel
   // أول دخول فشل قبل الرد: مفيش كارت بيفضل وراه
   { const h2 = new Room(() => { }), c2 = await h2.host('س'), add = h2.add, x = new Room(() => { }); h2.add = function (id, n, c, m) { const send = c.send; c.send = y => y.t !== 'welcome' && send.call(c, y); add.call(this, id, n, c, m); }; const go = x.join(c2, 'ص').then(() => 'دخل', e => e.message); const was = await until(() => Object.keys(h2.players).length === 2, 500); x.oops(new Error('timeout')); const r = await go; check('أول دخول فشل والرد تاه: مفيش كارت محجوز 65 ثانية', was && r === 'timeout' && await until(() => Object.keys(h2.players).length === 1, 1000), [was, r]); x.close(); h2.close(); }
 }
+// صاحب غرفة 0.9.1 الحقيقي (الكود من git) وعميل جديد: الدخول والماتش شغالين، وrare في hello مابتضايقهوش، وعمره ما بيطلّع نادر
+{ const OLD = '4727c18'; let dir = null; try { const { execSync } = await import('node:child_process'), { mkdtempSync } = await import('node:fs'), { tmpdir } = await import('node:os'), { join } = await import('node:path'); dir = mkdtempSync(join(tmpdir(), 'dn091-')); execSync(`git archive ${OLD} js vendor | tar x -C ${dir}`, { cwd: new URL('..', import.meta.url).pathname, stdio: 'pipe' }); } catch { dir = null; }
+  if (!dir) console.log('SKIP 0.9.1 من git: مش متاح هنا'); else {
+    const O = await import(dir + '/js/net.js'), OK = await import(dir + '/js/rules/loot.js'), ow = await import(dir + '/js/weapons.js'), h = new O.Room(() => { }), hc = await h.host('قديم'), n = new Room(m => n.ev.push(m)); n.ev = []; await n.join(hc, 'جديد');
+    check('0.9.1 صاحب الغرفة وعميل جديد: دخل بنفس PROTO وhello فيها rare', O.PROTO === PROTO && n.id && h.players[n.id]?.name === 'جديد');
+    let seq = 0; const r = () => (seq = (seq * 9301 + 49297) % 233280) / 233280, got = new Set(); for (let i = 0; i < 6000; i++) got.add(OK.giftOf(OK.tierOf(r), r)); check('0.9.1 عمره ما بيطلّع نادر (6000 صندوق)', !got.has('sahm') && !got.has('zelzal') && !ow.byId.sahm, [...got]);
+    h.close(); n.close(); } }
 process.exit(bad ? 1 : 0);
