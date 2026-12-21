@@ -1,0 +1,46 @@
+// تقرير الضرب آخر الماتش (EYE_PLAN 6، والعقد 2). عدّاد على الطلقة بس: مفيش شغل كل فريم، ومفيش صور ولا قصّات ولا بصمات، ومفيش حاجة بتطلع على الشبكة.
+//   report.add(h, why, w, at)   بعد حكم كل طلقة في الماتش. h: نتيجة eye.shoot أو القصّة (أو null)، why: سبب إنها ماتحسبتش ('near' = قريبة، null = اتحسبت)
+//                               w: رقم السلاح، at: وقت الضغط (performance.now). الاتنين للمسجّل بس
+//   report.summary()            { shots, hits, head, body, limb, phone, near, why:{...}, other:{...}, lock:{...}, text:[...] }
+//   report.clear()              أول الماتش وآخره
+//   report.button(el)           ?debug بس: زرار «نزّل الأرقام» جوه el، بينزّل كل طلقة JSON على الموبايل نفسه (EYE_PLAN 7.5)
+// why فيها مفاتيح WHY اللي في js/ui/shotreport.js بس. أي سبب تاني بيتعدّ في other ومابيترسمش، لحد ما الواجهة يبقى ليها كلام ليه.
+export const KNOWN = ['none', 'lost', 'far', 'dark', 'ally', 'stranger', 'mirror', 'unsure', 'blind', 'smoke'];
+const ZONES = ['head', 'body', 'limb'], CAP = 4000;   // المسجّل: آخر 4000 طلقة بالكتير (حوالي 400KB)
+const DEBUG = (() => { try { return new URLSearchParams(globalThis.location?.search || '').has('debug'); } catch { return false; } })();
+const now = () => (globalThis.performance || Date).now();
+const bump = (o, k) => { o[k] = (o[k] || 0) + 1; };
+
+export class Report {
+  constructor({ debug = DEBUG } = {}) { this.debug = debug; this.clear(); }
+  clear() { this.s = { shots: 0, hits: 0, head: 0, body: 0, limb: 0, phone: 0, near: 0, why: {}, other: {}, lock: {} }; this.log = this.debug ? [] : null; this.t0 = now(); }
+  add(h, why, w, at) {
+    const s = this.s, ok = !why && !!h?.who; s.shots++;
+    if (ok) { s.hits++; if (ZONES.includes(h.zone)) s[h.zone]++; if (h.part === 'phone') s.phone++; if (h.lock) bump(s.lock, h.lock); }
+    else if (why === 'near') s.near++;
+    else bump(KNOWN.includes(why) ? s.why : s.other, why || 'none');
+    if (this.log && this.log.length < CAP) this.log.push({
+      t: Math.round((at ?? now()) - this.t0), w: w ?? null, ok: +ok, why: ok ? null : why || 'none', zone: h?.zone ?? null, part: h?.part ?? null, n: h?.hits ?? 0,
+      dist: typeof h?.dist === 'number' ? +h.dist.toFixed(1) : null, status: h?.status ?? null, lock: h?.lock ?? null, cue: h?.cue ? 1 : 0, late: at == null ? null : Math.round(now() - at),
+    });
+  }
+  summary() {
+    const s = this.s, pc = s.shots ? Math.round(s.hits / s.shots * 100) : 0, text = [];
+    if (!s.shots) text.push('ماضربتش ولا طلقة');
+    else {
+      text.push(`ضربت ${s.shots} طلقة، اتحسب منهم ${s.hits} (${pc}%)`);
+      if (s.hits) text.push(`راس ${s.head}، جسم ${s.body}، أطراف ${s.limb}${s.phone ? `، ومنهم ${s.phone} على الموبايل` : ''}`);
+      if (s.near) text.push(`قريبة من الخصم: ${s.near}`);
+    }
+    return { ...s, why: { ...s.why }, other: { ...s.other }, lock: { ...s.lock }, text };
+  }
+  // نسخة ثابتة من الأرقام وقت الزرار ما اتعمل: الماتش اللي بعده بيبدأ من الصفر ومايغيّرهاش
+  dump(extra = {}) { return { kind: 'darb-nar-shots', v: 1, ...extra, summary: this.summary(), shots: this.log ? this.log.slice() : [] }; }
+  button(el, extra) {
+    if (!this.debug || !el || typeof document === 'undefined') return null;
+    const data = JSON.stringify(this.dump({ at: new Date().toISOString(), ...extra })), b = document.createElement('button'); b.type = 'button'; b.className = 'glass'; b.id = 'repsave'; b.textContent = 'نزّل الأرقام';
+    b.onclick = () => { const u = URL.createObjectURL(new Blob([data], { type: 'application/json' })), a = document.createElement('a'); a.href = u; a.download = `darb-nar-shots-${Date.now()}.json`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); };
+    el.append(b); return b;
+  }
+}
+export const report = new Report();
