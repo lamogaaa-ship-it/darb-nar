@@ -25,6 +25,8 @@ const CSS = `
 #clips li button{height:30px;border-radius:15px;font-weight:600;font-size:12px}
 #clips li.wait{opacity:.6}
 `;
+// قبل ما الـblob URL يتقفل: الفيديو والصورة يسيبوه، عشان مايحاولوش يحمّلوه تاني
+const mute = el => { for (const m of el.querySelectorAll('video,img')) { m.removeAttribute('src'); if (m.load) m.load(); } };
 const $ = id => document.getElementById(id), mmss = s => `${s / 60 | 0}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 export class ClipUI {
@@ -52,11 +54,14 @@ export class ClipUI {
   // حالتي أنا: بتسجّل ولا آخر 15 ثانية شغّال (اللي قدامي بيشوفوها في الكبسولة واللوبي)
   status() { const n = $('cl-note'), st = this.state; n.innerHTML = st ? `<u aria-hidden="true"></u>${st === 'rec' ? 'بتسجّل' : 'آخر 15 ثانية'}` : ''; n.classList.toggle('on', !!st); }
   note(t) { const n = $('cl-note'); n.textContent = t; n.classList.add('on'); this.hold = performance.now() + 2200; }
+  gone(it) { const li = this.list?.querySelector(`[data-n="${it.name}"]`); if (li) { mute(li); li.remove(); } }
   saved(it) { this.note(it.kind === 'photo' ? 'الصورة في لقطاتك' : `اتحفظت: ${it.label}`); if (this.list) this.add(it); }
 
   // «لقطاتك» تحت النتيجة. wait: لقطات لسه بتتقفل، بتنزل أول ما تخلص
   shelf(items, wait) {
-    $('clips')?.remove(); this.list = null; if (!items) return; const d = $('done'); if (!d) return;
+    this.watch?.disconnect(); this.watch = null; const old = $('clips'); if (old) { mute(old); old.remove(); } this.list = null; if (!items) return; const d = $('done'); if (!d) return;
+    // اللاعب ساب شاشة النهاية (الرئيسية أو الغرفة): اللقطات والـblob URLs بتتمسح على طول
+    this.watch = new MutationObserver(() => { if (document.body.dataset.screen !== 'done') this.k.drop(); }); this.watch.observe(document.body, { attributes: true, attributeFilter: ['data-screen'] });
     const box = document.createElement('div'); box.id = 'clips'; box.className = 'glass light'; box.innerHTML = '<b>لقطاتك</b><ol></ol>'; this.list = box.querySelector('ol');
     (d.querySelector('#dres') || d).append(box); for (const it of items) this.add(it); // آخر حاجة جوه النتيجة (العمود اللي بيتسكرول)، فمابتركبش على كارت الماتش ولا الزراير
     if (wait) { const p = document.createElement('li'); p.className = 'wait'; p.innerHTML = '<span>بنجهّز اللقطات...</span>'; this.list.append(p); wait.finally(() => { p.remove(); if (!this.list?.children.length) box.hidden = true; }); } else if (!items.length) box.hidden = true;

@@ -3,7 +3,7 @@
 // q = 2: الصورة كلها بتتنسخ وتتلوّن. q = 1: الكاميرا بتتلوّن وهي بتترسم، وطبقة أطراف وحبيبات على الكل (من غير نسخ).
 // q = 0، أو الكاميرا لسه ماجابتش كادر فعلي: الـ<video> اللي تحت بيبان زي زمان بـfilter وtransform. الفيديو عمره ما بيتخفي، والـshader بيظهر فوقه بنعومة (uShow)، فالتبديل من غير سواد ولا قفزة.
 // الوميض: أي حاجة هنا بتغيّر سطوع الشاشة إما بإذن fx.lens.light() (النبضة)، أو بطيئة وفي اتجاه واحد لحد ما تخلص (الشكل، التعريض، الظهور). الفحص: tests/cine.mjs ‏ONLY=flash
-// التسجيل (س3، js/cine/clip.js ورا مفاتيح js/cine/flags.js): cine.canvas هو نفسه #gl وفيه الناتج النهائي لما cine.mode > 0، فـcaptureStream() عليه كفاية.
+// التسجيل (س3، js/cine/clip.js ورا مفتاح CLIP تحت): cine.canvas هو نفسه #gl وفيه الناتج النهائي لما cine.mode > 0، فـcaptureStream() عليه كفاية.
 // المفاتيح مقفولة = clip مابيتحمّلش، وthis.clip فاضي (moment وonrec مابيعملوش حاجة).
 import * as THREE from 'three';
 import { LOOKS, IDS, BASE, N, bake, soft } from './looks.js';
@@ -12,8 +12,13 @@ import { quad } from './quad.js';
 import { RoomMap } from './room.js';
 import { ON as CAM2_ON } from '../camera.js';
 import { RECOIL } from '../viewmodel/recoil.js';
-import { ON as CLIP_ON } from './flags.js';
 
+// مفاتيح التسجيل (CINE_PLAN 4.1 لـ4.3 و4.6). كلها false = clip.js مابيتحمّلش، ومفيش MediaRecorder ولا captureStream ولا زرار ولا ملف زيادة في أول فتحة.
+// rec: «سجّل» و«صورة» و«لقطاتك». back: آخر 15 ثانية (q2 بس) و«احفظ اللقطة» والقتلات المميزة. mp4: mp4 حتى برّه Safari (للتجربة على Android).
+// للتجربة: ‎?clip=1 (rec وback)، أو ‎?clip=rec,back,mp4. مايتفتحش افتراضيًا غير بعد التجربة على iPhone وAndroid (4.7)
+export const CLIP = { rec: false, back: false, mp4: false };
+try { const s = new URLSearchParams(location.search).get('clip'); if (s) for (const k of Object.keys(CLIP)) if (s === '1' ? k !== 'mp4' : s.split(',').includes(k)) CLIP[k] = true; } catch { }
+const CLIP_ON = CLIP.rec || CLIP.back;
 const U = value => ({ value }), V2 = (x = 0, y = 0) => U(new THREE.Vector2(x, y)), _s = new THREE.Vector2(), _v = new THREE.Vector3(), _q = new THREE.Quaternion(), ID = new THREE.Quaternion();
 const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
 const TW = 192, TH = 108;             // مقاس صورة المعرض
@@ -44,7 +49,7 @@ export class Cine {
     this.S = { uScene: U(null), uMove: V2(), uPix: V2(), uSoft: U(.5) }; this.C = { uStep: V2(), uSharp: U(.5), uFloor: U(.01), uClean: U(0) };
     this.cam2 = quad(CAM2_F, { uRes: res, ...fit, ...E, ...this.C }); this.cam1 = quad(CAM1_F, { uRes: res, uShow: show, ...fit, ...B, ...E, ...L }); this.film = quad(FILM1_F, { uRes: res, ...F }, 'mul'); this.final = quad(GRADE_F, { uRes: res, uShow: show, ...this.S, ...B, ...L, ...F });
     this.plateQ = quad(PLATE_F, { uRes: res, uTex: U(null) }, 'over'); this.tileQ = quad(TILE_F, { uRes: V2(TW, TH), uVid: vid, uFit: V2(), uOff: V2(), uRot: V2(1, 0), uScale: U(1), uLut: U(null), uLutB: L.uLutB, uLutK: U(1), ...E, uMute: U(0), uDim: U(1), uPulse: U(0), uVig: U(0) });
-    this.room = new RoomMap(renderer, video, this.tex); this.camq = IDLE; if (CAM2_ON) import('./cam.js').then(({ CamTune }) => { this.camq = new CamTune(video); }).catch(e => console.warn('cam2', e)); if (CLIP_ON) import('./clip.js').then(({ Clip }) => { this.clip = new Clip(this); }).catch(e => console.warn('clip', e)); this.def = {}; this.show = 0; this.id = LOOKS[look] ? look : BASE; this.snap(); this.reset();
+    this.room = new RoomMap(renderer, video, this.tex); this.camq = IDLE; if (CAM2_ON) import('./cam.js').then(({ CamTune }) => { this.camq = new CamTune(video); }).catch(e => console.warn('cam2', e)); if (CLIP_ON) import('./clip.js').then(({ Clip }) => { this.clip = new Clip(this, CLIP); }).catch(e => console.warn('clip', e)); this.def = {}; this.show = 0; this.id = LOOKS[look] ? look : BASE; this.snap(); this.reset();
     renderer.domElement.addEventListener('webglcontextlost', () => this.stale());
   }
   // الـcontext ضاع: اللي على كارت الشاشة راح معاه، بس three بتسيب على كل texture سامع dispose من الجيل القديم. لو clear() ندهته بعد الرجوع بيمسح حاجة مش بتاعة الـcontext الجديد

@@ -17,7 +17,7 @@ function spy() {
 // دويل حقيقي بالحَكَم: أنا صاحب الغرفة، وp1 متضاف من غير شبكة
 async function duel(kind, q, size = {}) {
   const { b, c } = await open(kind, size), p = await c.newPage(); p.setDefaultTimeout(60000); p.errs = [];
-  p.on('pageerror', e => p.errs.push(process.env.DBG ? e.stack.slice(0, 600) : e.message)); p.on('console', m => { if (m.type() === 'error' && !/favicon|XNNPACK/.test(m.text() + m.location().url) || m.type() === 'warning' && /clip|cine/.test(m.text())) p.errs.push(m.text().slice(0, 300)); });
+  p.on('pageerror', e => p.errs.push(process.env.DBG ? e.stack.slice(0, 600) : e.message)); p.on('console', m => { if (m.type() === 'error' && !/favicon|XNNPACK/.test(m.text() + m.location().url) && !((/^blob:/.test(m.location().url || '') || /WebKitBlobResource/.test(m.text())) && /Failed to load resource/.test(m.text())) || m.type() === 'warning' && /clip|cine/.test(m.text())) p.errs.push(m.text().slice(0, 300)); });
   sv ||= PeerServer({ port: PORT, path: '/', host: '127.0.0.1' }); await p.addInitScript(spy); await p.addInitScript(`localStorage.setItem('dn-nick', 'سلمى'); localStorage.setItem('dn-gun', 'kaser');`); await p.goto(`${url}/?debug&ps=127.0.0.1:${PORT}${q}`); await p.waitForFunction(() => window.__dn?.gun.gun); await p.evaluate(() => { __dn.pc.off = true; });
   await p.tap('#go-duel'); await p.tap('#mk'); await p.waitForFunction(() => __dn.room?.code && __dn.room.players?.host);
   await p.evaluate(() => { const r = __dn.room; r.add('p1', 'كريم'); r.players.p1.gun = 'kaser'; r.handle('host', { t: 'start' }); });
@@ -40,42 +40,75 @@ if (only.includes('off')) for (const kind of kinds) {
   check(`${kind} مقفول: من غير errors`, !p.errs.length, p.errs); await b.close();
 }
 
+// كل خطوة ليها مهلتها: لو وقعت بتتكتب FAIL، والباقي بيكمّل
+async function step(name, ms, f) { let id; try { return await Promise.race([f(), new Promise((_, no) => { id = setTimeout(() => no(new Error(`عدّى ${ms / 1000} ثانية`)), ms); })]); } catch (e) { check(name, false, e.message.split('\n')[0].slice(0, 200)); return null; } finally { clearTimeout(id); } }
+
 if (only.includes('on')) for (const kind of kinds) {
-  const { b, p } = await duel(kind, '&clip=1'); const t0 = Date.now();
-  await p.waitForFunction(() => __dn.cine.clip?.cur, null, { timeout: 20000 });
-  const st = await p.evaluate(() => ({ type: __dn.cine.clip.type, bar: !document.getElementById('clipbar').hidden, save: !document.getElementById('cl-save').hidden, rec: __dn.room.players[__dn.room.id].rec, recs: __dn.room.list.find(q => q.id === __dn.room.id)?.rec, cs: __cs }));
-  check(`${kind} آخر 15 ثانية شغّال لوحده على q2، والزراير باينة`, st.bar && st.save && st.cs >= 1, st);
-  check(`${kind} rec وصل الغرفة («بيسجّل» عند الكل)`, st.rec === true && st.recs === true, st);
+  const { b, p } = await duel(kind, '&clip=1'), t0 = Date.now(), K = s => `${kind} ${s}`;
+  // حارس البطء (الدوّار بيقف لو الرسم بطّأ) بيتقفل هنا، وليه فحص لوحده تحت: تحت حمل الجهاز كان بيوقف الدوّار في نص الاختبار
+  await step(K('الدوّار بيبدأ لوحده على q2، والزراير، وrec عند الغرفة'), 30000, async () => {
+    await p.waitForFunction(() => __dn.cine.clip); await p.evaluate(() => { __dn.cine.clip.guard = false; }); await p.waitForFunction(() => __dn.cine.clip.cur, null, { timeout: 25000 });
+    const st = await p.evaluate(() => ({ type: __dn.cine.clip.type, bar: !document.getElementById('clipbar').hidden, save: !document.getElementById('cl-save').hidden, rec: __dn.room.players[__dn.room.id].rec, recs: __dn.room.list.find(q => q.id === __dn.room.id)?.rec, cs: __cs }));
+    check(K('آخر 15 ثانية شغّال لوحده على q2، والزراير باينة'), st.bar && st.save && st.cs >= 1, st); check(K('rec وصل الغرفة («بيسجّل» عند الكل)'), st.rec === true && st.recs === true, st);
+  });
   // الذاكرة: 20 ثانية تسجيل، اللي محفوظ عمره ما بيعدّي 15
-  const held = await p.evaluate(() => new Promise(ok => { const k = __dn.cine.clip; let m = 0, n = 0, by = 0; const id = setInterval(() => { m = Math.max(m, k.held()); n = Math.max(n, k.segs.length); by = Math.max(by, k.segs.reduce((a, s) => a + s.blob.size, 0)); }, 200); setTimeout(() => { clearInterval(id); ok({ max_s: +m.toFixed(2), segs: n, max_mb: +(by / 1e6).toFixed(2), turns: k.stats.turns, stops: k.stats.stops }); }, 20000); }));
-  check(`${kind} آخر 15 ثانية مابيعدّيش 15 ثانية في الذاكرة`, held.max_s <= 15.3 && held.max_s > 12 && held.segs <= 3, held);
-  await kill(p, { zone: 'head', medals: ['head'] }); await has(p, 'head');
-  await p.tap('#cl-save'); await has(p, 'save');
-  await p.tap('#cl-rec'); await p.waitForFunction(() => __dn.cine.clip.man); const paused = await p.evaluate(() => !__dn.cine.clip.cur); await p.waitForTimeout(3000); await p.tap('#cl-rec'); await has(p, 'clip');
-  check(`${kind} «سجّل» بيوقّف الدوّار لحد ما يخلص`, paused);
-  await p.tap('#cl-shot'); await has(p, 'photo');
-  await p.waitForFunction(() => __dn.cine.clip.cur, null, { timeout: 20000 }); // الدوّار رجع بعد الكليب
+  await step(K('آخر 15 ثانية في الذاكرة'), 40000, async () => {
+    const held = await p.evaluate(() => new Promise(ok => { const k = __dn.cine.clip; let m = 0, n = 0, by = 0, off = 0; const id = setInterval(() => { m = Math.max(m, k.held()); n = Math.max(n, k.segs.length); by = Math.max(by, k.segs.reduce((a, s) => a + s.blob.size, 0)); off = Math.max(off, Math.abs(k.dur - k.segs.reduce((a, s) => a + s.t1 - s.t0, 0))); }, 200); setTimeout(() => { clearInterval(id); ok({ max_s: +m.toFixed(2), segs: n, max_mb: +(by / 1e6).toFixed(2), turns: k.stats.turns, stops: k.stats.stops, dur_err_ms: +off.toFixed(3) }); }, 20000); }));
+    check(K('آخر 15 ثانية مابيعدّيش 15 ثانية في الذاكرة'), held.max_s <= 15.3 && held.max_s > 12 && held.segs <= 3 && held.dur_err_ms < .01, held);
+  });
+  await step(K('قتلة في الراس بتتحفظ لوحدها'), 25000, async () => { await kill(p, { zone: 'head', medals: ['head'] }); await has(p, 'head'); });
+  await step(K('«احفظ اللقطة»'), 25000, async () => { await p.tap('#cl-save'); await has(p, 'save'); });
+  await step(K('«سجّل» ووقّف'), 30000, async () => { await p.tap('#cl-rec'); await p.waitForFunction(() => __dn.cine.clip.man); const paused = await p.evaluate(() => !__dn.cine.clip.cur); await p.waitForTimeout(3000); await p.tap('#cl-rec'); await has(p, 'clip'); check(K('«سجّل» بيوقّف الدوّار لحد ما يخلص'), paused); });
+  await step(K('«صورة»'), 20000, async () => { await p.tap('#cl-shot'); await has(p, 'photo'); });
+  await step(K('الدوّار رجع بعد الكليب'), 20000, () => p.waitForFunction(() => __dn.cine.clip.cur, null, { timeout: 19000 }));
+  // الحارس: فريمات بطيئة بجد (30 مللي شغل في كل فريم) ← الدوّار بيقف ويستنى. بعدها بيرجع
+  await step(K('حارس البطء'), 30000, async () => {
+    const g = await p.evaluate(() => new Promise(ok => { const k = __dn.cine.clip, s0 = k.stats.stops; k.guard = true; let on = true; const spin = () => { const t = performance.now(); while (performance.now() - t < 30); if (on) requestAnimationFrame(spin); }; requestAnimationFrame(spin); const t0 = performance.now(), w = () => { if (k.stats.stops > s0 || performance.now() - t0 > 9000) { on = false; ok({ stops: k.stats.stops - s0, roll: !!k.cur, cool: k.cool > performance.now(), avg: +k.fr.avg.toFixed(1), base: +k.fr.base.toFixed(1) }); } else setTimeout(w, 100); }; w(); }));
+    check(K('الرسم بطّأ ← الدوّار وقف لوحده وبيستنى'), g.stops === 1 && !g.roll && g.cool, g);
+    await p.evaluate(() => { const k = __dn.cine.clip; k.guard = false; k.cool = 0; }); await p.waitForFunction(() => __dn.cine.clip.cur, null, { timeout: 20000 });
+  });
   // q1: الدوّار بيقف. q0: الزراير بتختفي ومفيش تسجيل
-  const q1 = await p.evaluate(async () => { const w = f => new Promise(ok => { const t = () => f() ? ok(true) : requestAnimationFrame(t); t(); }); document.body.dataset.q = 1; await w(() => __dn.cine.mode === 1 && !__dn.cine.clip.cur); const a = { roll1: !!__dn.cine.clip.cur, bar1: !document.getElementById('clipbar').hidden }; document.body.dataset.q = 0; await w(() => __dn.cine.mode === 0); await new Promise(r => setTimeout(r, 300)); a.bar0 = !document.getElementById('clipbar').hidden; a.roll0 = !!__dn.cine.clip.cur; document.body.dataset.q = 2; return a; });
-  check(`${kind} q1 الدوّار واقف والزراير باينة، q0 مفيش زراير`, !q1.roll1 && q1.bar1 && !q1.bar0 && !q1.roll0, q1);
-  await p.waitForFunction(() => __dn.cine.mode === 2 && __dn.cine.clip.cur, null, { timeout: 20000 }); await p.waitForTimeout(1500);
+  await step(K('q1 وq0'), 30000, async () => {
+    const q1 = await p.evaluate(async () => { const w = f => new Promise(ok => { const t = () => f() ? ok(true) : requestAnimationFrame(t); t(); }); document.body.dataset.q = 1; await w(() => __dn.cine.mode === 1 && !__dn.cine.clip.cur); const a = { roll1: !!__dn.cine.clip.cur, bar1: !document.getElementById('clipbar').hidden }; document.body.dataset.q = 0; await w(() => __dn.cine.mode === 0); await new Promise(r => setTimeout(r, 300)); a.bar0 = !document.getElementById('clipbar').hidden; a.roll0 = !!__dn.cine.clip.cur; document.body.dataset.q = 2; return a; });
+    check(K('q1 الدوّار واقف والزراير باينة، q0 مفيش زراير'), !q1.roll1 && q1.bar1 && !q1.bar0 && !q1.roll0, q1);
+    await p.waitForFunction(() => __dn.cine.mode === 2 && __dn.cine.clip.cur, null, { timeout: 20000 }); await p.waitForTimeout(1500);
+  });
   // آخر قتلة في الماتش، وبعدها الماتش يخلص
-  await kill(p, { zone: 'body', medals: [], kills: 2 }); await p.waitForTimeout(700); await p.evaluate(() => __dn.room.end());
-  await p.waitForFunction(() => __dn.S.screen === 'done'); await has(p, 'last');
-  await p.waitForFunction(() => document.querySelectorAll('#clips li').length >= __dn.cine.clip.items.length && !document.querySelector('#clips li.wait'), null, { timeout: 20000 });
-  const end = await p.evaluate(() => ({ shown: !!document.getElementById('clips')?.offsetParent, title: document.querySelector('#clips>b')?.textContent, li: document.querySelectorAll('#clips li').length, btn: [...document.querySelectorAll('#clips li button')].map(b => b.textContent), kinds: __dn.cine.clip.items.map(i => i.kind), rec: __dn.room.players[__dn.room.id].rec, recorders: __mr, live: !!(__dn.cine.clip.cur || __dn.cine.clip.man), held: __dn.cine.clip.held() }));
-  check(`${kind} «لقطاتك» آخر الماتش ومع كل لقطة زرار`, end.shown && end.title === 'لقطاتك' && end.li === end.kinds.length && end.li >= 5 && end.btn.every(t => t === 'شارك' || t === 'نزّل'), end);
-  check(`${kind} آخر الماتش: التسجيل واقف وrec رجع false`, end.rec === false && !end.live && end.held === 0, end);
-  const M = await meta(p), vids = M.filter(m => m.type.startsWith('video')), W = await p.evaluate(() => __dn.cine.canvas.width);
-  for (const m of M) {
-    if (m.kind === 'photo') { check(`${kind} الصورة بتتفتح بمقاس الرسم`, m.w === W && m.size > 5000, m); continue; }
-    const [lo, hi] = m.kind === 'clip' ? [2, 4.6] : m.kind === 'last' ? [1.5, 15.5] : [7, 15.5];
-    check(`${kind} ${m.kind}: بيتفتح وليه مدة وحجم`, !m.err && !m.timeout && isFinite(m.dur) && m.dur >= lo && m.dur <= hi && Math.abs(m.dur - m.said) < 1.2 && m.size > 20000 && m.w > 0 && m.luma > 25 && m.tracks === 'video+audio', m); // luma: الكادر فيه الكاميرا (العروسة على رمادي)، مش أسود. tracks: فيه صوت
-  }
-  const hd = M.find(m => m.kind === 'head'); check(`${kind} صوت اللعبة في الكليب (القتلة في الراس بتتسمع)`, hd?.peak > .001, hd && { peak: hd.peak, tracks: hd.tracks });
-  check(`${kind} الصيغة: ${kind === 'webkit' ? 'mp4' : 'webm'}`, vids.every(m => m.type === (kind === 'webkit' ? 'video/mp4' : 'video/webm')), vids.map(m => m.type));
-  const s = await p.evaluate(() => __dn.cine.clip.stats); check(`${kind} اللصق ماوقعش لأي لقطة`, !s.joinFail && !s.fail, s);
-  check(`${kind} مفتوح: من غير errors`, !p.errs.length, p.errs); console.log(kind, 'ثواني', ((Date.now() - t0) / 1000).toFixed(0)); await b.close();
+  await step(K('آخر الماتش و«لقطاتك»'), 40000, async () => {
+    await kill(p, { zone: 'body', medals: [], kills: 2 }); await p.waitForTimeout(700); await p.evaluate(() => __dn.room.end());
+    await p.waitForFunction(() => __dn.S.screen === 'done'); await has(p, 'last');
+    await p.waitForFunction(() => document.querySelectorAll('#clips li').length >= __dn.cine.clip.items.length && !document.querySelector('#clips li.wait'), null, { timeout: 20000 });
+    const end = await p.evaluate(() => ({ shown: !!document.getElementById('clips')?.offsetParent, title: document.querySelector('#clips>b')?.textContent, li: document.querySelectorAll('#clips li').length, btn: [...document.querySelectorAll('#clips li button')].map(b => b.textContent), kinds: __dn.cine.clip.items.map(i => i.kind), names: new Set(__dn.cine.clip.items.map(i => i.name)).size, rec: __dn.room.players[__dn.room.id].rec, live: !!(__dn.cine.clip.cur || __dn.cine.clip.man), held: __dn.cine.clip.held() }));
+    check(K('«لقطاتك» آخر الماتش ومع كل لقطة زرار، والأسامي مختلفة'), end.shown && end.title === 'لقطاتك' && end.li === end.kinds.length && end.li >= 5 && end.names === end.li && end.btn.every(t => t === 'شارك' || t === 'نزّل'), end);
+    check(K('آخر الماتش: التسجيل واقف وrec رجع false'), end.rec === false && !end.live && end.held === 0, end);
+  });
+  await step(K('كل لقطة بتتفتح'), 90000, async () => {
+    const M = await meta(p), vids = M.filter(m => m.type.startsWith('video')), W = await p.evaluate(() => __dn.cine.canvas.width);
+    for (const m of M) {
+      if (m.kind === 'photo') { check(K('الصورة بتتفتح بمقاس الرسم'), m.w === W && m.size > 5000, m); continue; }
+      const [lo, hi] = m.kind === 'clip' ? [2, 4.6] : m.kind === 'last' ? [1.5, 15.5] : [7, 15.5];
+      check(K(`${m.kind}: بيتفتح وليه مدة وحجم وصوت`), !m.err && !m.timeout && isFinite(m.dur) && m.dur >= lo && m.dur <= hi && Math.abs(m.dur - m.said) < 1.2 && m.size > 20000 && m.w > 0 && m.luma > 25 && m.tracks === 'video+audio', m); // luma: الكادر فيه الكاميرا، مش أسود
+    }
+    const hd = M.find(m => m.kind === 'head'); check(K('صوت اللعبة في الكليب (القتلة في الراس بتتسمع)'), hd?.peak > .001, hd && { peak: hd.peak, tracks: hd.tracks });
+    check(K(`الصيغة: ${kind === 'webkit' ? 'mp4' : 'webm'}`), vids.every(m => m.type === (kind === 'webkit' ? 'video/mp4' : 'video/webm')), vids.map(m => m.type));
+    const s = await p.evaluate(() => __dn.cine.clip.stats); check(K('اللصق ماوقعش لأي لقطة'), !s.joinFail && !s.fail, s);
+  });
+  // السقف: عدد وحجم. لقطات 0.4MB زيادة على سقف 4 لقطات و1MB: الأقدم بيمشي حتى لو يدوي («سجّل»)، والـURL بتاعه بيتقفل، والسطر بيختفي
+  await step(K('سقف «لقطاتك»'), 20000, async () => {
+    const c = await p.evaluate(async () => {
+      const k = __dn.cine.clip, old = k.items.map(i => ({ kind: i.kind, url: i.url })); k.cap = { n: 4, mb: 1 }; for (let i = 0; i < 3; i++) k.keep({ kind: 'photo', blob: new Blob([new Uint8Array(4e5)], { type: 'image/jpeg' }), dur: 0 });
+      const gone = old.filter(o => !k.items.some(i => i.url === o.url)), dead = await Promise.all(gone.map(o => fetch(o.url).then(() => false, () => true))), mb = k.items.reduce((a, i) => a + i.blob.size, 0) / 1e6; k.cap = { n: 12, mb: 150 };
+      return { n: k.items.length, mb: +mb.toFixed(2), gone: gone.map(o => o.kind), dead: dead.every(Boolean), li: document.querySelectorAll('#clips li').length, names: new Set(k.items.map(i => i.name)).size };
+    });
+    check(K('سقف «لقطاتك» بالعدد والحجم، والأقدم (حتى اليدوي) بيمشي وURL بتاعه بيتقفل'), c.n <= 4 && c.mb <= 1 && c.gone.includes('clip') && c.dead && c.li === c.n && c.names === c.n, c);
+  });
+  // الخروج للرئيسية: اللقطات وURLs بتتمسح
+  await step(K('الرئيسية بتمسح اللقطات'), 20000, async () => {
+    const urls = await p.evaluate(() => __dn.cine.clip.items.map(i => i.url)); await p.tap('#dhome'); await p.waitForFunction(() => __dn.S.screen !== 'done');
+    const r = await p.evaluate(async u => ({ items: __dn.cine.clip.items.length, shelf: !!document.getElementById('clips'), dead: (await Promise.all(u.map(x => fetch(x).then(() => false, () => true)))).every(Boolean), screen: __dn.S.screen }), urls);
+    check(K('ساب شاشة النهاية ← اللقطات والـURLs اتمسحت'), !r.items && !r.shelf && r.dead && urls.length > 0, { ...r, n: urls.length });
+  });
+  check(K('مفتوح: من غير errors'), !p.errs.length, p.errs); console.log(kind, 'ثواني', ((Date.now() - t0) / 1000).toFixed(0)); await b.close();
 }
 
 // المكان: 3 مقاسات بالعرض. #clipbar مايركبش على البوصلة ولا الأحداث ولا أي زرار، و«لقطاتك» مايركبش على كارت الماتش ولا الزراير. OUT=فولدر الصور

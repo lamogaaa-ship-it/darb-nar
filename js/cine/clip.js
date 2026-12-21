@@ -1,4 +1,4 @@
-// التسجيل من جوه اللعبة (CINE_PLAN 4.1 لـ4.3 و4.6 و4.7). بيتحمّل بس لو مفتاح في js/cine/flags.js اتفتح (js/cine/index.js).
+// التسجيل من جوه اللعبة (CINE_PLAN 4.1 لـ4.3 و4.6 و4.7). بيتحمّل بس لو مفتاح CLIP في js/cine/index.js اتفتح، ومعاه المفاتيح.
 // الصورة: #gl نفسه بعد التلوين (الكاميرا والسلاح والمؤثرات)، فالواجهة مش في التسجيل. الصوت: نفس اللي طالع للسماعات (audio.js listen). كله على الموبايل، ومفيش بايت بيروح للشبكة.
 //  - «سجّل»: كليب بأعلى جودة (حد 1080 على q = 2 و720 غير كده، دقيقة بالكتير)، بيقف لوحده لو الكاميرا اختفت ويكمّل لما ترجع.
 //  - آخر 15 ثانية (back): قطع 5 ثواني ورا بعض بجودة أقل، q = 2 بس. اللي بيتشال من الذاكرة أول ما يعدّي الـ15 ثانية، فمفيش حاجة بتتراكم طول الماتش.
@@ -7,30 +7,33 @@
 //  - اللي بيسجّل بيبان عند الكل: cine.onrec(true/false) ← رسالة rec الرقمية (main.js). الصورة بتعدّ تسجيل 3 ثواني.
 //  - الحرارة (CINE_PLAN 5): لو الرسم نزل وآخر 15 ثانية شغّال، هو أول حاجة بتقف (45 ثانية وبعدين يحاول تاني). q أقل من 2 = واقف.
 import * as A from '../audio.js';
-import { CLIP } from './flags.js';
 import { join } from './mux.js';
 import { ClipUI } from './clipui.js';
 
-const SEG = 5000, KEEP = 15000, POST = 2500, GROUP = 6000, MAXREC = 60000, MAX = 8, FPS = 30, BACK = 20, COOL = 45000, STAMP = 3000; // BACK: فريمات آخر 15 ثانية (ترميز ونسخ أقل بالتلت، عشان العين)
+const SEG = 5000, KEEP = 15000, POST = 2500, GROUP = 6000, MAXREC = 60000, FPS = 30, BACK = 20, COOL = 45000, STAMP = 3000; // BACK: فريمات آخر 15 ثانية (ترميز ونسخ أقل بالتلت، عشان العين)
 const RANK = { head: 1, far: 2, streak: 3, last: 4 }, LABEL = { head: 'في الراس', far: 'من بعيد', streak: 'سلسلة', last: 'آخر قتلة في الماتش', save: 'لقطة', clip: 'كليب', photo: 'صورة' };
 const MP4 = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4'], WEBM = ['video/webm;codecs=vp8,opus', 'video/webm;codecs=vp9,opus', 'video/webm'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 // mp4 على Safari (وأي متصفح على iPhone)، وwebm غير كده. المتصفح هو اللي بيقول بيدعم إيه
-export function pick(mp4 = CLIP.mp4 || /Apple/.test(navigator.vendor || '')) {
+export function pick(mp4 = /Apple/.test(navigator.vendor || '')) {
   if (typeof MediaRecorder === 'undefined' || !MediaRecorder.isTypeSupported) return null; return (mp4 ? [...MP4, ...WEBM] : [...WEBM, ...MP4]).find(t => MediaRecorder.isTypeSupported(t)) || null;
 }
 
 export class Clip {
-  constructor(cine) {
-    this.c = cine; this.type = pick(); this.ok = !!(this.type && cine.canvas.captureStream); this.segs = []; this.cur = null; this.man = null; this.items = []; this.rec = false; this.cool = 0; this.wait = null; this.mine = -1e9; this.any = null; this.snap = false; this.until = 0; this.busy = Promise.resolve(); this.closing = 0; this.old = false; this.pend = new Set();
+  constructor(cine, flags = {}) {
+    this.f = flags; this.c = cine; this.type = pick(flags.mp4 || undefined); this.ok = !!(this.type && cine.canvas.captureStream); this.segs = []; this.cur = null; this.man = null; this.items = []; this.rec = false; this.cool = 0; this.wait = null; this.mine = -1e9; this.any = null; this.snap = false; this.until = 0; this.busy = Promise.resolve(); this.closing = 0; this.old = false; this.pend = new Set(); this.seq = 0; this.dur = 0; this.guard = true;
+    this.cap = { n: 12, mb: 150 }; // سقف «لقطاتك»: بالعدد وبالحجم. اللي يعدّي: الأقدم بيمشي (التلقائي الأول، وبعده أي حاجة حتى لو يدوي)
     this.fr = { t: 0, sum: 0, n: 0, base: 0, avg: 0 }; this.stats = { made: 0, turns: 0, saved: 0, stops: 0, fail: 0, joinFail: 0 };
-    this.ui = new ClipUI(this, CLIP);
+    this.ui = new ClipUI(this, flags);
   }
   // كل لقطة لسه بتتقفل أو بتتلصق: آخر الماتش بيستناها كلها
   track(p) { if (!p) return p; this.pend.add(p); p.finally(() => this.pend.delete(p)).catch(() => { }); return p; }
   get ext() { return /mp4/.test(this.type) ? 'mp4' : 'webm'; }
   // ثواني محفوظة في الذاكرة دلوقتي من آخر 15 ثانية (القطع الكاملة + اللي بتتسجّل)
-  held(now = performance.now()) { return (this.segs.reduce((a, s) => a + s.t1 - s.t0, 0) + (this.cur ? now - this.cur.t0 : 0)) / 1000; }
+  held(now = performance.now()) { return (this.dur + (this.cur ? now - this.cur.t0 : 0)) / 1000; }
+  // القطع ومجموع مدتها (dur) بيتغيّروا مع بعض هنا بس، فمفيش جمع كل فريم
+  push(s) { this.segs.push(s); this.dur += s.t1 - s.t0; }
+  keepSegs(f) { this.segs = this.segs.filter(f); this.dur = this.segs.reduce((a, s) => a + s.t1 - s.t0, 0); }
 
   // ---------- المصدر ----------
   // صورة #gl كما هي لو مقاسها جوه الحد، وإلا نسخة متصغّرة كل فريم (تابلت أو شاشة كبيرة). الصوت لو المحرك شغّال
@@ -60,9 +63,10 @@ export class Clip {
   frame() {
     const c = this.c, now = performance.now(), live = !!(this.ok && c.on && c.mode > 0); this.pace(now, live);
     if (live && this.old) this.drop(); // ماتش جديد: لقطات اللي فات بتتمسح
+    if (live) this.toss = false;
     if (live && this.sx) this.sx.drawImage(c.canvas, 0, 0, this.small.width, this.small.height);
     const m = this.man; if (m) { const r = m.r; if (!live && r.state === 'recording') { r.pause(); m.pz = now; } else if (live && r.state === 'paused') { r.resume(); m.paused += now - m.pz; } if (now - m.t0 - m.paused - (r.state === 'paused' ? now - m.pz : 0) > MAXREC) this.stopRec(); }
-    const roll = CLIP.back && live && c.mode === 2 && !this.man && !this.ending && now > this.cool && this.fr.base > 0;
+    const roll = this.f.back && live && c.mode === 2 && !this.man && !this.ending && now > this.cool && this.fr.base > 0;
     if (roll && !this.cur) this.cur = this.start(false); else if (!roll && this.cur) this.halt();
     if (this.cur) { if (now - this.cur.t0 >= SEG) this.turn(); this.trim(now); }
     if (this.wait && now >= this.wait.at) { const k = this.wait.kind; this.wait = null; this.save(k); }
@@ -73,19 +77,19 @@ export class Clip {
   // متوسط الفريم كل ثانيتين. base: من غير تسجيل. آخر 15 ثانية بيقف لو الرسم نزل عنه (موبايل 60: تحت ~45، موبايل 30: تحت ~28)، قبل ما main.js ينزّل دقة الرسم (24 مللي)
   pace(now, live) {
     const f = this.fr, d = now - (f.t || now); f.t = now; if (!live || d <= 0 || d > 250) { f.sum = f.n = 0; return; } f.sum += d; f.n++; if (f.sum < 2000) return; const avg = f.avg = f.sum / f.n; f.sum = f.n = 0;
-    if (!this.cur && !this.man) f.base = avg; else if (this.cur && avg > (f.base < 20 ? 22 : 36)) { this.halt(); this.cool = now + COOL; this.stats.stops++; }
+    if (!this.cur && !this.man) f.base = avg; else if (this.cur && this.guard && avg > (f.base < 20 ? 22 : 36)) { this.halt(); this.cool = now + COOL; this.stats.stops++; }
   }
 
   // ---------- آخر 15 ثانية ----------
-  turn() { const old = this.cur; this.cur = this.start(false); this.stats.turns++; const fin = this.close(old); this.busy = this.busy.then(() => fin).then(o => { if (o.parts.length) this.segs.push(this.seg(o)); }); }
-  trim(now) { while (this.segs.length && this.held(now) > KEEP / 1000) this.segs.shift(); }
+  turn() { const old = this.cur; this.cur = this.start(false); this.stats.turns++; const fin = this.close(old); this.busy = this.busy.then(() => fin).then(o => { if (o.parts.length) this.push(this.seg(o)); }); }
+  trim(now) { const c = this.cur ? now - this.cur.t0 : 0; while (this.segs.length && this.dur + c > KEEP) { const s = this.segs.shift(); this.dur -= s.t1 - s.t0; } }
   // بيقف ويمسح القطع، بعد أي لقطة لسه بتتلصق (نفس الطابور)
-  halt() { const o = this.cur, t = performance.now(), fin = o && this.close(o); this.cur = null; this.wait = null; this.busy = this.busy.then(() => fin).then(() => { this.segs = this.segs.filter(s => s.t0 >= t); }); }
+  halt() { const o = this.cur, t = performance.now(), fin = o && this.close(o); this.cur = null; this.wait = null; this.busy = this.busy.then(() => fin).then(() => this.keepSegs(s => s.t0 >= t)); }
   // اللقطة: القطعة اللي بتتسجّل بتتقفل، والتسجيل بيكمّل في قطعة جديدة من غير ما يستنى. last: آخر الماتش، مفيش قطعة جديدة
   save(kind, last = false) {
     if (!this.cur) return null; const old = this.cur; this.cur = last ? null : this.start(false); this.stats.turns++; const fin = this.close(old); // الإيقاف دلوقتي، والانتظار في الطابور
     const job = this.busy = this.busy.then(() => fin).then(async o => {
-      if (o.parts.length) this.segs.push(this.seg(o)); let list = this.segs.slice(); if (!list.length) return; const z = list.at(-1).size; while (list[0].size !== z) list.shift(); // الدقة اتغيّرت في النص: من بعد التغيير بس
+      if (o.parts.length) this.push(this.seg(o)); let list = this.segs.slice(); if (!list.length) return; const z = list.at(-1).size; while (list[0].size !== z) list.shift(); // الدقة اتغيّرت في النص: من بعد التغيير بس
       const at = list.map(s => s.t0 - list[0].t0), dur = list.at(-1).t1 - list[0].t0; let blob;
       try { blob = join(await Promise.all(list.map(s => s.blob.arrayBuffer().then(b => new Uint8Array(b)))), at, dur, this.type); } catch (e) { this.stats.joinFail++; console.warn('clip join', e.message); list = list.slice(-1); blob = list[0].blob; }
       this.keep({ kind, blob, dur: (list.at(-1).t1 - list[0].t0) / 1000 });
@@ -118,25 +122,30 @@ export class Clip {
 
   // ---------- لقطاتك ----------
   keep(o) {
-    const d = new Date(), p = n => String(n).padStart(2, '0'), name = `darb-nar-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}-${this.items.length + 1}.${o.kind === 'photo' ? 'jpg' : this.ext}`;
-    const it = { ...o, label: LABEL[o.kind], name, url: URL.createObjectURL(o.blob), video: o.kind !== 'photo' }; this.items.push(it); this.stats.saved++;
-    // سقف الذاكرة: أقدم لقطة تلقائية (مش «آخر قتلة» ومش اللي اللاعب طلبها) بتمشي
-    if (this.items.length > MAX) { const i = this.items.findIndex(x => RANK[x.kind] && x.kind !== 'last'); if (i >= 0) { URL.revokeObjectURL(this.items[i].url); this.items.splice(i, 1); } }
-    this.ui.saved(it);
+    const d = new Date(), p = n => String(n).padStart(2, '0'), name = `darb-nar-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}-${++this.seq}.${o.kind === 'photo' ? 'jpg' : this.ext}`;
+    if (this.toss) return; // اللاعب ساب شاشة النهاية قبل ما اللقطة تخلص: مابتتحفظش
+    const it = { ...o, label: LABEL[o.kind], name, url: URL.createObjectURL(o.blob), video: o.kind !== 'photo' }; this.items.push(it); this.stats.saved++; this.fit(); if (this.items.includes(it)) this.ui.saved(it);
   }
+  // السقف: لحد ما العدد والحجم يبقوا جوه، الأقدم بيمشي. التلقائي (غير «آخر قتلة») الأول، وبعده أي واحدة. الجديدة عمرها ما بتمشي إلا لو هي لوحدها أكبر من السقف
+  fit() {
+    const L = this.items, mb = () => L.reduce((a, x) => a + x.blob.size, 0) / 1e6;
+    while (L.length > 1 && (L.length > this.cap.n || mb() > this.cap.mb)) { let i = L.findIndex(x => RANK[x.kind] && x.kind !== 'last'); if (i < 0 || i === L.length - 1) i = 0; this.lose(i); }
+    if (L.length === 1 && mb() > this.cap.mb) this.lose(0);
+  }
+  lose(i) { const [x] = this.items.splice(i, 1); this.ui.gone(x); URL.revokeObjectURL(x.url); this.stats.dropped = (this.stats.dropped || 0) + 1; }
   async share(it) {
     const file = new File([it.blob], it.name, { type: it.blob.type });
     try { if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: 'ضرب نار' }); return 'shared'; } } catch (e) { if (e?.name === 'AbortError') return 'cancel'; }
     const a = document.createElement('a'); a.href = it.url; a.download = it.name; a.rel = 'noopener'; document.body.append(a); a.click(); a.remove(); return 'saved';
   }
-  drop() { for (const it of this.items) URL.revokeObjectURL(it.url); this.items = []; this.old = false; this.ui.shelf(null); }
+  drop() { this.ui.shelf(null); for (const it of this.items) URL.revokeObjectURL(it.url); this.items = []; this.old = false; this.toss = true; }
 
   // نهاية الماتش أو الخروج (cine.clear): آخر قتلة في الماتش (لو بتاعتي وفي آخر 15 ثانية) بتتحفظ، والكليب بيتقفل، و«لقطاتك» على شاشة النهاية. أي حاجة تانية بتتمسح
   stop() {
     const now = performance.now(), jobs = []; let kind = this.wait?.kind; this.wait = null; this.snap = false; this.until = 0; this.ending = true;
     if (this.any?.mine && now - this.mine < KEEP - 1000) kind = 'last'; if (kind && this.cur) this.save(kind, true); if (this.man) this.stopRec(); jobs.push(...this.pend);
     if (this.cur) this.halt(); this.any = null; this.mine = -1e9; if (this.rec) { this.rec = false; this.c.onrec?.(false); } this.ui.tick(now, false);
-    const all = Promise.all(jobs).catch(e => console.warn('clip', e?.message)).finally(() => { this.ending = false; this.segs = []; });
+    const all = Promise.all(jobs).catch(e => console.warn('clip', e?.message)).finally(() => { this.ending = false; this.keepSegs(() => false); });
     setTimeout(() => { if (document.body.dataset.screen === 'done') { this.old = true; if (this.items.length || jobs.length) this.ui.shelf(this.items, all); } else all.then(() => this.drop()); });
     return all;
   }
