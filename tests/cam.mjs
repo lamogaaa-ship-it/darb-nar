@@ -1,6 +1,7 @@
 // الكاميرا بأعلى جودة (js/cine/cam.js، CINE_PLAN س1). محاكاة على الماك، مش موبايل.
 //   node tests/cam.mjs http://127.0.0.1:8080   ONLY=logic,same,perf   OUT=فولدر الصور
-//   logic: كاميرا وهمية بتحترم المقاس، بإعدادات Android وiPhone وجهاز بيرفض كل حاجة (Chromium وWebKit)
+//   logic: كاميرا وهمية بتحترم المقاس، بإعدادات Android وiPhone وجهاز بيرفض كل حاجة (Chromium وWebKit). الجهاز اللي بيرفض مابيفتحش أكبر من 720 كمان.
+//     وأول getUserMedia بياخد مقاس CAM2 على طول (مرة واحدة بتنجح، ومفيش applyConstraints بالمقاس بعدها)، ومن غير ?cam2 بياخد ASK بتاع 0.9 بالحرف
 //   same وperf: كاميرا Chromium الوهمية من ملف MJPEG ‏1920×1080 (STILL وMOVE)، فالكادر جاي من مسار الكاميرا الحقيقي مش من الصفحة.
 //   perf بالتبادل وبإبطاء المعالج SLOW مرات: شغّله لوحده (slot.py timing)
 import { open } from './lib.mjs';
@@ -11,13 +12,13 @@ const pw = await import('playwright');
 
 // كاميرا بتتصرف زي موبايل: المقاس بيتغيّر مع applyConstraints، والإعدادات حسب الجهاز
 function fake(P) {
-  try { localStorage.setItem('dn-warned', '1'); } catch { } window.__applied = [];
+  try { localStorage.setItem('dn-warned', '1'); } catch { } window.__applied = []; window.__gum = []; window.__gumOk = 0;
   const CAPS = {
     android: { width: { min: 1, max: 1920 }, height: { min: 1, max: 1080 }, frameRate: { min: 1, max: 60 }, whiteBalanceMode: ['continuous', 'manual'], colorTemperature: { min: 2850, max: 7000, step: 50 }, exposureMode: ['continuous', 'manual'], exposureCompensation: { min: -2, max: 2, step: 1 / 3 }, focusMode: ['continuous', 'manual'], torch: true, zoom: { min: 1, max: 8, step: .1 } },
     ios: { width: { min: 1, max: 1920 }, height: { min: 1, max: 1080 }, frameRate: { min: 1, max: 60 }, facingMode: ['environment'] },
   }; CAPS.refuse = CAPS.android; const caps = CAPS[P];
   MediaDevices.prototype.getUserMedia = async c => {
-    const v = c.video || {}, cv = document.createElement('canvas'); cv.width = v.width?.ideal || 640; cv.height = v.height?.ideal || 480; const x = cv.getContext('2d'), { mannequin } = await import(location.origin + '/js/eye-core.js');
+    const v = c.video || {}; window.__gum.push(JSON.stringify(v)); if (P === 'refuse' && (v.width?.ideal > 1280 || v.frameRate?.ideal > 30)) throw new DOMException('no', 'NotReadableError'); window.__gumOk++; const cv = document.createElement('canvas'); cv.width = v.width?.ideal || 640; cv.height = v.height?.ideal || 480; const x = cv.getContext('2d'), { mannequin } = await import(location.origin + '/js/eye-core.js');
     const draw = () => { const W = cv.width, H = cv.height; x.fillStyle = '#b9c4c9'; x.fillRect(0, 0, W, H); mannequin(x, W, H); if (window.__tone) { x.fillStyle = `rgba(0,0,0,${window.__tone})`; x.fillRect(0, 0, W, H); } if (window.__sun) { x.fillStyle = '#fff'; x.fillRect(0, 0, W, H * .3); } };
     const id = setInterval(draw, 33); draw(); const s = cv.captureStream(30), t = s.getVideoTracks()[0], stop = t.stop.bind(t); t.stop = () => { clearInterval(id); stop(); };
     const st = { frameRate: 30, whiteBalanceMode: 'continuous', colorTemperature: 4650, exposureCompensation: 0, focusMode: 'continuous' };
@@ -37,9 +38,16 @@ if (only.includes('logic')) for (const kind of ['chromium', 'webkit']) {
       if (!q) {
         await p.waitForTimeout(3500); const r = await p.evaluate(() => ({ size: [cam.videoWidth, cam.videoHeight], sized: __applied.filter(a => /width/.test(a)).length, wb: __applied.filter(a => /whiteBalance|exposureComp/.test(a)).length, tip: !!document.getElementById('camtip'), btn: !!document.getElementById('labcam'), log: __dn.cine.camq.log.length }));
         check(`${tag}: المفاتيح مقفولة = زي 0.9 بالحرف (720، ولا constraint، ولا عنصر)`, r.size[0] === 1280 && !r.sized && !r.wb && !r.tip && !r.btn && !r.log, r);
+        const g = await p.evaluate(() => ({ asks: __gum.map(x => JSON.parse(x)), ok: __gumOk })); const A = g.asks[0] || {};
+        check(`${tag}: getUserMedia مرة واحدة بطلب 0.9 بالحرف (1280×720 على 30، الكاميرا الخلفية)`, g.asks.length === 1 && g.ok === 1 && JSON.stringify(A) === JSON.stringify({ width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 }, facingMode: { ideal: 'environment' } }), g);
       } else {
         const want = P === 'refuse' ? '1280x720' : '1920x1080'; await p.waitForFunction(w => `${cam.videoWidth}x${cam.videoHeight}` === w, want, { timeout: 8000 }).catch(() => { });
         check(`${tag}: الدقة اللي اتفتحت ${want}`, await size(p) === want, await size(p));
+        await p.waitForFunction(() => __dn.cine.camq.applied?.W > 0, null, { timeout: 8000 }).catch(() => { }); // المقاس صح من أول الفتح، فبنستنى أول fit (بعد 400 مللي من الـtrack) قبل ما نقرا applied
+        { const g = await p.evaluate(() => ({ asks: __gum.map(x => JSON.parse(x)), ok: __gumOk, sized: __applied.filter(a => /width/.test(a)), log: __dn.cine.camq.log.filter(e => e.what === 'opened').map(e => [e.asked, e.fell]), applied: __dn.cine.camq.applied })), A = g.asks[0] || {}, Z = g.asks.at(-1) || {};
+          const big = A.width?.ideal === 1920 && A.height?.ideal === 1080 && A.frameRate?.ideal === 60 && A.frameRate?.min === 24;
+          if (P === 'refuse') check(`${tag}: 1080 اترفضت وقت الفتح = رجعت 720 على 30 (getUserMedia نجح مرة واحدة، ولا applyConstraints بالمقاس)`, big && g.ok === 1 && Z.width?.ideal === 1280 && Z.frameRate?.ideal === 30 && !g.sized.length && g.log.at(-1)?.[1] === '1920x1080@60', g);
+          else check(`${tag}: أول getUserMedia بيطلب 1920×1080 على 60 (q=2) ومرة واحدة، ومفيش تغيير مقاس بعد الفتح`, big && g.asks.length === 1 && g.ok === 1 && !g.sized.length && g.applied.open === true, g); }
         if (P !== 'refuse') { const fps = await p.evaluate(() => __dn.cine.camq.applied); check(`${tag}: 60 على q=2 وفريمات ثابتة`, fps.fps === 60 && fps.fixed === true, fps); }
         await p.waitForTimeout(2600); const lk = await p.evaluate(() => ({ lock: __dn.cine.camq.applied.lock, wb: __dn.cine.camq.t.getSettings().whiteBalanceMode, size: [cam.videoWidth, cam.videoHeight] }));
         check(`${tag}: قفل الأبيض بعد ثانيتين ${P === 'android' ? 'مقفول على الحرارة اللي كانت' : P === 'ios' ? 'مش متاح ومن غير ما يقع' : 'اترفض ومن غير ما يقع'}`, P === 'android' ? lk.lock === '4650K' && lk.wb === 'manual' : P === 'ios' ? lk.lock === 'none' : lk.lock === 'refused', lk);
@@ -58,6 +66,11 @@ if (only.includes('logic')) for (const kind of ['chromium', 'webkit']) {
           await p.evaluate(() => { const c = __dn.cine.camq, T = c.tick.bind(c); c.tick = (n, d, q, o) => T(n, o ? .05 : d, q, o); }); const slow = await p.waitForFunction(() => cam.videoWidth === 1280, null, { timeout: 25000 }).then(() => true, () => false); check(`${tag}: الرسم تحت 30 = بتنزل 60←30 وبعدها 1080←720`, slow, await p.evaluate(() => __dn.cine.camq.log.filter(e => /slow|size/.test(e.what)).map(e => e.what + ' ' + (e.got || e.fps))));
           check(`${tag}: لحظة التغيير في الماتش متعلّمة (busyUntil)`, await p.evaluate(() => __dn.cine.camq.busyUntil > 0), await p.evaluate(() => __dn.cine.camq.busyUntil));
           await p.evaluate(() => { const c = __dn.cine.camq; delete c.tick; document.body.dataset.q = 2; }); await p.waitForTimeout(3500); check(`${tag}: بعد النزول q=2 مابترجّعش 1080 لحد آخر الماتش`, await size(p) === '1280x720', await size(p));
+          // رجوع من الخلفية في نص الماتش (نفس revive بتاع visibilitychange، بـforce زي الصورة المتجمدة): بيفتح على السقف اللي نزل (720 على 30) مرة واحدة، من غير applyConstraints بالمقاس بعدها
+          const n0 = await p.evaluate(() => ({ g: __gum.length, ok: __gumOk, s: __applied.filter(a => /width/.test(a)).length, t: cam.srcObject.getVideoTracks()[0].id }));
+          await p.evaluate(() => __dn.cam.revive(true)); await p.waitForFunction(t => cam.srcObject?.getVideoTracks()[0]?.id !== t && cam.videoWidth > 0, n0.t, { timeout: 8000 }).catch(() => { }); await p.waitForTimeout(1500);
+          const n1 = await p.evaluate(() => ({ g: __gum.length, ok: __gumOk, s: __applied.filter(a => /width/.test(a)).length, ask: JSON.parse(__gum.at(-1)), size: [cam.videoWidth, cam.videoHeight], live: cam.srcObject.getVideoTracks().map(t => t.readyState) }));
+          check(`${tag}: الرجوع من الخلفية بيفتح مرة واحدة على 720 على 30 (السقف اللي نزل) ومن غير تغيير بعدها`, n1.g - n0.g === 1 && n1.ok - n0.ok === 1 && n1.s === n0.s && n1.ask.width?.ideal === 1280 && n1.ask.frameRate?.ideal === 30 && n1.size[0] === 1280 && n1.live.length === 1, { n0, n1 });
           await p.tap('#pause'); await p.tap('#quit'); await p.waitForFunction(() => __dn.S.screen === 'home'); await p.waitForTimeout(400); const un = await p.evaluate(() => __applied.filter(a => /whiteBalanceMode/.test(a)).at(-1)); check(`${tag}: الأبيض بيرجع أوتوماتيك بعد الخروج`, /continuous/.test(un), un);
         }
       }

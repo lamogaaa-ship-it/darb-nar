@@ -1,9 +1,21 @@
 // الكاميرا: العدسة الأساسية، والرجوع لوحدها بعد مكالمة أو خروج من المتصفح.
+import { first, opened } from './cine/cam.js';
 const ASK = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } };
+// الرفض ده مش بسبب المقاس: مفيش داعي نجرّب مقاس تاني
+const HARD = new Set(['NotAllowedError', 'SecurityError', 'NotFoundError', 'TypeError']);
 export class Camera {
   constructor(video, store) { this.v = video; this.store = store; this.want = false; }
   get live() { const t = this.v.srcObject?.getVideoTracks()[0]; return !!t && t.readyState === 'live'; }
-  ask(video) { return navigator.mediaDevices.getUserMedia({ audio: false, video: { ...ASK, ...video } }); }
+  // CAM2 مقفول: طلب واحد بـASK زي 0.9 بالحرف. مفتوح: المقاس اللي CAM2 هيطلبه حسب q من أول الفتح (js/cine/cam.js first)، ولو الموبايل رفضه يرجع لـ720 على 30.
+  // getUserMedia بينجح مرة واحدة بس في كل فتح، والرفض مابيفتحش الكاميرا. نفس الطريق في الرجوع من الخلفية وتغيير العدسة
+  async ask(video) {
+    const L = first(document.body?.dataset.q ?? 2) || [{ c: ASK }]; let err;
+    for (const r of L) {
+      try { const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { ...r.c, ...video } }); opened(s.getVideoTracks()[0], r.tag); return s; }
+      catch (e) { err = e; if (HARD.has(e.name) || e.constraint === 'deviceId') throw e; }
+    }
+    throw err;
+  }
   async start() {
     this.want = true; if (this.live) { this.play(); return true; }
     return this.opening ||= this.open().finally(() => this.opening = null);
