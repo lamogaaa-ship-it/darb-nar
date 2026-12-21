@@ -5,7 +5,7 @@
 //   report.clear()              أول الماتش وآخره
 //   report.button(el)           ?debug بس: زرار «نزّل الأرقام» جوه el، بينزّل كل طلقة JSON على الموبايل نفسه (EYE_PLAN 7.5)
 // why فيها مفاتيح WHY اللي في js/ui/shotreport.js بس. أي سبب تاني بيتعدّ في other ومابيترسمش، لحد ما الواجهة يبقى ليها كلام ليه.
-export const KNOWN = ['none', 'lost', 'far', 'dark', 'ally', 'stranger', 'mirror', 'unsure', 'blind', 'smoke'];
+export const KNOWN = ['none', 'lost', 'far', 'dark', 'ally', 'stranger', 'mirror', 'unsure', 'blind', 'smoke', 'away', 'unscanned', 'down', 'ghost'];
 const ZONES = ['head', 'body', 'limb'], CAP = 4000;   // المسجّل: آخر 4000 طلقة بالكتير (حوالي 500KB)
 const DEBUG = (() => { try { return new URLSearchParams(globalThis.location?.search || '').has('debug'); } catch { return false; } })();
 const now = () => (globalThis.performance || Date).now();

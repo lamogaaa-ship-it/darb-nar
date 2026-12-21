@@ -34,8 +34,8 @@ const s = r.summary();
 ok(s.shots === 20, `الطلقات 20 (${s.shots})`);
 ok(s.hits === 5 && s.head === 2 && s.body === 2 && s.limb === 1 && s.phone === 1, `اتحسبت 5: راس 2 (منهم موبايل 1)، جسم 2، أطراف 1 (${s.hits} ${s.head} ${s.body} ${s.limb} ${s.phone})`);
 ok(s.near === 2, `قريبة 2 (${s.near})`);
-ok(JSON.stringify(s.why) === JSON.stringify({ none: 2, blind: 2, ally: 1, stranger: 1, mirror: 1, unsure: 1, smoke: 1 }), 'الأسباب المعروفة: ' + JSON.stringify(s.why));
-ok(JSON.stringify(s.other) === JSON.stringify({ away: 1, unscanned: 1, down: 1, ghost: 1 }), 'أسباب مالهاش كلام في الواجهة في other بس: ' + JSON.stringify(s.other));
+ok(JSON.stringify(s.why) === JSON.stringify({ none: 2, blind: 2, ally: 1, stranger: 1, mirror: 1, unsure: 1, smoke: 1, away: 1, unscanned: 1, down: 1, ghost: 1 }), 'الأسباب المعروفة: ' + JSON.stringify(s.why));
+{ const R = new Report({ debug: false }); R.add(null, 'zzz'); R.add(null, 'ghost'); const t = R.summary(); ok(JSON.stringify(s.other) === '{}' && JSON.stringify(t.other) === JSON.stringify({ zzz: 1 }) && JSON.stringify(t.why) === JSON.stringify({ ghost: 1 }), 'سبب مالوش كلام في الواجهة بيروح other بس: ' + JSON.stringify([s.other, t.other, t.why])); }
 ok(Object.keys(s.why).every(k => KNOWN.includes(k)), 'why مافيهاش غير مفاتيح الواجهة');
 const sum = s.hits + s.near + Object.values(s.why).reduce((a, b) => a + b, 0) + Object.values(s.other).reduce((a, b) => a + b, 0);
 ok(sum === s.shots, `كل طلقة اتعدّت مرة واحدة (${sum} = ${s.shots})`);
