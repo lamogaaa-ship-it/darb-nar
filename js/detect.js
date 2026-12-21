@@ -131,14 +131,14 @@ export class Detector {
     best.dist = best.o.dist; best.sig = best.o.sig; Object.assign(best, this.identify(best.o)); return best;
   }
   // كام رشّة لمست الهدف (للشوتجن)، والباقي طلقة واحدة
-  shoot(w, spread) {
+  shoot(w, spread, rnd = Math.random) {
     if (!this.map || performance.now() - this.at > this.fresh) return null; const a = this.look(); if (!a) return null;
-    const { x, y, f } = this.cross(), d = this.moved(a.o), h = this.pellets(a.o, x - d.x, y - d.y, f, w, spread); if (!h) return null;
+    const { x, y, f } = this.cross(), d = this.moved(a.o), h = this.pellets(a.o, x - d.x, y - d.y, f, w, spread, rnd); if (!h) return null;
     return { who: a.who, status: a.status, zone: h.zone, hits: h.hits, dist: a.dist, ...this.hitAt(h, this.map.k), ...a.lock && { lock: a.lock }, ...a.why && { why: a.why } };
   }
-  pellets(o, x, y, f, w, spread) {
+  pellets(o, x, y, f, w, spread, rnd = Math.random) {
     const n = w.pellets || 1; let hits = 0, zone = null, p = null; const rank = { head: 3, body: 2, limb: 1 };
-    for (let i = 0; i < n; i++) { const an = Math.random() * 6.283, d = Math.sqrt(Math.random()) * spread * f, dx = Math.cos(an) * d, dy = Math.sin(an) * d, z = this.zoneAt(o, x + dx, y + dy); if (z) { hits++; if (!zone || rank[z] > rank[zone]) zone = z, p = { x: dx, y: dy }; } }
+    for (let i = 0; i < n; i++) { const an = rnd() * 6.283, d = Math.sqrt(rnd()) * spread * f, dx = Math.cos(an) * d, dy = Math.sin(an) * d, z = this.zoneAt(o, x + dx, y + dy); if (z) { hits++; if (!zone || rank[z] > rank[zone]) zone = z, p = { x: dx, y: dy }; } }
     if (!hits) return null;
     if (n > 1 && zone === 'head' && hits > 2) zone = 'body'; return { zone, hits, p };
   }
