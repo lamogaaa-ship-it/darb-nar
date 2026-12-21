@@ -160,7 +160,7 @@ export class FX extends Nades {
   }
   shieldBreak({ key, at } = {}) {
     if (!this.kit) return; this.stamp('broke', TURQ); const v = this.find(key), p = v ? at || v.chest : key == null ? at : null; if (!p) return; const s = v ? Math.max(.45, Math.min(this.wide(v) ? 1.1 : 1.9, v.chest.r / 34)) : 1, P = this.P; let o;
-    const lit = !v || !this.wide(v) || this.lens.light(); if (v && LOOK.shield) { if (lit) this.shed(v, p); else if (!this.late?.kill) { const dx = p.x - v.chest.x, dy = p.y - v.chest.y; this.late = { id: v.id, run: v => this.shed(v, { x: v.chest.x + dx, y: v.chest.y + dy }) }; } }
+    const lit = !v || !this.wide(v) || this.lens.light(); if (v && LOOK.shield && this.bodies.on) { if (lit) this.shed(v, p); else if (!this.late?.kill) { const dx = p.x - v.chest.x, dy = p.y - v.chest.y; this.late = { id: v.id, run: v => this.shed(v, { x: v.chest.x + dx, y: v.chest.y + dy }) }; } }
     if (lit) { o = P.next(HEX, p.x, p.y, 60 * s, .34, TURQ); o.p = .1; o.w1 = o.h1 = 330 * s; o.add = .35; P.put(); o = P.next('arcs', p.x, p.y, 190 * s, .2, TURQ); o.rot = R() * 6; o.add = .5; P.put(); o = P.next(GLOW, p.x, p.y, 260 * s, .16, TURQ); o.a = .7; P.put(); }
     this.few = lit ? 1 : .35; for (let i = this.count(30); i--;) { const a = R() * 6.283, d = rnd(10, 60) * s, u = rnd(130, 560) * s; o = P.next(SHARD, p.x + Math.cos(a) * d * .7, p.y + Math.sin(a) * d * 1.3, rnd(10, 27) * s, rnd(.4, .85), R() < .3 ? WHITE : TURQ); o.vx = Math.cos(a) * u; o.vy = Math.sin(a) * u - 90 * s; o.g = 900 * s; o.drag = 1.8; o.vr = rnd(-12, 12); o.p = .5; o.u0 = rnd(-.3, .3); o.u1 = rnd(-.2, .2); o.add = .3; P.put(); } this.few = 1;
   }
@@ -175,8 +175,8 @@ export class FX extends Nades {
   pop(x, y, s, st, lit = true) {
     const P = this.P, c = HITC.kill, calm = this.calm ? .5 : 1; let o; if (lit) { o = P.next(GLOW, x, y, 140 * s, .16, c); o.a = .8 * calm; o.add = .6; P.put(); }
     o = P.next('starA', x, y, 120 * s, .17, st.hot); o.rot = R() * 6; o.a = calm; o.add = .4; P.grow(1.22); P.put();
-    o = P.next(RING, x, y, 20 * s, .34, st.col); o.p = .2; o.w1 = o.h1 = 150 * s; o.a = .95; o.add = .35; P.put(); o = P.next(RING, x, y, 12 * s, .3, WHITE); o.p = .12; o.w1 = o.h1 = 104 * s; o.a = .8; o.wait = .05; o.add = .35; P.put();
-    for (let i = this.count(18); i--;) { const a = R() * 6.283, v = rnd(140, 640) * s; o = P.next(STREAK, x, y, rnd(14, 30) * s, rnd(.18, .46), R() < .4 ? st.hot : st.col); o.align = 2; o.h = o.h1 = 4 * s; o.vx = Math.cos(a) * v; o.vy = Math.sin(a) * v - 60 * s; o.g = 780 * s; o.drag = 2.2; o.add = .4; P.put(); }
+    o = P.next(RING, x, y, 20 * s, .34, st.col); o.p = .2; o.w1 = o.h1 = 150 * s; o.a = .95 * calm; o.add = .35; P.put(); if (!this.calm) { o = P.next(RING, x, y, 12 * s, .3, WHITE); o.p = .12; o.w1 = o.h1 = 104 * s; o.a = .8; o.wait = .05; o.add = .35; P.put(); }   // وميض أقل: حلقة واحدة أهدى وشرر أقل
+    this.few = (lit ? 1 : .35) * (this.calm ? .5 : 1); for (let i = this.count(18); i--;) { const a = R() * 6.283, v = rnd(140, 640) * s; o = P.next(STREAK, x, y, rnd(14, 30) * s, rnd(.18, .46), R() < .4 ? st.hot : st.col); o.align = 2; o.h = o.h1 = 4 * s; o.vx = Math.cos(a) * v; o.vy = Math.sin(a) * v - 60 * s; o.g = 780 * s; o.drag = 2.2; o.add = .4; P.put(); } this.few = 1;
   }
   // التفتّت والفرقعة. لو النور ممنوع: الشرر والعلامة والوقفة والختم على طول، والتفتّت نفسه بيستنى دوره لحد SOON. بعدها الخصم بقى شبح، فالتفتّت بيتلغى والختم بداله (باب، تلفزيون، أو قتلة تانية كبيرة في نفس الثانية)
   fell(id, st, v, at, d, lit) {
@@ -259,15 +259,17 @@ export class FX extends Nades {
   burstFlash(pos) { return this.explosion({ pos, kind: 'flash' }); }
   // بياض الشاشة: power من dazzle() في gear.js. go: الصوت والاهتزاز، بيتنده مع النور نفسه (ممكن يستنى لحد ثانية، js/fx/lens.js)
   flash(power, ms = FLASH.ms, go) { this.kit ? this.lens.flash(power, ms, go) : go?.(); }
-  // id: سحابة ماشية مع لاعب. pos: سحابة ثابتة في مكان. self: إنت اللي جوه الدخان. ms=0 بينهيها
+  // id: سحابة لاعب. pos: مكان القنبلة في العالم (الأرض). من غير pos بتتثبّت مرة واحدة عند where(id). السحابة عمرها ما بتمشي ورا حد. self: إنت اللي جوه الدخان. ms=0 بينهيها
   smoke({ id, pos, self, ms = GAS.ms } = {}) {
     if (self) { this.clouds.me.left = ms / 1000; return; } if (!ms) return this.clouds.stop(id);
-    const c = this.clouds.start(id ?? 'p' + this.pid++, ms); if (pos) { c.fixed = true; this.clouds.put(c, this.hit3.copy(pos).setY(pos.y + .85), 1.5, 1.35); }
+    const c = this.clouds.start(id ?? 'p' + this.pid++, ms); if (pos && !c.fixed) this.clouds.fix(c, pos);
   }
-  cloud(id, ms) { this.smoke({ id, ms }); }
+  cloud(id, ms, pos) { this.smoke({ id, ms, pos }); }
   uncloud(id) { this.clouds.stop(id); }
-  // آخر مكان معروف للاعب في العالم، بيتستخدم لو نقطه مش ظاهرة
-  place(id, p) { const c = this.clouds.get(id); if (c && !this.find(id)) this.clouds.put(c, p, 1, 1.15); }
+  // مكان قنبلة دخان لاعب في العالم (p على الأرض)، لو اتعرف بعد ما بدأت ومكانها لسه ماتثبّتش
+  place(id, p) { const c = this.clouds.get(id); if (c && !c.fixed) this.clouds.fix(c, p); }
+  // رسالة الدخان في الشبكة فيها id بس: المكان بيتاخد مرة واحدة من نقطة الصدر ومسافته، على مستوى الأرض. من غير box ولا pts ولا ماسك، ومابيتحدّثش بعدها
+  where(id) { const v = this.find(id); if (!v?.chest) return null; const d = v.dist > 0 ? v.dist : Math.max(1, .2 * this.k / Math.max(4, v.chest.r)), p = this.ray(v.chest.x, v.chest.y, this.cv).multiplyScalar(d); p.y -= 1.25; return p; }
   // ديل القنبلة الطايرة
   streak(n, dt) { if (!this.kit || (n.trail -= dt) > 0 || !this.spot(n.g.position, this.hit3)) return; n.trail = this.q ? .016 : .04; const s = Math.max(5, .2 * this.k / Math.max(.8, this.hit3.z) * (this.make ? Math.min(1, n.g.scale.x / n.s1) : 1)), o = this.P.next(GLOW, this.hit3.x, this.hit3.y, s, .3, TINT[n.kind]); o.a = .8; o.add = .3; o.w1 = o.h1 = s * .25; this.P.put(); }
 
