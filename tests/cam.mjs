@@ -43,6 +43,7 @@ if (only.includes('logic')) for (const kind of ['chromium', 'webkit']) {
       } else {
         const want = P === 'refuse' ? '1280x720' : '1920x1080'; await p.waitForFunction(w => `${cam.videoWidth}x${cam.videoHeight}` === w, want, { timeout: 8000 }).catch(() => { });
         check(`${tag}: الدقة اللي اتفتحت ${want}`, await size(p) === want, await size(p));
+        await p.waitForFunction(() => __dn.cine.camq.applied?.W > 0, null, { timeout: 8000 }).catch(() => { }); // المقاس صح من أول الفتح، فبنستنى أول fit (بعد 400 مللي من الـtrack) قبل ما نقرا applied
         { const g = await p.evaluate(() => ({ asks: __gum.map(x => JSON.parse(x)), ok: __gumOk, sized: __applied.filter(a => /width/.test(a)), log: __dn.cine.camq.log.filter(e => e.what === 'opened').map(e => [e.asked, e.fell]), applied: __dn.cine.camq.applied })), A = g.asks[0] || {}, Z = g.asks.at(-1) || {};
           const big = A.width?.ideal === 1920 && A.height?.ideal === 1080 && A.frameRate?.ideal === 60 && A.frameRate?.min === 24;
           if (P === 'refuse') check(`${tag}: 1080 اترفضت وقت الفتح = رجعت 720 على 30 (getUserMedia نجح مرة واحدة، ولا applyConstraints بالمقاس)`, big && g.ok === 1 && Z.width?.ideal === 1280 && Z.frameRate?.ideal === 30 && !g.sized.length && g.log.at(-1)?.[1] === '1920x1080@60', g);
