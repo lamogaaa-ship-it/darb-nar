@@ -1,24 +1,24 @@
 // بوابة الحكم بالبكسل (HIT_PLAN 6) على أي مجموعة صور: تسجيل بكود اللعبة نفسه (tests/hit-game.mjs)، وبعدين جدول واحد قصاد 0.8.
-//   node tests/hit-gate.mjs plan <url> <فولدر التسجيل> --set=<اسم> [--data=tests/data/coco] [--every=3]   بيطبع أوامر التسجيل، كل أمر في سطر (شغّلهم من الطابور، وأي أمر وقع يتعاد: بيكمّل من مكانه)
-//   node tests/hit-gate.mjs gate <فولدر التسجيل> --set=<اسم> [--data=tests/data/coco] [--out=ملف.json]
+//   node tests/hit-gate.mjs plan <url> <فولدر التسجيل> --set=<اسم> [--data=tests/data/coco] [--every=3] [--tag=gate]   بيطبع أوامر التسجيل، كل أمر في سطر (شغّلهم من الطابور، وأي أمر وقع يتعاد: بيكمّل من مكانه)
+//   node tests/hit-gate.mjs gate <فولدر التسجيل> --set=<اسم> [--data=tests/data/coco] [--out=ملف.json] [--tag=gate]
 // الصفوف: «0.8 كادر واحد» (أول كشف لوحده)، «0.8 زي اللعبة» (آخر كشف من كشف شغّال، ولو مفيش حد تحت العلامة قصّتين: detect.js take/shoot وcue.js CUE.at)،
 //   «اللعبة» (EYE2.pixel بكل خطوطه)، و«اللعبة بسماح 0.8» (نفس الماسكين بقرص torso×0.03 زي detect.js look). الحكم قصاد «0.8 زي اللعبة».
 // الفترات 95% بإعادة سحب الصور كاملة (مش الطلقات). العفش بيتقرا كمان على الطلقات الأبعد من 0.9° عن أي جسم مرسوم، من ‎<data>/pixel/lab.
 // محاكاة: صور ثابتة على الماك، والحركة مسحة مرسومة بجيرو محاكي، والضلمة تعتيم وزرّ. مش موبايل.
 import { readFileSync, readdirSync, existsSync, writeFileSync } from 'fs';
 import { inflateSync } from 'zlib';
-const a = process.argv.slice(2), mode = a[0], o = (k, d) => a.find(x => x.startsWith(`--${k}=`))?.split('=')[1] ?? d, set = o('set'), root = o('data', 'tests/data/coco');
+const a = process.argv.slice(2), mode = a[0], o = (k, d) => a.find(x => x.startsWith(`--${k}=`))?.split('=')[1] ?? d, set = o('set'), root = o('data', 'tests/data/coco'), tag = o('tag', 'gate');
 if (!set || !['plan', 'gate'].includes(mode)) { console.log(readFileSync(new URL(import.meta.url)).toString().split('\n').slice(0, 6).join('\n')); process.exit(1); }
 const K = '--kinds=body,ring,far,phone', V2 = '--cases=cases-v2';
 // الحالات: [اسم، خيارات التسجيل، كل كام طلقة من نفس النوع والمسافة]
 const CONDS = [['عادي', K, 1], ['حركة 12', `${K} --blur=12 --grain`, 1], ['حركة 28', `${K} --blur=28 --grain`, 1], ['حركة 56', `${K} --blur=56 --grain`, 2], ['ضلمة', `${K} --light=dark`, 1], ['ضلمة أغمق', `${K} --light=night`, 1]];
 const V2S = [['عفش وساتر', `${V2} --kinds=furn,occ,vis`, 1], ['عفش وساتر، حركة 28', `${V2} --kinds=furn,occ --blur=28 --grain`, 2]];
-const stem = s => 'res-pixel-' + [set, s.match(/--light=(\w+)/)?.[1] || 'normal', s.match(/--blur=(\d+)/) ? 'b' + s.match(/--blur=(\d+)/)[1] : '', s.includes(V2) ? 'cases-v2' : '', 'tgate'].filter(Boolean).join('-');
+const stem = s => 'res-pixel-' + [set, s.match(/--light=(\w+)/)?.[1] || 'normal', s.match(/--blur=(\d+)/) ? 'b' + s.match(/--blur=(\d+)/)[1] : '', s.includes(V2) ? 'cases-v2' : '', 't' + tag].filter(Boolean).join('-');
 
 if (mode === 'plan') {
   const [url, dir] = a.slice(1).filter(x => !x.startsWith('--')), ev = +o('every', 3);
-  for (const [, s, k] of [...CONDS, ...V2S]) console.log(`node tests/hit.mjs game ${url} ${dir} --set=${set} --data=${root} ${s} --every=${ev * k} --tag=gate`);
-  for (const l of ['normal', 'dark']) console.log(`node tests/hit.mjs game ${url} ${dir} --set=${set} --data=${root} --src=rec --light=${l} --every=${ev * 2} --tag=gate`);
+  for (const [, s, k] of [...CONDS, ...V2S]) console.log(`node tests/hit.mjs game ${url} ${dir} --set=${set} --data=${root} ${s} --every=${ev * k} --tag=${tag}`);
+  for (const l of ['normal', 'dark']) console.log(`node tests/hit.mjs game ${url} ${dir} --set=${set} --data=${root} --src=rec --light=${l} --every=${ev * 2} --tag=${tag}`);
   process.exit(0);
 }
 
@@ -26,9 +26,9 @@ if (mode === 'plan') {
 const dir = a.slice(1).find(x => !x.startsWith('--')), load = n => readdirSync(dir).filter(f => f.startsWith(n + '-') && /-\d+\.json$/.test(f)).sort().flatMap(f => JSON.parse(readFileSync(`${dir}/${f}`)));
 const C = Object.fromEntries(JSON.parse(readFileSync(root + '/pixel/cases.json')).map(c => [c.id, c])), cats = r => C[r.id]?.people.find(p => p.n === r.n)?.cats || [];
 const { PIX } = await import('../js/eye/pixel.js');
-// نفس قاعدة pixel.js rule من غير اهتزاز، بالقيم اللي اتقرت بسماح 0.8
-const slack = t => !!t && t.mul !== null && (t.sel >= PIX.both && t.mul >= PIX.both || t.mul >= PIX.lone || !!t.wide && t.mul >= PIX.yes);
-const ROW = { '0.8 كادر واحد': (r, i) => !!r.one, '0.8 زي اللعبة': (r, i) => !!r.g[i], 'اللعبة': (r, i) => r.h[i][0] === 'hit', 'اللعبة بسماح 0.8': (r, i) => slack(r.h[i][3]?.tiny) };
+// نفس قاعدة pixel.js rule بالقيم اللي اتقرت بسماح 0.8
+const slack = (t, u = 0) => { if (!t || t.mul === null) return false; const m = t.mul + (Math.max(t.mul, t.sel) - t.mul) * u; return t.sel >= PIX.both && m >= PIX.both || m >= PIX.lone || !!t.wide && m >= PIX.yes; };   // ومعاها مزج الاهتزاز زي pixel.js rule، عشان المقارنة تبقى على القرص بس
+const ROW = { '0.8 كادر واحد': (r, i) => !!r.one, '0.8 زي اللعبة': (r, i) => !!r.g[i], 'اللعبة': (r, i) => r.h[i][0] === 'hit', 'اللعبة بسماح 0.8': (r, i) => slack(r.h[i][3]?.tiny, r.h[i][3]?.u) };
 // الفترة: سحب الصور بإرجاع، 1000 مرة، ببذرة ثابتة
 function ci(L, f) {
   if (!L.length) return null; const by = new Map(); for (const r of L) { const v = by.get(r.id) || [0, 0]; v[0] += +!!f(r); v[1]++; by.set(r.id, v); } const V = [...by.values()], all = V.reduce((s, v) => [s[0] + v[0], s[1] + v[1]], [0, 0]);
@@ -73,7 +73,7 @@ for (const [t, s] of V2S) {
 }
 // المنطقة (ض4) من طلقات rec: zone وheadFalse، بنفس حكم hit-game.mjs
 for (const l of ['normal', 'dark']) {
-  const R = load(`res-rec-${set}-${l}-tgate`); if (!R.length) { console.log(`\n[منطقة ${l}] مفيش تسجيل`); continue; }
+  const R = load(`res-rec-${set}-${l}-t${tag}`); if (!R.length) { console.log(`\n[منطقة ${l}] مفيش تسجيل`); continue; }
   for (const ph of [0, 1]) { const W = R.filter(r => r.want && r.phone === ph), H = W.filter(r => r.h[0][0] === 'hit'), z = ci(H, r => r.h[0][1] === r.want), hf = ci(H.filter(r => r.want !== 'head'), r => r.h[0][1] === 'head'); console.log(`\n[منطقة ${l}${ph ? '، موبايل قدام الوش' : ''}] صح ${z?.p} [${z?.lo}-${z?.hi}] (83.8+) · راس غلط ${hf?.p} [${hf?.lo}-${hf?.hi}] (1.5-) · من ${W.length} طلقة`); (out['منطقة'] ||= {})[l + ph] = { zone: z, headFalse: hf }; need(`منطقة ${l}`, 0, ph ? 'موبايل' : 'عادي', z && z.p >= 83.8 && hf.p <= 1.5, `${z?.p} و${hf?.p}`); }
 }
 const ms = load(stem(K)).map(r => r.h[0][4]).sort((p, q) => p - q); if (ms.length) console.log(`\nمن الضغط للحكم على الماك (مش موبايل): p50 ${ms[ms.length >> 1]} · p95 ${ms[ms.length * .95 | 0]} مللي`);
