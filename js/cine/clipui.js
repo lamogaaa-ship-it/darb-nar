@@ -54,7 +54,7 @@ export class ClipUI {
   // حالتي أنا: بتسجّل ولا آخر 15 ثانية شغّال (اللي قدامي بيشوفوها في الكبسولة واللوبي)
   status() { const n = $('cl-note'), st = this.state; n.innerHTML = st ? `<u aria-hidden="true"></u>${st === 'rec' ? 'بتسجّل' : 'آخر 15 ثانية'}` : ''; n.classList.toggle('on', !!st); }
   note(t) { const n = $('cl-note'); n.textContent = t; n.classList.add('on'); this.hold = performance.now() + 2200; }
-  gone(it) { const li = this.list?.querySelector(`[data-n="${it.name}"]`); if (li) { mute(li); li.remove(); } }
+  gone(it) { const li = this.list?.querySelector(`[data-n="${globalThis.CSS.escape(it.name)}"]`); if (li) { mute(li); li.remove(); } }
   saved(it) { this.note(it.kind === 'photo' ? 'الصورة في لقطاتك' : `اتحفظت: ${it.label}`); if (this.list) this.add(it); }
 
   // «لقطاتك» تحت النتيجة. wait: لقطات لسه بتتقفل، بتنزل أول ما تخلص
@@ -67,7 +67,7 @@ export class ClipUI {
     if (wait) { const p = document.createElement('li'); p.className = 'wait'; p.innerHTML = '<span>بنجهّز اللقطات...</span>'; this.list.append(p); wait.finally(() => { p.remove(); if (!this.list?.children.length) box.hidden = true; }); } else if (!items.length) box.hidden = true;
   }
   add(it) {
-    if (!this.list || this.list.querySelector(`[data-n="${it.name}"]`)) return; const li = document.createElement('li'); li.dataset.n = it.name;
+    if (!this.list || this.list.querySelector(`[data-n="${globalThis.CSS.escape(it.name)}"]`)) return; const li = document.createElement('li'); li.dataset.n = it.name;
     const m = it.video ? Object.assign(document.createElement('video'), { src: it.url, muted: true, playsInline: true, preload: 'metadata', controls: true }) : Object.assign(document.createElement('img'), { src: it.url, alt: it.label });
     const s = document.createElement('span'); s.textContent = it.label; if (it.video) { const t = document.createElement('small'); t.textContent = mmss(Math.round(it.dur)); s.append(t); }
     const can = !!navigator.canShare?.({ files: [new File([it.blob], it.name, { type: it.blob.type })] }), b = document.createElement('button'); b.className = 'glass'; b.textContent = can ? 'شارك' : 'نزّل';

@@ -96,9 +96,12 @@ if (only.includes('on')) for (const kind of kinds) {
   // السقف: عدد وحجم. لقطات 0.4MB زيادة على سقف 4 لقطات و1MB: الأقدم بيمشي حتى لو يدوي («سجّل»)، والـURL بتاعه بيتقفل، والسطر بيختفي
   await step(K('سقف «لقطاتك»'), 20000, async () => {
     const c = await p.evaluate(async () => {
-      const k = __dn.cine.clip, old = k.items.map(i => ({ kind: i.kind, url: i.url })); k.cap = { n: 4, mb: 1 }; for (let i = 0; i < 3; i++) k.keep({ kind: 'photo', blob: new Blob([new Uint8Array(4e5)], { type: 'image/jpeg' }), dur: 0 });
-      const gone = old.filter(o => !k.items.some(i => i.url === o.url)), dead = await Promise.all(gone.map(o => fetch(o.url).then(() => false, () => true))), mb = k.items.reduce((a, i) => a + i.blob.size, 0) / 1e6; k.cap = { n: 12, mb: 150 };
+      const k = __dn.cine.clip, old = k.items.map(i => ({ kind: i.kind, url: i.url })), cap = k.cap; k.cap = { n: 4, mb: 1 };
+      try {
+      for (let i = 0; i < 3; i++) k.keep({ kind: 'photo', blob: new Blob([new Uint8Array(4e5)], { type: 'image/jpeg' }), dur: 0 });
+      const gone = old.filter(o => !k.items.some(i => i.url === o.url)), dead = await Promise.all(gone.map(o => fetch(o.url).then(() => false, () => true))), mb = k.items.reduce((a, i) => a + i.blob.size, 0) / 1e6;
       return { n: k.items.length, mb: +mb.toFixed(2), gone: gone.map(o => o.kind), dead: dead.every(Boolean), li: document.querySelectorAll('#clips li').length, names: new Set(k.items.map(i => i.name)).size };
+      } finally { k.cap = cap; }
     });
     check(K('سقف «لقطاتك» بالعدد والحجم، والأقدم (حتى اليدوي) بيمشي وURL بتاعه بيتقفل'), c.n <= 4 && c.mb <= 1 && c.gone.includes('clip') && c.dead && c.li === c.n && c.names === c.n, c);
   });
