@@ -51,7 +51,13 @@ class Shatter {
   }
 }
 
+// قرار إسلام (21 ديسمبر): على جسم الخصم مفيش أي حاجة، ومكان الطلقة بس فيه الضرر وعلامة إنها أصابت.
+// BODY.on مقفول: fx بياخد NOBODY بدل Bodies، فمفيش draw ولا shader بيتجمّع لموجة ولا درع ولا شبح ولا رجوع ولا تفتّت. بيتقرا مرة وقت تجهيز fx
+export const BODY = { on: false };
+export const NOBODY = Object.freeze({ on: false, slots: [], cuts: [], ghosts: new Map(), live: false, clear() { }, look() { }, step() { }, touch() { }, shatter() { return null; } });
+
 export class Bodies {
+  on = true;
   constructor(scene, res) { this.slots = Array.from({ length: 8 }, () => new Slot(res)); this.cuts = Array.from({ length: 2 }, () => new Shatter(res)); for (const s of this.slots) { s.mesh.renderOrder = 1; scene.add(s.mesh); } for (const c of this.cuts) { c.mesh.renderOrder = 2; scene.add(c.mesh); } this.ghosts = new Map(); }
   clear() { for (const s of this.slots) s.reset(); for (const c of this.cuts) { c.t = -1; c.mesh.visible = false; } this.ghosts.clear(); }
   get live() { return this.ghosts.size > 0 || this.slots.some(s => s.on) || this.cuts.some(c => c.t >= 0); }
