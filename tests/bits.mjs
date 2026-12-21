@@ -76,7 +76,32 @@ try {
     // فرق: نفس الكارت، والأحسن من الأرقام برضه
     const { b, c } = await open('chromium', { w: 568, h: 320 }); await c.addInitScript(() => localStorage.setItem('dn-nick', 'أنا')); const p = await c.newPage(); p.setDefaultTimeout(40000); p.on('pageerror', e => errs.push(`teams: ${e.message}`));
     await p.goto(`${base}/?debug&ps=127.0.0.1:${PORT}`); await p.waitForFunction(() => window.__dn); await match(p, { teams: true }); await p.waitForFunction(() => document.querySelector('#mcard .mc-row'));
-    const t = await p.evaluate(() => document.getElementById('mcard').textContent); ok(/كريم/.test(t) && !/undefined|NaN|null/.test(t), 'فرق: الكارت فيه الأرقام من غير undefined', t.slice(0, 120)); await b.close();
+    const t = await p.evaluate(() => document.getElementById('mcard').textContent); ok(/كريم/.test(t) && !/undefined|NaN|null/.test(t), 'فرق: الكارت فيه الأرقام من غير undefined', t.slice(0, 120));
+    // صاحب غرفة باظ أو غشّاش: أرقام ضخمة أو مش أرقام، واسم فيه HTML. الكارت بيكمّل بسقف (9999، والمسافة 500 متر)، ومايتّسعش، ومفيش HTML بيتنفّذ
+    const w0 = (await rect(p, '#mcard')).w, bad = await p.evaluate(async () => {
+      const { matchCard } = await import('/js/ui/matchcard.js'), me = __dn.room.id, evil = '<img src=x onerror="window.__xss=1">';
+      const ok = matchCard.show([{ id: me, name: evil, kills: 1e308, deaths: -5, st: { shots: Infinity, hits: 1e308, heads: '7', far: 1e308, best: NaN } }, { id: 'x', name: { a: 1 }, kills: '9', st: null }, null, 5, { id: 'y', name: 'ي'.repeat(400), kills: 2, st: { far: 1e300, heads: 1e12 } }], me, { title: evil });
+      await new Promise(r => setTimeout(r, 300)); const c = document.getElementById('mcard'), png = await matchCard.png().then(b => b.size, e => e.message);
+      return { ok, txt: c.textContent, img: c.querySelectorAll('img').length + document.querySelectorAll('img[src="x"]').length, xss: window.__xss, png, rows: c.querySelectorAll('.mc-row').length };
+    });
+    const w1 = await rect(p, '#mcard'), clip1 = await p.evaluate(() => { const c = document.getElementById('mcard'); return [c, ...c.querySelectorAll('*')].filter(e => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'visible' && getComputedStyle(e).textOverflow !== 'ellipsis' || e.scrollHeight > e.clientHeight + 1 && getComputedStyle(e).overflowY !== 'visible').map(e => `${e.className || e.tagName} ${e.scrollWidth}/${e.clientWidth} ${e.scrollHeight}/${e.clientHeight} ${e.textContent.slice(0, 30)}`); });
+    ok(bad.ok && bad.rows === 4 && /9999 قتلة/.test(bad.txt) && /500 متر/.test(bad.txt) && /9999 راس/.test(bad.txt) && !/undefined|NaN|null|Infinity|e\+|object/.test(bad.txt) && typeof bad.png === 'number', 'أرقام باظت أو ضخمة: الكارت بسقف 9999 و500 متر، من غير NaN ولا Infinity، والصورة بتترسم', bad);
+    ok(!bad.img && bad.xss === undefined, 'اسم فيه HTML بيتكتب نص: مفيش img ولا كود اتنفّذ', bad.img);
+    ok(Math.abs(w1.w - w0) < 1 && w1.r <= 568.5 && !clip1.length, `الكارت ما اتّسعش (${w0.toFixed(0)} و${w1.w.toFixed(0)}px) ومفيهوش قص`, { w1, clip1 });
+    // «ارجع للغرفة»: الكارت بيتشال
+    await p.tap('#again'); await p.waitForFunction(() => document.body.dataset.screen === 'lobby'); const gone = await p.evaluate(() => ({ hidden: document.getElementById('mcard').hidden, mc: document.getElementById('done').classList.contains('mc'), rows: document.querySelectorAll('#mcard .mc-row').length }));
+    ok(gone.hidden && !gone.mc && !gone.rows, 'الرجوع للغرفة: الكارت اتشال', gone); await b.close();
+  }
+  if (TAG !== 'before') {
+    // الكارت وصل متأخر بعد ما اللاعب راح الرئيسية: مايظهرش. ملف الكارت بيتمسك لحد ما اللاعب يخرج
+    const { b, c } = await open('chromium', { w: 844, h: 390 }); await c.addInitScript(() => localStorage.setItem('dn-nick', 'أنا')); const p = await c.newPage(); p.setDefaultTimeout(40000); p.on('pageerror', e => errs.push(`late: ${e.message}`));
+    const held = []; await p.route(/\/js\/ui\/matchcard\.js/, r => held.push(r));
+    await p.goto(`${base}/?debug&ps=127.0.0.1:${PORT}`); await p.waitForFunction(() => window.__dn); await match(p); await p.waitForFunction(() => document.body.dataset.screen === 'done');
+    const before = await p.evaluate(() => document.getElementById('mcard').hidden); await p.tap('#dhome'); await p.waitForFunction(() => document.body.dataset.screen === 'home');
+    const n = held.length; for (const r of held.splice(0)) await r.continue(); await p.unroute(/\/js\/ui\/matchcard\.js/);
+    await p.waitForFunction(() => performance.getEntriesByType('resource').some(e => /matchcard/.test(e.name))).catch(() => { }); await p.waitForTimeout(1200);
+    const late = await p.evaluate(() => ({ hidden: document.getElementById('mcard').hidden, mc: document.getElementById('done').classList.contains('mc'), screen: document.body.dataset.screen, loaded: performance.getEntriesByType('resource').some(e => /matchcard/.test(e.name)) }));
+    ok(n > 0 && before && late.loaded && late.hidden && !late.mc && late.screen === 'home', 'الكارت وصل بعد ما اللاعب راح الرئيسية: ماظهرش', { n, before, ...late }); await b.close();
   }
 
   if (TAG !== 'before') {

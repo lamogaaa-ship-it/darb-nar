@@ -8,7 +8,9 @@
 import { VERSION } from './version.js';
 import { MARKS, icon, markSVG } from './icons.js';
 
-const $ = id => document.getElementById(id), n = v => typeof v === 'number' && isFinite(v) && v > 0 ? v : 0, name = p => typeof p?.name === 'string' && p.name.trim() ? p.name.trim().slice(0, 24) : 'لاعب';
+// n: رقم سليم بسقف (max)، عشان صاحب غرفة باظ أو غشّاش مايبعتش 1e308 والكارت nowrap يتّسع. المسافة 500 متر، والباقي 9999
+const FAR = 500, MANY = 9999;
+const $ = id => document.getElementById(id), n = (v, max = MANY) => typeof v === 'number' && isFinite(v) && v > 0 ? Math.min(v, max) : 0, name = p => typeof p?.name === 'string' && p.name.trim() ? p.name.trim().slice(0, 24) : 'لاعب';
 const top = (L, f) => { let b = null, v = 0; for (const p of L) { const x = f(p); if (x > v) { v = x; b = p; } } return b && { p: b, v }; };   // أول واحد بأعلى رقم (L مترتبة)، ولو كلهم صفر null
 
 export function pick(players, me) {
@@ -16,7 +18,7 @@ export function pick(players, me) {
   const mine = L.find(p => p.id === me), st = mine?.st || {}, shots = Math.round(n(st.shots)), hits = Math.min(shots, Math.round(n(st.hits)));
   return {
     best: n(L[0].kills) ? { name: name(L[0]), v: Math.round(n(L[0].kills)), me: L[0].id === me } : null,
-    far: (f => f && { name: name(f.p), v: Math.round(f.v), me: f.p.id === me })(top(L, p => n(p.st?.far))),
+    far: (f => f && { name: name(f.p), v: Math.round(f.v), me: f.p.id === me })(top(L, p => n(p.st?.far, FAR))),
     head: (f => f && { name: name(f.p), v: Math.round(f.v), me: f.p.id === me })(top(L, p => n(p.st?.heads))),
     mine: mine ? { kills: Math.round(n(mine.kills)), deaths: Math.round(n(mine.deaths)), shots, hits, pct: shots ? Math.round(hits / shots * 100) : 0, heads: Math.round(n(st.heads)), streak: Math.round(n(st.best)) } : null,
   };
