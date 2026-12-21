@@ -89,6 +89,7 @@ const stood = { boxes: [body], sel: him, pose: m => [man(RED, 4, 640, 360, m)] }
 // الضلمة (البند 2): دليلين بالتدريج، والنور زي ما هو
 { const [lo, hi] = PIX.dark;
   ok('الضلمة: صفر في النور ومن غير قياس، واحد تحت أولها، ونص في النص', darkOf(hi + 1) === 0 && darkOf(-1) === 0 && darkOf(null) === 0 && darkOf(lo - 1) === 1 && Math.abs(darkOf((lo + hi) / 2) - .5) < 1e-9);
+  const [t0, t1] = PIX.small; ok('والاهتزاز والشخص الصغير البعيد بيخففوها', darkOf(lo - 1, 1) === 0 && Math.abs(darkOf(lo - 1, .5) - .5) < 1e-9 && darkOf(lo - 1, 0, t0 * .9) === 0 && darkOf(lo - 1, 0, t1) === 1 && Math.abs(darkOf(lo - 1, 0, (t0 + t1) / 2) - .5) < 1e-9);
   ok('النور: نفس الحكم بالظبط', [[.1, .95, false], [.75, .75, false], [.95, .3, true], [.95, .05, true]].every(([s, m, p]) => rule(s, m, p, p, 0, 0) === rule(s, m, p, p)));
   ok('ضلمة خالص: الكبير لوحده مايكفيش، والاتنين لازم ≥ two', rule(.1, .98, false, false, 0, 1) === 'miss' && rule(.8, .95, false, false, 0, 1) === 'miss' && rule(.95, .95, false, false, 0, 1) === 'hit');
   ok('نص ضلمة: متدرّج', rule(.5, .95, false, false, 0, .5) === 'hit' && rule(.4, .95, false, false, 0, .5) === 'miss');
