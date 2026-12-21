@@ -19,7 +19,8 @@ export class Report {
     if (ok) { s.hits++; if (ZONES.includes(h.zone)) s[h.zone]++; if (h.part === 'phone') s.phone++; if (h.lock) bump(s.lock, h.lock); }
     else if (why === 'near') s.near++;
     else { const k = why || 'none'; bump(KNOWN.includes(k) ? s.why : s.other, k); }
-    if (this.log && this.log.length < CAP) this.log.push({
+    if (this.log && this.log.length >= CAP) this.log.shift();   // آخر CAP طلقة: القديمة بتقع
+    if (this.log) this.log.push({
       t: Math.round((at ?? now()) - this.t0), w: w ?? null, ok: +ok, why: ok ? null : why || 'none', zone: h?.zone ?? null, part: h?.part ?? null, n: h?.hits ?? 0,
       dist: typeof h?.dist === 'number' ? +h.dist.toFixed(1) : null, status: h?.status ?? null, lock: h?.lock ?? null, cue: h?.cue ? 1 : 0, late: at == null ? null : Math.round(now() - at),
     });
@@ -39,7 +40,12 @@ export class Report {
   button(el, extra) {
     if (!this.debug || !el || typeof document === 'undefined') return null;
     const data = JSON.stringify(this.dump({ at: new Date().toISOString(), ...extra })), b = document.createElement('button'); b.type = 'button'; b.className = 'glass'; b.id = 'repsave'; b.textContent = 'نزّل الأرقام';
-    b.onclick = () => { const u = URL.createObjectURL(new Blob([data], { type: 'application/json' })), a = document.createElement('a'); a.href = u; a.download = `darb-nar-shots-${Date.now()}.json`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); };
+    // جوه التطبيق (WKWebView وAndroid WebView) a.download على blob مابيشتغلش: لو المتصفح بيشارك ملفات، «مشاركة» بالملف. غير كده تنزيل عادي
+    b.onclick = async () => {
+      const name = `darb-nar-shots-${Date.now()}.json`, blob = new Blob([data], { type: 'application/json' });
+      try { const f = new File([blob], name, { type: 'application/json' }); if (navigator.canShare?.({ files: [f] })) { await navigator.share({ files: [f], title: name }); return; } } catch (e) { if (e?.name === 'AbortError') return; }
+      const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000);
+    };
     el.append(b); return b;
   }
 }
