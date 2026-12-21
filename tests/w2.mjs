@@ -2,7 +2,7 @@
 // ماتش فرق بـ3، تتبع الكارت للراس بالبكسل، معرض المؤثرات، الخروج في نص كارت الوقعة، وزمن الفريم في أسوأ لحظة. محاكاة، مش موبايل حقيقي.
 // node tests/w2.mjs [url]   PART=match,follow,teams,gallery,flow,frame   OUT=فولدر اللقطات   PORT=بورت PeerServer   FRAME_URLS=رابط1,رابط2
 import { mkdirSync } from 'node:fs';
-import { open, quit } from './lib.mjs';
+import { open, quit, settled } from './lib.mjs';
 import { PeerServer } from 'peer';
 const base = (process.argv[2] || 'http://127.0.0.1:8080').replace(/\/$/, ''), out = process.env.OUT, parts = (process.env.PART || 'match,follow,teams,gallery,flow').split(','), PORT = +(process.env.PORT || 9162), res = {}, bad = [];
 if (out) mkdirSync(out, { recursive: true });
@@ -39,7 +39,7 @@ let SV; async function duel(url, { gunA = 'kaser', gunB = 'hoga', third = false,
   if (mode) { await a.tap('#mode'); await a.tap(`#lb-opts [data-m=${mode}]`); await b.waitForFunction(m => __dn.room.mode === m, mode); }
   if (place) { await a.tap('#place'); await a.tap(`#lb-opts [data-p=${place}]`); await b.waitForFunction(w => __dn.room.place === w, place); }
   for (const p of pages.slice(1)) await p.tap('#ready');
-  await a.waitForFunction(() => !document.getElementById('start').disabled); await a.tap('#start'); for (const p of pages) await p.waitForFunction(() => __dn.S.live);
+  await a.waitForFunction(() => !document.getElementById('start').disabled); await a.tap('#start'); for (const p of pages) await p.waitForFunction(() => __dn.S.live); for (const p of pages) await settled(p);   // الحكم بالبكسل: التركيب بيوقّف العين لحظة، والاختبار ده بتاع الكروت والماتش
   return { a, b, c, ids, pages, close: async () => { for (const o of OP) await o.b.close().catch(() => { }); } };
 }
 

@@ -1,5 +1,5 @@
 // العين الحادة (HIT_PLAN 3.1): طابور الحكم بالبكسل على كادر لحظة الضغط. الحساب في pixel.js والموديلات في models.js جوه نفس الـworker.
-// بيتحمّل لما EYE2.pixel يبقى true بس. مبني على Cue: نفس الطابور والميزانية والهوية، من غير القصّتين العميانيتين. لحد ما الموديلات توصل (on = false) هو Cue بالظبط.
+// بيتحمّل لما EYE2.pixel يبقى true بس، مع اللوبي أو أول ماتش (Detector.pix). old: الـCue اللي كان شغّال قبله، بيبقى v08 بطلقاته. مبني على Cue: نفس الطابور والميزانية والهوية، من غير القصّتين العميانيتين. لحد ما الموديلات توصل (on = false) هو Cue بالظبط.
 // الاستخدام (main.js):  on ? fire(w, spread, done) لكل طلقة : shoot() زي 0.8. done بتتنده مرة واحدة، وساعات جوه fire نفسها، بنفس شكل shoot() وعليه at وby وwhy:'cover'
 // مفيش صورة ولا ماسك بيطلع من الجهاز، وكله بيتمسح بعد آخر حكم بثانية.
 import { focalOf } from '../lens.js';
@@ -13,29 +13,40 @@ export const SHARP = {
   dwell: 200, warm: 200, near: 1.5,    // التسخين: العلامة على صندوق أو جنبه (near درجة) المدة دي، ثم حكم هادي كل warm
   share: .6, burst: 3, stuck: 900,     // الميزانية، زي CUE
   spray: 600, far: 700, scan: 500,    // الرشّة: حكم بعد حكم بأقل من spray = رخيص (الصغير بس، والكبير من حكم عمره لحد far، ومن غير هيكل لو الصندوق من العين السريعة، والكاشف سؤال واحد بالدور كل scan)
-  quiet: 1500, hold: 15000, falls: 3,            // الموديل بيتركّب في الـworker لما اللاعب يهدى quiet، أو بعد hold على أي حال: التركيب بيوقّف الكشف لحظة
+  quiet: 1500, hold: 15000, falls: 3, idle: 300,            // الموديل بيتركّب في الـworker لما اللاعب يهدى quiet، أو بعد hold على أي حال: التركيب بيوقّف الكشف لحظة
 };
 // [الملف، حجمه]: الحجم بيمسك أي تنزيل ناقص. الترتيب: الخفيف الأول، والكبير في الآخر
-const FILES = { sel: ['selfie_segmenter.tflite', 249537], det: ['efficientdet_lite0.tflite', 7254339], mul: ['selfie_multiclass_256x256.tflite', 16371837] }, HOME = new URL('../../assets/models/', import.meta.url), V = new URL(import.meta.url).search;
+export const FILES = { sel: ['selfie_segmenter.tflite', 249537], det: ['efficientdet_lite0.tflite', 7254339], mul: ['selfie_multiclass_256x256.tflite', 16371837] }, HOME = new URL('../../assets/models/', import.meta.url), V = new URL(import.meta.url).search;
 const now = () => performance.now(), rest = ms => new Promise(r => setTimeout(r, ms)), wait = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('sharp stuck')), ms))]), mid = L => [...L].sort((a, b) => a - b)[L.length >> 1];
 
 // التخزين في Cache Storage عشان مايتنزّلوش تاني. جوه التطبيق أو متصفح من غيره: fetch عادي
-async function file(name) {
+async function file(name, stop) {
   const [f, size] = FILES[name], url = new URL(f, HOME).href, box = await globalThis.caches?.open('dn-eye').catch(() => null), old = await box?.match(url).then(r => r?.arrayBuffer()).catch(() => null); if (old?.byteLength === size) return old;
-  const r = await fetch(url, { priority: 'low', signal: globalThis.AbortSignal?.timeout?.(180000) }); if (!r.ok) throw new Error(`${f} ${r.status}`); const buf = await r.arrayBuffer(); if (buf.byteLength !== size) throw new Error(f + ' ناقص'); await box?.put(url, new Response(buf)).catch(() => { }); return buf;
+  const T = globalThis.AbortSignal?.timeout?.(180000), r = await fetch(url, { priority: 'low', signal: stop && T && AbortSignal.any ? AbortSignal.any([stop, T]) : stop || T }); if (!r.ok) throw new Error(`${f} ${r.status}`); const buf = await r.arrayBuffer(); if (buf.byteLength !== size) throw new Error(f + ' ناقص'); await box?.put(url, new Response(buf)).catch(() => { }); return buf;
 }
 
 export class Sharp extends Cue {
-  constructor(det) { super(det, { ...CUE, close: -Infinity, share: SHARP.share, burst: SHARP.burst }); this.have = {}; this.ban = new Set(); this.got = {}; this.times = { full: [], light: [] }; this.plate = null; this.src = null; this.lastShot = -1e9; this.stat = { ...this.stat, by: { full: 0, light: 0, old: 0 }, cover: 0, none: 0, joined: 0, warm: 0, refused: 0, cheap: 0, skip: 0, part: {} }; this.lastJob = this.scanAt = -1e9; this.scanN = 0; this.v08 = new Cue(det); this.stat.back = { dark: 0, move: 0, blur: 0, box: 0 }; this.why = null; }
+  constructor(det, old) { super(det, { ...CUE, close: -Infinity, share: SHARP.share, burst: SHARP.burst }); this.have = {}; this.ban = new Set(); this.got = {}; this.times = { full: [], light: [] }; this.plate = null; this.src = null; this.lastShot = -1e9; this.stat = { ...this.stat, by: { full: 0, light: 0, old: 0 }, cover: 0, none: 0, joined: 0, warm: 0, refused: 0, cheap: 0, skip: 0, part: {} }; this.lastJob = this.scanAt = -1e9; this.scanN = 0; this.v08 = old instanceof Cue ? old : new Cue(det); this.stat.back = { dark: 0, move: 0, blur: 0, box: 0 }; this.stat.fit = {}; this.why = null; this.loading = new Set(); }
   // المستوى دلوقتي. الموبايل اللي الكامل تقيل عليه بيفضل خفيف لآخر الجلسة
   get tier() { const { have: h, times: t } = this, sum = (...k) => k.reduce((s, n) => s + (h[n]?.ms || 0), this.det.info?.ms || 0), T = (L, first) => L.length > 4 ? mid(L) : first; return !this.det.w || this.det.w !== this.src || this.bad > 1 ? 'old' : level({ det: h.det, sel: h.sel, mul: h.mul, full: T(t.full, sum('sel', 'mul')), light: T(t.light, sum('sel')) }); }
   get on() { return this.tier !== 'old'; }
 
   // ---------- التحميل ----------
   // بعد ما الماتش يبدأ (room() بترجع حاجة). start() من برّه لـ«اختبار الكشف» والقياس
+  // بيتنده أكتر من مرة عادي: worker جديد = من الأول، وغير كده بينزّل اللي ناقص بس (مش متركّب ولا نازل ولا بينزل دلوقتي)
   start() {
-    if (this.src === this.det.w) return; this.src = this.det.w; this.have = {}; this.got = {}; this.plate = null; this.since = now(); if (this.src) this.fetch(Object.keys(FILES));
+    if (this.src !== this.det.w) { this.src = this.det.w; this.have = {}; this.got = {}; this.plate = null; this.since = now(); } this.dropped = false;
+    if (this.src) this.fetch(Object.keys(FILES).filter(n => !this.have[n] && !this.got[n] && !this.loading.has(n)));
   }
+  // اللوبي (main.js بعد ما اللاعب يدخل الغرفة): التنزيل والتركيب من دلوقتي، عشان التركيب مايوقّفش العين في الماتش. التركيب بس لما العين مش شغّالة (التصوير في اللوبي بياخد دوره الأول)
+  // الماتش بدأ قبل ما يخلص: seen() وpump() بيكمّلوا زي الأول. والتدريب لوحده مابيندهش early، فمابينزّلش حاجة
+  early() {
+    this.start(); if (this.tick) return; const go = () => { this.tick = null; if (this.dropped || !this.src || this.ready() || !this.loading.size && !this.fitting && !Object.keys(this.got).length) return; this.feed(); this.tick = setTimeout(go, 200); }; go();
+  }
+  // خرج من الغرفة: التنزيل اللي شغّال بيتلغى بهدوء، واللي نزل ومااتركّبش بيتساب (في الكاش). تركيب شغّال جوه الـworker بيخلص لوحده ويفضل متركّب
+  drop() { this.dropped = true; this.stop?.abort(); this.stop = null; this.got = {}; clearTimeout(this.tick); this.tick = null; }
+  // كل موديل يا متركّب يا متساب (اتمنع، أو الكبير وsaveData)
+  ready() { return Object.keys(FILES).every(n => this.have[n] || this.ban.has(n) || n === 'mul' && globalThis.navigator?.connection?.saveData); }
   // كارت الشاشة ساب موديلات: المستوى بينزل لوحده (الكبير ناقص = خفيف، والباقي = 0.8) لحد ما يتركّبوا تاني، والهيكل نفسه = الـworker كله من جديد. أكتر من falls مرات: خلاص لآخر الجلسة
   fell(names) {
     names = names.filter(n => this.have[n] || n === 'pose'); if (!names.length) return;   // كل كشف عادي بيقول مين ميت، لحد ما يتركّب تاني
@@ -43,20 +54,24 @@ export class Sharp extends Cue {
     if (names.includes('pose')) setTimeout(() => this.det.check(true)); else { this.since = now(); this.fetch(names); }
   }
   fetch(names) {
-    const src = this.src; (async () => { for (const n of names) { if (this.ban.has(n) || n === 'mul' && globalThis.navigator?.connection?.saveData) continue; for (let i = 0; i < 3 && this.src === src; i++) try { this.got[n] = await file(n); this.since = now(); break; } catch (e) { console.warn(e); await rest(5000 * 4 ** i); } } })();
+    const src = this.src, stop = (this.stop ||= globalThis.AbortController ? new AbortController() : null)?.signal, off = () => this.src !== src || stop?.aborted; names = names.filter(n => !this.ban.has(n) && !(n === 'mul' && globalThis.navigator?.connection?.saveData)); for (const n of names) this.loading.add(n);
+    (async () => { for (const n of names) { for (let i = 0; i < 3 && !off(); i++) try { const buf = await file(n, stop); if (!off()) { this.got[n] = buf; this.since = now(); } break; } catch (e) { if (off()) break; console.warn(e); await rest(5000 * 4 ** i); } this.loading.delete(n); } })();
   }
   // موديل مستني ودوره جه؟ اللاعب هادي، أو ضرب متواصل بقاله hold
   due() { const t = now(); return Object.keys(this.got).length > 0 && (t - this.lastShot >= SHARP.quiet || t - this.since >= SHARP.hold); }
-  // موديل وصل: يتركّب والـworker فاضي واللاعب هادي. فشل = المستوى اللي تحته، ولو الـworker وقع بسببه مايتجرّبش تاني
+  // موديل وصل: يتركّب واللاعب هادي. فشل = المستوى اللي تحته، ولو الـworker وقع بسببه مايتجرّبش تاني
+  // التركيب مابيمسكش d.busy: أوله تحميل MediaPipe وتجهيز wasm، وده كان بيوقّف الكشف العادي (والشارات) ثواني على جهاز مضغوط. fitting بيمنع تركيبين مع بعض، وcheck() بيستناه
+  // برّه الماتش (اللوبي): بس لما العين مش شغّالة (آخر كشف من أكتر من idle)، فالتصوير مايقفش
   async feed() {
-    const d = this.det, n = Object.keys(this.got)[0]; if (!this.due() || d.busy || d.checking) return; const buf = this.got[n]; delete this.got[n]; d.busy = true;
-    try { const { r } = await wait(d.ask({ t: 'model', name: n, buf, v: V }, [buf]), 12000); if (r.ok) this.have[n] = r; else { this.ban.add(n); console.warn(n, r.why); } if (r.lost?.length) this.fell(r.lost); } catch (e) { console.warn(e); this.ban.add(n); setTimeout(() => d.check()); }
-    d.busy = false; this.since = now(); if (this.on) this.jobs = this.jobs.filter(j => j.pic);
+    const d = this.det, n = Object.keys(this.got)[0], src = d.w; if (!this.due() || this.fitting || d.checking || !src || !d.room?.() && now() - d.last < SHARP.idle) return; const buf = this.got[n]; delete this.got[n]; this.fitting = true; const t = now();
+    try { const { r } = await wait(d.ask({ t: 'model', name: n, buf, v: V }, [buf]), 12000); if (d.w === src) { this.stat.fit[n] = Math.round(now() - t); if (r.ok) this.have[n] = r; else { this.ban.add(n); console.warn(n, r.why); } if (r.lost?.length) this.fell(r.lost); } } catch (e) { console.warn(e); if (d.w === src) { this.ban.add(n); setTimeout(() => d.check()); } }
+    this.fitting = false; this.since = now(); if (this.on) this.jobs = this.jobs.filter(j => j.pic);
   }
 
   // ---------- اللي العين السريعة عارفاه ----------
   seen() {
-    super.seen(); this.v08.seen(); const d = this.det, t = now(); if (this.src !== d.w && (this.src || d.room?.())) this.start(); if (!this.on) return;
+    super.seen(); this.v08.seen(); const d = this.det, t = now(); if (this.src !== d.w && (this.src || d.room?.()) || this.dropped && d.room?.()) this.start();   // worker جديد، أو أول ماتش، أو ماتش بعد ما خرج من غرفة والتنزيل اتلغى
+    if (!this.on || !d.room?.()) return;   // برّه الماتش (التصوير في اللوبي) مفيش تسخين، حتى لو الموديلات اتركّبت هناك
     const f = focalOf(d.map.vw, d.map.vh), close = !!this.gate(t, [{ x: 0, y: 0 }], SHARP.near * Math.PI / 180 * f); this.dwell = close ? this.dwell ?? t : null;
     if (this.due()) return;   // التركيب قبل التسخين: واحد بينشّن على شخص طول الوقت كان بيمنع الموديل يتركّب
     if (close && t - this.dwell >= SHARP.dwell && !this.jobs.length && t - (this.plate?.at ?? -1e9) >= SHARP.warm && (this.tank ?? 1) > 0) { this.stat.warm++; this.pay(t); this.push(t, [{ x: 0, y: 0 }], SHARP.near * Math.PI / 180 * f, true); }
@@ -79,13 +94,13 @@ export class Sharp extends Cue {
   // ---------- الطلقة ----------
   fire(w, spread, done) {
     const d = this.det, t = this.lastShot = now(); if (!this.on || !d.map) return super.fire(w, spread, done);
-    // الرجوع لـ0.8 بالظبط (نفس main.js لما الحكم بالبكسل مقفول): الكشف العادي، ولو مالقاش حد قصّتين Cue
+    // الرجوع لـ0.8 بالظبط (نفس main.js لما الحكم بالبكسل مقفول): الكشف العادي، ولو مالقاش حد قصّتين Cue لو det.crops() (زي cueOn)
     // ومفيش صندوق تحت العلامة من العين السريعة أو الكاشف (نفس نافذة push) = الحكم هيسأل الكاشف على كادر قديم: برضه 0.8
     // نفس سحبات التشتيت للحكم بالبكسل وللرجوع لـ0.8: الطلقة واحدة مهما كان مين بيحكم
     const U = Array.from({ length: 2 * (w.pellets || 1) }, () => Math.random()), again = () => { let i = 0; return () => i < U.length ? U[i++] : Math.random(); };
     const { videoWidth: vw, videoHeight: vh } = d.v, f = focalOf(vw, vh), pts = rays(w, spread, f, again()), r = radius(w, f), cheap = t - this.lastJob < SHARP.spray, box = this.gate(t, pts, r, cheap ? SHARP.far : SHARP.box);
     const e = this.why = this.env(t), F = PIX.fall, fall = e.luma >= 0 && e.luma <= F.luma ? 'dark' : e.spd >= F.move ? 'move' : e.sm >= F.blur ? 'blur' : F.box && !box ? 'box' : null;
-    if (fall) { this.stat.back[fall]++; const h = d.shoot(w, spread, again()); if (h) { done(h); return true; } return this.v08.fire(w, spread, done); }
+    if (fall) { this.stat.back[fall]++; const h = d.shoot(w, spread, again()); if (h) { done(h); return true; } return !!d.crops?.() && this.v08.fire(w, spread, done); }   // القصّات بنفس شرط main.js وهو مقفول (مكان public: لأ)
     const snap = this.snap(); this.stat.shots++;
     const shot = { t, pts, r, snap, old: d.shoot(w, spread, again()), done: h => { this.stat.late.push(now() - t); if (this.stat.late.length > 200) this.stat.late.shift(); done(h); } };
     const on = at => { const o = this.off(at), dt = t - at; return { ...shot, o: { x: o.x - snap.v.x * dt, y: o.y - snap.v.y * dt } }; }, P = this.plate;   // العلامة فين في كادر أقدم: لفّة الموبايل ناقص حركة الهدف
