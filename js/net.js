@@ -334,7 +334,7 @@ export class Room {
   begin() {
     if (!this.enough()) return; this.place = this.where(); this.phase = 'play'; this.t0 = Date.now() + 4000; this.t1 = this.t0 + LEN * 1000; this.last = {}; this.calls = []; this.goal = goalOf(this.mode, Object.keys(this.players).length); this.lootD = null; this.lootN = 0; this.lootAt = this.rules.loot ? after(this.t0, DROPS.first) : 0;
     for (const p of Object.values(this.players)) { Object.assign(p, { kills: 0, deaths: 0, streak: 0, nemesis: null, spot: null, sw: null, swT: 0, gone: 0, st: newStats(), foe: null, scout: 0, raid: null, fired: [], locks: {}, open: null, double: 0, rare: null }); if (p.away) p.away = Date.now(); fresh(p, this.t0 + 1000); }
-    this.cast({ t: 'start', wait: 4000, len: LEN, mode: this.mode, place: this.place, rules: this.rules, ...this.lootInfo(), ...this.glow(), goal: this.goal, players: this.view() });
+    this.cast({ t: 'start', wait: 4000, len: LEN, mode: this.mode, place: this.place, rules: this.rules, ...this.lootInfo(), ...this.glow(), goal: this.goal, players: this.view().map(v => ({ ...v, shield: Math.max(0, this.players[v.id].safe - Date.now()) })) });   // shield: حماية أول الماتش الباقية بالمللي، زي snap. حقل زيادة: النسخة القديمة بتتجاهله
   }
   // البصمة عمرها ماتش واحد: بتتمسح هنا وعند كل لاعب مع رسالة end (apply)، والريماتش بيعدّي على التصوير من الأول
   end() { if (this.phase !== 'play') return; this.phase = 'lobby'; this.lootD = null; for (const p of Object.values(this.players)) { p.sigs = {}; p.ready = false; if (p.want) { p.kit = p.want; p.want = null; } } this.cast({ t: 'end', mode: this.mode, duel: this.duel, place: this.where(), players: this.view().map(v => ({ ...v, st: statsOf(this.players[v.id].st) })) }); }

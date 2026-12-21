@@ -6,7 +6,7 @@ import { icon } from './icons.js';
 import { denyLine } from '../eye/report.js';
 
 const n = v => typeof v === 'number' && isFinite(v) && v > 0 ? Math.round(v) : 0, $ = id => document.getElementById(id);
-const WHY = { none: 'مفيش حد قدام العلامة', lost: 'الخصم ضاع من الكاميرا', far: 'كان بعيد', dark: 'الدنيا ضلمة', ally: 'زميلك', stranger: 'حد مش معانا', mirror: 'صورتك إنت', unsure: 'مش واضح مين', blind: 'العين مش شايفة', smoke: 'مستخبي في الدخان', away: 'النت قطع عنده', unscanned: 'لسه ماصوّرتوش بعض', down: 'كان واقع', ghost: 'وقع قبلها' };
+const WHY = { none: 'مفيش حد قدام العلامة', lost: 'الخصم ضاع من الكاميرا', far: 'كان بعيد', dark: 'الدنيا ضلمة', ally: 'زميلك', stranger: 'حد مش معانا', mirror: 'صورتك إنت', unsure: 'مش واضح مين', blind: 'العين مش شايفة', smoke: 'مستخبي في الدخان', away: 'النت قطع عنده', unscanned: 'لسه ماصوّرتوش بعض', down: 'كان واقع', ghost: 'وقع قبلها', safe: 'كان محمي' };
 
 // الأرقام نضيفة: كل اللي بيترسم أو بيتنسخ من هنا
 export function tidy(s) {

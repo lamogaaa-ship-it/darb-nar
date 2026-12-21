@@ -27,32 +27,33 @@ const shots = [
   [{ status: 'none', zone: 'body', hits: 1, dist: 3 }, 'unscanned'],
   [{ status: 'down', zone: 'body', hits: 1, dist: 3 }, 'down'],
   [null, 'ghost'],
+  [{ who: foe, zone: 'body', hits: 1, dist: 3, status: 'enemy' }, 'safe'],   // محمي بعد الرجوع: الـhit بتتبعت والحَكَم بيرفضها
   [null, undefined],   // مفيش سبب ومفيش حد: محسوبة «مفيش حد»
 ];
 shots.forEach(([h, why], i) => r.add(h, why, 'ak', t + i * 100));
 const s = r.summary();
-ok(s.shots === 20, `الطلقات 20 (${s.shots})`);
+ok(s.shots === 21, `الطلقات 21 (${s.shots})`);
 ok(s.hits === 5 && s.head === 2 && s.body === 2 && s.limb === 1 && s.phone === 1, `اتحسبت 5: راس 2 (منهم موبايل 1)، جسم 2، أطراف 1 (${s.hits} ${s.head} ${s.body} ${s.limb} ${s.phone})`);
 ok(s.near === 2, `قريبة 2 (${s.near})`);
-ok(JSON.stringify(s.why) === JSON.stringify({ none: 2, blind: 2, ally: 1, stranger: 1, mirror: 1, unsure: 1, smoke: 1, away: 1, unscanned: 1, down: 1, ghost: 1 }), 'الأسباب المعروفة: ' + JSON.stringify(s.why));
+ok(JSON.stringify(s.why) === JSON.stringify({ none: 2, blind: 2, ally: 1, stranger: 1, mirror: 1, unsure: 1, smoke: 1, away: 1, unscanned: 1, down: 1, ghost: 1, safe: 1 }), 'الأسباب المعروفة: ' + JSON.stringify(s.why));
 { const R = new Report({ debug: false }); R.add(null, 'zzz'); R.add(null, 'ghost'); const t = R.summary(); ok(JSON.stringify(s.other) === '{}' && JSON.stringify(t.other) === JSON.stringify({ zzz: 1 }) && JSON.stringify(t.why) === JSON.stringify({ ghost: 1 }), 'سبب مالوش كلام في الواجهة بيروح other بس: ' + JSON.stringify([s.other, t.other, t.why])); }
 ok(Object.keys(s.why).every(k => KNOWN.includes(k)), 'why مافيهاش غير مفاتيح الواجهة');
 const sum = s.hits + s.near + Object.values(s.why).reduce((a, b) => a + b, 0) + Object.values(s.other).reduce((a, b) => a + b, 0);
 ok(sum === s.shots, `كل طلقة اتعدّت مرة واحدة (${sum} = ${s.shots})`);
 ok(s.lock.look === 1 && s.lock.place === 1, 'نوع القفل: ' + JSON.stringify(s.lock));
-ok(s.text[0] === 'ضربت 20 طلقة، اتحسب منهم 5 (25%)' && s.text.length === 3, 'السطور: ' + s.text.join(' | '));
+ok(s.text[0] === 'ضربت 21 طلقة، اتحسب منهم 5 (24%)' && s.text.length === 3, 'السطور: ' + s.text.join(' | '));
 
 // 3. الواجهة بتقرا الملخص زي ما هو (tidy من shotreport.js من غير متصفح)
 try {
   globalThis.document ??= { getElementById: () => null, createElement: () => ({}) };
   const { tidy, asText } = await import('../js/ui/shotreport.js'), v = tidy(s);
-  ok(v && v.shots === 20 && v.hits === 5 && v.pct === 25 && v.near === 2 && v.inside, 'tidy: 20 طلقة، 5 اتحسبت، 25%، الموبايل جوه الراس');
+  ok(v && v.shots === 21 && v.hits === 5 && v.pct === 24 && v.near === 2 && v.inside, 'tidy: 21 طلقة، 5 اتحسبت، 24%، الموبايل جوه الراس');
   const txt = asText(v); ok(!/\b(away|unscanned|down|ghost|null|undefined|NaN)\b/.test(txt), 'النص المنسوخ مافيهوش مفاتيح إنجليزي:\n' + txt);
 } catch (e) { ok(false, 'tidy من shotreport.js: ' + e.message); }
 
 // 4. المسجّل: أرقام بس، ومفيش غير في ?debug
 const d = r.dump(), j = JSON.stringify(d);
-ok(d.shots.length === 20 && d.shots[19].t - d.shots[0].t === 1900 && d.shots[0].dist === 3.2, `المسجّل: 20 طلقة بالوقت والمسافة (${d.shots.length})`);
+ok(d.shots.length === 21 && d.shots[20].t - d.shots[0].t === 2000 && d.shots[0].dist === 3.2, `المسجّل: 21 طلقة بالوقت والمسافة (${d.shots.length})`);
 ok(d.shots.every(x => Object.values(x).every(v => v === null || typeof v === 'number' || typeof v === 'string' && v.length < 16)), 'كل خانة رقم أو كلمة قصيرة: مفيش صور ولا بصمات');
 ok(!/sig|bmp|data:|image|pixels|mask/.test(j), 'مفيش بصمة ولا صورة في الملف');
 ok(d.shots[2].cue === 1 && d.shots[4].part === 'phone' && d.shots[8].why === 'blind', 'القصّة والموبايل و«العين مش شايفة» متسجّلين');
@@ -90,6 +91,7 @@ ok(!/report\.[a-z]+\([^)]*\b(sig|bmp|people)\b/.test(m), 'main.js مابيبعت
     ok(JSON.stringify(D2.summary.ref.deny) === '{"down":4,"safe":2,"fast":1}', 'الرفض في الـJSON بالمفاتيح المعروفة بس: ' + JSON.stringify(D2.summary.ref.deny));
     ok(v.deny === 'رفض: واقع 4، محمي 2، سريع 1' && (t.match(/رفض:/g) || []).length === 1 && !/\b(down|safe|fast|zz)\b/.test(t), 'الواجهة: سطر الرفض مرة واحدة ومن غير مفاتيح إنجليزي:\n' + t);
     R.judge({ shots: 10, hits: 3 }); ok(!R.summary().text.some(x => x.startsWith('رفض:')), 'مفيش رفض: مفيش سطر'); }
+  ok(/WHY = \{[^}]*safe: 'محمي'/.test(src('js/ui/reticle.js')) && /off === 'safe'\) reticle\.why\('safe'\)/.test(src('js/main.js')), 'العلامة: «محمي» من reticle.why بنفس مسار smoke وaway');
   ok(/report\.judge\(m\.players[^;]*\.st\);\s*shotReport\.show\(report\.summary\(\)/.test(src('js/main.js')), 'main.js: judge قبل ما التقرير يظهر'); }
 
 console.log(bad ? `FAIL ${bad}` : 'OK   الكل'); process.exit(bad ? 1 : 0);

@@ -10,7 +10,7 @@ import { judged } from '../rules/extras.js';
 // أسباب رفض الحَكَم (DENY في js/rules/extras.js) بالكلام اللي بيطلع في سطر «رفض:»
 export const DENIED = { down: 'واقع', safe: 'محمي', fast: 'سريع', smoke: 'دخان', away: 'النت قاطع', gun: 'سلاح تاني', shape: 'مسافة أو شكل', lock: 'القفل', mate: 'زميل', dead: 'إنت واقع', who: 'مش موجود', off: 'برّه الماتش', flood: 'رسايل كتير' };
 export const denyLine = d => { const L = Object.entries(d || {}).filter(([k, v]) => DENIED[k] && v > 0).sort((a, b) => b[1] - a[1]); return L.length ? 'رفض: ' + L.map(([k, v]) => `${DENIED[k]} ${v}`).join('، ') : ''; };
-export const KNOWN = ['none', 'lost', 'far', 'dark', 'ally', 'stranger', 'mirror', 'unsure', 'blind', 'smoke', 'away', 'unscanned', 'down', 'ghost'];
+export const KNOWN = ['none', 'lost', 'far', 'dark', 'ally', 'stranger', 'mirror', 'unsure', 'blind', 'smoke', 'away', 'unscanned', 'down', 'ghost', 'safe'];
 const ZONES = ['head', 'body', 'limb'], CAP = 4000;   // المسجّل: آخر 4000 طلقة بالكتير (حوالي 500KB)
 const DEBUG = (() => { try { return new URLSearchParams(globalThis.location?.search || '').has('debug'); } catch { return false; } })();
 const now = () => (globalThis.performance || Date).now();
