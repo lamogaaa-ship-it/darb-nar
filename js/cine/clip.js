@@ -11,7 +11,7 @@ import { CLIP } from './flags.js';
 import { join } from './mux.js';
 import { ClipUI } from './clipui.js';
 
-const SEG = 5000, KEEP = 15000, POST = 2500, GROUP = 6000, MAXREC = 60000, MAX = 8, FPS = 30, COOL = 45000, STAMP = 3000;
+const SEG = 5000, KEEP = 15000, POST = 2500, GROUP = 6000, MAXREC = 60000, MAX = 8, FPS = 30, BACK = 20, COOL = 45000, STAMP = 3000; // BACK: فريمات آخر 15 ثانية (ترميز ونسخ أقل بالتلت، عشان العين)
 const RANK = { head: 1, far: 2, streak: 3, last: 4 }, LABEL = { head: 'في الراس', far: 'من بعيد', streak: 'سلسلة', last: 'آخر قتلة في الماتش', save: 'لقطة', clip: 'كليب', photo: 'صورة' };
 const MP4 = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4'], WEBM = ['video/webm;codecs=vp8,opus', 'video/webm;codecs=vp9,opus', 'video/webm'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -32,16 +32,17 @@ export class Clip {
 
   // ---------- المصدر ----------
   // صورة #gl كما هي لو مقاسها جوه الحد، وإلا نسخة متصغّرة كل فريم (تابلت أو شاشة كبيرة). الصوت لو المحرك شغّال
-  src() {
-    if (this.s) return this.s; const g = this.c.canvas, cap = this.c.mode === 2 ? 1080 : 720; let v;
-    if (g.height > cap * 1.15) { const k = cap / g.height, s = this.small = document.createElement('canvas'); s.width = Math.round(g.width * k / 2) * 2; s.height = cap; this.sx = s.getContext('2d', { alpha: false }); v = s.captureStream(FPS); } else v = g.captureStream(FPS);
-    const a = this.tap = A.listen?.() || null; if (a?.stream) for (const t of a.stream.getAudioTracks()) v.addTrack(t); return this.s = v;
+  // مصدر لكل معدل فريمات: «سجّل» 30 والدوّار BACK. القديم بيتقفل لما آخر تسجيل عليه يخلص
+  src(fps) {
+    if (this.s?.fps === fps) return this.s; const g = this.c.canvas, cap = this.c.mode === 2 ? 1080 : 720; let v;
+    if (g.height > cap * 1.15) { const k = cap / g.height, s = this.small = document.createElement('canvas'); s.width = Math.round(g.width * k / 2) * 2; s.height = cap; this.sx = s.getContext('2d', { alpha: false }); v = s.captureStream(fps); } else { this.small = this.sx = null; v = g.captureStream(fps); }
+    const a = A.listen?.() || null; if (a?.stream) for (const t of a.stream.getAudioTracks()) v.addTrack(t); return this.s = { v, a, fps };
   }
-  idle() { if (this.man || this.cur || this.closing) return; for (const t of this.s?.getTracks() || []) t.stop(); this.s = null; this.small = this.sx = null; this.tap?.stop(); this.tap = null; }
+  free(s) { if (!s || s === this.cur?.src || s === this.man?.src) return; for (const t of s.v.getTracks()) t.stop(); s.a?.stop(); if (s === this.s) { this.s = null; this.small = this.sx = null; } }
   size() { const s = this.small || this.c.canvas; return [s.width, s.height]; }
   start(hi, slice) {
-    const s = this.src(), [w, h] = this.size(), bps = hi ? clamp(w * h * FPS * (this.c.mode === 2 ? .16 : .12), 2e6, 12e6) : clamp(w * h * FPS * .06, 1e6, 4e6);
-    const r = new MediaRecorder(s, { mimeType: this.type, videoBitsPerSecond: Math.round(bps), audioBitsPerSecond: 128000 }), o = { r, parts: [], t0: performance.now(), t1: 0, paused: 0, pz: 0, size: w + 'x' + h }; this.stats.made++;
+    const s = this.src(hi ? FPS : BACK), [w, h] = this.size(), bps = hi ? clamp(w * h * FPS * (this.c.mode === 2 ? .16 : .12), 2e6, 12e6) : clamp(w * h * FPS * .06, 1e6, 4e6);
+    const r = new MediaRecorder(s.v, { mimeType: this.type, videoBitsPerSecond: Math.round(bps), audioBitsPerSecond: 128000 }), o = { r, src: s, parts: [], t0: performance.now(), t1: 0, paused: 0, pz: 0, size: w + 'x' + h }; this.stats.made++;
     r.ondataavailable = e => { if (e.data?.size) o.parts.push(e.data); };
     o.done = new Promise(ok => { r.onstop = () => { o.t1 = performance.now(); ok(o); }; r.onerror = e => { this.stats.fail++; console.warn('clip', e.error?.name || e); }; });
     r.start(slice); return o;
@@ -49,7 +50,7 @@ export class Clip {
   // بتقفل التسجيل وترجّعه بعد ما آخر بيانات توصل
   async close(o) {
     if (o.r.state === 'inactive' && !o.t1) o.t1 = performance.now(); else if (o.r.state !== 'inactive') { if (o.r.state === 'paused') o.paused += performance.now() - o.pz; this.closing++; try { o.r.stop(); await o.done; } finally { this.closing--; } }
-    this.idle(); return o;
+    this.free(o.src); return o;
   }
   seg(o) { return { blob: new Blob(o.parts, { type: this.type }), t0: o.t0, t1: o.t1, size: o.size }; }
 
