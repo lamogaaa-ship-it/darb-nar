@@ -24,9 +24,9 @@ export const CREDITS = [
   { what: 'PeerJS 1.5.4', by: 'PeerJS', url: 'https://peerjs.com', license: 'MIT', changed: false },
   { what: 'qrcode-generator 1.4.4', by: 'Kazuhiko Arase', url: 'https://github.com/kazuhikoarase/qrcode-generator', license: 'MIT', changed: false },
   { what: 'MediaPipe Tasks Vision 0.10.21 وموديل Pose Landmarker Lite', by: 'Google', url: 'https://ai.google.dev/edge/mediapipe', license: 'Apache 2.0', changed: false },
-  { what: 'موديل EfficientDet-Lite0 (صفحة قياس الزمن models.html بس)', by: 'Google (MediaPipe)', url: 'https://huggingface.co/litert-community/MediaPipe-ObjectDetector-EfficientDet-Lite0', license: 'Apache 2.0', changed: false },
-  { what: 'موديل Selfie Segmenter (صفحة قياس الزمن بس)', by: 'Google (MediaPipe)', url: 'https://huggingface.co/litert-community/MediaPipe-ImageSegmenter-Selfie-Square', license: 'Apache 2.0', changed: false },
-  { what: 'موديل Selfie Multiclass 256×256 (صفحة قياس الزمن بس)', by: 'Google (MediaPipe)', url: 'https://huggingface.co/litert-community/MediaPipe-ImageSegmenter-Selfie-Multiclass', license: 'Apache 2.0', changed: false },
+  { what: 'موديل EfficientDet-Lite0 (الحكم الدقيق في اللعب وصفحة قياس الزمن models.html)', by: 'Google (MediaPipe)', url: 'https://huggingface.co/litert-community/MediaPipe-ObjectDetector-EfficientDet-Lite0', license: 'Apache 2.0', changed: false },
+  { what: 'موديل Selfie Segmenter (الحكم الدقيق في اللعب وصفحة قياس الزمن)', by: 'Google (MediaPipe)', url: 'https://huggingface.co/litert-community/MediaPipe-ImageSegmenter-Selfie-Square', license: 'Apache 2.0', changed: false },
+  { what: 'موديل Selfie Multiclass 256×256 (الحكم الدقيق في اللعب وصفحة قياس الزمن)', by: 'Google (MediaPipe)', url: 'https://huggingface.co/litert-community/MediaPipe-ImageSegmenter-Selfie-Multiclass', license: 'Apache 2.0', changed: false },
   // خطوط
   { what: 'خط Lalezar', by: 'The Lalezar Project Authors', url: 'https://github.com/BornaIz/Lalezar', license: 'OFL 1.1', changed: false },
   { what: 'خط Readex Pro', by: 'The Readex Pro Project Authors', url: 'https://github.com/ThomasJockin/readexpro', license: 'OFL 1.1', changed: false },
