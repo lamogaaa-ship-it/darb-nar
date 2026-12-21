@@ -17,6 +17,9 @@ const kb = p => p.evaluate(() => { const k = document.getElementById('kb'); retu
 const dc = p => p.evaluate(() => { const d = document.getElementById('dc'); return { shown: !d.hidden && !!d.textContent, text: d.textContent.trim().replace(/\s+/g, ' ').slice(0, 120), dead: document.getElementById('hud').classList.contains('dead') }; });
 const pl = (p, id) => p.evaluate(id => { const q = __dn.room.players[id]; return q && { hp: q.hp, sh: q.sh, alive: q.alive, kills: q.kills }; }, id);
 const until = async (p, fn, arg, timeout = 15000) => p.waitForFunction(fn, arg, { timeout }).then(() => true, () => false);
+// الحالة بتتقرا بالاستنى مش مرة واحدة: العين تحت الحمل بتتأخر. المهلة ثانية بعد ما الحالة الأساسية ثبتت، وبعدها بيقع لأنه عيب حقيقي. بيرجّع آخر قراية.
+const MS = +(process.env.SETTLE_MS || 1000);
+const waitVis = async (p, pred, ms = MS) => { const t0 = Date.now(); let v; for (;;) { v = await vis(p); if (pred(v) || Date.now() - t0 >= ms) return v; await sleep(80); } };
 const tap = (p, hold = 70) => p.tap('#fire', { timeout: 5000 }).catch(() => { }); void 0;
 
 let SV; async function duel(url, { gunA = 'kaser', gunB = 'hoga', third = false, mode, place } = {}) {
@@ -98,13 +101,15 @@ async function follow() {
     // العروسة أصغر (عشان الراس تبان) وبتتحرك. الحقيقة: الشعر لونه #2a1d16 في الصورة، من غير الـHUD
     const pose = (dx, s, dy = 230) => a.evaluate(([dx, s, dy]) => { window.__scene = (x, W, H) => { import('/js/eye-core.js').then(() => 0); x.fillStyle = '#b9c4c9'; x.fillRect(0, 0, W, H); x.save(); x.translate(W * (1 - s) / 2 + dx, H * (1 - s) / 2 + dy); x.scale(s, s); window.__man(x, W, H, window.__paint); x.restore(); }; }, [dx, s, dy]);
     await a.evaluate(async () => { window.__man = (await import('/js/eye-core.js')).mannequin; });
-    const probe = async n => {
+    const probe1 = async n => {
       const card = (await vis(a))[0]; const hs = await a.evaluate(() => { const p = __dn.seenNow?.[0]?.pts?.head; return p && { x: p.x, y: p.y, r: p.r }; });
       await a.addStyleTag({ content: '#hud{visibility:hidden!important}' }).then(async h => { await a.evaluate(() => { const c = __dn.cine; if (c) { c.begin = o => Object.getPrototypeOf(c).begin.call(c, { ...o, on: false }); } }); await sleep(160); const png = (await a.screenshot()).toString('base64'); await a.evaluate(() => { if (__dn.cine) delete __dn.cine.begin; }); await h.evaluate(e => e.remove()); // الشعر بيتلقي بلون الفيديو الخام، فالقياس من غير تلوين js/cine
         const hair = await a.evaluate(async b64 => { const bm = await createImageBitmap(await (await fetch('data:image/png;base64,' + b64)).blob()), c = new OffscreenCanvas(bm.width, bm.height), g = c.getContext('2d'); g.drawImage(bm, 0, 0); const d = g.getImageData(0, 0, bm.width, bm.height).data, k = bm.width / innerWidth; let sx = 0, n = 0, top = 1e9, bot = -1; for (let y = 0; y < bm.height; y++) for (let x = 0; x < bm.width; x++) { const i = (y * bm.width + x) * 4; if (Math.hypot(d[i] - 42, d[i + 1] - 29, d[i + 2] - 22) < 16) { sx += x; n++; if (y < top) top = y; if (y > bot) bot = y; } } return n > 30 ? { x: sx / n / k, top: top / k, bot: bot / k, n } : null; }, png);
         r[n] = { card: card && { x: card.x, y: card.y, bottom: card.bottom, op: card.op }, anchorHead: hs, hair, dx_card_vs_hair: card && hair ? +(card.x - hair.x).toFixed(1) : null, dy_cardbottom_vs_hairtop: card && hair ? +(hair.top - card.bottom).toFixed(1) : null }; });
       await shot(a, 'f_' + n);
     };
+    // القياس بيتعاد لحد ما الشعر والكارت يبانوا الاتنين (ثانية بالكتير)، وبعدها «ماقدرتش أقيس» عيب حقيقي
+    const probe = async n => { const t0 = Date.now(); do { await probe1(n); if (r[n]?.hair && r[n]?.card) return; } while (Date.now() - t0 < MS); };
     await pose(0, .6); await sleep(1800); await probe('mid'); await pose(-110, .6); await sleep(1800); await probe('left'); await pose(110, .6); await sleep(1800); await probe('right'); await pose(0, .6, 300); await sleep(1800); await probe('mid_low'); await pose(0, .6, 360); await sleep(1800); await probe('mid_lower');
     const d = ['left', 'mid_low', 'mid_lower', 'right'].map(k => r[k]?.dx_card_vs_hair); r.dx_values = d; r.dx_spread = d.every(Number.isFinite) ? +(Math.max(...d) - Math.min(...d)).toFixed(1) : null;
     const dy = ['left', 'mid_low', 'mid_lower', 'right'].map(k => r[k]?.dy_cardbottom_vs_hairtop); r.dy_values = dy;
@@ -112,10 +117,10 @@ async function follow() {
     await a.evaluate(() => { window.__scene = (x, W, H) => window.__man(x, W, H, window.__paint); });
     // لبس مش بتاع حد في الغرفة: ما يبقاش في كارت باسم
     await a.evaluate(() => { window.__paint = { shirt: '#e0c020', jean: '#552288', skin: '#8d5a3c' }; }); await sleep(2500); r.stranger = await vis(a); await shot(a, 'f_stranger'); ok(r.stranger.length === 0, 'follow: كارت على حد مش في الغرفة ' + JSON.stringify(r.stranger));
-    await see(a, 'b'); await a.waitForFunction(() => __dn.eye.aim?.who); await sleep(1000); ok((await vis(a)).length === 1, 'follow: الكارت مارجعش لما اللاعب رجع');
+    await see(a, 'b'); await a.waitForFunction(() => __dn.eye.aim?.who); ok((await waitVis(a, v => v.length === 1)).length === 1, 'follow: الكارت مارجعش لما اللاعب رجع');
     // دخان: نور يرمي دخان، الكارت يختفي عند سلمى
     await b.tap('#smk'); ok(await until(a, id => __dn.hidden[id] > performance.now(), ids.b, 6000), 'follow: الدخان ماوصلش'); await sleep(900); r.inSmoke = await vis(a); await shot(a, 'f_smoke_a'); await shot(b, 'f_smoke_b'); ok(r.inSmoke.length === 0, 'follow: الكارت ظاهر جوه الدخان ' + JSON.stringify(r.inSmoke));
-    ok(await until(a, id => !(__dn.hidden[id] > performance.now()), ids.b, 9000), 'follow: الدخان ماخلصش'); await sleep(900); r.afterSmoke = (await vis(a)).length; ok(r.afterSmoke === 1, 'follow: الكارت مارجعش بعد الدخان');
+    ok(await until(a, id => !(__dn.hidden[id] > performance.now()), ids.b, 9000), 'follow: الدخان ماخلصش'); r.afterSmoke = (await waitVis(a, v => v.length === 1)).length; ok(r.afterSmoke === 1, 'follow: الكارت مارجعش بعد الدخان');
   } catch (e) { bad.push('follow: ' + e.message.split('\n')[0]); await shot(a, 'f_fail'); } finally { await M.close(); }
 }
 
@@ -124,10 +129,10 @@ async function teams() {
   const r = res.teams = {}, M = await duel(base, { third: true, mode: 'teams', gunA: 'kaser', gunB: 'kaser' }), { a, b, c, ids } = M;
   try {
     const t = await a.evaluate(() => __dn.room.list.map(p => p.team)); r.teams = t.join(''); ok(r.teams === '010', 'teams: توزيع الفرق ' + r.teams); await sleep(1100);
-    await see(a, 'c'); await a.waitForFunction(() => __dn.eye.aim?.status === 'ally'); await sleep(700); const ally = await vis(a); r.ally = ally; await shot(a, 't_ally_a');
+    await see(a, 'c'); await a.waitForFunction(() => __dn.eye.aim?.status === 'ally'); const ally = await waitVis(a, v => v.length === 1 && v[0].cls.includes('ally')); r.ally = ally; await shot(a, 't_ally_a');
     ok(ally.length === 1 && ally[0].cls.includes('ally'), 'teams: كارت الزميل مش متعلّم ally ' + JSON.stringify(ally.map(x => x.cls)));
     for (let i = 0; i < 6; i++) { await tap(a, 120); await sleep(300); } const hc = await pl(a, ids.c); r.allyHp = hc; ok(hc.hp === 100 && hc.sh === 50, 'teams: الزميل اتضرب ' + JSON.stringify(hc));
-    await see(a, 'b'); await a.waitForFunction(() => __dn.eye.aim?.who && __dn.eye.aim.status !== 'ally'); await sleep(900); const en = await vis(a); r.enemy = en; await shot(a, 't_enemy_a');
+    await see(a, 'b'); await a.waitForFunction(() => __dn.eye.aim?.who && __dn.eye.aim.status !== 'ally'); const en = await waitVis(a, v => v.length === 1 && !v[0].cls.includes('ally') && v[0].col !== ally[0]?.col); r.enemy = en; await shot(a, 't_enemy_a');
     ok(en.length === 1 && !en[0].cls.includes('ally'), 'teams: كارت الخصم طلع ally ' + JSON.stringify(en.map(x => x.cls)));
     r.colorAlly = ally[0]?.col; r.colorEnemy = en[0]?.col; ok(r.colorAlly && r.colorEnemy && r.colorAlly !== r.colorEnemy, 'teams: لون شريط الدم نفسه للزميل والخصم ' + r.colorAlly + ' / ' + r.colorEnemy);
     // الألوان المحسوبة للإطار/الاسم

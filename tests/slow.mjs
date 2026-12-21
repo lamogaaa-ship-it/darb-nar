@@ -2,12 +2,13 @@
 // الإبطاء من proxy قدام السيرفر مش من المتصفح: إبطاء CDP مابيمشيش على ملفات الـworker، فبيطلّع أرقام أحسن من الحقيقة.
 // node tests/slow.mjs [url]   KBS=400 (كيلوبايت في الثانية)   OUT=فولدر اللقطات   ONLY=first,wait,data,invite,save,solo,cut,stall,one,retry
 //   first: لمسة على طول من غير استنى   wait: WiFi و20 ثانية في الرئيسية الأول   data: المتصفح مابيقولش نوع الشبكة (زي Safari) أو داتا   invite: رابط دعوة   save: WiFi بـ«توفير البيانات»
+//   BASE=رابط نسخة مرجعية: فحص «wait» بيقيس الجديد والمرجع بالتبادل (ROUNDS=2 لكل واحد) والجديد مايبقاش أبطأ بأكتر من 0.3 ثانية. من غير BASE: حد ثابت 8.5 ثانية (تقريبي، الماك نفسه بيتذبذب حوالي 0.3). LAG_EYE=ms بيأخّر ملفات العين في الجديد بس (للتجربة العكسية)
 //   solo: التدريب مابينزّلش العين   cut: النت قطع ورجع   stall: النت اتعلّق من غير error   one: ملف واحد فشل والباقي كمّل   retry: الكشف فشل مرة واشتغل
 process.env.PLAYWRIGHT_BROWSERS_PATH = '0';
 import { createServer } from 'node:http';
 import { gzipSync } from 'node:zlib';
 const { chromium } = await import('playwright'), wait = ms => new Promise(ok => setTimeout(ok, ms));
-const up = (process.argv[2] || 'http://127.0.0.1:8080').replace(/\/$/, ''), kbs = +(process.env.KBS || 400), out = process.env.OUT, only = process.env.ONLY?.split(','), errs = [], all = {}; let bad = 0;
+const NEW = (process.argv[2] || 'http://127.0.0.1:8080').replace(/\/$/, ''), BASE = process.env.BASE?.replace(/\/$/, ''), LAG = +(process.env.LAG_EYE || 0); let up = NEW; const kbs = +(process.env.KBS || 400), out = process.env.OUT, only = process.env.ONLY?.split(','), errs = [], all = {}; let bad = 0;
 const ok = (c, m) => { if (!c) bad++; console.log(c ? 'OK  ' : 'FAIL', m); return c; };
 // خط واحد مشترك لكل الملفات بسرعة kbs، وتأخير 150ms لكل طلب، والنصوص مضغوطة زي GitHub Pages. net.mode: 'ok' | 'cut' (بيقفل) | 'stall' (معلّق)
 async function proxy() {
@@ -15,7 +16,7 @@ async function proxy() {
   const srv = createServer(async (q, o) => {
     const isEye = EYE.includes(q.url.split('?')[0]); live.add(o); if (isEye) net.eye++; o.on('close', () => { live.delete(o); if (isEye) net.eye--; });
     try {
-      await pass(o); if (o.destroyed) return; const r = await fetch(up + q.url), type = r.headers.get('content-type') || 'application/octet-stream', f = q.url.split('?')[0]; let body = Buffer.from(await r.arrayBuffer()); const h = { 'content-type': type, 'cache-control': 'max-age=600' };
+      await pass(o); if (o.destroyed) return; if (isEye && LAG && up === NEW) await wait(LAG); const r = await fetch(up + q.url), type = r.headers.get('content-type') || 'application/octet-stream', f = q.url.split('?')[0]; let body = Buffer.from(await r.arrayBuffer()); const h = { 'content-type': type, 'cache-control': 'max-age=600' };
       if (/text|json|javascript|svg|wasm/.test(type)) { body = gzipSync(body); h['content-encoding'] = 'gzip'; } h['content-length'] = body.length; await wait(150); o.writeHead(r.status, h);
       for (let i = 0; i < body.length; i += 16384) { await pass(o); const part = body.subarray(i, i + 16384), now = Date.now(); net.free = Math.max(net.free, now) + part.length / 1024 / kbs * 1000; await wait(net.free - now); if (o.destroyed) return; if (!o.write(part)) await Promise.race([new Promise(k => o.once('drain', k)), new Promise(k => o.once('close', k))]); net.sent += part.length; if (net.eye && /\/audio\/|fx\.webp/.test(f)) net.mixed += part.length; if (net.drop === f && i > 6e5) { net.drop = null; o.destroy(); return; } net.files.set(f, (net.files.get(f) || 0) + part.length); } o.end();
     } catch { o.destroy(); }
@@ -45,9 +46,18 @@ await run('first', async ({ p, net, t, shot, a }) => {
   await detecting(p); ok(net.mixed === 0, `الأصوات والمؤثرات مانزلوش وسط ملفات العين (${net.mixed} بايت)`); t['أول كشف جاهز من اللمسة (ث)'] = sec(z); t['نزل لأول كشف (MB)'] = +((net.sent - s) / 1e6).toFixed(2); await shot('lab'); ok(eyeMB(net) < 8.9, `ملفات الكشف نزلت مرة واحدة بس (${eyeMB(net)}MB)`);
   const q = Date.now(); await p.tap('#pause'); await p.tap('#quit'); await lab(p); await p.waitForFunction(() => __dn.S.mode === 'lab' && __dn.eye.map); t['تاني مرة (ث)'] = sec(q);
 });
-await run('wait', async ({ p, net, t, shot, s0 }) => {
-  await p.waitForTimeout(Math.max(0, 20000 - (Date.now() - s0))); t['نزل من ملفات العين بعد 20 ثانية (MB)'] = eyeMB(net); const z = Date.now(); await lab(p); await shot('tap'); t['بيشوف إيه'] = (await load(p)).text; await detecting(p); const s = t['أول كشف جاهز من اللمسة (ث)'] = sec(z); if (process.env.DUMP) console.log(await p.evaluate(() => performance.getEntriesByType('resource').map(e => `${(e.startTime / 1000).toFixed(2)} ← ${(e.responseEnd / 1000).toFixed(2)}  ${(e.encodedBodySize / 1024).toFixed(0)}KB  ${e.name.split('/').pop()}`).join('\n'))); ok(net.mixed === 0, `الأصوات والمؤثرات مانزلوش وسط ملفات العين (${net.mixed} بايت)`); ok(s < 8, `20 ثانية في الرئيسية وبعدها لمسة: الكشف جاهز في ${s} ثانية (المطلوب أقل من 8)`); ok(eyeMB(net) < 8.9, `ملفات الكشف نزلت مرة واحدة بس (${eyeMB(net)}MB)`);
-}, wifi);
+const waited = [], waitFn = who => async ({ p, net, t, shot, s0 }) => {
+  await p.waitForTimeout(Math.max(0, 20000 - (Date.now() - s0))); t['نزل من ملفات العين بعد 20 ثانية (MB)'] = eyeMB(net); const z = Date.now(); await lab(p); await shot('tap'); t['بيشوف إيه'] = (await load(p)).text; await detecting(p); const s = t['أول كشف جاهز من اللمسة (ث)'] = sec(z); if (process.env.DUMP) console.log(await p.evaluate(() => performance.getEntriesByType('resource').map(e => `${(e.startTime / 1000).toFixed(2)} ← ${(e.responseEnd / 1000).toFixed(2)}  ${(e.encodedBodySize / 1024).toFixed(0)}KB  ${e.name.split('/').pop()}`).join('\n'))); ok(net.mixed === 0, `الأصوات والمؤثرات مانزلوش وسط ملفات العين (${net.mixed} بايت)`); waited.push([who, s]); ok(eyeMB(net) < 8.9, `ملفات الكشف نزلت مرة واحدة بس (${eyeMB(net)}MB)`);
+};
+// بالتبادل (جديد، مرجع، مرجع، جديد) عشان أي انجراف في الماك ماياخدش جنب. من غير BASE: حد ثابت تقريبي
+const rounds = BASE ? +(process.env.ROUNDS || 2) : 1;
+for (let k = 0; k < rounds; k++) for (const who of (k % 2 ? ['base', 'new'] : ['new', 'base'])) { if (who === 'base' && !BASE) continue; up = who === 'new' ? NEW : BASE; await run(who === 'new' ? 'wait' : 'wait-base', waitFn(who), wifi, who === 'base'); }
+up = NEW;
+if (waited.length && (!only || only.includes('wait'))) {
+  const avg = w => { const v = waited.filter(x => x[0] === w).map(x => x[1]); return v.length ? v.reduce((a, b) => a + b) / v.length : NaN; }, n = avg('new');
+  if (BASE) { const b = avg('base'); all.waitCompare = { new: waited.filter(x => x[0] === 'new').map(x => x[1]), base: waited.filter(x => x[0] === 'base').map(x => x[1]) }; ok(n - b <= 0.3, `20 ثانية في الرئيسية وبعدها لمسة: الكشف جاهز في ${n.toFixed(1)} ثانية والمرجع ${b.toFixed(1)} (مسموح أبطأ بـ0.3 بالكتير، الفرق ${(n - b).toFixed(2)})`); }
+  else ok(n < 8.5, `20 ثانية في الرئيسية وبعدها لمسة: الكشف جاهز في ${n.toFixed(1)} ثانية (الحد 8.5، تقريبي: الماك بيتذبذب حوالي 0.3 ثانية. مرّر BASE=<رابط نسخة مرجعية> لمقارنة نسبية)`);
+}
 for (const [name, go, label] of [['cut', n => n.cut(), 'النت قطع'], ['stall', n => { n.mode = 'stall'; }, 'النت اتعلّق من غير error']]) await run(name, async ({ p, net, t, shot }) => {
   await p.waitForFunction(() => window.__dn?.gun.gun); await lab(p); await p.waitForFunction(() => +document.getElementById('lo-bar').getAttribute('aria-valuenow') >= 75); go(net); const z = Date.now();
   await p.waitForFunction(() => !document.getElementById('lo-again').hidden && getComputedStyle(document.getElementById('load')).display !== 'none'); t['الرسالة ظهرت بعد (ث)'] = sec(z); const l = await load(p); t['الرسالة'] = l.text; await shot('message'); ok(/النت قطع/.test(l.text) && /جرّب تاني/.test(l.text) && sec(z) < 14, `${label}: رسالة واضحة ومعاها «جرّب تاني» بعد ${sec(z)} ثانية`);
