@@ -99,8 +99,8 @@ export class Sharp extends Cue {
     const k = t - d.at > d.fresh ? null : near(d.tracks, q => ({ x: q.x, y: q.y, size: q.size, at: q.at, id: q.bid ?? q.o })), b = near((d.boxes || []).filter(q => t - q.at <= SHARP.ready), q => ({ x: (q.x0 + q.x1) / 2, y: (q.y0 + q.y1) / 2, size: Math.max(1, q.y1 - q.y0) * .5, at: q.at, id: q.id }));
     return k || b ? { k, b } : null;
   }
-  // الضلمة والضباب والحركة (الرجوع لـ0.8 بيحكم بالهيكل بس): العين السريعة بتقف dim بعد آخر مرة عشان الهيكل ياخد كل الكشف بسلّم القصّات القديم (البوابة المزدوجة: الليل كان بيخسر 6 نقط)
-  dim(t) { const d = this.det, F = PIX.fall; return d.luma >= 0 && d.luma <= F.luma * 1.15 || t - (this.dimAt ?? -1e9) < SHARP.dim; }   // الضلمة من الكادر نفسه (بهامش عشان ماتقلبش كل لقطة)، والباقي من آخر رجوع وقت الضغط
+  // الضلمة والضباب والحركة (الرجوع لـ0.8 بيحكم بالهيكل بس): العين السريعة بتقف dim بعد آخر طلقة رجعت لـ0.8 بسببهم عشان الهيكل ياخد كل الكشف بسلّم القصّات القديم (البوابة المزدوجة: الليل كان بيخسر 6 نقط)
+  dim(t) { return t - (this.dimAt ?? -1e9) < SHARP.dim; }   // من الرجوع الحقيقي وقت الضغط بس: ضلمة الكادر بتتقاس على قصّة الهيكل، وقصّة الصندوق على لبس غامق كانت بتقفل العين السريعة في النور العادي
   // «هتتحسب» (العلامة، EYE2.fast): آخر ماسك عليه صندوق عمره أقل من count، والعلامة دلوقتي (بعد لفّة الموبايل) على بكسلات شخص بنفس قاعدة الحكم من غير الهيكل. مش وعد: الحكم وقت الضغط هو اللي بيقرر
   hot() {
     const P = this.plate, d = this.det, t = now(); if (!P?.box || !P.sel || t - P.at > SHARP.count || !this.on) return false; const o = this.off(P.at), x = P.vw / 2 + o.x, y = P.vh / 2 + o.y, m = P.map; if (x < m.sx || x > m.sx + m.w || y < m.sy || y > m.sy + m.h) return false;
