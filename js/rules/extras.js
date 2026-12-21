@@ -33,7 +33,20 @@ export function reviveStep(p, id, now, slack = 150) {
   r.at = now; if (now - r.t0 < REVIVE.ms - slack) return false; p.rv = null; return true;
 }
 
-export const newStats = () => ({ shots: 0, hits: 0, heads: 0, dmg: 0, far: 0, best: 0, revenge: 0, revives: 0 });
+export const newStats = () => ({ shots: 0, hits: 0, heads: 0, dmg: 0, far: 0, best: 0, revenge: 0, revives: 0, deny: {} });
+// أسباب رفض hit عند الحَكَم، للتقرير بس. ترتيب الفحص بيحدد اسم السبب، والقبول والرفض زي ما هم
+// down واقع، safe محمي بعد الرجوع، fast أسرع من السلاح أو مكررة، smoke في الدخان، away النت قاطع، gun مش السلاح اللي في إيده، shape المسافة أو الجزء باظ،
+// lock القفل مش مسموح، mate زميله، dead الضارب نفسه واقع، who هدف مش موجود أو نفسه، off قبل الماتش أو بعده، flood رسايل كتير
+export const DENY = ['down', 'safe', 'fast', 'smoke', 'away', 'gun', 'shape', 'lock', 'mate', 'dead', 'who', 'off', 'flood'];
+export function deny(st, k) { if (st) { const d = st.deny ||= {}; d[k] = (d[k] || 0) + 1; } }
 export function countHit(st, h) { st.hits++; if (h.part === 'head' || (!h.part && h.zone === 'head')) st.heads++; st.far = Math.max(st.far, h.dist || 0); }
 // shots ممكن تنقص طلقة أو اتنين لو الماتش خلص وهي لسه في السكة، فماتبقاش أقل من اللي صاب
-export const statsOf = st => ({ ...st, shots: Math.max(st.shots, st.hits) });
+export const statsOf = st => ({ ...st, shots: Math.max(st.shots, st.hits), deny: { ...st.deny } });
+// عند اللاعب: الحَكَم قبل كام من طلقاتي، من st بتاعي في end. للعرض في تقرير الضرب بس، والدم والقتل مالهمش دعوة بيه.
+// رقم صحيح من 0 لحد مليون، وإلا null. hits مايعدّيش shots اللي وصلت الحَكَم، ولا sent (اللي الموبايل عدّها). deny: أسباب الرفض المعروفة بأرقام صحيحة بس
+const whole = v => Number.isInteger(v) && v >= 0 && v <= 1e6 ? v : null;
+export function judged(st, sent = Infinity) {
+  if (!st || typeof st !== 'object' || Array.isArray(st)) return null; const shots = whole(st.shots), hits = whole(st.hits); if (shots === null || hits === null) return null;
+  const deny = {}, d = st.deny && typeof st.deny === 'object' && !Array.isArray(st.deny) ? st.deny : {}; for (const k of DENY) { const v = Object.hasOwn(d, k) ? whole(d[k]) : null; if (v) deny[k] = v; }   // المفاتيح المعروفة بس
+  return { hits: Math.min(hits, shots, whole(sent) ?? Infinity), shots, deny };
+}

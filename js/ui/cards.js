@@ -157,8 +157,9 @@ export class Cards {
       c.far = d > (c.far ? FAR_OUT : FAR_IN); const dx = Math.max(0, Math.abs(hd.x - this.W / 2) - r * 2.2), dy = Math.max(hd.y - r - this.H / 2, this.H / 2 - hd.y - r * 8, 0), off = Math.hypot(dx, dy);
       c.pr = e.id === aim && aim != null ? 1e4 : now - c.hitAt < HIT_MS ? 5e3 - off : off < near ? 2e3 - off : 0; c.open = false; c.big = false; L[n++] = c;
     }
-    // أقصى حاجة 3 مفتوحين: اللي العلامة عليه، ثم اللي اتضرب، ثم الأقرب للعلامة
-    for (let k = 0; k < MAX_OPEN; k++) { let b = null; for (let i = 0; i < n; i++) if (!L[i].open && L[i].pr > 0 && (!b || L[i].pr > b.pr)) b = L[i]; if (!b) break; b.open = true; if (b.pr > 3e3) b.bigAt = now; b.big = now - b.bigAt < BIG_HOLD; }
+    // أقصى حاجة 3 مفتوحين: اللي العلامة عليه، ثم اللي اتضرب، ثم الأقرب للعلامة. «وميض أقل»: من غير الكبيرة (xl)، فالشارة مابتكبرش وتصغر مع كل تثبيت
+    const calm = this.root.ownerDocument.body.classList.contains('calm');
+    for (let k = 0; k < MAX_OPEN; k++) { let b = null; for (let i = 0; i < n; i++) if (!L[i].open && L[i].pr > 0 && (!b || L[i].pr > b.pr)) b = L[i]; if (!b) break; b.open = true; if (b.pr > 3e3) b.bigAt = now; b.big = !calm && now - b.bigAt < BIG_HOLD; }
     for (let i = 0; i < n; i++) {
       const c = L[i], e = c.e, mz = opt?.muzzle ? opt.muzzle(c.id) : null, shape = c.open ? 'open' : c.dn ? 'ring' : c.far ? 'far' : 'mini', t0 = clamp(1.26 - num(e.dist, 8) * .03, S_MIN, S_MAX);
       let sh = shape, big = shape === 'open' && c.big, tgt = big ? Math.min(t0, 1.08) : t0; c.s = c.placed ? c.s + (tgt - c.s) * Math.min(1, dt * 8) : tgt;

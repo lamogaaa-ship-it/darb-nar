@@ -4,7 +4,7 @@
 //   lobby.link(url, share)                     رابط الدعوة: الـQR وزرار «ابعت الرابط»
 // الشكل (data-v): teams عمودين (البرتقالي شمال والأزرق يمين)، duel كارتين وش لوش، ffa لستة واحدة. الدويل اللي دخله تالت بيبقى «الكل ضد الكل» لوحده.
 // الأسامي جاية من اللاعبين: textContent جوه bdi بس.
-import { TEAMS } from '../gear.js';
+import { DROPS, TEAMS } from '../gear.js';
 import { similar } from '../detect.js';
 import { LEN } from '../net.js';
 import { MAX, MAX_TEAM, goalOf } from '../rules/referee.js';
@@ -20,8 +20,10 @@ const T = (e, s) => { if (e.textContent !== s) e.textContent = s; }, A = (e, k, 
 const say = (e, parts) => { const L = (Array.isArray(parts) ? parts : [parts]).filter(Boolean), key = JSON.stringify(L); if (e.dataset.s === key) return; e.dataset.s = key; e.replaceChildren(...L.map(x => { if (!x.n) return x; const b = el('bdi'); b.textContent = x.n; return b; })); };
 const names = L => L.flatMap((p, i) => i ? [' و', { n: p.name }] : [{ n: p.name }]), kills = n => n + (n <= 10 ? ' قتلات' : ' قتلة');
 const MODES = { duel: ['دويل', '1 ضد 1'], teams: ['فرق', '4 ضد 4'], ffa: ['الكل ضد الكل', 'لحد 8'] }, VIEW = { duel: 'دويل', teams: 'فرق', ffa: 'الكل' };
-// مفاتيح القواعد لصاحب الغرفة: اللي ليها أثر بس (glint وloot لسه مالهمش رسم ولا منطق، وswap ليه زرار القفل). «الإنعاش» في الفرق بس
-const RULE = [['heal', 'الاستخبا بيداوي', 'الدم بيرجع لو ماتضربتش'], ['streaks', 'مكافأة السلسلة', 'كشّاف ودرع وغارة'], ['near', 'صفير الطلقة', 'تسمع اللي عدّت جنبك'], ['revenge', 'التار', 'نقطة شرف على اللي وقّعك'], ['medals', 'الميداليات', 'في الراس ومن بعيد'], ['compass', 'مؤشر الاتجاه', 'منين جتلك الضربة'], ['sway', 'حركة سلاح الخصم', 'بتشوفه بيصوّب ويعمّر'], ['revive', 'الإنعاش', 'تقوّم زميلك الواقع']];
+// مفاتيح القواعد لصاحب الغرفة: اللي ليها أثر بس (glint لسه مالوش رسم، وswap ليه زرار القفل). «الإنعاش» في الفرق بس.
+// «الإنزال» (loot) مقفول افتراضيًا، وتحته مقاس المكان (أوضة 4، شقة 8، مفتوح 15 خطوة بالكتير) بيبان بس لما يتفتح
+const RULE = [['heal', 'الاستخبا بيداوي', 'الدم بيرجع لو ماتضربتش'], ['streaks', 'مكافأة السلسلة', 'كشّاف ودرع وغارة'], ['near', 'صفير الطلقة', 'تسمع اللي عدّت جنبك'], ['revenge', 'التار', 'نقطة شرف على اللي وقّعك'], ['medals', 'الميداليات', 'في الراس ومن بعيد'], ['compass', 'مؤشر الاتجاه', 'منين جتلك الضربة'], ['sway', 'حركة سلاح الخصم', 'بتشوفه بيصوّب ويعمّر'], ['revive', 'الإنعاش', 'تقوّم زميلك الواقع'], ['loot', 'الإنزال', 'صناديق بتنزل وتمشيلها']];
+const AREA = [['room', 'أوضة'], ['flat', 'شقة'], ['open', 'مفتوح']], ruleOn = k => k === 'loot' ? room.rules?.loot === true : room.rules?.[k] !== false;
 const oklab = a => a ? `oklab(${+a[0]} ${+a[1]} ${+a[2]})` : '#999';
 
 // لاعب النت قاطع عنده: 20 ثانية «ابدأ» بتستناه، وبعدها صاحب الغرفة يقدر يبدأ من غيره (مكانه بيفضل محجوز)
@@ -63,8 +65,16 @@ function open(kind) {
   else for (const k in PLACE) add(k, k === 'private' ? 'house' : 'people', PLACE[k], placeUI.note(k), k === room.place, false, { t: 'place', place: k });
 }
 function rules() {
-  const L = $('lb-opts'), R = RULE.filter(([k]) => k !== 'revive' || room.mode === 'teams'); if (L.children.length !== R.length || !L.firstChild?.dataset?.r) L.replaceChildren(...R.map(([k, t, n]) => { const b = el('button'), s = el('span'), h = el('b'), m = el('small'), w = el('i', 'tg'); b.type = 'button'; b.dataset.r = k; b.setAttribute('role', 'switch'); h.textContent = t; m.textContent = n; s.append(h, m); b.append(s, w); b.onclick = () => { io.sound?.('tap'); io.send({ t: 'rules', [k]: room.rules?.[k] === false }); }; return b; }));
-  for (const b of L.children) { const on = room.rules?.[b.dataset.r] !== false; C(b, 'on', on); A(b, 'aria-checked', on); D(b, !room.isHost); }
+  const L = $('lb-opts'), R = RULE.filter(([k]) => k !== 'revive' || room.mode === 'teams');
+  if (L.children.length !== R.length + 1 || !L.firstChild?.dataset?.r) {
+    const sw = R.map(([k, t, n]) => { const b = el('button'), s = el('span'), h = el('b'), m = el('small'), w = el('i', 'tg'); b.type = 'button'; b.dataset.r = k; b.setAttribute('role', 'switch'); h.textContent = t; m.textContent = n; s.append(h, m); b.append(s, w); b.onclick = () => { io.sound?.('tap'); io.send({ t: 'rules', [k]: !ruleOn(k) }); }; return b; });
+    // مقاس المكان: 3 زراير، والعدد هو أقصى خطوات للصندوق
+    const g = el('div', 'lb-area'), q = el('small'); g.setAttribute('role', 'radiogroup'); g.setAttribute('aria-label', 'مقاس المكان للإنزال'); q.textContent = 'المكان'; g.append(q);
+    for (const [a, t] of AREA) { const b = el('button'), h = el('b'), n = el('small'); b.type = 'button'; b.dataset.a = a; b.setAttribute('role', 'radio'); h.textContent = t; n.textContent = `${DROPS.areas[a]} ${DROPS.areas[a] > 10 ? 'خطوة' : 'خطوات'}`; b.append(h, n); b.onclick = () => { io.sound?.('tap'); io.send({ t: 'rules', area: a }); }; g.append(b); }
+    L.replaceChildren(...sw, g);
+  }
+  for (const b of L.children) { if (!b.dataset.r) continue; const on = ruleOn(b.dataset.r); C(b, 'on', on); A(b, 'aria-checked', on); D(b, !room.isHost); }
+  const g = L.lastElementChild, area = room.area || DROPS.area; H(g, !ruleOn('loot')); for (const b of g.querySelectorAll('button')) { const on = b.dataset.a === area; C(b, 'on', on); A(b, 'aria-checked', on); D(b, !room.isHost); }
 }
 // iPhone: البوصلة بتاخد الشمال والموبايل نايم وشاشته لفوق. بيظهر بدل التلميح لما مفيش حاجة تانية مطلوبة منه. بيرجّع true لو لسه محتاجها
 let nOk = 0, nWas = false;

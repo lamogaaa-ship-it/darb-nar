@@ -22,7 +22,7 @@ import { Feel } from './fx/feel.js';
 import { platform } from './platform.js';
 import { inviteURL } from './rules/invite.js';
 import { Gallery } from './fx/gallery.js';
-import { FRAG, FLASH, SMOKE, STOCK, TEAMS, VESTS, blast, dazzle } from './gear.js';
+import { DROPS, FLASH, FRAG, GIFTS, SMOKE, STOCK, TEAMS, VESTS, blast, dazzle } from './gear.js';
 import { Throw } from './fx/throw.js';
 import { Anchors } from './anchors.js';
 import { enterPlay, leavePlay, onturn } from './ui/screen.js';
@@ -73,7 +73,7 @@ const S = { screen: 'home', mode: '', main: loadout.v.main, cur: null, ammo: {},
 const W = () => byId[S.cur];
 function show(n) { S.screen = n; body.dataset.screen = n; }
 let tt; function toast(m, ms = 2400) { $('toast').textContent = m; $('toast').classList.add('on'); clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('on'), ms); }
-function banner(m, stay) { const b = $('banner'); b.className = ''; b.textContent = m; void b.offsetWidth; if (m) b.className = stay ? 'stay' : 'on'; }
+function banner(m, stay) { const b = $('banner'); b.className = ''; b.textContent = m; void b.offsetWidth; if (m) b.className = stay ? 'stay' : 'on'; lootUI?.duck(m ? stay ? Infinity : 1600 : 0); } // كبسولة الإنزال بتستخبى تحت البانر
 const busy = on => on ? loading.show() : loading.hide(), busyText = t => loading.title(t);
 
 // ---------- الكاميرا والحركة ----------
@@ -104,7 +104,7 @@ const sendKit = () => room?.send({ t: 'kit', ...loadout.v }); loadout.on(v => { 
 const forget = () => { eye.people = []; eye.aim = null; eye.roster = []; eye.me = null; eye.tracks = []; ghosts = []; };
 function home() {
   hints.stop(); reticle.clear(); gallery.close(); closet?.close(); looks.close(); cine.clear(); leavePlay(); S.mode = ''; S.live = false; letGo(); body.dataset.mode = ''; clearGear(); setAds(false); body.classList.remove('scoped'); banner(''); room?.close(); room = null; eye.cue?.drop?.(); lobby.hide(); scanning?.done(null); if (drones) drones.run = false;
-  cam.stop(); eyeFiles.hold(false); report.clear(); eye.people = []; eye.aim = null; eye.roster = []; eye.me = null; $('room').hidden = true; menu.invite('');
+  lootOff(); cam.stop(); eyeFiles.hold(false); report.clear(); eye.people = []; eye.aim = null; eye.roster = []; eye.me = null; $('room').hidden = true; menu.invite('');
   if (Q.get('r')) { Q.delete('r'); history.replaceState(null, '', location.pathname + (Q.toString() ? '?' + Q : '')); } show('home'); loadout.show(true);
   forget(); body.classList.remove('dazed');
 }
@@ -147,7 +147,8 @@ function shoot(now) {
       const by = h ? null : pass; if (by) { room.send({ t: 'near', target: by.id, miss: by.miss, hd, side: by.side }); reticle.mark('near', by.side); }
       let why = null; // تقرير الضرب (js/eye/report.js): نفس سبب العلامة، و'near' و'ghost' و'blind' للتقرير بس
       if (h?.who && hidden[h.who.id] > now) reticle.why(why = P(h.who.id)?.away ? 'away' : 'smoke');
-      else if (h?.who) { const m = { t: 'hit', target: h.who.id, w: w.id, zone: h.zone, part: h.part, n: h.hits, dist: +h.dist.toFixed(1), hd, last, ads, ...h.lock === 'place' && { lock: 'place' } }; feel.fire(P(h.who.id), m, fx.hitAt(mid(), h.who.id)); room.send(m); }
+      else if (h?.who) { const f = P(h.who.id), off = f?.alive === false ? 'down' : f?.safeUntil > performance.now() ? 'safe' : null; if (off === 'safe') reticle.why('safe'); why = off;   // الحَكَم هيرفضها: مفيش رقم (feel.fire)، والتقرير بالسبب. الـhit بتتبعت برضه والحكم عنده
+        const m = { t: 'hit', target: h.who.id, w: w.id, zone: h.zone, part: h.part, n: h.hits, dist: +h.dist.toFixed(1), hd, last, ads, ...h.lock === 'place' && { lock: 'place' } }; feel.fire(P(h.who.id), m, fx.hitAt(mid(), h.who.id)); room.send(m); }
       else if (by) why = 'near'; else if (ghostOf(eye.aim?.o)) why = 'ghost';
       else reticle.why(why = h ? h.why || (h.status === 'none' ? 'unscanned' : h.status) : 'none');
       report.add(h, why === 'none' && blind ? 'blind' : why, w.id, now);
@@ -175,7 +176,7 @@ const VEST_N = { light: 1, mid: 2, heavy: 3 }, gearOf = (p, o) => { o.vest = VES
 const WORN = { vest: 2, helmet: true }, kits = {};
 const kitOf = id => { const c = closet?.kitOf(id); if (c !== undefined) return c; const p = playerOf(id); if (!p || p.down) return null; const k = kits[id] ||= {}; const n = P(id); k.vest = VEST_N[n?.kit?.vest] ?? WORN.vest; k.helmet = n?.kit ? !!n.helm : WORN.helmet; k.color = p.ally ? COLORS.mate : COLORS.foe; return k; };
 const vitals = () => combat.vitals(gearOf(P(room?.id), { sh: S.sh, max: S.shMax }));
-function clearGear() { dirs.clear(); $('tag').textContent = ''; anchors.clear(); held?.clear(); armor?.clear(); seenNow = []; cards.clear(); combat.reset(); unhide(); fx.clear(); sfx.heart(false); sfx.muffle(0); for (const o of [hidden, seen]) for (const k in o) delete o[k]; }
+function clearGear() { dirs.clear(); $('tag').textContent = ''; anchors.clear(); held?.clear(); armor?.clear(); seenNow = []; cards.clear(); combat.reset(); unhide(); fx.clear(); sfx.heart(false); sfx.muffle(0); for (const o of [hidden, seen, masked]) for (const k in o) delete o[k]; }
 // هزة الصورة جوه fx.explosion حسب البعد، وهنا الصوت والاهتزاز
 function shake(near = 1) { sfx.blast(Math.max(.35, near)); if (near > .25) buzz(near > .6 ? [120, 40, 80] : 60); }
 const ready = () => S.live && S.alive;
@@ -310,7 +311,7 @@ lobby.bind({ north: () => compass, send: m => { unlock(); room?.send(m); }, scan
 const cardMem = {}, LABCARD = { name: 'صاحبك', hp: 100, sh: 50, gun: 'kaser', ally: false, down: false, back: 0 }, cardOpt = { aim: null, ppd: 10, muzzle: id => worn('held') ? held.point(id, 'muzzle') : null };
 function playerOf(id) {
   const now = performance.now(), c = cardMem[id] ||= {}; if (S.mode === 'lab') return id === 'lab' ? Object.assign(c, LABCARD) : null;
-  const p = P(id); if (!p || id === room?.id) return undefined; if (hidden[id] > now || S.smoke > now) return null; // undefined: مش في الغرفة (قنبلته تتشال). null: جوه الدخان (تستخبى وترجع)
+  const p = P(id); if (!p || id === room?.id) return undefined; if (hidden[id] > now || S.smoke > now || masked[id] > now) return null; // undefined: مش في الغرفة (قنبلته تتشال). null: جوه الدخان (تستخبى وترجع)
   c.name = p.name; c.hp = p.alive === false ? 0 : p.hp; c.sh = p.sh; c.shMax = VESTS[p.kit?.vest]?.sh; c.gun = theirGun[id] || p.gun; c.ally = room.mode === 'teams' && p.team === P(room.id)?.team; c.down = p.alive === false ? p.backAt || true : false; c.back = p.safeUntil; return gearOf(p, c);
 }
 const cardOf = id => S.alive ? playerOf(id) : null; // وإنت واقع: كارت الوقعة لوحده، وسلاح الخصم يفضل باين
@@ -338,8 +339,31 @@ function landing(id, m) {
   const f = v3().set(0, 0, -1).applyQuaternion(fx.cam.quaternion), yaw = Math.atan2(f.x, -f.z) + (m.hd - h) * Math.PI / 180, p = s.p.clone(); p.x += Math.sin(yaw) * m.d; p.z -= Math.cos(yaw) * m.d; p.y = -1.3; return p;
 }
 const lands = {}, bodyWord = { scout: 'كشّاف', armor: 'درع كامل', raid: 'غارة' };
+// ---------- الإنزال (PLAY_PLAN 5.1، ورا rules.loot) ----------
+// مقفول = ولا ملف بيتحمّل (js/loot/drop.js وjs/ui/loot.js وcss/loot.css بـimport ديناميكي)، ولا حساس حركة زيادة، ولا رسالة. المنطق في drop.js، والرسم في fx.loot، والواجهة في lootUI
+let loot = null, lootUI = null, lootGo = null, lootLive = false; const lootQ = [], masked = {};   // masked: تمويه من الصندوق، id → لحد إمتى. شارته بتستخبى عندي
+const LOOT_T = new Set(['drop', 'open', 'taken', 'hp', 'start', 'end', 'lost']);
+function lootLoad() {
+  return lootGo ||= Promise.all([import('./loot/drop.js'), import('./ui/loot.js')]).then(([{ Loot }, U]) => {
+    loot = new Loot({ send: m => room?.send(m), me: () => room?.id, heading: () => compass.heading() }); lootUI = U.lootUI; loot.on('taken', gift);
+    lootUI.bind(loot, { feed, toast, name: nameOf, can: () => S.mode === 'duel' && S.live && S.alive, aim: DROPS.aim, cone: DROPS.cone });
+    if (lootLive) lootStart(); for (const m of lootQ.splice(0)) loot.hear(m);
+  }).catch(e => { lootGo = null; lootQ.length = 0; console.warn('loot', e); });
+}
+// الماتش بدأ أو رجعنا: اللوت شغّال ولا لأ حسب قواعد الماتش نفسه
+function lootRules(on) { lootLive = !!on; if (!on) return lootOff(); if (loot) lootStart(); else lootLoad(); }
+function lootStart() { fx.loot.bind(loot); if (mo.on) loot.listen(); }
+function lootOff() { lootLive = false; lootQ.length = 0; if (!loot) return; loot.reset(); loot.stop(); lootUI.clear(); fx.loot.bind(null); }
+// اللي اتاخد من الصندوق عندي: نفس اللي الحَكَم ادّاهولي في give() (js/rules/loot.js). الدرع بييجي في رسالة hp، والقوى المؤقتة عند الحَكَم
+function gift(e) {
+  if (!e.mine) { if (e.what === 'mask' && e.ms) masked[e.by] = performance.now() + e.ms; return; }
+  if (e.what === 'ammo') { for (const id in S.ammo) S.ammo[id] = byId[id].mag; ammoUI(); } else if (e.what === 'med') { S.med = Math.min(3, S.med + GIFTS.med); medUI(); } else if (e.what === 'nades') { S.frag += GIFTS.frag; S.smk += GIFTS.tac; gearUI(); }
+  sfx.swap(); buzz([30, 40, 30]);
+}
 function net(m) {
   if (!room) return; const me = room.id;
+  if (m.t === 'start' || m.t === 'sync' && m.phase === 'play') lootRules((m.rules || room.rules)?.loot === true); else if (m.t === 'end' || m.t === 'lost' || m.t === 'sync') lootOff();
+  if (lootLive && LOOT_T.has(m.t)) loot ? loot.hear(m) : m.t !== 'hp' && lootQ.push(m);
   // النت قطع: اللعب بيقف والشاشة زي ما هي، وnet.js بيحاول يرجع لوحده لحد 20 ثانية. sync = رجعنا لنفس المكان
   if (m.t === 'cut') { S.live = false; letGo(); S.mode === 'duel' ? banner('النت قطع، بنرجّعك', true) : lobbyUI(); }
   if (m.t === 'again') toast('رجعت للغرفة');   // مكانه راح وهو نايم، فدخل من الأول
@@ -349,7 +373,7 @@ function net(m) {
   if ((m.t === 'lobby' || m.t === 'kit' || m.t === 'ready' || m.t === 'rec') && S.mode !== 'duel') lobbyUI();
   if (m.t === 'lost') { const t = S.mode === 'duel' ? 'الماتش اتقفل' : 'الغرفة اتقفلت'; home(); toast(m.why === 'bye' ? `صاحب الغرفة خرج، ${t}` : NETERR[m.why] || `صاحب الغرفة مش بيرد، ${t}`, 3800); }
   if (m.t === 'left' && S.mode === 'duel') { feed(nameOf(m.id) + ' خرج'); room.list = room.list.filter(p => p.id !== m.id); roster(); board(); }
-  if (m.t === 'start') { report.clear(); scanning?.done(null); enterHud('duel'); S.live = false; vitals(); seeKey = ''; for (const k in theirGun) delete theirGun[k]; roster(); board(); endAt = performance.now() + m.wait + m.len * 1000; $('sub').textContent = `${m.mode === 'teams' ? 'أول فريق' : 'أول واحد'} يوصل ${m.goal}`; [3, 2, 1].forEach((n, i) => m.wait - 3000 + i * 1000 >= 0 && setTimeout(() => { if (linked()) { banner(n); sfx.beep(); } }, m.wait - 3000 + i * 1000)); setTimeout(() => { if (linked()) { banner('اضرب!'); sfx.beep(1); S.live = true; hints.start(); } }, m.wait); }
+  if (m.t === 'start') { report.clear(); scanning?.done(null); enterHud('duel'); S.live = false; vitals(); seeKey = ''; { const t = performance.now(); for (const p of room.list) { p.backAt = 0; p.safeUntil = t + (Number.isFinite(p.shield) && p.shield >= 0 ? Math.min(p.shield, 20000) : (m.wait || 0) + 1000); } } /* حماية أول الماتش من الحَكَم، ومن صاحب غرفة قديم: wait + ثانية */ for (const k in theirGun) delete theirGun[k]; roster(); board(); endAt = performance.now() + m.wait + m.len * 1000; $('sub').textContent = `${m.mode === 'teams' ? 'أول فريق' : 'أول واحد'} يوصل ${m.goal}`; [3, 2, 1].forEach((n, i) => m.wait - 3000 + i * 1000 >= 0 && setTimeout(() => { if (linked()) { banner(n); sfx.beep(); } }, m.wait - 3000 + i * 1000)); setTimeout(() => { if (linked()) { banner('اضرب!'); sfx.beep(1); S.live = true; hints.start(); } }, m.wait); }
   if (m.t === 'hp') { const p = P(m.id); if (p) { p.hp = m.hp; if (m.sh != null) p.sh = m.sh; } if (worn('armor') && m.id !== me && !m.heal) armor.hit(m.id, m.part || m.zone); if (m.pop) { if (worn('armor') && m.id !== me) armor.drop(m.id, 'helmet'); if (m.id === me || m.from === me) feed(m.id === me ? 'خوذتك طارت' : 'خوذة ' + nameOf(m.id) + ' طارت'); } if (m.id === me) { setHp(m.hp); S.sh = m.sh ?? S.sh; vitals(); if (m.heal) { if (!m.regen) sfx.heal(); } else { hurt({ dir: foeDir(m.hd), zone: m.zone, part: m.part, shield: m.sdmg > 0 && !m.dmg, power: .7 + (m.dmg || 0) / 45 }); combat.hit({ zone: m.zone, part: m.part, shield: m.sdmg > 0 && !(m.dmg > 0) }); if (m.w === 'frag') { aimCam(fx.cam); shake(fx.explosion({ pos: v3().set(0, -.9, -2.6).applyQuaternion(fx.cam.quaternion), near: Math.max(.5, ((m.dmg || 0) + (m.sdmg || 0)) / 90) })); } } } else if (m.from === me) { feel.judge(m, eye.aim?.who?.id === m.id && m.w !== 'frag' ? mid() : null); $('tag').dataset.t = performance.now(); } }
   if (m.t === 'gun') theirGun[m.id] = m.w;
   if (m.t === 'shot' && m.id !== me) { if (worn('held')) held.fire(m.id); cards.fire(m.id); sfx.gun(m.w, { own: false, dist: 12, pan: 0 }); }
@@ -372,7 +396,7 @@ function net(m) {
   if (m.t === 'end') { forget(); body.classList.remove('dazed'); }
   if (m.t === 'spawn' && m.id === me) { suit(); vitals(); } // لبسي الجديد قبل ما العدد والدم يترسموا
   if (m.t === 'spawn') { const p = P(m.id); if (p) { p.alive = true; p.hp = m.hp ?? 100; p.sh = m.sh ?? p.sh; p.backAt = 0; p.safeUntil = performance.now() + (m.shield ?? 2000); } if (m.id === me) { S.alive = true; S.med = 1; medUI(); stock(); setHp(m.hp ?? 100); S.sh = m.sh ?? 50; combat.alive(); hints.start(); vitals(); seeKey = ''; arm(); sfx.respawn(); fx.death(false); banner('رجعت'); } else fx.respawn(m.id, m.shield || 2000); roster(); }
-  if (m.t === 'end') { hints.stop(); shotReport.show(report.summary(), { mode: m.mode === 'teams' ? 'فرق' : 'كل واحد لنفسه', info: `${innerWidth}x${innerHeight}، الكشف ${Math.round(eye.ms) || 0} مللي و${Math.round(eye.fps) || 0} في الثانية` }) && report.button($('rep'), { mode: m.mode, eye: eye.info?.where, ms: Math.round(eye.ms) || 0 }); report.clear(); S.live = false; letGo(); const L = [...m.players].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths), win = L[0]; const T = m.mode === 'teams', mine = L.find(p => p.id === me), ts = [0, 1].map(t => sumOf(L, t)); clearGear(); $('dtitle').textContent = T ? ts[0] === ts[1] ? 'تعادل' : ts[mine?.team] > ts[1 - mine?.team] ? 'فريقك كسب' : `الفريق ال${TEAMS[ts[0] > ts[1] ? 0 : 1].name} كسب` : L[1] && L[1].kills === win?.kills ? 'تعادل' : win?.id === me ? 'كسبت' : `${win?.name} كسب`; $('dbig').textContent = T ? `${ts[mine?.team ?? 0]} - ${ts[1 - (mine?.team ?? 0)]}` : mine?.kills ?? 0; menu.ended({ title: $('dtitle').textContent, big: $('dbig').textContent, won: T ? ts[mine?.team] > ts[1 - mine?.team] : win?.id === me && L[1]?.kills !== win.kills }); $('dlist').innerHTML = ''; for (const p of L) { const li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('b'); a.textContent = p.name; if (T) a.prepend(chip(p.team)); b.textContent = `${p.kills} قتلة، ${p.deaths} وقعة`; li.append(a, b); $('dlist').append(li); } cine.clear(); S.mode = body.dataset.mode = ''; banner(''); body.classList.remove('scoped'); $('again').textContent = 'ارجع للغرفة'; $('again').onclick = () => { if (!room) return home(); show('lobby'); lobbyUI(); }; show('done'); }
+  if (m.t === 'end') { hints.stop(); report.judge(m.players?.find?.(p => p?.id === me)?.st); shotReport.show(report.summary(), { mode: m.mode === 'teams' ? 'فرق' : 'كل واحد لنفسه', info: `${innerWidth}x${innerHeight}، الكشف ${Math.round(eye.ms) || 0} مللي و${Math.round(eye.fps) || 0} في الثانية` }) && report.button($('rep'), { mode: m.mode, eye: eye.info?.where, ms: Math.round(eye.ms) || 0 }); report.clear(); S.live = false; letGo(); const L = [...m.players].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths), win = L[0]; const T = m.mode === 'teams', mine = L.find(p => p.id === me), ts = [0, 1].map(t => sumOf(L, t)); clearGear(); $('dtitle').textContent = T ? ts[0] === ts[1] ? 'تعادل' : ts[mine?.team] > ts[1 - mine?.team] ? 'فريقك كسب' : `الفريق ال${TEAMS[ts[0] > ts[1] ? 0 : 1].name} كسب` : L[1] && L[1].kills === win?.kills ? 'تعادل' : win?.id === me ? 'كسبت' : `${win?.name} كسب`; $('dbig').textContent = T ? `${ts[mine?.team ?? 0]} - ${ts[1 - (mine?.team ?? 0)]}` : mine?.kills ?? 0; menu.ended({ title: $('dtitle').textContent, big: $('dbig').textContent, won: T ? ts[mine?.team] > ts[1 - mine?.team] : win?.id === me && L[1]?.kills !== win.kills }); $('dlist').innerHTML = ''; for (const p of L) { const li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('b'); a.textContent = p.name; if (T) a.prepend(chip(p.team)); b.textContent = `${p.kills} قتلة، ${p.deaths} وقعة`; li.append(a, b); $('dlist').append(li); } cine.clear(); S.mode = body.dataset.mode = ''; banner(''); body.classList.remove('scoped'); $('again').textContent = 'ارجع للغرفة'; $('again').onclick = () => { if (!room) return home(); show('lobby'); lobbyUI(); }; show('done'); }
 }
 
 // ---------- اللفة الرئيسية ----------
@@ -416,7 +440,7 @@ function frame(now) {
   if (S.screen === 'hud') fx.front();
   cine.end(); // آخر رسمة في الفريم: التلوين على الصورة كلها، وCSS الـ<video>
   if (S.mode === 'duel' && S.screen === 'hud') { const s = Math.max(0, Math.min(180, Math.ceil((endAt - now) / 1000))); $('clock').textContent = `${s / 60 | 0}:${String(s % 60).padStart(2, '0')}`; }
-  if (S.mode === 'duel' && S.screen === 'hud') { tellPose(dt); dirs.frame(now); body.classList.toggle('dazed', fx.lens.blind > .35); }
+  if (S.mode === 'duel' && S.screen === 'hud') { tellPose(dt); dirs.frame(now); lootUI?.frame(now); body.classList.toggle('dazed', fx.lens.blind > .35); }
   if (!window.__hold) requestAnimationFrame(frame);
 }
 // مين من الخصوم شايفه الموبايل ده: بيتبلّغ للحَكَم لما القايمة تتغير (العميل نفسه بيحدّها بمرتين في الثانية)

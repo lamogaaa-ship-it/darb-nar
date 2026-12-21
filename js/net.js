@@ -12,7 +12,7 @@ import { AWAY_PLAY, BACK_SAFE, HOLD_LOBBY, MUTE, TRY, WHY, gapOf, isKey, keyOk, 
 import { BEAM, KEEP, LOCK_MS, askOf, cleanLock, cleanSaw, litOf, median, onceOnly, pick, tally } from './rules/light.js';
 import { cleanMark, cleanOpen } from './rules/slots.js';
 import { AREAS, after, areaOf, boost, dropMsg, give, newDrop, openWhy } from './rules/loot.js';
-import { LOCKED, PLACES, RAID, REVIVE, RULES, SCOUT_MS, SCOUT_STEP, STREAKS, cleanRules, countHit, newStats, placeOf, radar, reviveStep, statsOf, teamWait } from './rules/extras.js';
+import { LOCKED, PLACES, RAID, REVIVE, RULES, SCOUT_MS, SCOUT_STEP, STREAKS, cleanRules, countHit, deny, newStats, placeOf, radar, reviveStep, statsOf, teamWait } from './rules/extras.js';
 import { AIR, ARMS, BLIND, FLOOD, LATEST, LIMITS, MAX, MAX_CAMS, MAX_TEAM, NADES, RESPAWN_MS, SAFE_MS, UPS, absorb, cleanHit, cleanSees, cleanSway, fireGate, fresh, goalOf, helmet, hitsOf, hostLimit, logHit, look, medals, regen, seenCounts, spotOf, spotted, weaponOf } from './rules/referee.js';
 export { PROTO };
 // لاعب جاي من صاحب الغرفة: الفريق 0 أو 1، والتجهيز والسلاح من القوايم بتاعتنا بس. الشاشات بتبني منهم class ومسار صورة
@@ -172,8 +172,8 @@ export class Room {
   view() { return Object.values(this.players).map(({ id, slot, name, mark, hp, sh, kills, deaths, alive, team, gun, kit, helm, ready, away, rec, lit, lag }) => ({ ...EYE2.beam && { lit, lag }, ...rec && { rec }, id, slot, name, mark, hp, sh, kills, deaths, alive, team, gun, kit, helm, ready, away: !!away })); }   // البصمات مش هنا: رسالة sig لوحدها
   handle(id, m) {
     const p = this.players[id], now = Date.now(); if (!p || !sane(m)) return;
-    const t = m.t; if (!allow(p.rate, '*', now, FLOOD[0], FLOOD[1])) return;                  // أي حد بيغرق الرسايل بيتتجاهل
-    const lim = t === 'gun' ? GUN_HOST : Object.hasOwn(LIMITS, t) && hostLimit(LIMITS[t]); if (lim && !allow(p.rate, t, now, lim[0], lim[1])) return;
+    const t = m.t; if (!allow(p.rate, '*', now, FLOOD[0], FLOOD[1])) { if (t === 'hit') deny(p.st, 'flood'); return; }                  // أي حد بيغرق الرسايل بيتتجاهل
+    const lim = t === 'gun' ? GUN_HOST : Object.hasOwn(LIMITS, t) && hostLimit(LIMITS[t]); if (lim && !allow(p.rate, t, now, lim[0], lim[1])) { if (t === 'hit') deny(p.st, 'flood'); return; }
     if (t === 'sig') { const q = this.pl(m.target); if (q && q !== p && validSig(m.sig)) { q.sigs[id] = m.sig; this.cast({ t: 'sig', of: q.id, by: id, sig: m.sig }); } return; }
     if (t === 'mode') { if (id === 'host' && this.phase !== 'play') { this.mode = m.mode === 'teams' ? 'teams' : 'ffa'; this.duel = m.mode === 'duel'; this.lobby(); } return; }
     if (t === 'place') { const w = oneOf(m.place, PLACES); if (w && id === 'host' && this.phase !== 'play') { this.placePick = w; this.lobby(); } return; }
@@ -189,7 +189,7 @@ export class Room {
     if (t === 'ready') { const on = flag(m.on); if (on !== null && this.phase !== 'play') { p.ready = on; this.cast({ t: 'ready', id, on }); } return; }
     // السلاح اللي في إيده: لازم يكون من تجهيزه، والحَكَم بيرفض ضربة بسلاح غير اللي قاله
     if (t === 'gun') { const w = weaponOf(m.w); if (w && owns(p, w.id)) { p.gun = w.id; this.cast({ t: 'gun', id, w: w.id }, id); } return; }
-    if (this.phase !== 'play' || now < this.t0) return;
+    if (this.phase !== 'play' || now < this.t0) { if (t === 'hit') deny(p.st, 'off'); return; }
     switch (t) {
       case 'heal': if (p.alive && p.med > 0 && p.hp < 100) { p.med--; p.hp = Math.min(100, p.hp + 50); p.rg = 0; this.cast({ t: 'hp', id, hp: p.hp, sh: p.sh, heal: true }); } return;
       case 'ask': return this.onAsk(p, m, now);
@@ -236,12 +236,14 @@ export class Room {
     const m = { t: 'flash', id: q.id, from: p.id, power: Math.round(power * 100) / 100, ms: FLASH.ms }; this.to(q.id, m); this.to(p.id, m);
   }
   onHit(p, m, now) {
-    const q = this.pl(m.target), w = weaponOf(m.w); if (!q || !w || q === p || !p.alive || !q.alive || q.away || now < q.safe || now < q.hidden || this.mates(p, q)) return;
-    if (p.gun && p.gun !== w.id) return;                                  // مش السلاح اللي في إيده
-    const h = cleanHit(m, w); if (!h) return; const k = cleanLock(m, !!this.glow().beam); if (!k || (k.lock === 'place' && this.where() !== 'private')) return;   // «كلنا لاعبين» مش حجة في مكان فيه ناس
+    // كل رفض بيتعدّ بسببه في p.st.deny (للتقرير بس). الترتيب بيحدد اسم السبب، والقبول زي ما كان
+    const q = this.pl(m.target), w = weaponOf(m.w), no = k => { deny(p.st, k); };
+    const why = !q || q === p ? 'who' : !w ? 'gun' : !p.alive ? 'dead' : this.mates(p, q) ? 'mate' : !q.alive ? 'down' : q.away ? 'away' : now < q.safe ? 'safe' : now < q.hidden ? 'smoke' : null; if (why) return no(why);
+    if (p.gun && p.gun !== w.id) return no('gun');                       // مش السلاح اللي في إيده
+    const h = cleanHit(m, w); if (!h) return no('shape'); const k = cleanLock(m, !!this.glow().beam); if (!k || (k.lock === 'place' && this.where() !== 'private')) return no('lock');   // «كلنا لاعبين» مش حجة في مكان فيه ناس
     // ضربة معلّقة لحد ما النور قال ده مين: بتتحسب بوقت الطلقة نفسها. ميت أو محمي وقتها = مرفوضة، ونفس الطلقة ماتتحسبش مرتين
-    const at = now - k.age; if (at < q.safe || at < this.t0) return;
-    const g = fireGate(this.last[p.id], w, at); if (g === null || (this.glow().beam && !onceOnly(p, at, 60000 / w.rpm))) return; this.last[p.id] = g;   // يمنع الضرب الأسرع من السلاح. حساب واحد للمباشر والمعلّق، وإلا المعلّق يبقى سلاح تاني
+    const at = now - k.age; if (at < q.safe || at < this.t0) return no(at < this.t0 ? 'off' : 'safe');
+    const g = fireGate(this.last[p.id], w, at); if (g === null || (this.glow().beam && !onceOnly(p, at, 60000 / w.rpm))) return no('fast'); this.last[p.id] = g;   // يمنع الضرب الأسرع من السلاح. حساب واحد للمباشر والمعلّق، وإلا المعلّق يبقى سلاح تاني
     if (h.part === 'phone' && k.lock === 'beam' && this.beams.some(b => b.slot === k.slot && b.id === q.id && b.seen.get(p.id))) h.zone = 'head';   // الموبايل قدام الوش: الضربة على مكان الومضة راس
     countHit(p.st, h); this.unsmoke(p, now); this.lootCut(p, 'shot'); const { zone, popped } = helmet(q, h.zone);
     this.hurt(p, q, damage(w, zone, h.dist, h.n) * boost(p, now), w.id, zone, now, { ...h, popped });   // boost: «ضرر مضاعف» من اللوت، و1 من غيره
@@ -332,7 +334,7 @@ export class Room {
   begin() {
     if (!this.enough()) return; this.place = this.where(); this.phase = 'play'; this.t0 = Date.now() + 4000; this.t1 = this.t0 + LEN * 1000; this.last = {}; this.calls = []; this.goal = goalOf(this.mode, Object.keys(this.players).length); this.lootD = null; this.lootN = 0; this.lootAt = this.rules.loot ? after(this.t0, DROPS.first) : 0;
     for (const p of Object.values(this.players)) { Object.assign(p, { kills: 0, deaths: 0, streak: 0, nemesis: null, spot: null, sw: null, swT: 0, gone: 0, st: newStats(), foe: null, scout: 0, raid: null, fired: [], locks: {}, open: null, double: 0, rare: null }); if (p.away) p.away = Date.now(); fresh(p, this.t0 + 1000); }
-    this.cast({ t: 'start', wait: 4000, len: LEN, mode: this.mode, place: this.place, rules: this.rules, ...this.lootInfo(), ...this.glow(), goal: this.goal, players: this.view() });
+    this.cast({ t: 'start', wait: 4000, len: LEN, mode: this.mode, place: this.place, rules: this.rules, ...this.lootInfo(), ...this.glow(), goal: this.goal, players: this.view().map(v => ({ ...v, shield: Math.max(0, this.players[v.id].safe - Date.now()) })) });   // shield: حماية أول الماتش الباقية بالمللي، زي snap. حقل زيادة: النسخة القديمة بتتجاهله
   }
   // البصمة عمرها ماتش واحد: بتتمسح هنا وعند كل لاعب مع رسالة end (apply)، والريماتش بيعدّي على التصوير من الأول
   end() { if (this.phase !== 'play') return; this.phase = 'lobby'; this.lootD = null; for (const p of Object.values(this.players)) { p.sigs = {}; p.ready = false; if (p.want) { p.kit = p.want; p.want = null; } } this.cast({ t: 'end', mode: this.mode, duel: this.duel, place: this.where(), players: this.view().map(v => ({ ...v, st: statsOf(this.players[v.id].st) })) }); }
