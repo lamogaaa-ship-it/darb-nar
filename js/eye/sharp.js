@@ -26,7 +26,7 @@ async function file(name) {
 }
 
 export class Sharp extends Cue {
-  constructor(det) { super(det, { ...CUE, close: -Infinity, share: SHARP.share, burst: SHARP.burst }); this.have = {}; this.ban = new Set(); this.got = {}; this.times = { full: [], light: [] }; this.plate = null; this.src = null; this.lastShot = -1e9; this.stat = { ...this.stat, by: { full: 0, light: 0, old: 0 }, cover: 0, none: 0, joined: 0, warm: 0, refused: 0, cheap: 0, skip: 0, part: {} }; this.lastJob = this.scanAt = -1e9; this.scanN = 0; }
+  constructor(det) { super(det, { ...CUE, close: -Infinity, share: SHARP.share, burst: SHARP.burst }); this.have = {}; this.ban = new Set(); this.got = {}; this.times = { full: [], light: [] }; this.plate = null; this.src = null; this.lastShot = -1e9; this.stat = { ...this.stat, by: { full: 0, light: 0, old: 0 }, cover: 0, none: 0, joined: 0, warm: 0, refused: 0, cheap: 0, skip: 0, part: {} }; this.lastJob = this.scanAt = -1e9; this.scanN = 0; this.v08 = new Cue(det); this.stat.back = { dark: 0, move: 0, blur: 0 }; this.why = null; }
   // المستوى دلوقتي. الموبايل اللي الكامل تقيل عليه بيفضل خفيف لآخر الجلسة
   get tier() { const { have: h, times: t } = this, sum = (...k) => k.reduce((s, n) => s + (h[n]?.ms || 0), this.det.info?.ms || 0), T = (L, first) => L.length > 4 ? mid(L) : first; return !this.det.w || this.det.w !== this.src || this.bad > 1 ? 'old' : level({ det: h.det, sel: h.sel, mul: h.mul, full: T(t.full, sum('sel', 'mul')), light: T(t.light, sum('sel')) }); }
   get on() { return this.tier !== 'old'; }
@@ -56,7 +56,7 @@ export class Sharp extends Cue {
 
   // ---------- اللي العين السريعة عارفاه ----------
   seen() {
-    super.seen(); const d = this.det, t = now(); if (this.src !== d.w && (this.src || d.room?.())) this.start(); if (!this.on) return;
+    super.seen(); this.v08.seen(); const d = this.det, t = now(); if (this.src !== d.w && (this.src || d.room?.())) this.start(); if (!this.on) return;
     const f = focalOf(d.map.vw, d.map.vh), close = !!this.gate(t, [{ x: 0, y: 0 }], SHARP.near * Math.PI / 180 * f); this.dwell = close ? this.dwell ?? t : null;
     if (this.due()) return;   // التركيب قبل التسخين: واحد بينشّن على شخص طول الوقت كان بيمنع الموديل يتركّب
     if (close && t - this.dwell >= SHARP.dwell && !this.jobs.length && t - (this.plate?.at ?? -1e9) >= SHARP.warm && (this.tank ?? 1) > 0) { this.stat.warm++; this.pay(t); this.push(t, [{ x: 0, y: 0 }], SHARP.near * Math.PI / 180 * f, true); }
@@ -78,7 +78,11 @@ export class Sharp extends Cue {
 
   // ---------- الطلقة ----------
   fire(w, spread, done) {
-    const d = this.det, t = this.lastShot = now(); if (!this.on || !d.map) return super.fire(w, spread, done); const { videoWidth: vw, videoHeight: vh } = d.v, f = focalOf(vw, vh), pts = rays(w, spread, f), r = radius(w, f), snap = this.snap(); this.stat.shots++;
+    const d = this.det, t = this.lastShot = now(); if (!this.on || !d.map) return super.fire(w, spread, done);
+    // الرجوع لـ0.8 بالظبط (نفس main.js لما الحكم بالبكسل مقفول): الكشف العادي، ولو مالقاش حد قصّتين Cue
+    const e = this.why = this.env(t), F = PIX.fall, fall = e.luma >= 0 && e.luma <= F.luma ? 'dark' : e.spd >= F.move ? 'move' : e.sm >= F.blur ? 'blur' : null;
+    if (fall) { this.stat.back[fall]++; const h = d.shoot(w, spread); if (h) { done(h); return true; } return this.v08.fire(w, spread, done); }
+    const { videoWidth: vw, videoHeight: vh } = d.v, f = focalOf(vw, vh), pts = rays(w, spread, f), r = radius(w, f), snap = this.snap(); this.stat.shots++;
     const shot = { t, pts, r, snap, old: d.shoot(w, spread), done: h => { this.stat.late.push(now() - t); if (this.stat.late.length > 200) this.stat.late.shift(); done(h); } };
     const on = at => { const o = this.off(at), dt = t - at; return { ...shot, o: { x: o.x - snap.v.x * dt, y: o.y - snap.v.y * dt } }; }, P = this.plate;   // العلامة فين في كادر أقدم: لفّة الموبايل ناقص حركة الهدف
     const use = age => P && t - P.at <= age && (P.box || !P.warm) && this.holds(P, on(P.at));
@@ -99,11 +103,16 @@ export class Sharp extends Cue {
     const src = Q?.people?.length ? { people: Q.people, at: Q.at, x: 0, y: 0 } : Q?.mates, q = Q && shift(Q.at), mates = cheap && box && !box.fast && src && t - src.at < SHARP.far ? { people: src.people, at: src.at, x: q.x + src.x, y: q.y + src.y } : null;   // وهيكل متورّث من حكم رخيص قبله: التزحيقين على بعض
     this.jobs.push({ at: t, pic, pts: [...pts], r, warm, vw: v.videoWidth, vh: v.videoHeight, zoom: this.det.zoom, box, ask, cheap, mates, smear: this.smear(t), back, big: !back, shots: shot ? [shot] : [], end: false }); return true;
   }
+  // اللي بيقرر الرجوع لـ0.8: ضلمة الكادر من الكشف العادي، وسرعة الهدف تحت العلامة من التتبع (عرض كادر في الثانية، بعد ما لفّة الموبايل اتشالت)، ومسحة الجيرو
+  env(t) {
+    const d = this.det, vw = d.v.videoWidth, vh = d.v.videoHeight, c = { x: vw / 2, y: vh / 2 }, at = q => Math.hypot(q.x - c.x, q.y - c.y) / q.size, T = t - d.at < SHARP.stale ? [...d.tracks].filter(q => at(q) < 1.5).sort((a, b) => at(a) - at(b))[0] : null;
+    return { luma: d.luma ?? -1, spd: T ? Math.hypot(T.vx || 0, T.vy || 0) * 1000 / vw : 0, sm: this.smear(t) };
+  }
   // المسحة على الكادر (بكسل) لحظة t: لفّة الموبايل في زمن التعريض، من الجيرو. من غير جيرو: صفر
-  smear(t) { const d = this.det.drift?.(t - PIX.expo, t), m = this.det.map; return d && d.z < -.5 && m ? focalOf(m.vw, m.vh) * Math.hypot(d.x, d.y) / -d.z : 0; }
+  smear(t) { const d = this.det.drift?.(t - PIX.expo, t), v = this.det.v; return d && d.z < -.5 && v?.videoWidth ? focalOf(v.videoWidth, v.videoHeight) * Math.hypot(d.x, d.y) / -d.z : 0; }
   // بعد كل كشف عادي، أو فورًا لو الـworker فاضي. لو الموديلات لسه بتوصل: نفس pump بتاع Cue
   async pump() {
-    const j = this.jobs.find(j => !j.end && j.pic), d = this.det; if (now() - this.since >= SHARP.hold && this.due()) return this.feed(); if (!j) { if (this.jobs.some(j => !j.end)) return super.pump(); return this.feed(); } if (d.busy || d.checking) return; d.busy = j.run = true; let P = null;
+    const j = this.jobs.find(j => !j.end && j.pic), d = this.det; if (this.v08.jobs.some(q => !q.end) && !d.busy && !d.checking) return this.v08.pump(); if (now() - this.since >= SHARP.hold && this.due()) return this.feed(); if (!j) { if (this.jobs.some(j => !j.end)) return super.pump(); return this.feed(); } if (d.busy || d.checking) return; d.busy = j.run = true; let P = null;
     try {
       const bmp = await j.pic.catch(() => null), t = now(); if (bmp && this.on && t - j.at < SHARP.stuck) {
         const B = j.back?.job.plate, ok = B?.mul && B.box, mul = this.tier === 'full' && !ok, res = await wait(d.ask({ t: 'sharp', bmp, vw: j.vw, vh: j.vh, zoom: j.zoom, pts: j.pts, r: j.r, box: j.box, mul, pose: !j.warm && !(j.cheap && (j.box?.fast || j.mates)), ask: j.ask, max: PIX.max, smear: j.smear, v: V }, [bmp]), 4000), ms = now() - t;

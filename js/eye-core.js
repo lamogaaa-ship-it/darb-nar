@@ -43,7 +43,7 @@ export class Core {
   run(src, m) {
     this.fit(m.H); if (src) this.x.drawImage(src, 0, 0, CW, m.H); else this.x.fillRect(0, 0, CW, m.H);
     const t = performance.now(); this.read(m.H); const people = this.find(m);
-    return { people, ms: performance.now() - t };
+    return { people, ms: performance.now() - t, luma: this.luma ?? -1 };   // luma: ضلمة الكادر قبل التفتيح (الحكم بيرجع لـ0.8 في الضلمة)
   }
   // نفس اللي فوق على خطوات، للحكم بالبكسل (js/eye/models.js): القصّة من الكادر كله، ثم القراية والتفتيح، ثم الهيكل
   paint(frame, m) { this.fit(m.H); padded(this.x, frame, m, CW, m.H); }

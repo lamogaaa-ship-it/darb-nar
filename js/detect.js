@@ -59,7 +59,7 @@ export class Detector {
       } else { this.core.fit(m.H); this.core.x.drawImage(this.v, m.sx, m.sy, m.w, m.h, 0, 0, CW, m.H); res = this.core.run(this.core.c, m); }
       this.fail = 0;
     } catch (e) { console.warn(e); this.busy = false; if ((this.fail = (this.fail || 0) + 1) >= 3) { this.fail = 0; this.check(); } return; }
-    this.busy = false; if (res.lost?.includes('pose')) { console.warn('eye context lost'); this.check(true); return; } if (res.lost?.length) this.cue?.fell?.(res.lost); this.take(res.people, m, shot, performance.now() - t0); this.onresult?.(performance.now()); this.cue?.pump();
+    this.busy = false; if (res.lost?.includes('pose')) { console.warn('eye context lost'); this.check(true); return; } if (res.lost?.length) this.cue?.fell?.(res.lost); this.luma = res.luma ?? -1; this.take(res.people, m, shot, performance.now() - t0); this.onresult?.(performance.now()); this.cue?.pump();
   }
   take(people, m, shot, ms) {
     // الوسط من آخر 5، مش المتوسط: أول لقطة فيها تسخين الموديل وممكن تاخد ثانية، ومش لازم تخلّي اللعبة فاكرة الموبايل بطيء
