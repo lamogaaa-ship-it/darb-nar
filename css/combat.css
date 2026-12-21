@@ -26,6 +26,16 @@
 .pc-ln{position:absolute;overflow:hidden}.pc-ln i{position:absolute;left:0;right:0;transform-origin:100% 50%}
 .pc-cap .pc-ln{left:0;right:0;bottom:0;height:5.5px}.pc-ln .f,.pc-ln .g{bottom:0;height:2.5px}.pc-ln .f{background:var(--f);transition:transform .08s}.pc-ln .g{background:#fff;opacity:0;box-shadow:0 0 5px #fff}.pc-ln .s{bottom:3.5px;height:1.5px;background:var(--shield,var(--ice));opacity:0;transition:transform .2s,opacity .25s}.pc.hs .pc-ln .s{opacity:1}.pc-ln .gs{bottom:3.5px;height:1.5px;background:linear-gradient(#ffffff99,#ffffff99),var(--shield,var(--ice));opacity:0}
 .pc-cap .pc-ln::before,.pc-mini .pc-ln::before{content:"";position:absolute;left:0;right:0;bottom:0;height:2.5px;background:#ffffff38}
+/* كبيرة: لما العلامة عليه أو لسه متصاب (140×36). التجهيز بيبان هنا بس، فلازم يتقري: اسم 14px، أيقونات 13px، ودم 5px.
+   صفين: الاسم فوق، والسلاح والخوذة والسترة تحته. الدم والدرع خطين في الحافة اللي تحت. */
+.pc.xl .pc-cap{background:rgba(14,12,18,.74);width:140px;height:36px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:13px 13px;align-content:start;align-items:center;column-gap:6px;row-gap:0;padding:2px 9px 0;border-radius:14px!important}
+.pc.xl .pc-d{grid-area:1/1;width:8px;height:8px}
+.pc.xl .pc-n{grid-area:1/2;font-size:14px;line-height:13px}
+.pc.xl .pc-dn{grid-area:1/3;font-size:12px;line-height:13px}.pc.xl .pc-bk{grid-area:1/3;width:13px;height:13px}
+.pc.xl .pc-kit{grid-area:2/1/3/4;position:static;display:flex;align-items:center;justify-content:space-between;width:auto;height:13px}
+.pc.xl .pc-gi{position:static;width:32px;height:12px;opacity:.95;transform:none}
+.pc.xl .pc-ar{position:static;height:auto;gap:4px}.pc.xl .pc-ar .gm{width:13px;height:13px}.pc.xl .pc-ar .gm i{width:2px}
+.pc.xl .pc-cap .pc-ln{height:8px}.pc.xl .pc-ln .f,.pc.xl .pc-ln .g,.pc.xl .pc-cap .pc-ln::before{height:5px}.pc.xl .pc-ln .s,.pc.xl .pc-ln .gs{bottom:5px;height:3px}
 /* صغيرة: النقطة وخط الدم بس */
 .pc-mini{width:40px;height:10px;display:flex;align-items:center;padding:0 3px;border-radius:99px;background:#0f0c1180;box-shadow:0 0 0 1px #ffffff3b;transform-origin:50% 50%}.pc-mini .pc-ln{left:4px;right:13px;top:1.5px;height:7px;border-radius:2px}.pc-mini .pc-ln .f,.pc-mini .pc-ln .g,.pc-mini .pc-ln::before{bottom:1px}.pc-mini .pc-ln :is(.s,.gs){bottom:4.5px}
 /* بعيد: معيّن بلون الفريق وقوس الدم حواليه */

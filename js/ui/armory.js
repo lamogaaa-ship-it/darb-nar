@@ -14,8 +14,8 @@ const HERO = -Math.PI / 2 - .34, PITCH = .2, IDLE = 2600, IN = .32, OUT = .2, SL
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), calm = () => document.body.classList.contains('calm'), out3 = x => 1 - (1 - x) ** 3;
 // دايرة العرض، الأزرق والبرتقالي من نور القاعة نفسها (الصور)
 const CYAN = [.09, .95, .93], LIGHTS = {
-  home: { rim: new THREE.Color(.25, .95, 1), at: [.2, 1.7, -1.5], power: 240, key: 1.25 },
-  loadout: { rim: new THREE.Color(.55, .8, 1), at: [0, 1.7, -1.4], power: 190, key: 1.7 },
+  home: { rim: new THREE.Color(.25, .95, 1), at: [.2, 1.7, -1.5], power: 1000, key: 1.2 },
+  loadout: { rim: new THREE.Color(.4, .9, 1), at: [0, 1.7, -1.4], power: 800, key: 1.55 },
 };
 
 // بيئة القاعة للانعكاسات: علبة غامقة ولمبات في نفس أماكن اللي في الصورة
@@ -145,7 +145,7 @@ export class Armory {
     const r = this.r, U = this.U, px = r.getPixelRatio(), m = this.mix, gl = this.root, c = this.cur, live = !!c && this.vis > .03; U.uSize.value.set(W, H); U.uPx.value = px; U.uT.value = calm() ? 0 : now / 1000 % 3600; U.uFloor.value = S.floor + sh.y;
     const ring = spotOf('home', W, H).ring, pod = spotOf('loadout', W, H).pod; U.uRing.value.set(ring.x + sh.x, ring.y + sh.y, ring.r, 1 - m); U.uPod.value.set(pod.x + sh.x, pod.y + sh.y, m > .5 ? pod.a : 0, pod.b); U.uPod1.value = m; if (m > .5) U.uPod.value.z = pod.a;
     if (m <= .5) U.uPod.value.z = 0; U.uShade.value.set(S.cx + sh.x, S.floor + sh.y + (m > .5 ? 2 : 6), live ? c.wide * (.28 + .2 * Math.abs(Math.sin(this.yaw))) : 1, live ? (.35 + .4 * m) * this.vis : 0);
-    if (live && this.slow < 2) { gl.scale.y = -1; gl.position.y = 2 * F; U.uAmt.value = .42 - .24 * m; U.uLen.value = H * (.2 - .1 * m); r.render(this.scene, this.cam); r.render(this.fade, this.cam); gl.scale.y = 1; gl.position.y = 0; r.clearDepth(); }
+    if (live && this.slow < 2) { gl.scale.y = -1; gl.position.y = 2 * F; U.uAmt.value = .9 - .3 * m; U.uLen.value = H * (.3 - .14 * m); r.render(this.scene, this.cam); r.render(this.fade, this.cam); gl.scale.y = 1; gl.position.y = 0; r.clearDepth(); }
     r.render(this.back, this.cam); if (live) r.render(this.scene, this.cam);
   }
   bounds() {

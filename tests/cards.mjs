@@ -22,7 +22,7 @@ await p.evaluate(async () => {
   window.step = (list, n = 40) => { for (let i = 0; i < n; i++) { window.T += 16; cards.update(list, id => window.P[id], window.T, opt); } };
   window.reset = (P = {}, aim = null) => { cards.clear(); window.P = P; window.AIM = aim; window.MZ = null; };
   // الشارات الباينة بمكانها المحسوب (الشكل المعروض × المقياس)
-  window.rects = () => [...cards.m.values()].filter(c => c.shown).map(c => { const s = SIZE[c.shape]; return { id: c.name, key: c.id, s: c.shape, x: c.tx, y: c.ty, w: s[0] * c.ts, h: s[1] * c.ts, op: +c.el.style.opacity, fs: 11.5 * c.ts }; });
+  window.rects = () => [...cards.m.values()].filter(c => c.shown).map(c => { const s = SIZE[c.bg ? 'big' : c.shape]; return { id: c.name, key: c.id, s: c.shape, x: c.tx, y: c.ty, w: s[0] * c.ts, h: s[1] * c.ts, op: +c.el.style.opacity, fs: 11.5 * c.ts }; });
   window.blockers = () => ['pill', 'gear', 'rel', 'med', 'life', 'feed', 'score', 'streak', ...(document.body.dataset.ui === 'full' ? ['fire', 'aim', 'swp', 'frag', 'smk'] : [])].map(i => { const r = $(i).getBoundingClientRect(); return { id: i, x: r.left, y: r.top, w: r.width, h: r.height }; }).filter(r => r.w);
   window.inter = (a, b, g = 0) => a.x < b.x + b.w + g && b.x < a.x + a.w + g && a.y < b.y + b.h + g && b.y < a.y + a.h + g;
   // الجسم اللي مايتغطاش: الراس، والصدر بالكتاف والإيدين (والسلاح في الإيدين)
@@ -96,12 +96,24 @@ for (const [w, h] of SIZES) {
 {
   const st = () => page(() => { const c = document.querySelector('.pc'), m = k => { const e = c.querySelector('.' + k); return { on: e.classList.contains('on'), k: e.classList.contains('k'), cut: e.classList.contains('cut'), r: e.dataset.r || '', an: e.getAnimations({ subtree: true }).length, w: e.getBoundingClientRect().width }; }; const cap = c.querySelector('.pc-cap'), kit = c.querySelector('.pc-kit').getBoundingClientRect(), b = cap.getBoundingClientRect(); return { hm: m('hm'), vs: m('vs'), w: cap.offsetWidth, h: cap.offsetHeight, in: kit.left >= b.left - .5 && kit.right <= b.right + .5 && kit.top >= b.top - .5 && kit.bottom <= b.bottom + .5 }; });
   await page(() => { reset({ a: { name: 'سعيد', hp: 100, sh: 50, gun: 'kaser' } }, 'a'); window.L = [mk('a', 640, 150, 4)]; step(L, 30); }); const a = await st();
-  ok(a.vs.on && !a.vs.r && !a.hm.k && a.w === 92 && a.h === 24 && a.in, `بروتوكول 5 (درع بس): علامة درع من غير درجة ولا خوذة، والشارة ${a.w}x${a.h}`);
-  await page(() => { Object.assign(P.a, { vest: 3, helm: true, sh: 75, shMax: 75 }); step(L, 5); }); const b = await st(); ok(b.vs.r === '3' && b.hm.on && b.w === 92 && b.h === 24 && b.in, `التجهيز معروف: خوذة وسترة درجة ${b.vs.r} في نفس المقاس ${b.w}x${b.h}`); await shot('gear');
+  ok(a.vs.on && !a.vs.r && !a.hm.k && a.w === 140 && a.h === 36 && a.in, `بروتوكول 5 (درع بس): علامة درع من غير درجة ولا خوذة، والشارة ${a.w}x${a.h}`);
+  await page(() => { Object.assign(P.a, { vest: 3, helm: true, sh: 75, shMax: 75 }); step(L, 5); }); const b = await st(); ok(b.vs.r === '3' && b.hm.on && b.w === 140 && b.h === 36 && b.in, `التجهيز معروف: خوذة وسترة درجة ${b.vs.r} في نفس المقاس ${b.w}x${b.h}`); await shot('gear');
   await page(() => { P.a.sh = 20; step(L, 2); }); const d = await st(); ok(d.vs.on && d.vs.cut && !d.vs.an, 'الدرع قل: علامته اتشرخت'); await page(() => { P.a.sh = 0; P.a.helm = false; step(L, 2); }); const e = await st(); ok(!e.vs.on && e.vs.an === 3 && !e.hm.on && e.hm.an === 3, 'الدرع والخوذة راحوا: العلامتين بيتكسروا'); await page(() => step(L, 5)); ok((await st()).vs.an === 3, 'الكسر مرة واحدة مش كل فريم'); await shot('gear_break');
   await p.waitForFunction(() => !document.querySelector('.pc .vs').getAnimations({ subtree: true }).length); ok(await page(() => getComputedStyle(document.querySelector('.pc .vs')).opacity === '0'), 'وبعدها اختفوا');
   await page(() => { P.a.sh = 50; step(L, 2); __cards.fire('a'); }); ok(await page(() => { const n = document.querySelector('.pc-gi').getAnimations().filter(x => !x.transitionProperty).length; __cards.fire('a'); __cards.fire('مفيش'); return n === 1 && document.querySelector('.pc-gi').getAnimations().filter(x => !x.transitionProperty).length === 1; }), 'ضرب طلقة: أيقونة سلاحه بتتنفض، والطلقات الورا بعض مابتتراكمش');
-  for (const s of ['down', 'back']) { await page(s => { P.a[s] = T + 3000; step(L, 3); }, s); ok(await page(() => getComputedStyle(document.querySelector('.pc-kit')).display === 'none' && document.querySelector('.pc-cap').offsetWidth === 92), `${s === 'down' ? 'واقع' : 'راجع بحماية'}: السلاح والتجهيز بيسيبوا مكانهم للحالة`); await page(s => { P.a[s] = 0; step(L, 3); }, s); }
+  for (const s of ['down', 'back']) { await page(s => { P.a[s] = T + 3000; step(L, 3); }, s); ok(await page(() => getComputedStyle(document.querySelector('.pc-kit')).display === 'none' && document.querySelector('.pc-cap').offsetWidth === 140), `${s === 'down' ? 'واقع' : 'راجع بحماية'}: السلاح والتجهيز بيسيبوا مكانهم للحالة`); await page(s => { P.a[s] = 0; step(L, 3); }, s); }
+}
+// ---------- الشارة الكبيرة (140×36): لما العلامة عليه أو لسه متصاب بس. التجهيز بيبان هنا وبس، فلازم يتقري: اسم 14px، أيقونات 13px، ودم 5px. وفي الحالة العادية صغيرة ----------
+{
+  await p.setViewportSize({ width: 844, height: 390 }); await p.waitForFunction(() => innerWidth === 844); await page(() => document.getElementById('bd')?.remove());
+  const m = () => page(() => { const c = document.querySelector('.pc'), cap = c.querySelector('.pc-cap'), g = k => c.querySelector('.' + k).getBoundingClientRect(); return { s: rects()[0]?.s, big: c.classList.contains('xl'), w: cap.offsetWidth, h: cap.offsetHeight, hm: g('hm').width, vs: g('vs').width, fh: g('f').height, nf: parseFloat(getComputedStyle(c.querySelector('.pc-n')).fontSize), gi: g('pc-gi').width, is: issues(L) }; });
+  await page(() => { reset({ a: { name: 'سعيد', hp: 100, sh: 50, shMax: 75, gun: 'kaser', vest: 3, helm: true } }, 'a'); window.L = [mk('a', 640, 150, 4)]; step(L, 30); }); const a = await m();
+  ok(a.big && a.w === 140 && a.h === 36 && a.nf >= 14 && a.hm >= 12.5 && a.vs >= 12.5 && a.fh >= 4.9 && a.gi >= 33 && !a.is.length, `العلامة عليه: كبيرة ${a.w}x${a.h}، الاسم ${a.nf}px، الخوذة ${a.hm.toFixed(1)} والسترة ${a.vs.toFixed(1)}، الدم ${a.fh.toFixed(1)}px، ${a.is.join('، ') || 'من غير ركوب'}`); await shot('big_aimed');
+  await page(() => { window.AIM = null; step(L, 40); }); const b = await m(); ok(b.s === 'mini' && !b.big, 'بعيد عن العلامة ومش متصاب: الشارة الصغيرة بس');
+  await page(() => { reset({ a: { name: 'سعيد', hp: 100, sh: 50, shMax: 75, gun: 'kaser', vest: 3, helm: true } }); window.L = [mk('a', 422, 150, 6)]; step(L, 40); }); const c = await m(); ok(c.s === 'open' && !c.big && c.w === 92 && c.h === 24, `قريب من العلامة من غير ما عليه: مفتوحة عادية ${c.w}x${c.h}، مش كبيرة`);
+  await page(() => { P.a.hp = 70; step(L, 3); }); ok((await m()).big, 'اتصاب: كبيرة'); await shot('big_hit');
+  await page(() => step(L, 130)); ok(!(await m()).big, 'بعد 1.6 ثانية من الإصابة: رجعت عادية');
+  await page(() => { window.AIM = 'a'; step(L, 2); window.AIM = null; step(L, 10); }); ok((await m()).big, 'العلامة عدّت من عليه: الكبيرة بتفضل لحظة (مابترجّش على حافة الجسم)'); await page(() => step(L, 40)); ok(!(await m()).big, 'وبعدها رجعت عادية');
 }
 // ---------- بهتان وآخر مكان ----------
 {

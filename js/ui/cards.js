@@ -10,9 +10,10 @@
 // كل فريم: transform وopacity بس، ومن غير أي object جديد في الحساب. النص textContent وبيتكتب لما يتغيّر بس.
 import { gearMark, icon, installIcons, setMark } from './icons.js';
 
-export const SIZE = { open: [92, 24], mini: [40, 10], far: [18, 18], ring: [26, 26] };   // مقاس التصميم قبل المقياس
+export const SIZE = { open: [92, 24], big: [140, 36], mini: [40, 10], far: [18, 18], ring: [26, 26] };   // مقاس التصميم قبل المقياس. big: نفس الشكل المفتوح بس لما العلامة عليه أو لسه متصاب: التجهيز بيتقري هنا (مفيش حاجة على الجسم)
 const KEEP = ['pill', 'pts', 'gear', 'rel', 'med', 'life', 'feed', 'score', 'streak', 'fire', 'aim', 'swp', 'frag', 'smk'];
 const S_MIN = .94, S_MAX = 1.2, FAR_IN = 15, FAR_OUT = 13, NEAR_DEG = 6, HIT_MS = 1600, MAX_OPEN = 3, LOST_MS = 2000, GHOST_MS = 620, GHOST_HOLD = 400;   // الدم الشبح: الجزء اللي راح بيفضل أبيض 400 وبعدين يختفي
+const BIG_HOLD = 350;                                // الكبيرة بتفضل شوية بعد ما العلامة تعدّي، عشان ماترجّش على حافة الجسم
 const LATE = 1500, BLIND = 8000;                     // «وقع» بعد ما وقته يخلص من غير رسالة رجوع: نستنى كده وبعدها الشارة تختفي
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const num = (v, d) => typeof v === 'number' && isFinite(v) ? v : d;
@@ -49,7 +50,7 @@ export class Cards {
     const el = document.createElement('div'); el.className = 'pc'; el.innerHTML = MARKUP; el.style.display = 'none'; const line = document.createElement('i'); line.className = 'pc-l'; line.style.display = 'none'; this.root.append(line, el);
     const q = s => el.querySelector(s), all = s => [...el.querySelectorAll(s)];
     return { id, el, line, name: null, gun: null, ally: null, hp: -1, sh: -1, hs: null, lo: false, bk: 0, dn: 0, dnAt: 0, dnT: 0, ring: -1, cnt: -1, late: false, gTop: 0, gAt: 0, gsTop: 0, gsAt: 0, hitAt: -1e9,
-      shape: '', open: false, far: false, pr: 0, side: 0, s: 1, w: 92, h: 24, gx: 0, gy: 0, x: 0, y: 0, ok: false, placed: false, shown: false, tx: NaN, ty: NaN, ts: NaN, ta: -1, z: 0, la: -1, lv: false, seenAt: 0,
+      shape: '', open: false, big: false, bg: false, bigAt: -1e9, far: false, pr: 0, side: 0, s: 1, w: 92, h: 24, gx: 0, gy: 0, x: 0, y: 0, ok: false, placed: false, shown: false, tx: NaN, ty: NaN, ts: NaN, ta: -1, z: 0, la: -1, lv: false, seenAt: 0,
       nm: q('.pc-n'), use: q('.pc-gi use'), gi: q('.pc-gi'), hm: q('.hm'), vs: q('.vs'), gr: false, shotAt: 0, f: all('.f'), g: all('.g'), gs: all('.gs'), shb: all('.s'), arc: q('.pc-far .a'), rarc: q('.pc-ring .a'), dnn: q('.dnn'), pm: null, pmShown: false, pa: -1, pmx: NaN, pmy: NaN };
   }
   get(id) { let c = this.m.get(id); if (!c) this.m.set(id, c = this.make(id)); return c; }
@@ -99,7 +100,7 @@ export class Cards {
     c.gi.animate([{ translate: '0 0' }, { translate: '3px 0', offset: .25 }, { translate: '0 0' }], { duration: 130, easing: 'ease-out' });
   }
   show(c, on) { if (c.shown !== on) { c.shown = on; c.el.style.display = on ? '' : 'none'; if (!on) { c.ta = -1; c.tx = NaN; c.placed = false; } } if (!on) this.leader(c, false); }
-  reshape(c, s) { if (s === c.shape) return; c.shape = s; c.el.dataset.s = s; }
+  reshape(c, s, big) { if (s === c.shape && big === c.bg) return; if (s !== c.shape) { c.shape = s; c.el.dataset.s = s; } c.bg = big; c.el.classList.toggle('xl', big); }
 
   // ---------- المكان ----------
   add(x, y, w, h) { const o = this.obs, i = this.on; if (i + 4 > o.length) return; o[i] = x; o[i + 1] = y; o[i + 2] = w; o[i + 3] = h; this.on = i + 4; }
@@ -154,15 +155,17 @@ export class Cards {
       if (e.lost && !c.late) { this.show(c, false); this.lost(c, e, now); continue; } if (c.pmShown) { c.pmShown = false; c.pm.style.display = 'none'; }
       const a = clamp(num(e.fade, 1), 0, 1); if (a < .02 || !e.pts?.head || c.late) { this.show(c, false); continue; } c.a = a; const hd = e.pts.head, d = num(e.dist, 8), r = Math.max(4, num(hd.r, 12)); c.hx = hd.x; c.hy = hd.y; c.hr = r;
       c.far = d > (c.far ? FAR_OUT : FAR_IN); const dx = Math.max(0, Math.abs(hd.x - this.W / 2) - r * 2.2), dy = Math.max(hd.y - r - this.H / 2, this.H / 2 - hd.y - r * 8, 0), off = Math.hypot(dx, dy);
-      c.pr = e.id === aim && aim != null ? 1e4 : now - c.hitAt < HIT_MS ? 5e3 - off : off < near ? 2e3 - off : 0; c.open = false; L[n++] = c;
+      c.pr = e.id === aim && aim != null ? 1e4 : now - c.hitAt < HIT_MS ? 5e3 - off : off < near ? 2e3 - off : 0; c.open = false; c.big = false; L[n++] = c;
     }
     // أقصى حاجة 3 مفتوحين: اللي العلامة عليه، ثم اللي اتضرب، ثم الأقرب للعلامة
-    for (let k = 0; k < MAX_OPEN; k++) { let b = null; for (let i = 0; i < n; i++) if (!L[i].open && L[i].pr > 0 && (!b || L[i].pr > b.pr)) b = L[i]; if (!b) break; b.open = true; }
+    for (let k = 0; k < MAX_OPEN; k++) { let b = null; for (let i = 0; i < n; i++) if (!L[i].open && L[i].pr > 0 && (!b || L[i].pr > b.pr)) b = L[i]; if (!b) break; b.open = true; if (b.pr > 3e3) b.bigAt = now; b.big = now - b.bigAt < BIG_HOLD; }
     for (let i = 0; i < n; i++) {
-      const c = L[i], e = c.e, mz = opt?.muzzle ? opt.muzzle(c.id) : null, tgt = clamp(1.26 - num(e.dist, 8) * .03, S_MIN, S_MAX), shape = c.open ? 'open' : c.dn ? 'ring' : c.far ? 'far' : 'mini'; c.s = c.placed ? c.s + (tgt - c.s) * Math.min(1, dt * 8) : tgt;
-      let sh = shape; c.w = SIZE[sh][0] * c.s; c.h = SIZE[sh][1] * c.s; let ok = this.place(c, e, dt, L, n, mz);
+      const c = L[i], e = c.e, mz = opt?.muzzle ? opt.muzzle(c.id) : null, shape = c.open ? 'open' : c.dn ? 'ring' : c.far ? 'far' : 'mini', t0 = clamp(1.26 - num(e.dist, 8) * .03, S_MIN, S_MAX);
+      let sh = shape, big = shape === 'open' && c.big, tgt = big ? Math.min(t0, 1.08) : t0; c.s = c.placed ? c.s + (tgt - c.s) * Math.min(1, dt * 8) : tgt;
+      let key = big ? 'big' : sh; c.w = SIZE[key][0] * c.s; c.h = SIZE[key][1] * c.s; let ok = this.place(c, e, dt, L, n, mz);
+      if (!ok && big) { big = false; key = 'open'; c.w = SIZE.open[0] * c.s; c.h = SIZE.open[1] * c.s; ok = this.place(c, e, dt, L, n, mz); }   // مفيش مكان للكبيرة: المفتوحة العادية
       if (!ok && sh === 'open') { sh = c.dn ? 'ring' : 'mini'; c.w = SIZE[sh][0] * c.s; c.h = SIZE[sh][1] * c.s; ok = this.place(c, e, dt, L, n, mz); }   // زحمة: الشكل الصغير
-      if (!ok) { this.show(c, false); continue; } this.reshape(c, sh); this.show(c, true);
+      if (!ok) { this.show(c, false); continue; } this.reshape(c, sh, big && sh === 'open'); this.show(c, true);
       // هولوجرام: الشارة بتلحق مكانها بتأخير بسيط
       const k = c.placed ? 1 - Math.exp(-dt / .07) : 1; if (!c.placed) { c.x = c.gx; c.y = c.gy; c.placed = true; } else { c.x += (c.gx - c.x) * k; c.y += (c.gy - c.y) * k; if (Math.abs(c.gx - c.x) < .06) c.x = c.gx; if (Math.abs(c.gy - c.y) < .06) c.y = c.gy; }
       const tx = Math.round(c.x * 10) / 10, ty = Math.round(c.y * 10) / 10, ts = Math.round(c.s * 1000) / 1000, ta = Math.round(c.a * (c.dn ? .9 : 1) * 50) / 50;
