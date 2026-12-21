@@ -280,6 +280,15 @@ ids «نضيف» الجديدة: `dres ed-ok ed-reset editbar gear go-set hint l
 
 **اللوت عند اللاعب (js/loot/).** `steps.js`: `new Steps()`, `push(t, ax, ay, az, rot?)` → خطوات اتعدّت دلوقتي، و`state` (`still\|walk\|run\|shake\|spin`). `drop.js`: `new Loot({ send, me, heading, clock? })`، و`hear(m)` لكل رسالة من الغرفة، `listen()` بعد إذن الحركة (`askMotion()` جوه اللمسة على iPhone)، `hold(on)` لما العلامة تثبت على الصندوق أو تسيبه، `facing()` العلامة في حدود 20° من اتجاهه، `view()` كل فريم → `{ id, hd, tier, steps, left, walked, state:'walk'\|'here'\|'open'\|'taken', open:0..1, run, dir }` أو null. الخطوة بتتعد لو الموبايل في حدود 35° من الاتجاه (ومن غير بوصلة في أي اتجاه، `dir: null`)، والعدّاد واقف وهو بيجري.
 الأحداث للمؤثرات والواجهة: `loot.on('drop' { id, hd, steps, tier, first })` (`first`: أول إنزال في الماتش، «بص حواليك»)، `'step' { id, left, walked, ok, off }`، `'here' { id }`، `'run' { on }` («امشي، ماتجريش»)، `'open' { id, by, on, mine, ms, why }`، `'taken' { id, by, what, mine, ms }` (ms مدة القوة أو 0). الاتجاه والخطوات تقريبيين، والحساب على إشارات متولّدة (tests/loot.mjs) لحد ما يتقاس على موبايل.
+**واجهة الإنزال (js/ui/loot.js وcss/loot.css، ui-engineer).** بتتحمّل بـimport ديناميكي من main.js بس لما `rules.loot` شغّال في `start` أو `sync` (وcss/loot.css بـ`?v=VERSION` من نفس الملف). اللوت مقفول = ولا ملف منهم ولا `#lt` في الصفحة.
+```
+lootUI.bind(loot, io)     // loot = new Loot(...). io: { feed(t), toast(t, ms), name(id), can() → حي والماتش شغّال، aim: DROPS.aim، cone: DROPS.cone }. بيسمع drop/open/taken للأحداث والـtoast
+lootUI.frame(now)         // كل فريم في الماتش: بيقرا loot.d وloot.running وloot.heading() من غير view() ومن غير objects جديدة. بيكتب transform/opacity، والكلام لما يتغيّر بس. وهو كمان اللي بينده loot.hold(on) من التثبيت بالعلامة
+lootUI.duck(ms)           // البانر الكبير طالع: الكبسولة تستخبى المدة دي. Infinity = لحد duck(0). main.js بينده من banner()
+lootUI.clear()            // آخر الماتش أو الخروج: كله بيختفي والحالة بتتصفّر
+```
+**ids:** `#lt` الكبسولة جوه `#top` تحت `#pill` (بدل `#sub`)، و`data-s` = `walk|here|open|end|pw`، و`data-t` الندرة. جواها `.lt-ar` السهم (بيلف بـ`dir`)، `.lt-n` الخطوات، `.lt-t`، `.lt-k`، و`.lt-bar` شريط الفتح أو القوة. `#lt-go` زرار «استمر هنا: افتح» (44px) بيظهر بدل الكلام لما مفيش بوصلة ووصلت: `pointerdown` = `hold(true)`، والرفع = `hold(false)`. الكلاسات: `show`، `duck`، `lost` (برّه 35°)، `nodir`، `btn`، `first`. **مش `on`**: بياخد لون `.glass.on`. شريط الزمايل (`#bear.on`) بيصغّرها لـ22px وبينزّلها تحته.
+**اللوبي:** في ورقة القواعد، بعد مفاتيح `[data-r]` (وفيهم `data-r=loot` «الإنزال»، مقفول افتراضيًا)، فيه `.lb-area` (`role=radiogroup`) بـ3 زراير `[data-a=room|flat|open]` بتبعت `rules {area}`، والمختار من `room.area`. بيبان بس لما `rules.loot === true`.
 
 **اللاعب في القوايم:** `{ id, slot, name, hp, sh, kills, deaths, alive, team, gun, kit, helm, ready, away, rec }`. عند العميل `room.list` بتزوّد `sigs` من اللي وصله.
 

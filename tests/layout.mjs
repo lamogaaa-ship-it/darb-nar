@@ -1,5 +1,5 @@
 // ترتيب شاشة اللعب (بالعرض بس) على 9 مقاسات، والتلات مستويات، والإيدين، والمنظورين، والنوتش.
-// القواعد: مفيش عنصرين راكبين، اللي بيتلمس ≥44px، كله جوه المساحة الآمنة، ومفيش حاجة في النص (40%×40%) غير العلامة.
+// القواعد: مفيش عنصرين راكبين (ومعاهم كبسولة الإنزال #lt في 3 حالات)، اللي بيتلمس ≥44px، كله جوه المساحة الآمنة، ومفيش حاجة في النص (40%×40%) غير العلامة.
 // وفي «نضيف» و«سينمائي»: مفيش حاجة فوق السلاح. مكان السلاح بيتقرا بالبكسل من الرسم نفسه (كل الأسلحة مع بعض).
 // محتاج سطور الربط في main.js (docs/patches/ui-p2.patch). OUT=مجلد لقطات.
 import { open } from './lib.mjs';
@@ -21,6 +21,12 @@ await p.evaluate(async () => {
       for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) if (px[(y * bw + x) * 4 + 3] > 40) m[Math.min(rows - 1, (bh - 1 - y) / bh * H / C | 0) * cols + (x / bw * W / C | 0)] = 1;
     }
     window.__mask = { m, cols, rows, C, n: m.reduce((a, x) => a + x, 0) }; return __mask.n / m.length;
+  };
+  // كبسولة الإنزال (js/ui/loot.js): لوت شغّال بصندوق فاضله 12 خطوة. الحالة بتتغيّر جوه check، وبعدها بتتقفل عشان باقي الفحوص زي ما هي
+  window.lootOn = async () => {
+    const { Loot } = await import('/js/loot/drop.js'), { lootUI } = await import('/js/ui/loot.js'); window.LH = { ok: true, deg: -50 }; const L = window.LL = new Loot({ send() { }, me: () => 'me', heading: () => LH }); window.LU = lootUI;
+    lootUI.bind(L, { feed() { }, toast() { }, name: () => '', can: () => true, aim: 20, cone: 35 }); L.hear({ t: 'drop', id: 'l1', hd: 40, steps: 15, tier: 'epic' }); lootUI.clear();
+    await new Promise(r => { const l = document.querySelector('link[href*="loot.css"]'); if (l.sheet) r(); else l.onload = r; });
   };
   // حالة ماتش حقيقي مزحوم: 4 لاعبين، 3 سطور أحداث، سلسلة، إسعاف سريع، ودم قليل
   window.busy = () => {
@@ -46,6 +52,19 @@ await p.evaluate(async () => {
       if (inMid(a.r)) o.push(a.id + ' في النص'); if (gun && onGun(a.r)) o.push(`${a.id} فوق السلاح (${onGun(a.r)})`);
       for (let j = i + 1; j < R.length; j++) { const b = R[j]; if (a.id === 'pause' && ['pill', 'sub'].includes(b.id)) continue; const g = gap(a, b); if (g < 5) o.push(`${a.id}×${b.id} ${Math.round(g)}`); }
     });
+    // كبسولة الإنزال مكان #sub، فزيه مساحة لمس «إيقاف» (44px) مسموح تلمسها. زرار «افتح» لمس، فلازم 5px منها. أعرض كلام («لف مع السهم» و12 خطوة)، وزرار «افتح» من غير بوصلة، وتحت شريط الزمايل. نفس القواعد، ومعاها شريط الزمايل نفسه
+    if (window.LL) {
+      for (const k of ['walk', 'btn', 'bear']) {
+        const d = LL.d; d.state = k === 'btn' ? 'here' : 'walk'; d.walked = k === 'btn' ? d.steps : 3; d.wait = 0; LH = k === 'btn' ? { ok: false, deg: null } : { ok: true, deg: -50 }; $('bear').classList.toggle('on', k === 'bear'); LU.frame(performance.now());
+        const r = shown($('lt')); if (!r) { o.push('كبسولة الإنزال مش باينة ' + k); continue; } const a = { id: 'lt', r, round: 0, cx: r.x + r.width / 2, cy: r.y + r.height / 2 }, n = `الإنزال(${k})`;
+        if (r.left < L - .5 || r.top < T - 5.5 || r.right > W - Rr + .5 || r.bottom > H - B + .5) o.push(n + ' برّه المساحة الآمنة'); if (inMid(r)) o.push(n + ' في النص');
+        if (k === 'btn' && Math.min(r.width, r.height) < 43.5) o.push(n + ' أصغر من 44px'); if (gun && onGun(r)) o.push(`${n} فوق السلاح (${onGun(r)})`);
+        for (const b of R) { if (b.id === 'sub' || b.id === 'pause' && k !== 'btn') continue; const g = gap(a, b); if (g < (b.id === 'pill' ? 4.5 : 5)) o.push(`${n}×${b.id} ${Math.round(g)}`); }
+        if (k === 'bear') { const q = $('bear').getBoundingClientRect(), g = gap(a, { r: q, round: 0 }); if (g < 4.5) o.push(`${n}×bear ${Math.round(g)}`); }
+        for (const e of $('lt').querySelectorAll('.lt-n,.lt-t,.lt-k,#lt-go')) if (e.offsetParent && (e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > r.right + .5 || e.getBoundingClientRect().left < r.left - .5)) o.push(n + ' كلام مقصوص');
+      }
+      $('bear').classList.remove('on'); LU.clear();
+    }
     // اللي بيظهر لحظة: البانر وبانر القتل والتلميحات والعجلة
     const pop = (n, r, over = []) => { if (!r) return o.push(n + ' مش باين'); if (inMid(r)) o.push(n + ' في النص'); if (r.left < L || r.right > W - Rr || r.top < 0 || r.bottom > H - B) o.push(n + ' برّه الشاشة'); for (const a of R) if (over.includes(a.id) && r.left < a.r.right && a.r.left < r.right && r.top < a.r.bottom && a.r.top < r.bottom) o.push(n + '×' + a.id); };
     const text = e => { const q = document.createRange(); q.selectNodeContents(e); const t = q.getBoundingClientRect(), r = e.getBoundingClientRect(); return { left: t.left, right: t.right, top: r.top, bottom: r.bottom }; };   // العرض من الكلام، والارتفاع من السطر
@@ -63,6 +82,7 @@ await p.evaluate(async () => {
   };
 });
 
+await p.evaluate(() => lootOn());
 const set = (level, hand, view) => p.evaluate(([l, h, v]) => { const s = __dn.ui.settings; s.set('level', l); s.set('hand', h); s.set('view', v); }, [level, hand, view]);
 let st;
 for (const [w, h] of SIZES) {

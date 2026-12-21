@@ -12,8 +12,8 @@
 #lt[data-s=open],#lt[data-s=pw]{padding-bottom:5px}
 /* الموبايلات الضيقة (568 و640): نفس الكلام بمسافات أقل، عشان يفضل 5px بعيد عن سطور الأحداث */
 @media(max-width:660px){#lt{gap:5px;padding-inline:9px;font-size:12.5px}.lt-k{padding-inline-start:5px;font-size:11.5px}.lt-bar{inset-inline:9px}}
-/* من غير بوصلة: زرار «استمر هنا: افتح» هو الكبسولة كلها، 44px */
-#lt.btn{height:44px;padding:0;background:none;border-color:transparent}#lt.btn>:not(.lt-go):not(.lt-bar){display:none}#lt.btn .lt-bar{bottom:5px;inset-inline:18px}
+/* من غير بوصلة: زرار «استمر هنا: افتح» هو الكبسولة كلها، 44px، و5px تحت مساحة لمس «إيقاف» (اللي بتنزل 5px تحت الكبسولة) */
+#lt.btn{height:44px;margin-top:5px;padding:0;background:none;border-color:transparent}#lt.btn>:not(.lt-go):not(.lt-bar){display:none}#lt.btn .lt-bar{bottom:5px;inset-inline:18px}
 #hud #lt-go{position:static;display:flex;align-items:center;height:44px;padding:0 18px;border-radius:99px;font-size:14px;background:var(--accent);color:var(--accent-ink);text-shadow:none;border:1px solid #ffffff8c}#hud #lt-go[hidden]{display:none}#hud #lt-go.down{background:var(--sun)}
 /* مكانه: بدل سطر الهدف. شريط الزمايل بيزقّه لتحت، والبانر وبانر القتل بيغطّوا عليه، وبيختفي وإنت واقع */
 #top:has(#lt.show) #sub{display:none}#top:has(~#bear.on) #lt{margin-top:26px;height:22px;padding-bottom:0}#top:has(~#bear.on) #lt .lt-bar{bottom:1px}   /* تحت الشريط بـ5px، وفوق نص الشاشة على 320 */
