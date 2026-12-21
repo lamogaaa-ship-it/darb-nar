@@ -26,8 +26,8 @@ ok('المفتاح في المستودع مفتوح (بوابة القسم 6 ع�
       for (let i = 0; i < 3; i++) { const w = pick(WEAPONS), h = d.shoot(w, .02 * rnd()); log.push(h); if (!h) log.push(d.cue.fire(w, .02, v => log.push(v))); } await flush();
     } return JSON.stringify([log, msgs]);
   }, a = await play(was.Detector, wasCue.Cue), b = await play(Detector, Cue); ok('مقفول: 900 طلقة بالكشف والقصّات، نفس النتيجة ونفس الرسايل بالحرف', a === b && a.includes('"cue":true') && !b.includes('"at"'), a.length);
-  // فتح العين: رسالة load واحدة، وcue مش sharp، وصفر طلبات شبكة
-  const sent = []; globalThis.OffscreenCanvas = class { }; globalThis.Worker = class { postMessage(m) { sent.push(m.t); queueMicrotask(() => this.onmessage({ data: { t: 'ready', info: { ok: true, ms: 20 } } })); } terminate() { } };
+  // فتح العين: رسالة load واحدة، وcue مش sharp، وصفر طلبات شبكة. الـWorker المزيّف بيرجّع رقم السؤال (id) زي eye-worker.js
+  const sent = []; globalThis.OffscreenCanvas = class { }; globalThis.Worker = class { postMessage(m) { sent.push(m.t); queueMicrotask(() => this.onmessage({ data: { t: 'ready', id: m.id, info: { ok: true, ms: 20 } } })); } terminate() { } };
   const d = new Detector(video); await d.load(); d.room = () => ({ place: 'private', down: [] }); d.roster = [P('foe', RED)]; d.take([man(RED, 5)], BIG, T, 50); d.shoot(gun, .01); await flush(); ok('مقفول: مفيش sharp ولا موديل ولا طلب من الشبكة', d.cue.constructor === Cue && sent.join() === 'load' && fetched.length === 0, [d.cue.constructor.name, sent, fetched.length]);
   ok('مقفول: مفيش import ثابت للملفات الجديدة في أي ملف شغّال', ['js/detect.js', 'js/eye-core.js', 'js/eye/cue.js', 'js/main.js'].every(f => !/^\s*(import|export)[^(]*from\s*['"][^'"]*(pixel|sharp|models)\.js/m.test(readFileSync(root + f, 'utf8'))));
   // Core.run: نفس خطوات الرسم والقراية والكشف بالترتيب
