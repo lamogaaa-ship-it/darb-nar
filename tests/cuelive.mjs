@@ -3,7 +3,7 @@
 //   node tests/cuelive.mjs perf [url]    تكلفة (بـslot.py timing): ماتش بـLMG ضرب مستمر ومفيش حد تحت العلامة (أسوأ حالة)، مقفول ومفتوح بالتبادل
 //     PIXEL=1: مفتوح = الحكم بالبكسل بالموديلات التلاتة، ومقفول = مفتاح المستودع. FAR=1: شخص تحت العلامة (حكم كامل كل مرة)
 //     SLOW=4 إبطاء معالج الصفحة، WAIT=0 مللي زيادة لكل كشف (موبايل أبطأ)، RUNS=3، SHOT=0 مللي بين طلقة وطلقة (0 = رش)
-import { open, lab } from './lib.mjs';
+import { open, lab, settled } from './lib.mjs';
 import { PeerServer } from 'peer';
 const perf = process.argv.includes('perf'), url = process.argv.find(a => a.startsWith('http')) || 'http://127.0.0.1:8080', E = (k, d) => +(process.env[k] || d), SHOTS = process.env.OUT; let bad = 0;
 const ok = (n, c, v = '') => { console.log(c ? 'OK  ' : 'FAIL', n, v === '' ? '' : JSON.stringify(v)); if (!c) bad++; }, q = (a, p) => a.length ? +[...a].sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(a.length * p))].toFixed(1) : null;
@@ -26,8 +26,12 @@ if (!perf) {
   const PORT = 9178, sv = PeerServer({ port: PORT, path: '/', host: '127.0.0.1' });
   const duel = async (flag, place) => { const { b, c } = await open('chromium'); await c.addInitScript(scene(true)); await c.addInitScript(`localStorage.setItem('dn-nick', 'سلمى'); localStorage.setItem('dn-gun', 'kaser');`); if (flag) await c.route('**/js/eye/flags.js*', ON); const p = await c.newPage(); p.setDefaultTimeout(60000);
     await p.goto(`${url}/?debug&ps=127.0.0.1:${PORT}${flag ? '' : '&cue=1'}`); await p.tap('#go-duel'); await p.tap('#mk'); await p.waitForFunction(() => __dn.room?.code && __dn.room.players?.host); if (place) await p.evaluate(w => __dn.room.send({ t: 'place', place: w }), place); await p.evaluate(rival); await p.waitForFunction(() => __dn.S.live && __dn.eye.people.length && __dn.eye.cue); if (place) ok('المكان وصل للماتش: ' + place, await p.evaluate(() => __dn.room.place) === place);
-    const mag = await p.evaluate(() => { const S = __dn.S; S.hold = true; return S.ammo[S.cur]; }); await p.waitForFunction(n => __dn.S.ammo[__dn.S.cur] < n - 4, mag); const n = await p.evaluate(() => { __dn.S.hold = false; return __dn.eye.cue.stat.shots; }); await b.close(); return n; };
-  const [link, file, home] = [await duel(false, 'public'), await duel(true), await duel(false, 'private')]; ok('مكان فيه ناس و?cue=1 في الرابط: ولا طلقة راحت للقصّات', link === 0, link); ok('دويل خاص بمفتاح المستودع: القصّات شغّالة', home > 0, home); ok('والمفتاح من الملف نفسه بيشغّلها في الماتش', file > 0, file); sv.close?.();
+    // الحكم بالبكسل (مفتاح المستودع): نستنى الموديلات، فالطلقات بتعدّي على Sharp بجد، وهو بيرجع لـ0.8 (مفيش صندوق تحت العلامة: البعيد ماحدش شايفه) وقصّات 0.8 جوه v08
+    const tier = await settled(p), mag = await p.evaluate(() => { const S = __dn.S; S.hold = true; return S.ammo[S.cur]; }); await p.waitForFunction(n => __dn.S.ammo[__dn.S.cur] < n - 4, mag);
+    const n = await p.evaluate(() => { __dn.S.hold = false; const c = __dn.eye.cue; return { crops: c.v08 ? c.v08.stat.shots : c.stat.shots, px: c.v08 ? c.stat.shots : 0, back: c.stat.back, on: !!c.on }; }); n.tier = tier; await b.close(); return n; };
+  const [link, file, home] = [await duel(false, 'public'), await duel(true), await duel(false, 'private')], pix = !!(link.tier || home.tier);
+  ok('مكان فيه ناس و?cue=1 في الرابط: ولا طلقة راحت للقصّات', link.crops === 0, link); ok('دويل خاص بمفتاح المستودع: القصّات شغّالة', home.crops > 0, home); ok('والمفتاح من الملف نفسه بيشغّلها في الماتش', file.crops > 0, file);
+  if (pix) ok('الحكم بالبكسل كان شغّال في الدويلين (مفتاح المستودع)، ورجع لـ0.8 لأن مفيش صندوق', link.on && home.on && home.back.box > 0 && link.back.box > 0, { link, home }); sv.close?.();
 } else {
   const PORT = 9177, sv = PeerServer({ port: PORT, path: '/', host: '127.0.0.1' }), R = { off: [], on: [] }, slow = E('SLOW', 4), extra = E('WAIT', 0), gap = E('SHOT', 0);
   for (let i = 0; i < E('RUNS', 3); i++) for (const k of i % 2 ? ['on', 'off'] : ['off', 'on']) {

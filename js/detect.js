@@ -9,6 +9,7 @@ const FRESH = 400, OLDEST = 1200;    // أقصى عمر للقطة ينفع نض
 const STILL = { x: 0, y: 0 };
 // حراسة المكان الخاص (HIT_PLAN 3.4): مسافة معقولة بالمتر (tall: طول واقف)، وجسمي أنا: لازق في آخر الكادر من تحت، طوله أكتر من body منه، والموبايل مايل لتحت أكتر من tilt درجة
 const GUARD = { near: .4, far: 40, tall: 1.7, edge: .98, body: .6, tilt: 35 };
+const CUE0 = EYE2.cue;               // مفتاح القصّات زي ما هو في الملف، قبل ما main.js يفتحه من الرابط (?cue=1) لـ«اختبار الكشف» بس
 const wait = (p, ms, m) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(m)), ms))]);
 
 export class Detector {
@@ -22,22 +23,25 @@ export class Detector {
     const dg = force === 'cpu' ? 'CPU' : force === 'gpu' ? 'GPU' : undefined;
     if (force !== 'main' && typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined' && typeof createImageBitmap === 'function') {
       try {
-        this.w = new Worker(new URL('./eye-worker.js', import.meta.url));
+        this.w = new Worker(new URL('./eye-worker.js', import.meta.url)); this.talk(this.w);
         const r = await wait(this.ask({ t: 'load', force: dg }), 45000, 'worker timeout'); this.info = { ...r.info, where: 'worker' };
         if (EYE2.pixel) await import('./eye/sharp.js').then(({ Sharp }) => this.cue ||= new Sharp(this)).catch(e => console.warn(e)); else if (EYE2.cue) await import('./eye/cue.js').then(({ Cue }) => this.cue ||= new Cue(this)).catch(e => console.warn(e)); return; // في الـworker بس: في الصفحة كل قصّة هتوقّف الرسم
       } catch (e) { console.warn('worker eye failed, using page', e); this.w?.terminate(); this.w = null; }
     }
     const { Core } = await import('./eye-core.js'); this.core = new Core(); this.info = { ...await this.core.load(dg), where: 'page' };
   }
-  ask(m, move) { return new Promise((ok, no) => { this.w.onmessage = ({ data }) => data.t === 'err' ? no(new Error(data.msg)) : ok(data); this.w.onerror = e => no(new Error(e.message || 'worker error')); this.w.postMessage(m, move || []); }); }
+  // كل سؤال للـworker برقم، والرد بيرجع لصاحبه. كده تركيب موديل (EYE2.pixel) مابيمسكش busy، والكشف العادي بيكمّل وهو مستني تحميل أو تجهيز.
+  // الرد المتأخر بعد ما سؤاله اتلغى بالوقت بيتساب، ومايتفهمش إنه رد سؤال تاني
+  talk(w) { const P = this.pend = new Map(); this.qid = 0; w.onmessage = ({ data }) => { const q = P.get(data.id); if (!q) return; P.delete(data.id); data.t === 'err' ? q.no(new Error(data.msg)) : q.ok(data); }; w.onerror = e => { const L = [...P.values()]; P.clear(); for (const q of L) q.no(new Error(e.message || 'worker error')); }; }
+  ask(m, move) { return new Promise((ok, no) => { const id = ++this.qid; this.pend.set(id, { ok, no }); this.w.postMessage({ ...m, id }, move || []); }); }
   // بعد الرجوع من الخلفية كارت الشاشة ممكن يكون وقع. نتأكد، ولو وقع نحمّل من جديد.
   // lost: الـcontext مات فعلًا، فمفيش داعي للاختبار
   async check(lost) {
     if (!this.info?.ok || this.checking) return; this.checking = true;
-    while (this.busy) await new Promise(r => setTimeout(r, 30));
+    while (this.busy || this.cue?.fitting) await new Promise(r => setTimeout(r, 30));   // تركيب موديل شغّال: مانقطعهوش بالاختبار ولا بإعادة التحميل
     this.busy = true; let ok = false;
     if (!lost) try { const r = this.w ? await wait(this.ask({ t: 'test' }), 5000, 'test timeout') : this.core.test(); ok = r.ok; if (ok && r.lost?.length) this.cue?.fell?.(r.lost); } catch (e) { console.warn(e); }
-    if (!ok) { this.w?.terminate(); this.w = this.core = null; this.loading = null; try { await this.load(); } catch (e) { console.warn(e); } }
+    if (!ok) { this.w?.terminate(); this.pend?.clear(); this.w = this.core = null; this.loading = null; try { await this.load(); } catch (e) { console.warn(e); } }
     this.busy = this.checking = false;
   }
   // اللقطة بتكبر لحد ما اللي بعدها تخلص: زمن الكشف مرتين وشوية. حد ثابت 400 كان بيرفض نص طلقات موبايل كشفه 250 مللي، وكل طلقات موبايل كشفه 400. الموبايل السريع زي ما هو
@@ -98,6 +102,8 @@ export class Detector {
     return k ? { x: t.vx * k, y: t.vy * k } : STILL;
   }
   // مكان خاص: { place, down } من room() (main.js بيديهالنا: نوع المكان والواقعين)، أو null = قواعد 0.8
+  // القصّتين العميانيتين (Cue) مسموحين في الماتش ده؟ نفس cueOn في main.js بالحرف: 'duel' = مكان خاص لاتنين بس. Sharp بيسأله قبل ما يرجع لـ0.8، عشان الرجوع مايفتحش القصّات في مكان فيه ناس
+  crops() { if (CUE0 !== 'duel') return CUE0; const r = this.close(); return !!r && this.roster.length + r.down.length < 2; }
   close() { const r = EYE2.place && this.room?.(); return r?.place === 'private' ? r : null; }
   // الأشبه بلاعب الأول: لو اتنين اتحسبوا نفس اللاعب، الشارة تروح للأشبه
   rank() { const s = new Map(this.people.map(o => { const t = this.tracks.find(t => t.o === o); return [o, Math.max(-99, ...this.roster.map(r => t?.sum[r.id]?.s ?? -99))]; })); this.people = [...this.people].sort((a, b) => s.get(b) - s.get(a)); }

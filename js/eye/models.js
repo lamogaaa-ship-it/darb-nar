@@ -5,7 +5,7 @@ import { mannequin, padded, dead } from '../eye-core.js';
 import { FilesetResolver, ImageSegmenter, ObjectDetector } from '../../vendor/mediapipe/vision_bundle.mjs';
 const { asks, bodyCut, pick, smearOf } = await import('./pixel.js' + new URL(import.meta.url).search); // بنفس رقم النسخة: الـimportmap مابيوصلش للـworker
 const ASK = 320, GOOD = { det: 70, sel: 30, mul: 110 };   // مقاس صورة الكاشف، والزمن اللي مابعدوش داعي نجرّب الطريق التاني (كارت/معالج)
-const now = () => performance.now(), off = n => new OffscreenCanvas(n, n);
+const now = () => performance.now(), off = n => new OffscreenCanvas(n, n), turn = () => new Promise(r => setTimeout(r));   // turn: دور للكشف العادي اللي مستني في الطابور بين كل خطوة تركيب والتانية
 
 export class Models {
   constructor(core) { this.core = core; this.gl = {}; this.c = off(ASK); this.x = this.c.getContext('2d', { willReadFrequently: true }); }
@@ -21,14 +21,15 @@ export class Models {
   async add(name, buf) {
     this.files ||= await FilesetResolver.forVisionTasks(new URL('../../vendor/mediapipe', import.meta.url).href); if (this[name] && dead(this.gl[name])) { try { this[name].close(); } catch { } this[name] = null; } const b = new Uint8Array(buf), first = this.core.info?.delegate || 'GPU'; let best = null, why = '';
     for (const delegate of [first, first === 'GPU' ? 'CPU' : 'GPU']) {
-      let t = null; try { t = { m: await this.make(name, b, delegate), delegate }; Object.assign(t, this.test(name, t.m)); } catch (e) { why = String(e?.message || e).slice(0, 160); t?.m?.close(); continue; }
+      let t = null; try { await turn(); t = { m: await this.make(name, b, delegate), delegate }; Object.assign(t, await this.test(name, t.m)); } catch (e) { why = String(e?.message || e).slice(0, 160); t?.m?.close(); continue; }
       if (!best || t.ok > best.ok || t.ok === best.ok && t.ms < best.ms) { best?.m.close(); best = t; } else t.m.close(); if (best.ok && best.ms < GOOD[name]) break;
     }
     if (!best?.ok) { best?.m.close(); return { name, ok: false, why: why || 'مش شايف العروسة' }; } this[name]?.close(); this[name] = best.m; return { name, ok: true, delegate: best.delegate, ms: best.ms };
   }
-  test(name, m) {
-    const det = name === 'det', c = det ? this.c : off(CW); mannequin(det ? this.x : c.getContext('2d'), c.width, c.height); let ok = false, ms = 0;
-    for (let i = 0; i < 3; i++) { const t = now(); if (det) ok = m.detect(c).detections.some(d => { const b = d.boundingBox; return Math.abs(b.originX + b.width / 2 - ASK / 2) < ASK * .15 && b.height > ASK * .5; }); else { const s = this.seg(name, m, c), p = CW * (CW >> 1) + (CW >> 1); ok = (s.mul || s.sel)[p] > 127 && (s.mul || s.sel)[CW * 20 + 8] < 127; } ms = now() - t; }
+  // تلات مرات والزمن من آخر مرة (الأولى فيها تجهيز كارت الشاشة). بين كل مرة والتانية دور للكشف العادي. العروسة بتترسم تاني بعد الدور: det بيشارك this.c مع boxes()
+  async test(name, m) {
+    const det = name === 'det', c = det ? this.c : off(CW); let ok = false, ms = 0;
+    for (let i = 0; i < 3; i++) { await turn(); mannequin(det ? this.x : c.getContext('2d'), c.width, c.height); const t = now(); if (det) ok = m.detect(c).detections.some(d => { const b = d.boundingBox; return Math.abs(b.originX + b.width / 2 - ASK / 2) < ASK * .15 && b.height > ASK * .5; }); else { const s = this.seg(name, m, c), p = CW * (CW >> 1) + (CW >> 1); ok = (s.mul || s.sel)[p] > 127 && (s.mul || s.sel)[CW * 20 + 8] < 127; } ms = now() - t; }
     return { ok, ms };
   }
   // ماسك واحد لكل قصّة: بيتقري مرة. mul = 1 ناقص الخلفية، وhair = شعر أو وش. (الأصناف: خلفية، شعر، جلد جسم، جلد وش، لبس، غيره)

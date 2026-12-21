@@ -17,6 +17,9 @@ export function fakeCam() {
   };
 }
 export async function lab(c, url, q = '') { const p = await c.newPage(); p.setDefaultTimeout(60000); p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); p.on('console', m => m.type() === 'warning' && /worker eye|failed/.test(m.text()) && p.errs.push(m.text())); await p.goto(`${url}/?debug${q}`); await p.waitForFunction(() => window.__dn); if (await p.locator('#go-set').count()) await p.tap('#go-set'); await p.tap('#go-lab'); /* 0.6 مالهاش زرار إعدادات، وperf بيقارن بيها */ await p.waitForFunction(() => __dn.S.mode === 'lab' && __dn.eye.map && __dn.eye.at > 0); return p; }
+// الحكم بالبكسل (EYE2.pixel): الموديلات بتنزل وتتركّب بعد ما الماتش يبدأ، والتركيب بياخد الـworker لحظة (على جهاز مضغوط ثواني، والكروت بتختفي فيها).
+// الاختبار اللي بيختبر حاجة تانية يستنى التركيب يخلص (أو يفشل ويتساب). المفتاح مقفول أو Cue عادي: على طول. بيرجّع tier: 'full' أو 'light' أو 'old' أو null (مقفول)
+export const settled = (p, timeout = 60000) => p.waitForFunction(() => { const q = __dn.eye.cue; return !q?.have ? 'none' : !q.fitting && !Object.keys(q.got).length && (q.tier === 'full' || q.ban.size > 0) && q.tier; }, null, { timeout }).then(h => h.jsonValue()).then(v => v === 'none' ? null : v);
 // الخروج من اللعب: الإيقاف وبعده خروج
 export const quit = async p => { await p.tap('#pause'); await p.tap('#quit'); };
 

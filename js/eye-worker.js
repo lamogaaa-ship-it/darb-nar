@@ -1,6 +1,8 @@
 // classic worker عن قصد: محمّل MediaPipe بيستخدم importScripts، ودي ممنوعة في الـmodule workers.
 let core, eyes, dead;
+// كل رد عليه رقم السؤال (id)، عشان تركيب موديل طويل والكشف العادي يمشوا جنب بعض من غير ما ردودهم تتلخبط
 onmessage = async ({ data: m }) => {
+  const postMessage = (r, move) => self.postMessage({ ...r, id: m.id }, move || []);
   try {
     if (m.t === 'load') {
       if (typeof OffscreenCanvas === 'undefined' || typeof WebGL2RenderingContext === 'undefined') throw new Error('no worker canvas');

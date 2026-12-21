@@ -26,7 +26,7 @@ async function file(name) {
 }
 
 export class Sharp extends Cue {
-  constructor(det) { super(det, { ...CUE, close: -Infinity, share: SHARP.share, burst: SHARP.burst }); this.have = {}; this.ban = new Set(); this.got = {}; this.times = { full: [], light: [] }; this.plate = null; this.src = null; this.lastShot = -1e9; this.stat = { ...this.stat, by: { full: 0, light: 0, old: 0 }, cover: 0, none: 0, joined: 0, warm: 0, refused: 0, cheap: 0, skip: 0, part: {} }; this.lastJob = this.scanAt = -1e9; this.scanN = 0; this.v08 = new Cue(det); this.stat.back = { dark: 0, move: 0, blur: 0, box: 0 }; this.why = null; }
+  constructor(det) { super(det, { ...CUE, close: -Infinity, share: SHARP.share, burst: SHARP.burst }); this.have = {}; this.ban = new Set(); this.got = {}; this.times = { full: [], light: [] }; this.plate = null; this.src = null; this.lastShot = -1e9; this.stat = { ...this.stat, by: { full: 0, light: 0, old: 0 }, cover: 0, none: 0, joined: 0, warm: 0, refused: 0, cheap: 0, skip: 0, part: {} }; this.lastJob = this.scanAt = -1e9; this.scanN = 0; this.v08 = new Cue(det); this.stat.back = { dark: 0, move: 0, blur: 0, box: 0 }; this.stat.fit = {}; this.why = null; }
   // المستوى دلوقتي. الموبايل اللي الكامل تقيل عليه بيفضل خفيف لآخر الجلسة
   get tier() { const { have: h, times: t } = this, sum = (...k) => k.reduce((s, n) => s + (h[n]?.ms || 0), this.det.info?.ms || 0), T = (L, first) => L.length > 4 ? mid(L) : first; return !this.det.w || this.det.w !== this.src || this.bad > 1 ? 'old' : level({ det: h.det, sel: h.sel, mul: h.mul, full: T(t.full, sum('sel', 'mul')), light: T(t.light, sum('sel')) }); }
   get on() { return this.tier !== 'old'; }
@@ -47,11 +47,12 @@ export class Sharp extends Cue {
   }
   // موديل مستني ودوره جه؟ اللاعب هادي، أو ضرب متواصل بقاله hold
   due() { const t = now(); return Object.keys(this.got).length > 0 && (t - this.lastShot >= SHARP.quiet || t - this.since >= SHARP.hold); }
-  // موديل وصل: يتركّب والـworker فاضي واللاعب هادي. فشل = المستوى اللي تحته، ولو الـworker وقع بسببه مايتجرّبش تاني
+  // موديل وصل: يتركّب واللاعب هادي. فشل = المستوى اللي تحته، ولو الـworker وقع بسببه مايتجرّبش تاني
+  // التركيب مابيمسكش d.busy: أوله تحميل MediaPipe وتجهيز wasm، وده كان بيوقّف الكشف العادي (والشارات) ثواني على جهاز مضغوط. fitting بيمنع تركيبين مع بعض، وcheck() بيستناه
   async feed() {
-    const d = this.det, n = Object.keys(this.got)[0]; if (!this.due() || d.busy || d.checking) return; const buf = this.got[n]; delete this.got[n]; d.busy = true;
-    try { const { r } = await wait(d.ask({ t: 'model', name: n, buf, v: V }, [buf]), 12000); if (r.ok) this.have[n] = r; else { this.ban.add(n); console.warn(n, r.why); } if (r.lost?.length) this.fell(r.lost); } catch (e) { console.warn(e); this.ban.add(n); setTimeout(() => d.check()); }
-    d.busy = false; this.since = now(); if (this.on) this.jobs = this.jobs.filter(j => j.pic);
+    const d = this.det, n = Object.keys(this.got)[0], src = d.w; if (!this.due() || this.fitting || d.checking || !src) return; const buf = this.got[n]; delete this.got[n]; this.fitting = true; const t = now();
+    try { const { r } = await wait(d.ask({ t: 'model', name: n, buf, v: V }, [buf]), 12000); if (d.w === src) { this.stat.fit[n] = Math.round(now() - t); if (r.ok) this.have[n] = r; else { this.ban.add(n); console.warn(n, r.why); } if (r.lost?.length) this.fell(r.lost); } } catch (e) { console.warn(e); if (d.w === src) { this.ban.add(n); setTimeout(() => d.check()); } }
+    this.fitting = false; this.since = now(); if (this.on) this.jobs = this.jobs.filter(j => j.pic);
   }
 
   // ---------- اللي العين السريعة عارفاه ----------
@@ -79,13 +80,13 @@ export class Sharp extends Cue {
   // ---------- الطلقة ----------
   fire(w, spread, done) {
     const d = this.det, t = this.lastShot = now(); if (!this.on || !d.map) return super.fire(w, spread, done);
-    // الرجوع لـ0.8 بالظبط (نفس main.js لما الحكم بالبكسل مقفول): الكشف العادي، ولو مالقاش حد قصّتين Cue
+    // الرجوع لـ0.8 بالظبط (نفس main.js لما الحكم بالبكسل مقفول): الكشف العادي، ولو مالقاش حد قصّتين Cue لو det.crops() (زي cueOn)
     // ومفيش صندوق تحت العلامة من العين السريعة أو الكاشف (نفس نافذة push) = الحكم هيسأل الكاشف على كادر قديم: برضه 0.8
     // نفس سحبات التشتيت للحكم بالبكسل وللرجوع لـ0.8: الطلقة واحدة مهما كان مين بيحكم
     const U = Array.from({ length: 2 * (w.pellets || 1) }, () => Math.random()), again = () => { let i = 0; return () => i < U.length ? U[i++] : Math.random(); };
     const { videoWidth: vw, videoHeight: vh } = d.v, f = focalOf(vw, vh), pts = rays(w, spread, f, again()), r = radius(w, f), cheap = t - this.lastJob < SHARP.spray, box = this.gate(t, pts, r, cheap ? SHARP.far : SHARP.box);
     const e = this.why = this.env(t), F = PIX.fall, fall = e.luma >= 0 && e.luma <= F.luma ? 'dark' : e.spd >= F.move ? 'move' : e.sm >= F.blur ? 'blur' : F.box && !box ? 'box' : null;
-    if (fall) { this.stat.back[fall]++; const h = d.shoot(w, spread, again()); if (h) { done(h); return true; } return this.v08.fire(w, spread, done); }
+    if (fall) { this.stat.back[fall]++; const h = d.shoot(w, spread, again()); if (h) { done(h); return true; } return !!d.crops?.() && this.v08.fire(w, spread, done); }   // القصّات بنفس شرط main.js وهو مقفول (مكان public: لأ)
     const snap = this.snap(); this.stat.shots++;
     const shot = { t, pts, r, snap, old: d.shoot(w, spread, again()), done: h => { this.stat.late.push(now() - t); if (this.stat.late.length > 200) this.stat.late.shift(); done(h); } };
     const on = at => { const o = this.off(at), dt = t - at; return { ...shot, o: { x: o.x - snap.v.x * dt, y: o.y - snap.v.y * dt } }; }, P = this.plate;   // العلامة فين في كادر أقدم: لفّة الموبايل ناقص حركة الهدف
