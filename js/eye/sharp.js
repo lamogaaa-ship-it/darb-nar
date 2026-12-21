@@ -8,6 +8,7 @@ import { decide } from '../look.js';
 import { Cue, CUE, place, twin } from './cue.js';
 import { PIX, rays, radius, pick, disc, judge, stand, level, rule, darkOf } from './pixel.js';
 
+const FAST_KEEP = 700;   // detect.js FAST.keep
 export const SHARP = {
   every: 120, join: 120, stale: 400,   // مللي: حكم جاهز عمره أقل من every بيتستخدم تاني، وطلقة بتلحق حكم شغّال لحد join، وأقدم حكم ينفع لما الميزانية تخلص
   box: 300, back: 300, pad: .15,       // عمر صندوق ينفع من غير كاشف، وعمر الماسك الكبير (مرة كل حكمين)، وسماح صندوق الهيكل بالجذع
@@ -112,7 +113,7 @@ export class Sharp extends Cue {
   // صندوق شخص تحت العلامة عمره قليل، في كادر دلوقتي: من هيكل العين السريعة أو من كاشف حكم قريب. born: وقت ما اتشاف فعلًا
   gate(t, pts, r, age = SHARP.box, mine = false) {   // mine: من العين السريعة بس، من غير صناديق الحكم
     const d = this.det, m = d.map, L = [], c = { x: m.vw / 2, y: m.vh / 2 }, add = (b, at, v) => { const o = this.off(at), x = v.x * (t - at) - o.x, y = v.y * (t - at) - o.y; L.push({ ...b, x0: b.x0 + x, x1: b.x1 + x, y0: b.y0 + y, y1: b.y1 + y }); };
-    const fast = EYE2.fast && d.fastOn, win = fast ? Math.max(age, d.fresh) : SHARP.box;   // العين السريعة: الهيكل بيتحدّث أقل (الكاشف واخد دور)، فالصندوق بيعيش قد لقطة 0.8، والصناديق نفسها متوقّعة لحد دلوقتي (ahead)
+    const fast = EYE2.fast && d.fastOn, win = fast ? Math.max(age, d.fresh, FAST_KEEP) : SHARP.box;   // العين السريعة: الهيكل بيتحدّث أقل (الكاشف واخد دور)، فالصندوق بيعيش قد لقطة 0.8 أو ذاكرة الصناديق (الأطول)، والصناديق نفسها متوقّعة لحد دلوقتي (ahead). ده مكان الشخص بس: الحكم من ماسك الكادر نفسه
     if (fast) for (const b of d.boxes) if (t - b.at < win) { const g = d.ahead(b, t); if (!d.boxOdd(g, m.vw, m.vh)) L.push({ ...g, born: b.at }); }
     if (t - d.at < win) for (const q of d.tracks) { if (d.odd(q.o)) continue; const [x0, y0, x1, y1] = q.o.box, M = q.o.m, e = q.o.torso * SHARP.pad; add({ x0: M.sx + (x0 - e) * M.k, x1: M.sx + (x1 + e) * M.k, y0: M.sy + (y0 - e) * M.k, y1: M.sy + (y1 + e) * M.k, score: 1, born: d.at, fast: !q.o.boxed }, d.at, this.glide(q)); }
     const P = mine ? null : this.plate; if (P && t - P.at < age) for (const b of P.boxes) if (t - (b.born ?? P.at) < age) add({ ...b, born: b.born ?? P.at }, P.at, { x: 0, y: 0 }); return pick(L, c, pts, r);

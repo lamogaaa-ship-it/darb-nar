@@ -14,7 +14,7 @@ const CUE0 = EYE2.cue;               // مفتاح القصّات زي ما هو
 // fit القصّة حوالين الشخص الأقرب للعلامة (نص الكادر) كام مرة قد بُعده، ومن min لحد الكادر الواسع. trust: الصندوق اللي مالوش هيكل خالص بياخد شارة بس لو اتشاف مرتين ودرجته الأعلى فوق كده
 // count: عمر ماسك التسخين اللي العلامة بتقول منه «هتتحسب». ASK مقاس صورة الكاشف (زي js/eye/models.js، من غير مايتحمّل هنا)
 // tight: كل كشف صناديق تاني بيبقى على قصّة أضيق حوالين العلامة (الجزء ده من الواسعة)، عشان البعيد واللي باين منه جزء تحت العلامة
-const FAST = { scan: 240, keep: 700, iou: .3, fit: 1.2, min: .3, trust: .3, count: 450, ask: 320, tight: .5, sure: .6 };   // sure: درجة الصندوق اللي بيبقى شخص من أول مرة
+const FAST = { stale: .5, scan: 240, keep: 700, iou: .3, fit: 1.2, min: .3, trust: .3, count: 450, ask: 320, tight: .5, sure: .6 };   // sure: درجة الصندوق اللي بيبقى شخص من أول مرة
 const FQ = globalThis.location?.search ? new URLSearchParams(globalThis.location.search).get('fast') : null; if (FQ === '0' || FQ === '1') EYE2.fast = FQ === '1';   // ?fast=1 أو 0: للجلسة دي بس
 const iou = (a, b) => { const w = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), h = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0); if (w <= 0 || h <= 0) return 0; const i = w * h; return i / ((a.x1 - a.x0) * (a.y1 - a.y0) + (b.x1 - b.x0) * (b.y1 - b.y0) - i); };
 
@@ -79,7 +79,7 @@ export class Detector {
   // قصّة الهيكل على مقاس الشخص الأقرب للعلامة، ونصها العلامة (فالحسابات اللي بتفترض العلامة في نص القصّة زي ما هي). مفيش صندوق قريب: نفس سلّم القصّات القديم
   fit() {
     const vw = this.v.videoWidth, vh = this.v.videoHeight, c = { x: vw / 2, y: vh / 2 }, t = performance.now(), gap = b => Math.hypot(Math.max(b.x0 - c.x, 0, c.x - b.x1), Math.max(b.y0 - c.y, 0, c.y - b.y1)) / Math.max(1, b.y1 - b.y0);
-    const b = this.boxes.filter(b => t - b.at <= FAST.keep).map(b => this.ahead(b, t)).sort((p, q) => gap(p) - gap(q))[0]; if (!b || gap(b) > 1.5 || this.lost % 2 === 1) return this.crop();   // الضباب والضلمة: قصّة الصندوق ساعات مابتطلعش هيكل، والسلّم بيجرّب مقاس تاني
+    const b = this.boxes.filter(b => t - b.at <= FAST.keep).map(b => this.ahead(b, t)).sort((p, q) => gap(p) - gap(q))[0]; if (!b || gap(b) > 1.5) return this.crop();
     const M = Math.min(vw, vh), w = Math.min(M, Math.max(M * FAST.min, 2 * FAST.fit * Math.max(c.x - b.x0, b.x1 - c.x), 2 * FAST.fit * Math.max(c.y - b.y0, b.y1 - c.y) / 1.5)), h = Math.min(vh, w * 1.5);
     return { sx: (vw - w) / 2, sy: (vh - h) / 2, w, h, k: w / CW, H: Math.round(CW * h / w), vw, vh };
   }
@@ -134,7 +134,7 @@ export class Detector {
   // بتتنده كل فريم. بتبدأ لقطة جديدة بس لما القديمة تخلص، وبتسيب للموبايل وقت يبرد.
   async step(now) {
     if (this.busy || !(this.w || this.core) || !this.v.videoWidth || now - this.last < Math.max(50, this.ms * (this.w ? 1.2 : 1.7))) return;
-    this.busy = true; this.last = now; const fast = this.fastOn, scan = fast && now - this.scanAt >= Math.max(FAST.scan, this.scanMs * 4),   // الكاشف ربع وقت الـworker بالكتير على الموبايل البطيء
+    this.busy = true; this.last = now; const fast = this.fastOn, scan = fast && now - this.scanAt >= Math.max(FAST.scan, this.scanMs * 4) && now - this.at < this.fresh * FAST.stale,   // الهيكل بيعجّز: هو الأول   // الكاشف ربع وقت الـworker بالكتير على الموبايل البطيء
        m = scan ? this.wide(this.scans % 2 === 1) : fast ? this.fit() : this.crop(), shot = performance.now(), t0 = shot; let res;
     try {
       if (this.w) {
@@ -151,8 +151,7 @@ export class Detector {
     const T = this.times = [...(this.times || []), ms].slice(-5); this.ms = T.length < 2 ? Math.min(ms, 300) : [...T].sort((a, b) => a - b)[T.length - 1 >> 1]; this.fps = this.fps * .8 + 200 / Math.max(1, shot - this.at); this.at = shot;
     this.people = people; this.map = m; this.c.height = m.H; const fast = this.fastOn; if (fast) this.people = [...people, ...this.stands(people, m, shot)]; else this.boxes.length = 0;
     const t = people[0]; // اختيار القصّة الجاية (العين السريعة بتختار القصّة من الصناديق: fit)
-    if (fast) this.lost = t ? 0 : (this.lost || 0) + 1;   // العين السريعة مالقتش هيكل في قصّة الصندوق: اللي بعدها من السلّم القديم (fit)
-    if (!t) { this.miss++; if (this.miss >= 2) { this.ci = (this.ci + 1) % CROPS.length; this.miss = 0; } }
+    if (fast) { } else if (!t) { this.miss++; if (this.miss >= 2) { this.ci = (this.ci + 1) % CROPS.length; this.miss = 0; } }
     else { this.miss = 0; const b = Math.max(...people.map(p => p.hCanvas)) / m.H; if (b > .92 && this.ci > 0) this.ci--; else if (b < .28 && this.ci < CROPS.length - 1) this.ci++; }
     this.follow(); if (this.close()) this.rank(); this.aim = this.look(); if (fast) this.aim = this.sure(this.aim); if (EYE2.pixel && this.w && !this.sharpP && (this.want || this.room?.())) this.want ? this.early() : this.pix(); this.cue?.seen();   // العين اتحمّلت بعد اللوبي، أو ماتش من غير لوبي
   }
