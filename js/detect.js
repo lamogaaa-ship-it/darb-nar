@@ -79,7 +79,7 @@ export class Detector {
   // قصّة الهيكل على مقاس الشخص الأقرب للعلامة، ونصها العلامة (فالحسابات اللي بتفترض العلامة في نص القصّة زي ما هي). مفيش صندوق قريب: نفس سلّم القصّات القديم
   fit() {
     const vw = this.v.videoWidth, vh = this.v.videoHeight, c = { x: vw / 2, y: vh / 2 }, t = performance.now(), gap = b => Math.hypot(Math.max(b.x0 - c.x, 0, c.x - b.x1), Math.max(b.y0 - c.y, 0, c.y - b.y1)) / Math.max(1, b.y1 - b.y0);
-    const b = this.boxes.filter(b => t - b.at <= FAST.keep).map(b => this.ahead(b, t)).sort((p, q) => gap(p) - gap(q))[0]; if (!b || gap(b) > 1.5) return this.crop();
+    const b = this.boxes.filter(b => t - b.at <= FAST.keep).map(b => this.ahead(b, t)).sort((p, q) => gap(p) - gap(q))[0]; if (!b || gap(b) > 1.5 || this.lost % 2 === 1) return this.crop();   // الضباب والضلمة: قصّة الصندوق ساعات مابتطلعش هيكل، والسلّم بيجرّب مقاس تاني
     const M = Math.min(vw, vh), w = Math.min(M, Math.max(M * FAST.min, 2 * FAST.fit * Math.max(c.x - b.x0, b.x1 - c.x), 2 * FAST.fit * Math.max(c.y - b.y0, b.y1 - c.y) / 1.5)), h = Math.min(vh, w * 1.5);
     return { sx: (vw - w) / 2, sy: (vh - h) / 2, w, h, k: w / CW, H: Math.round(CW * h / w), vw, vh };
   }
@@ -151,7 +151,8 @@ export class Detector {
     const T = this.times = [...(this.times || []), ms].slice(-5); this.ms = T.length < 2 ? Math.min(ms, 300) : [...T].sort((a, b) => a - b)[T.length - 1 >> 1]; this.fps = this.fps * .8 + 200 / Math.max(1, shot - this.at); this.at = shot;
     this.people = people; this.map = m; this.c.height = m.H; const fast = this.fastOn; if (fast) this.people = [...people, ...this.stands(people, m, shot)]; else this.boxes.length = 0;
     const t = people[0]; // اختيار القصّة الجاية (العين السريعة بتختار القصّة من الصناديق: fit)
-    if (fast) { } else if (!t) { this.miss++; if (this.miss >= 2) { this.ci = (this.ci + 1) % CROPS.length; this.miss = 0; } }
+    if (fast) this.lost = t ? 0 : (this.lost || 0) + 1;   // العين السريعة مالقتش هيكل في قصّة الصندوق: اللي بعدها من السلّم القديم (fit)
+    if (!t) { this.miss++; if (this.miss >= 2) { this.ci = (this.ci + 1) % CROPS.length; this.miss = 0; } }
     else { this.miss = 0; const b = Math.max(...people.map(p => p.hCanvas)) / m.H; if (b > .92 && this.ci > 0) this.ci--; else if (b < .28 && this.ci < CROPS.length - 1) this.ci++; }
     this.follow(); if (this.close()) this.rank(); this.aim = this.look(); if (fast) this.aim = this.sure(this.aim); if (EYE2.pixel && this.w && !this.sharpP && (this.want || this.room?.())) this.want ? this.early() : this.pix(); this.cue?.seen();   // العين اتحمّلت بعد اللوبي، أو ماتش من غير لوبي
   }
