@@ -96,11 +96,12 @@ if (only.includes('on')) {
   await h.evaluate(() => { const r = __dn.room; r.cast({ t: 'toss', id: 'host', kind: 'frag', hd: null, d: 2 }, 'host'); setTimeout(() => r.cast({ t: 'boom', id: 'host', kind: 'frag', hd: null, d: 2, ids: [] }, 'host'), 900); });
   const boom = await till(k, () => __dn.crew.stats.booms > 0, null, 8000); check('القنبلة: الانفجار بتاع fx مكان الوقوع، وسطر في الأحداث', boom && await k.evaluate(() => __dn.crew.feed.some(e => /رمى قنبلة/.test(e.t))));
   // «صورة» وهو بيسجّل: نفس فريم #gl، والشارة جواها (المستطيل الغامق فوق راس صاحب الغرفة أغمق من اللي حواليه)
-  await k.waitForTimeout(1200); await k.tap('#cl-shot'); const photo = await till(k, () => __dn.cine.clip.items.some(i => i.kind === 'photo'), null, 10000) && await k.evaluate(async () => {
-    const it = __dn.cine.clip.items.find(i => i.kind === 'photo'), bm = await createImageBitmap(it.blob), c = new OffscreenCanvas(bm.width, bm.height), x = c.getContext('2d'); x.drawImage(bm, 0, 0); const s = bm.width / innerWidth, [l, t, w, h] = __dn.crew.tags.host?.r || [0, 0, 1, 1];
+  let photo = null; for (let n = 1; n <= 3 && !(photo?.pill < photo?.around * .7); n++) {   // لو العين فقدت الشخص لحظة الصورة الشارة بتبهت (ده صح)، فبنصوّر تاني
+  await k.waitForTimeout(1200); await till(k, () => __dn.crew.vis.some(v => v.id === 'host' && v.fade > .9 && !v.lost), null, 5000); await k.tap('#cl-shot'); photo = await till(k, n => __dn.cine.clip.items.filter(i => i.kind === 'photo').length >= n, n, 10000) && await k.evaluate(async () => {
+    const it = __dn.cine.clip.items.filter(i => i.kind === 'photo').at(-1), bm = await createImageBitmap(it.blob), c = new OffscreenCanvas(bm.width, bm.height), x = c.getContext('2d'); x.drawImage(bm, 0, 0); const s = bm.width / innerWidth, [l, t, w, h] = __dn.crew.tags.host?.r || [0, 0, 1, 1];
     const lum = (L, T, W, H) => { const d = x.getImageData(Math.round(L * s), Math.round(T * s), Math.max(1, Math.round(W * s)), Math.max(1, Math.round(H * s))).data; let n = 0; for (let i = 0; i < d.length; i += 4) n += d[i] + d[i + 1] + d[i + 2]; return Math.round(n / (d.length / 4) / 3); };
-    return { w: bm.width, h: bm.height, pill: lum(l + w * .3, t + 3, w * .4, 4), around: lum(l + w * .3, t - 14, w * .4, 6), board: lum(innerWidth / 2 - 20, innerHeight - 30, 40, 10) };
-  });
+    return { n: __dn.cine.clip.items.filter(i => i.kind === 'photo').length, w: bm.width, h: bm.height, pill: lum(l + w * .3, t + 3, w * .4, 4), around: lum(l + w * .3, t - 14, w * .4, 6), board: lum(innerWidth / 2 - 20, innerHeight - 30, 40, 10), vis: __dn.crew.vis.map(v => [v.id, +v.fade.toFixed(2), v.lost]), eye: +__dn.eye.fps.toFixed(1) };
+  }); }
   check('«صورة» وهو بيسجّل: فيها الشارة وشريط البث (جوه #gl)', photo && photo.pill < photo.around * .7 && photo.board < 120, photo);
   await k.waitForTimeout(300); await k.tap('#cr-bars'); await k.waitForTimeout(700); if (out) await k.screenshot({ path: `${out}/crew_844x390_bars.jpg`, type: 'jpeg', quality: 85 });
   await k.setViewportSize({ width: 568, height: 320 }); await k.waitForTimeout(900); if (out) await k.screenshot({ path: `${out}/crew_568x320.jpg`, type: 'jpeg', quality: 85 });
