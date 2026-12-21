@@ -32,11 +32,15 @@ class Slot {
     this.h = holder(); this.u = { ...bodyU(this.h, res), uA: U(0), uGhost: U(0), uHitT: U(0), uHitP: U(0), uHitR: U(0), uBreak: U(0), uShell: U(0), uSweep: U(0), uAt: V2(), uHitC: V3(), uCtr: V2(), uEdge: U(0), uMate: U(0), uSh: U(0), uOver: U(0), uFocus: U(0), uCrack: U(0), uFine: U(0), uTeam: V3(), uShC: V3() };
     const g = new THREE.BufferGeometry(); g.setAttribute('position', corners()); this.mesh = new THREE.Mesh(g, pass(BODY_V, BODY_F, this.u)); this.mesh.frustumCulled = false; this.mesh.matrixAutoUpdate = false; this.reset();
   }
-  reset() { this.id = null; this.on = false; this.a = 0; this.ghost = 0; this.hit = this.brk = this.sweep = 9; this.shell = 0; this.ax = this.ay = 0; this.posed = false; this.h.n = 0; this.mesh.visible = false; this.alive = this.ally = this.aim = false; this.sh = this.full = this.over = this.crack = this.want = this.edge = this.focus = this.fade = 0; }
+  reset() { this.id = null; this.on = false; this.a = 0; this.ghost = 0; this.hit = this.brk = this.sweep = 9; this.shell = 0; this.ax = this.ay = 0; this.posed = false; this.h.n = 0; this.mesh.visible = false; this.alive = this.ally = this.aim = false; this.sh = this.full = this.over = this.crack = this.want = this.edge = this.focus = this.fade = 0; this.whole = -1; }
 }
 export const HITLEN = .42, BREAKLEN = .7, SWEEPLEN = .9, SHMAX = 50, HOT = 1.1; // HOT: ثواني الحافة بتفضل أوضح بعد الإصابة
 // شروخ الدرع: 0 سليم، 1 بعد ما ينزل عن التلتين، 2 بعد ما ينزل عن التلت
 export const cracks = sh => sh <= 0 || sh > SHMAX * 2 / 3 ? 0 : sh > SHMAX / 3 ? 1 : 2;
+
+// باين منه جزء: ناحية كاملة (كوع ورسغ) أو كتف ورا حيطة أو باب. الخيال من نص هيكل بيطلع شكل بايظ، فمابيترسمش: الشرر عند مكان الإصابة بس
+const vis = q => q?.v ?? 0;
+export const partly = (v, was = false) => { const p = v.pts, m = was ? SEEN : SEEN - .1; return Math.max(vis(p.elL), vis(p.wrL)) < m || Math.max(vis(p.elR), vis(p.wrR)) < m || Math.min(vis(p.shL), vis(p.shR)) < m; };
 
 class Shatter {
   constructor(res) {
@@ -64,7 +68,7 @@ export class Bodies {
   // at على الشاشة، بيتحفظ بالنسبة للصدر عشان يمشي مع الجسم
   touch(s, v, at) { s.ax = (at?.x ?? v.chest.x) - v.chest.x; s.ay = (at?.y ?? v.chest.y) - v.chest.y; }
   shatter(v, at, dir, st, q, calm, big = false) {
-    const c = this.cuts.find(c => c.t < 0) || this.cuts.reduce((a, b) => a.t > b.t ? a : b), u = c.u, h = c.h; if (!pose(v, h)) return null;
+    if (partly(v)) return null; const c = this.cuts.find(c => c.t < 0) || this.cuts.reduce((a, b) => a.t > b.t ? a : b), u = c.u, h = c.h; if (!pose(v, h)) return null;
     const max = (q > 1 ? 1300 : q ? 620 : 150) * (calm ? .4 : 1), cell = Math.max(5, Math.sqrt(h.w * h.h * 2 / max)), nx = Math.max(4, Math.round(h.w / cell)), ny = Math.max(6, Math.round(h.h / cell)); c.geo.instanceCount = nx * ny * 2; u.uGrid.value.set(nx, ny);
     u.uRect.value.set(h.x, h.y, h.w, h.h); u.uN.value = h.n; u.uSoft.value = h.u * .32; u.uS.value = h.s; u.uHit.value.set(at.x, at.y); u.uDir.value.set(dir.x, dir.y); u.uShift.value.set(0, 0); u.uBig.value = big ? 1 : 0; u.uCol.value.fromArray(st.col); u.uHot.value.fromArray(st.hot);
     const lite = calm || !q;     for (const k of ['Along', 'Speed', 'Spread', 'Drag', 'Grav', 'Swirl', 'Implode', 'Stretch', 'Size', 'Wave', 'Life', 'Top']) u['u' + k].value = st[k.toLowerCase()] || 0; if (lite) { u.uSpeed.value *= .6; u.uSize.value *= .42; u.uLife.value *= .6; } if (big) { u.uSpeed.value = Math.min(450, u.uSpeed.value); u.uSize.value = Math.min(1, u.uSize.value); u.uStretch.value = Math.min(2.5, u.uStretch.value); } c.t = c.real = 0; c.end = st.wave * 1.6 + st.life * 1.2 + .35; return h;
@@ -79,8 +83,9 @@ export class Bodies {
       const on = s.alive && v && !want ? 1 : 0, cr = cracks(s.full) / 2; s.edge += (on - s.edge) * soon(on ? 5 : 11); if (!on && s.edge < .01) s.edge = 0; if (v) s.fade += (Math.min(1, v.fade * 1.1) - s.fade) * soon(6); const sh = s.full > 0 ? 1 : 0; s.sh += (sh - s.sh) * soon(sh ? 5 : 16); if (!sh && s.sh < .02) s.sh = 0; s.over += ((s.full > SHMAX ? 1 : 0) - s.over) * soon(4); s.crack += (cr - s.crack) * soon(cr > s.crack ? 14 : 3); if (!cr && s.crack < .02) s.crack = 0; const hot = s.aim || s.hit < HOT ? 1 : 0; s.focus += (hot - s.focus) * soon(hot ? 12 : 4);
       if (!(s.hit < HITLEN || s.brk < BREAKLEN || s.sweep < SWEEPLEN || s.shell > 0 || s.ghost > 0 || s.edge > 0 || s.alive || g && !g.off && v)) { s.reset(); continue; }
       if (v && pose(v, h, dt)) { s.posed = true; s.a += (Math.min(1, .35 + v.fade) - s.a) * Math.min(1, dt * 14); } else { s.a *= Math.max(0, 1 - dt * 9); if (s.posed) { h.x += sx; h.y += sy; h.cx += sx; h.cy += sy; for (let i = 0; i < h.n * 4; i += 2) { h.seg[i] += sx; h.seg[i + 1] += sy; } } }
-      const busy = s.hit < HITLEN || s.brk < BREAKLEN || s.sweep < SWEEPLEN || s.shell > 0 || s.ghost > 0, rich = busy && used < most; s.mesh.visible = s.posed && s.a > .02 && (rich || s.edge > 0); if (!s.mesh.visible) continue; if (rich) used++;
-      const pad = (rich ? s.brk < BREAKLEN ? 64 : 34 : s.edge && s.sh ? 17 : 11) * h.s + 2; u.uRect.value.set(h.x - pad, h.y - pad, h.w + pad * 2, h.h + pad * 2); u.uN.value = h.n; u.uSoft.value = h.u * .32; u.uS.value = h.s; u.uT.value = now / 1000 % 1000; u.uA.value = s.a; u.uCalm.value = calm ? 1 : 0; u.uAt.value.set(h.cx + s.ax, h.cy + s.ay); u.uCtr.value.set(h.cx, h.cy);
+      if (v) { const t = partly(v, s.whole === 0) ? 0 : 1; s.whole = s.whole < 0 || Math.abs(t - s.whole) < .02 ? t : s.whole + (t - s.whole) * soon(10); }
+      const A = s.a * Math.max(0, s.whole), busy = s.hit < HITLEN || s.brk < BREAKLEN || s.sweep < SWEEPLEN || s.shell > 0 || s.ghost > 0, rich = busy && used < most; s.mesh.visible = s.posed && A > .02 && (rich || s.edge > 0); if (!s.mesh.visible) continue; if (rich) used++;
+      const pad = (rich ? s.brk < BREAKLEN ? 64 : 34 : s.edge && s.sh ? 17 : 11) * h.s + 2; u.uRect.value.set(h.x - pad, h.y - pad, h.w + pad * 2, h.h + pad * 2); u.uN.value = h.n; u.uSoft.value = h.u * .32; u.uS.value = h.s; u.uT.value = now / 1000 % 1000; u.uA.value = A; u.uCalm.value = calm ? 1 : 0; u.uAt.value.set(h.cx + s.ax, h.cy + s.ay); u.uCtr.value.set(h.cx, h.cy);
       u.uEdge.value = s.edge * s.fade; u.uMate.value = s.ally ? 1 : 0; u.uSh.value = s.sh; u.uOver.value = s.over; u.uFocus.value = s.focus; u.uCrack.value = s.crack; u.uTeam.value.fromArray(s.ally ? COLORS.mate : COLORS.foe); u.uShC.value.fromArray(COLORS.shield); u.uFine.value = q ? Math.max(0, Math.min(1, (h.u - (q > 1 ? 11 : 15)) / 9)) : 0; // بعيد: حافة بس
       u.uGhost.value = s.ghost; const k = Math.min(1, s.hit / HITLEN); u.uHitP.value = (1 - k) * (1 - k) * (calm ? .6 : 1); u.uHitR.value = (10 + 210 * (1 - (1 - k) * (1 - k))) * h.s; u.uBreak.value = s.brk < BREAKLEN ? 1 - s.brk / BREAKLEN : 0; u.uSweep.value = s.sweep < SWEEPLEN ? Math.max(.001, s.sweep / SWEEPLEN) : 0;
       u.uShell.value = s.shell > 0 ? Math.min(1, s.shell * 4) * (s.shell < .6 && !calm ? .55 + .45 * Math.sin(s.shell * 14) : 1) * .8 : 0;

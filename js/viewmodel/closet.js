@@ -1,9 +1,10 @@
-// لوحة «هيئة الخصم» جوه اختبار الكشف: زرار لكل طقم وسلاح، على الشخص اللي قدام الكاميرا أو على عروسة بتلف.
-// الربط (docs/patches/armor-p3.patch): const closet = new Closet(armor, held) مرة، وكل فريم: seen = closet.people(seen, cam, w, h, dt).
+// لوحة «هيئة الخصم» جوه اختبار الكشف: زرار لكل طقم وسلاح، على عروسة بتلف. على الشخص اللي قدام الكاميرا: بس لو LOOK (look.js) مفتوح.
+// main.js بيحمّل الملف ده مع held وarmor أول ما زرار «هيئة الخصم» يتداس، وكل فريم واللوحة مفتوحة: seen = closet.people(seen, cam, w, h, dt).
 // closet.kitOf(id) وcloset.gunOf(id) بيرجّعوا undefined لأي لاعب مش في اللوحة.
 import * as THREE from 'three';
 import { WEAPONS } from '../weapons.js';
 import { COLORS } from '../fx/colors.js';
+import { LOOK } from './look.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 // مفاصل عروسة بالمتر: الأصل نص الكتاف، وشّها -z، و+x يمينها
@@ -33,12 +34,12 @@ const CSS = `
 body.closet #closet{display:flex}body.closet #labui,body.closet #over,body.closet #tag{display:none!important}
 #closet .sc{overflow-y:auto;touch-action:pan-y;display:grid;gap:8px;min-height:0;flex:1;align-content:start}#closet .row{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:6px}
 #hud #closet button{position:static;min-height:44px;border-radius:10px;background:#ffe9cf;color:#17120e;text-shadow:none;font-size:13px;line-height:1.2;padding:2px 6px;touch-action:pan-y}#hud #closet button.on{background:#ff5a1f}#hud #closet button.x{background:none;color:#ffe9cf;min-width:44px}#hud #closet button:active{transform:scale(.96)}
-#closet h3{font:400 22px/1 Lalezar,Readex,sans-serif}#closet .top{display:flex;justify-content:space-between;align-items:center}#closet p{font-size:12px;line-height:1.35;opacity:.85}#hud #labkit{background:#ffc42e!important}`;
+#closet h3{font:400 22px/1 Lalezar,Readex,sans-serif}#closet .top{display:flex;justify-content:space-between;align-items:center}#closet p{font-size:12px;line-height:1.35;opacity:.85}`;
 
 export class Closet {
-  constructor(armor, held, { labui = document.getElementById('labui'), hud = document.getElementById('hud') } = {}) {
+  constructor(armor, held, { hud = document.getElementById('hud') } = {}) {
     this.armor = armor; this.held = held; this.hud = hud; this.on = false; this.kit = { vest: 2, helmet: true, face: undefined, color: COLORS.foe }; this.gun = 'kaser'; this.real = false; this.yaw = 0; this.spin = true; this.d = 2.6; this.n = 1; this.pose = 'aim'; this.sway = false; this.t = 0; this.dolls = Array.from({ length: 7 }, (_, i) => new Doll(i ? 'd' + i : 'lab'));
-    const st = document.createElement('style'); st.textContent = CSS; document.head.append(st); const b = document.createElement('button'); b.id = 'labkit'; b.textContent = 'هيئة الخصم'; b.onclick = () => this.open(); labui?.lastElementChild?.append(b); this.build();
+    const st = document.createElement('style'); st.textContent = CSS; document.head.append(st); this.build();
   }
   build() {
     const el = this.el = document.createElement('div'); el.id = 'closet'; const top = document.createElement('div'); top.className = 'top'; top.innerHTML = '<h3>هيئة الخصم</h3>'; const x = document.createElement('button'); x.className = 'x'; x.textContent = 'قفل'; x.onclick = () => this.close(); top.append(x); const sc = document.createElement('div'); sc.className = 'sc'; this.note = document.createElement('p'); el.append(top, this.note, sc);
@@ -54,7 +55,7 @@ export class Closet {
     row('اتضرب في', [['الراس', 'head'], ['الصدر', 'chest'], ['البطن', 'belly'], ['الدراع', 'arm']].map(([t, p]) => [t, () => ids().forEach(i => this.armor.hit(i, p))]).concat([['طيّر الخوذة', () => ids().forEach(i => this.armor.drop(i, 'helmet'))], ['رجّع الكل', () => this.armor.clear()]]));
     row('الوقفة', [['بيلف', () => this.spin = true], ['وش', () => this.face(0)], ['جنب', () => this.face(Math.PI / 2)], ['ضهر', () => this.face(Math.PI)]], 'one');
     row('المسافة', [['قريب', () => this.d = 2.6], ['متوسط', () => this.d = 8], ['بعيد', () => this.d = 13]], 'one'); row('العدد', [['1', () => this.n = 1], ['4', () => this.n = 4], ['7', () => this.n = 7]], 'one');
-    row('على مين', [['العروسة', () => { this.real = false; }], ['شخص حقيقي', () => { this.real = true; }]], 'one'); this.hud?.append(el);
+    if (LOOK.held || LOOK.armor) row('على مين', [['العروسة', () => { this.real = false; }], ['شخص حقيقي', () => { this.real = true; }]], 'one'); this.hud?.append(el);
   }
   face(a) { this.spin = false; this.yaw = a; return true; }
   open() { this.on = true; document.body.classList.add('closet'); this.armor.load(); }

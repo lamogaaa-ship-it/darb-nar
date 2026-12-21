@@ -1,23 +1,25 @@
 // الشارة: اسم الخصم ودمه فوق راسه، بشكل زجاجي صغير. للرسم بس: المكان من نقط الجسم المنعّمة (anchors.visible) والدم من الحَكَم.
 //   cards.update(visible, playerOf, now, { aim, ppd, muzzle })   كل فريم بعد anchors.visible
-//     aim: الـid اللي العلامة عليه. ppd: بكسل لكل درجة (للـ6 درجات). muzzle(id): مكان ماسورة سلاحه على الشاشة، عشان الشارة ماتركبش عليه
-//   cards.clear()
-// playerOf(id) -> { name, hp, sh, gun, ally, down, back } أو null (مفيش شارة).
+//     aim: الـid اللي العلامة عليه. ppd: بكسل لكل درجة (للـ6 درجات). muzzle(id): مكان ماسورة سلاحه على الشاشة لو بيترسم (LOOK.held)، عشان الشارة ماتركبش عليه
+//   cards.clear()، cards.box(id) مكان المفتوحة، cards.nudge(id) هزّة ضربة الراس
+// playerOf(id) -> { name, hp, sh, gun, ally, down, back, vest, helm } أو null (مفيش شارة).
+//   vest: درجة السترة 1..3، وhelm: الخوذة لسه عليه. لو مش معروفين (0 وnull) علامتهم مابتبانش.
+//   cards.fire(id)   ضرب طلقة: أيقونة سلاحه بترد لورا
 //   down: true، أو وقت الرجوع (performance.now)، أو { until, total }. back: نفس الشكل (حماية الرجوع).
 // الأشكال: mini (نقطة وخط دم)، open (الاسم والسلاح، لما تبص عليه أو يتضرب، و3 بالكتير)، far (معيّن وقوس دم)، ring (وقع، دايرة العدّ).
 // كل فريم: transform وopacity بس، ومن غير أي object جديد في الحساب. النص textContent وبيتكتب لما يتغيّر بس.
-import { icon, installIcons } from './icons.js';
+import { gearMark, icon, installIcons, setMark } from './icons.js';
 
 export const SIZE = { open: [92, 24], mini: [40, 10], far: [18, 18], ring: [26, 26] };   // مقاس التصميم قبل المقياس
 const KEEP = ['pill', 'pts', 'gear', 'rel', 'med', 'life', 'feed', 'score', 'streak', 'fire', 'aim', 'swp', 'frag', 'smk'];
-const S_MIN = .94, S_MAX = 1.2, FAR_IN = 15, FAR_OUT = 13, NEAR_DEG = 6, HIT_MS = 1600, MAX_OPEN = 3, LOST_MS = 2000, GHOST_MS = 750;
+const S_MIN = .94, S_MAX = 1.2, FAR_IN = 15, FAR_OUT = 13, NEAR_DEG = 6, HIT_MS = 1600, MAX_OPEN = 3, LOST_MS = 2000, GHOST_MS = 620, GHOST_HOLD = 400;   // الدم الشبح: الجزء اللي راح بيفضل أبيض 400 وبعدين يختفي
 const LATE = 1500, BLIND = 8000;                     // «وقع» بعد ما وقته يخلص من غير رسالة رجوع: نستنى كده وبعدها الشارة تختفي
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const num = (v, d) => typeof v === 'number' && isFinite(v) ? v : d;
 const untilOf = v => v == null || v === false ? 0 : v === true ? Infinity : typeof v === 'number' ? v : num(v.until, Infinity);
 
-const LINE = '<div class="pc-ln"><i class="s"></i><i class="f"></i><i class="g"></i></div>';
-const MARKUP = `<div class="pc-cap glass"><i class="pc-d"></i><b class="pc-n"></b><svg class="pc-gi" viewBox="0 0 64 24" aria-hidden="true"><use href="#gi-kaser"/></svg><small class="pc-dn">وقع</small>${icon('shield', 'pc-bk')}${LINE}</div>
+const LINE = '<div class="pc-ln"><i class="s"></i><i class="f"></i><i class="g"></i><i class="gs"></i></div>';
+const MARKUP = `<div class="pc-cap glass"><i class="pc-d"></i><b class="pc-n"></b><span class="pc-kit"><svg class="pc-gi" viewBox="0 0 64 24" aria-hidden="true"><use href="#gi-kaser"/></svg><span class="pc-ar">${gearMark('helmet', 'hm')}${gearMark('vest', 'vs')}</span></span><small class="pc-dn">وقع</small>${icon('shield', 'pc-bk')}${LINE}</div>
 <div class="pc-mini"><i class="pc-d"></i>${LINE}</div>
 <div class="pc-far"><svg viewBox="0 0 36 36" aria-hidden="true"><circle class="t" cx="18" cy="18" r="15"/><circle class="a" cx="18" cy="18" r="15" pathLength="100"/><path d="M18 9.500 26.500 18 18 26.500 9.500 18z"/></svg></div>
 <div class="pc-ring glass round"><svg viewBox="0 0 36 36" aria-hidden="true"><circle class="t" cx="18" cy="18" r="14"/><circle class="a" cx="18" cy="18" r="14" pathLength="100"/></svg><span class="dnn"></span></div>`;
@@ -46,9 +48,9 @@ export class Cards {
   make(id) {
     const el = document.createElement('div'); el.className = 'pc'; el.innerHTML = MARKUP; el.style.display = 'none'; const line = document.createElement('i'); line.className = 'pc-l'; line.style.display = 'none'; this.root.append(line, el);
     const q = s => el.querySelector(s), all = s => [...el.querySelectorAll(s)];
-    return { id, el, line, name: null, gun: null, ally: null, hp: -1, sh: -1, hs: null, lo: false, bk: 0, dn: 0, dnAt: 0, dnT: 0, ring: -1, cnt: -1, late: false, gTop: 0, gAt: 0, hitAt: -1e9,
+    return { id, el, line, name: null, gun: null, ally: null, hp: -1, sh: -1, hs: null, lo: false, bk: 0, dn: 0, dnAt: 0, dnT: 0, ring: -1, cnt: -1, late: false, gTop: 0, gAt: 0, gsTop: 0, gsAt: 0, hitAt: -1e9,
       shape: '', open: false, far: false, pr: 0, side: 0, s: 1, w: 92, h: 24, gx: 0, gy: 0, x: 0, y: 0, ok: false, placed: false, shown: false, tx: NaN, ty: NaN, ts: NaN, ta: -1, z: 0, la: -1, lv: false, seenAt: 0,
-      nm: q('.pc-n'), use: q('.pc-gi use'), f: all('.f'), g: all('.g'), shb: all('.s'), arc: q('.pc-far .a'), rarc: q('.pc-ring .a'), dnn: q('.dnn'), pm: null, pmShown: false, pa: -1, pmx: NaN, pmy: NaN };
+      nm: q('.pc-n'), use: q('.pc-gi use'), gi: q('.pc-gi'), hm: q('.hm'), vs: q('.vs'), gr: false, shotAt: 0, f: all('.f'), g: all('.g'), gs: all('.gs'), shb: all('.s'), arc: q('.pc-far .a'), rarc: q('.pc-ring .a'), dnn: q('.dnn'), pm: null, pmShown: false, pa: -1, pmx: NaN, pmy: NaN };
   }
   get(id) { let c = this.m.get(id); if (!c) this.m.set(id, c = this.make(id)); return c; }
 
@@ -63,13 +65,19 @@ export class Cards {
     if (hp !== c.hp) {
       if (c.hp >= 0 && hp < c.hp && c.g[0].animate) {   // الجزء المفقود ينوّر لحظة وبعدين يختفي
         const top = now - c.gAt < GHOST_MS ? Math.max(c.hp, c.gTop) : c.hp; c.gTop = top; c.gAt = now;
-        for (const g of c.g) { g.style.clipPath = `inset(0 ${hp}% 0 ${100 - top}%)`; g.animate([{ opacity: 1 }, { opacity: 1, offset: .22 }, { opacity: 0 }], { duration: GHOST_MS, easing: 'ease-out' }); }
+        for (const g of c.g) { g.style.clipPath = `inset(0 ${hp}% 0 ${100 - top}%)`; g.animate([{ opacity: 1 }, { opacity: 1, offset: GHOST_HOLD / GHOST_MS }, { opacity: 0 }], { duration: GHOST_MS }); }
       }
       c.hp = hp; for (const f of c.f) f.style.transform = `scaleX(${hp / 100})`; c.arc.style.strokeDashoffset = 100 - hp;
       const lo = hp < 30 && hp > 0; if (lo !== c.lo) { c.lo = lo; cl.toggle('lo', lo); }
     }
-    if (sh !== c.sh) { c.sh = sh; for (const s of c.shb) s.style.transform = `scaleX(${sh / Math.max(num(p.shMax, 50), sh)})`; }
+    if (sh !== c.sh) {
+      const full = Math.max(num(p.shMax, 50), sh, 1); if (c.sh >= 0 && sh < c.sh && c.gs[0].animate) {   // نفس الكلام للدرع، بالفيروزي
+        const top = Math.min(full, now - c.gsAt < GHOST_MS ? Math.max(c.sh, c.gsTop) : c.sh); c.gsTop = top; c.gsAt = now; for (const g of c.gs) { g.style.clipPath = `inset(0 ${sh / full * 100}% 0 ${100 - top / full * 100}%)`; g.animate([{ opacity: 1 }, { opacity: 1, offset: GHOST_HOLD / GHOST_MS }, { opacity: 0 }], { duration: GHOST_MS }); }
+      }
+      c.sh = sh; for (const s of c.shb) s.style.transform = `scaleX(${sh / Math.max(num(p.shMax, 50), sh)})`; }
     const hs = sh > 0; if (hs !== c.hs) { c.hs = hs; cl.toggle('hs', hs); }
+    // التجهيز تحت السلاح: السترة طول ما فيها درع، والخوذة لو معروفة.
+    const helm = typeof p.helm === 'boolean' ? p.helm : null; setMark(c.hm, helm); setMark(c.vs, hs, sh < (num(p.shMax, 50) || 50) / 2, num(p.vest, 0)); const gr = hs || !!helm; if (gr !== c.gr) { c.gr = gr; cl.toggle('gr', gr); }
     // وقع: دايرة عدّ. لو وقت الرجوع عدّى ومفيش رسالة، الشارة تختفي بدل ما تقف على صفر
     const du = untilOf(p.down), down = !!du; if (down && du !== c.dnT) { c.dnT = du; c.dnAt = now; c.late = false; c.ring = c.cnt = -1; }
     if (down !== !!c.dn) { c.dn = down ? 1 : 0; cl.toggle('dn', down); if (!down) { c.dnT = 0; c.late = false; c.dnn.textContent = ''; } }
@@ -78,6 +86,17 @@ export class Cards {
       const r = du === Infinity ? 0 : Math.round((1 - left / total) * 100), n = du === Infinity ? 0 : Math.ceil(left / 1000); if (r !== c.ring) { c.ring = r; c.rarc.style.strokeDashoffset = r; } if (n !== c.cnt) { c.cnt = n; c.dnn.textContent = n ? String(n) : ''; }
     }
     const b = untilOf(p.back), bk = !down && b > now; if (bk !== !!c.bk) { c.bk = bk ? 1 : 0; cl.toggle('bk', bk); }
+  }
+  // مكانه على الشاشة لو مفتوح (x, y, w, h)، عشان رقم الضرر مايركبش عليه. null = صغير أو مش باين
+  box(id) { const c = this.m.get(id); return c?.shown && c.shape === 'open' ? c : null; }
+  // ضربة راس: هزّة بكسل واحد، ومرة كل ثلث ثانية بالكتير
+  nudge(id) {
+    const c = this.m.get(id), now = performance.now(); if (!c?.shown || now - (c.nudged || 0) < 340 || !c.el.animate || document.body.classList.contains('calm')) return; c.nudged = now;
+    c.el.animate([{ translate: '0 0' }, { translate: '1px 0' }, { translate: '-1px 0' }, { translate: '1px 0' }, { translate: '0 0' }], { duration: 150 });
+  }
+  fire(id) {
+    const c = this.m.get(id), now = performance.now(); if (!c?.shown || !c.open || now - c.shotAt < 90 || !c.gi.animate) return; c.shotAt = now;
+    c.gi.animate([{ translate: '0 0' }, { translate: '3px 0', offset: .25 }, { translate: '0 0' }], { duration: 130, easing: 'ease-out' });
   }
   show(c, on) { if (c.shown !== on) { c.shown = on; c.el.style.display = on ? '' : 'none'; if (!on) { c.ta = -1; c.tx = NaN; c.placed = false; } } if (!on) this.leader(c, false); }
   reshape(c, s) { if (s === c.shape) return; c.shape = s; c.el.dataset.s = s; }

@@ -19,7 +19,7 @@ const pl = (p, id) => p.evaluate(id => { const q = __dn.room.players[id]; return
 const until = async (p, fn, arg, timeout = 15000) => p.waitForFunction(fn, arg, { timeout }).then(() => true, () => false);
 const tap = (p, hold = 70) => p.tap('#fire', { timeout: 5000 }).catch(() => { }); void 0;
 
-let SV; async function duel(url, { gunA = 'kaser', gunB = 'hoga', third = false, mode } = {}) {
+let SV; async function duel(url, { gunA = 'kaser', gunB = 'hoga', third = false, mode, place } = {}) {
   SV ||= PeerServer({ port: PORT, path: '/', host: '127.0.0.1' }); const q = '?debug&ps=127.0.0.1:' + PORT, names = ['سلمى', 'نور', 'جو'], OP = [], pages = [];
   for (let i = 0; i < (third ? 3 : 2); i++) {
     const o = await open('chromium', { w: W, h: H }); OP.push(o); const k = 'abc'[i], g = [gunA, gunB, 'kaser'][i];
@@ -34,9 +34,10 @@ let SV; async function duel(url, { gunA = 'kaser', gunB = 'hoga', third = false,
   else {
     // كل واحد يصوّر التانيين (لبس مختلف لكل واحد)، زي gear.mjs
     const own = { a: 'a', b: 'b', c: 'c' }; void own;
-    const P = { a, b, c }; await Promise.all(['a', 'b', 'c'].map(async me => { for (const o of ['a', 'b', 'c']) if (o !== me) { await see(P[me], o); await P[me].waitForTimeout(500); const nth = await P[me].evaluate(id => [...document.querySelectorAll('#plist li')].findIndex((_, i) => __dn.room.list[i].id === id), ids[o]); await P[me].tap(`#plist li:nth-child(${nth + 1}) button:last-child`); await P[me].waitForFunction(([id, m]) => __dn.S.screen === 'lobby' && __dn.room.list.find(x => x.id === id)?.sigs[m], [ids[o], ids[me]]); } }));
+    const P = { a, b, c }; await Promise.all(['a', 'b', 'c'].map(async me => { for (const o of ['a', 'b', 'c']) if (o !== me) { await see(P[me], o); await P[me].waitForTimeout(500); await P[me].tap(`#plist [data-pid="${ids[o]}"] .scan`); await P[me].waitForFunction(([id, m]) => __dn.S.screen === 'lobby' && __dn.room.list.find(x => x.id === id)?.sigs[m], [ids[o], ids[me]]); } }));
   }
-  if (mode) { await a.tap(`#mode [data-m=${mode}]`); await b.waitForFunction(m => __dn.room.mode === m, mode); }
+  if (mode) { await a.tap('#mode'); await a.tap(`#lb-opts [data-m=${mode}]`); await b.waitForFunction(m => __dn.room.mode === m, mode); }
+  if (place) { await a.tap('#place'); await a.tap(`#lb-opts [data-p=${place}]`); await b.waitForFunction(w => __dn.room.place === w, place); }
   for (const p of pages.slice(1)) await p.tap('#ready');
   await a.waitForFunction(() => !document.getElementById('start').disabled); await a.tap('#start'); for (const p of pages) await p.waitForFunction(() => __dn.S.live);
   return { a, b, c, ids, pages, close: async () => { for (const o of OP) await o.b.close().catch(() => { }); } };
@@ -61,7 +62,7 @@ async function match() {
       lastSh = s.sh; if (tot <= 0) break;
     }
     ok(seenShield && seenBreak, 'match: ماشفتش كسر الدرع على الكارت: ' + JSON.stringify({ seenShield, seenBreak }));
-    // أول قتلة (كاسر)
+    // أول قتلة (ACR)
     ok(await until(a, () => /وقّعت/.test(document.getElementById('kb')?.textContent || ''), null, 8000), 'match: بانر القتل ماظهرش عند القاتل');
     r.kb1 = await kb(a); await shot(a, 'm05_kill_banner_a');
     ok(await until(b, () => !document.getElementById('dc').hidden), 'match: كارت الوقعة ماظهرش عند الميت'); await sleep(250); r.dc1 = await dc(b); await shot(b, 'm06_death_card_b'); await shot(a, 'm06_down_a');
@@ -71,13 +72,13 @@ async function match() {
     ok(await until(b, () => __dn.S.alive && __dn.S.hp > 0, null, 12000), 'match: الميت مارجعش'); await shot(b, 'm08_respawn_b'); await shot(a, 'm08_respawn_a'); r.afterRespawn = await vis(a); r.dcAfter = await dc(b);
     ok(!r.dcAfter.shown && !r.dcAfter.dead, 'match: كارت الوقعة فاضل بعد الرجوع ' + JSON.stringify(r.dcAfter));
     await tap(a); await sleep(500); const safe = await pl(a, ids.b); r.safe = safe; ok(safe.hp === 100 && safe.sh === 50, 'match: الحماية بعد الرجوع ماشتغلتش ' + JSON.stringify(safe));
-    // القتلة التانية: نور بهوجة تقتل سلمى (سلاح مختلف)
+    // القتلة التانية: نور بـPump Shotgun تقتل سلمى (سلاح مختلف)
     await see(b, 'a'); await b.waitForFunction(() => __dn.eye.aim?.who); await sleep(2200);
     r.hogaLog = []; for (let i = 0; i < 10; i++) { await tap(b, 100); await sleep(950); const s = await pl(a, ids.a); r.hogaLog.push([s.sh, s.hp, await b.evaluate(() => [__dn.S.ammo.hoga, __dn.S.cur, !!__dn.eye.aim?.who, __dn.eye.aim?.who?.id].join('/'))]); if (!s.alive) break; }
     ok(await until(b, () => /وقّعت/.test(document.getElementById('kb')?.textContent || ''), null, 8000), 'match: بانر القتل التاني ماظهرش'); r.kb2 = await kb(b); await shot(b, 'm09_kill_banner_hoga_b');
     ok(await until(a, () => !document.getElementById('dc').hidden), 'match: كارت وقعة التاني ماظهرش'); await sleep(250); r.dc2 = await dc(a); await shot(a, 'm10_death_card_a');
     ok(await until(a, () => __dn.S.alive && __dn.S.hp > 0, null, 12000), 'match: سلمى مارجعتش'); await sleep(2300);
-    // قتلة تالتة: سلمى بلدغة
+    // قتلة تالتة: سلمى بـXD Mod.2
     await a.tap('#swp'); await until(a, () => __dn.S.cur === 'ladgha', null, 3000); await sleep(500);
     await a.waitForFunction(() => __dn.eye.aim?.who); for (let i = 0; i < 25; i++) { await tap(a); await sleep(420); const s = await pl(a, ids.b); if (!s.alive) break; }
     ok(await until(a, () => /وقّعت/.test(document.getElementById('kb')?.textContent || ''), null, 8000), 'match: بانر القتل التالت ماظهرش'); r.kb3 = await kb(a); await shot(a, 'm11_kill_banner_ladgha_a');
@@ -91,7 +92,7 @@ async function match() {
 
 // ---------- 2) الكارت بيتبع الراس بالبكسل + مش على اللي مش في الغرفة + بيختفي في الدخان ----------
 async function follow() {
-  const r = res.follow = {}, M = await duel(base, { gunA: 'kaser', gunB: 'kaser' }), { a, b, ids } = M;
+  const r = res.follow = {}, /* مكان فيه ناس: اللي مش بيلعب مالوش كارت. المكان الخاص في tests/place.mjs */ M = await duel(base, { gunA: 'kaser', gunB: 'kaser', place: 'public' }), { a, b, ids } = M;
   try {
     await a.waitForFunction(() => __dn.eye.aim?.who); await sleep(800);
     // العروسة أصغر (عشان الراس تبان) وبتتحرك. الحقيقة: الشعر لونه #2a1d16 في الصورة، من غير الـHUD
@@ -178,7 +179,7 @@ async function flow() {
     } catch (e) { bad.push('flow B: ' + e.message.split('\n')[0]); await shot(a, 'x_failB'); } finally { await M.close(); } }
 }
 
-// ---------- 6) زمن الفريم في أسوأ لحظة: قتلة هوجة + كارت + ضرب مستمر. معالج أبطأ 4 مرات ----------
+// ---------- 6) زمن الفريم في أسوأ لحظة: قتلة Pump Shotgun + كارت + ضرب مستمر. معالج أبطأ 4 مرات ----------
 async function frame() {
   const urls = (process.env.FRAME_URLS || base).split(','), g = {}, q = (a, p) => +a[Math.min(a.length - 1, Math.floor(a.length * p))].toFixed(1);
   for (let rnd = 0; rnd < 2; rnd++) for (const u of urls) {

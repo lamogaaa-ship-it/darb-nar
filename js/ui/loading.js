@@ -1,5 +1,6 @@
 // شاشة الانتظار: عنوان، شريط، ونسبة حقيقية لملفات عين اللعبة. ولو النت قطع: رسالة و«جرّب تاني».
 //   loading.show(title) / title(t) / hide()
+//   loading.leave(fn)                         «رجوع» على الشاشة نفسها وهي مستنية (الغرفة مابتردّش)
 //   await loading.run(title, fn)               → true، أو false لو اللاعب رجع بعد ما فشلت
 //   await loading.eye({ camera, load })        → 'ok' | 'camera' (مرفوضة) | 'back' | 'broken' (المتصفح مش بيعرف)
 import { eyeFiles } from './eyefiles.js';
@@ -29,6 +30,7 @@ export const loading = {
   get on() { return $('load').classList.contains('on'); },
   show(t) { stop(); back = null; const l = $('load'); l.classList.add('on'); l.classList.remove('bad'); $('lo-again').hidden = $('lo-back').hidden = true; $('lo-note').textContent = ''; bar(null); if (t) this.title(t); },
   title(t) { $('lo-t').textContent = t; },
+  leave(fn) { $('lo-back').hidden = false; back = () => { this.hide(); fn(); }; },
   hide() { stop(); back = null; $('load').classList.remove('on', 'bad'); },
   // النت قطع. بيكمّل لوحده لو النت رجع
   async fail(note) { stop(); $('load').classList.add('on', 'bad'); this.title('النت قطع'); $('lo-note').textContent = note || 'شوف النت ودوس «جرّب تاني»'; $('lo-again').hidden = $('lo-back').hidden = false; return choice(); },

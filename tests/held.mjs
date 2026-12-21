@@ -1,8 +1,10 @@
 // سلاح الخصم في إيده + منظور الكتف + السكوب. محاكاة في Chromium بلاعبين مصنوعين وبكشف حقيقي على لاعب مرسوم. مش موبايل حقيقي.
+// شكل الخصم رقمي (js/viewmodel/look.js): ماتش وكشف حقيقي من غير أي بكسل ولا أمر رسم عليه، وبعدها المفتاح بيتفتح وكل اللي كان بيتختبر لسه بيتختبر.
 // node tests/held.mjs [url]   (OUT=فولدر الصور، WK=1 على WebKit). جزء اللعبة الكاملة محتاج ربط main.js (docs/patches/weapons-w3.patch)
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { open, lab } from './lib.mjs';
+import { PeerServer } from 'peer';
+import { open, lab, foe, onBody, BODYFILES } from './lib.mjs';
 const url = (process.argv[2] || 'http://127.0.0.1:8080').replace(/\/$/, ''), out = process.env.OUT, bad = [], info = {}, fig = fileURLToPath(new URL('./figure.js', import.meta.url)); if (out) mkdirSync(out, { recursive: true });
 const kind = process.env.WK ? 'webkit' : 'chromium', ok = (v, m) => { if (!v) bad.push(m); };
 
@@ -61,14 +63,34 @@ async function views() {
   } catch (e) { bad.push('views: ' + e.message); } finally { await b.close(); }
 }
 
-// اللعبة كاملة: كشف حقيقي على لاعب مرسوم
+// الماتش: خصم وزميل، بدرع ومن غيره، وبعد ما يتضرب ويضرب: مفيش بكسل ولا أمر رسم ولا ملف. الحَكَم الحقيقي، والخصم مضاف للغرفة من غير شبكة
+async function digital() {
+  const port = 9700 + Math.floor(Math.random() * 250), sv = PeerServer({ port, path: '/', host: '127.0.0.1' }), { b, c } = await open(kind, { w: 844, h: 390 }), files = []; try {
+    await c.addInitScript({ path: fig }); await c.addInitScript(() => { localStorage.setItem('dn-nick', 'سلمى'); window.__fig = [{ pose: 'two' }]; }); const p = await c.newPage(); p.setDefaultTimeout(60000); p.on('pageerror', e => bad.push('digital page: ' + e.message)); p.on('request', r => BODYFILES.test(r.url()) && files.push(r.url()));
+    await p.goto(`${url}/?debug&ps=127.0.0.1:${port}`); await p.waitForFunction(() => window.__dn?.gun.gun); ok(await p.evaluate(() => !__dn.LOOK.held && !__dn.LOOK.armor && !__dn.LOOK.shield), 'رقمي: مفاتيح LOOK لازم تنزل مقفولة');
+    await foe(p); await p.waitForFunction(() => !__dn.fx.active);
+    const see = async n => { const r = await onBody(p); ok(r.px === 0 && r.calls === 0, `رقمي ${n}: بكسل ${r.px} وأوامر رسم ${r.calls}`); return `${r.px}/${r.calls}`; }, quiet = () => p.waitForFunction(() => !__dn.fx.active && __dn.seenNow[0]?.fade > .9), set = o => p.evaluate(o => { const r = __dn.room; Object.assign(r.players.p1, o); r.cast({ t: 'hp', id: 'p1', hp: r.players.p1.hp, sh: r.players.p1.sh, heal: true, regen: true }); }, o), got = {};
+    got['بدرع'] = await see('خصم بدرع كامل'); await set({ sh: 12 }); got['درع مشروخ'] = await see('درع مشروخ'); await set({ sh: 100 }); got['درع زيادة'] = await see('درع زيادة'); await set({ sh: 0 }); got['من غير درع'] = await see('من غير درع'); await set({ sh: 50 });
+    // ضرب طلقة: صوت ونفضة على الشارة بس. وقنبلة بتتجهّز: مفيش حاجة في إيده
+    await p.evaluate(() => { __dn.fx.arming('p1', 'frag'); __dn.room.cast({ t: 'shot', id: 'p1', w: 'kaser' }); }); got['بيضرب وبيجهّز قنبلة'] = await see('بيضرب وبيجهّز قنبلة');
+    // اتضرب: المؤثر بيبان وبعدها الجسم يرجع نضيف. والشارة هي اللي بتقول الدرع راح
+    const hit = d => p.evaluate(d => { const P = __dn.room.players; P.p1.safe = 0; __dn.room.hurt(P.host, P.p1, d, 'kaser', 'body', Date.now(), { part: 'chest', dist: 4 }); }, d); await hit(19); await p.waitForFunction(() => __dn.fx.active); await quiet(); got['بعد إصابة'] = await see('بعد إصابة بثانية');
+    ok(await p.evaluate(() => !!document.querySelector('#cards .vs.on')), 'رقمي: علامة الدرع على الشارة'); await hit(31); await p.waitForFunction(() => !document.querySelector('#cards .vs.on')); ok(await p.evaluate(() => document.querySelector('#cards .vs').getAnimations({ subtree: true }).length === 3), 'رقمي: علامة الدرع بتتكسر'); await quiet(); got['بعد كسر الدرع'] = await see('بعد كسر الدرع');
+    await hit(500); await p.waitForFunction(() => !__dn.room.players.p1.alive); await p.waitForFunction(() => __dn.room.players.p1.alive && __dn.seenNow[0]); await quiet(); got['بعد الرجوع'] = await see('بعد ما رجع');
+    ok(await p.evaluate(() => !__dn.held && !__dn.armor && !__dn.closet), 'رقمي: كود الرسم على الجسم اتحمّل في الماتش'); ok(!files.length, 'رقمي: ملفات اتطلبت ' + files); if (out) await p.screenshot({ path: `${out}/held_digital.png` }); info.digital = got;
+  } catch (e) { bad.push('digital: ' + e.message); } finally { await b.close(); sv.close?.(); }
+}
+
+// اللعبة كاملة: كشف حقيقي على لاعب مرسوم. الأول والمفتاح مقفول: ولا بكسل. وبعدها المفتاح مفتوح
 async function real() {
   const { b, c } = await open(kind, { w: 844, h: 390 }); try {
-    await c.addInitScript({ path: fig }); const p = await lab(c, url); if (!await p.evaluate(() => !!__dn.held)) { info.real = 'main.js مش مربوط: اتخطّى'; return; } await p.evaluate(() => { document.getElementById('labui').style.display = 'none'; document.getElementById('over').style.visibility = 'hidden'; });
+    await c.addInitScript({ path: fig }); const files = []; c.on('request', r => BODYFILES.test(r.url()) && files.push(r.url())); const p = await lab(c, url);
+    await p.waitForFunction(() => __dn.seenNow[0]?.fade > .9 && !__dn.fx.active); { const r = await onBody(p); ok(r.px === 0 && r.calls === 0, `اختبار الكشف: بكسل ${r.px} وأوامر رسم ${r.calls}`); ok(!files.length && await p.evaluate(() => !__dn.held), 'اختبار الكشف: ملفات اتطلبت ' + files); }
+    await p.evaluate(async () => { __dn.LOOK.held = true; await __dn.dress(); }); await p.evaluate(() => { document.getElementById('labui').style.display = 'none'; document.getElementById('over').style.visibility = 'hidden'; });
     for (const [g, pose, s] of [['kaser', 'two', 1], ['kaser', 'high', 1], ['kaser', 'one', 1], ['kaser', 'down', 1], ['kaser', 'left', 1], ['dabbour', 'two', 1], ['hoga', 'two', 1], ['saqr', 'two', 1], ['gabbar', 'two', 1], ['ladgha', 'two', 1], ['ladgha', 'one', 1], ['kaser', 'two', .55]]) {
       await p.evaluate(([g, pose, s]) => { __dn.S.main = g; window.__fig = [{ pose, s }]; window.__at = performance.now(); }, [g, pose, s]);
       const done = await p.waitForFunction(g => { const s = __dn.held.slots[0], v = __dn.seenNow[0]; if (!s?.mesh || s.gun !== g || s.sw < 1 || s.a < .9 || !v || performance.now() - __at < 500) return false; const q = s.off.x + s.off.y, still = Math.abs(q - (window.__q ?? 9)) < 5e-4; window.__q = q; return still; }, g, { timeout: 15000, polling: 120 }).catch(() => null); ok(done, `لعبة: ${g} ${pose} مابانش`); if (out) await p.screenshot({ path: `${out}/held_${g}_${pose}_${Math.round(s * 100)}.png` });
-    } ok(!p.errs.length, 'لعبة: ' + p.errs); info.real = 'اتجرّب بالكشف الحقيقي (محاكاة)';
+    } { const r = await onBody(p); ok(r.px > 200 && r.calls > 0, 'القياس نفسه: السلاح مرسوم والعدّاد مش شايفه ' + JSON.stringify(r)); } ok(!p.errs.length, 'لعبة: ' + p.errs); info.real = 'اتجرّب بالكشف الحقيقي (محاكاة)';
   } catch (e) { bad.push('real: ' + e.message); } finally { await b.close(); }
 }
-await Promise.all([unit(), views(), real()]); console.log(JSON.stringify({ info, bad }, null, 1)); process.exit(bad.length ? 1 : 0);
+const ONLY = process.env.ONLY; await Promise.all(Object.entries({ unit, views, digital, real }).map(([k, f]) => !ONLY || ONLY === k ? f() : null)); console.log(JSON.stringify({ info, bad }, null, 1)); process.exit(bad.length ? 1 : 0);

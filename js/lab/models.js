@@ -31,12 +31,13 @@ function drawn() { // صورة مرسومة 1280×720: غرفة وشخص واق�
   const d = x.getImageData(0, 0, 1280, 720), v = d.data; for (let i = 0; i < v.length; i += 4) { const k = (Math.random() - .5) * 14; v[i] += k; v[i + 1] += k; v[i + 2] += k; } x.putImageData(d, 0, 0); return c;
 }
 async function frame() { // { bmp, from }
-  try {
-    const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }), v = $('cam'); v.srcObject = s; await v.play().catch(() => { }); await wait(600);
+  let s; try {
+    s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }); const v = $('cam'); v.srcObject = s; await v.play().catch(() => { }); for (let i = 0; i < 40 && !v.videoWidth; i++) await wait(100); await wait(600);
     const back = s.getVideoTracks()[0].getSettings?.().facingMode === 'environment', w = v.videoWidth, h = v.videoHeight; if (!w) throw new Error('no frame');
-    const c = new OffscreenCanvas(1280, 720), x = c.getContext('2d'), k = Math.max(1280 / w, 720 / h); x.drawImage(v, (1280 - w * k) / 2, (720 - h * k) / 2, w * k, h * k); s.getTracks().forEach(t => t.stop()); v.srcObject = null;
+    const c = new OffscreenCanvas(1280, 720), x = c.getContext('2d'), k = Math.max(1280 / w, 720 / h); x.drawImage(v, (1280 - w * k) / 2, (720 - h * k) / 2, w * k, h * k);
     return { c, from: back ? `الكاميرا الخلفية (${w}×${h})` : `كاميرا (مش مؤكد إنها الخلفية) (${w}×${h})` };
   } catch (e) { return { c: drawn(), from: `صورة مرسومة من غير كاميرا (${e.name || 'مفيش كاميرا'})` }; }
+  finally { s?.getTracks().forEach(t => t.stop()); $('cam').srcObject = null; } // الكاميرا بتتقفل حتى لو مفيش صورة طلعت
 }
 
 // ---------- worker ----------

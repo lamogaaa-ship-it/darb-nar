@@ -1,5 +1,5 @@
 // القنابل والفرق: كل أرقامهم هنا.
-export const FRAG = { name: 'قنبلة', r: 4.5, dmg: 120, fuse: 1.2, far: 6 };   // far: بتقع على كام متر لو مفيش حد تحت العلامة
+export const FRAG = { name: 'M67', r: 4.5, dmg: 120, fuse: 1.2, far: 6 };   // far: بتقع على كام متر لو مفيش حد تحت العلامة
 export const SMOKE = { name: 'دخان', ms: 8000 };
 export const FLASH = { name: 'فلاش', r: 7, ms: 2600, fuse: .9, far: 6 };
 export const KITS = ['smoke', 'flash'];                                         // المعدّة اللي بيختارها مع القنبلة

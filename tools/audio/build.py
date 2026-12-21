@@ -2,6 +2,7 @@
 """
 أداة الصوت لـ«ضرب نار»: أمر واحد بيعيد بناء assets/audio كله من الخام.
 
+    python3 tools/audio/build.py --hits        أصوات الإصابة بس (hits/*.mp3)، وباقي الملفات زي ما هي
     python3 tools/audio/build.py [--zip ~/Projects/darb-nar-assets/sounds_source.zip] [--work DIR] [--out assets/audio]
 
 بتعمل إيه:
@@ -194,6 +195,54 @@ MECH = {  # سلاح: {cue: (مصدر، نغمة، فلتر، تغيير تحج�
 }
 
 
+# ---------- أصوات الإصابة (عند اللي ضرب) ----------
+# طقّة معدن حقيقية قصيرة (CC0 من تسجيلات التعمير) وفوقها رنين متولّد: جسم = طقّة مكتومة، راس = رنّة أعلى، درع = زجاج خفيف، كسر = زجاج بيتفرفت، قتل = دقّة وسُلّمتين.
+def ring(parts, length, seed=0):
+    """جمع نغمات بتخمد: (تردد، قوة، زمن الخمود بالثانية)."""
+    t = np.arange(int(SR * length)) / SR; r = np.random.default_rng(seed); y = np.zeros(len(t))
+    for f, a, d in parts: y += a * np.sin(2 * np.pi * f * t + r.uniform(0, 6.28)) * np.exp(-t / d)
+    return y * np.clip(t / .0006, 0, 1)
+
+
+def glass(n, length, spread, seed, lo=2600, hi=9500):
+    """شظايا زجاج: رنّات صغيرة متفرّقة في الوقت، الكبيرة في الأول."""
+    r = np.random.default_rng(seed); y = np.zeros(int(SR * length))
+    for i in range(n):
+        at = 0 if i < 3 else min(length * .8, r.exponential(spread)); f = np.exp(r.uniform(np.log(lo), np.log(hi))); g = np.exp(-at / (spread * 1.6)) * r.uniform(.35, 1)
+        x = ring([(f, 1, r.uniform(.012, .05)), (f * r.uniform(1.5, 1.9), .5, .012), (f * 2.76, .25, .008)], .16, seed + i); s = int(at * SR); e = min(len(y), s + len(x)); y[s:e] += x[:e - s] * g
+    return y
+
+
+def hit_sounds(snd):
+    tick = cut(load(f'{snd}/reload/gunreload1.wav'), 1.26, 1.58, pre=0, fin=.0004, fout=.02); o = int(np.argmax(np.abs(tick)) - SR * .001); tick = tick[max(0, o):][:int(SR * .05)]
+    rack = load(f'{snd}/reload/Rack.mp3'); rack = rack[int(SR * .58):int(SR * 1.1)]; o = int(np.argmax(np.abs(rack)) - SR * .001); rack = rack[max(0, o):][:int(SR * .06)]
+    tick, rack = (fade(norm_peak(x, 0), .0003, .03) for x in (tick, rack)); out = {}
+    for i, k in enumerate((1.0, .94, 1.06)):
+        out[f'body{i + 1}'] = (mix((ff(pitch(tick, 1.25 * k), 'highpass=f=900,lowpass=f=9000'), .8, 0), (ring([(1480 * k, 1, .014), (2260 * k, .7, .010), (3300 * k, .4, .007)], .08, i), .5, 0), (sub_thump(330 * k, 190, .045), .5, 0)), 'lowshelf=f=200:g=-4', -5, 'gunreload1.wav [1.26–1.58]ث ورنين قصير متولّد', 'CC0')
+    for i, k in enumerate((1.0, 1.03)):
+        out[f'head{i + 1}'] = (mix((ff(pitch(rack, 1.5), 'highpass=f=1800'), .55, 0), (ring([(2490 * k, 1, .085), (3735 * k, .75, .065), (5980 * k, .5, .04), (8120 * k, .3, .022)], .3, 10 + i), .55, 0), (ring([(1245 * k, .5, .03)], .1, 20), .4, 0)), 'highpass=f=500', -4.5, 'Rack.mp3 [0.58–1.1]ث ورنّة متولّدة', 'CC0')
+    for i in range(2): out[f'shield{i + 1}'] = (mix((glass(9, .17, .018, 40 + i * 31), .6, 0), (ff(tick, 'highpass=f=3000'), .35, 0)), 'highpass=f=1500', -6, 'زجاج متولّد وطقّة gunreload1.wav', 'CC0')
+    out['crack'] = (mix((glass(46, .5, .085, 77, 2000, 9000), .55, 0), (click(.05, 2500, .8, 5), .7, 0), (ring([(620, 1, .03), (940, .7, .025)], .12, 3), .5, 0), (ff(rack, 'highpass=f=1200'), .5, 0)), 'highpass=f=300', -3.5, 'زجاج متولّد وRack.mp3', 'CC0')
+    out['kill'] = (mix((sub_thump(170, 52, .22), 1.0, 0), (ff(rack, 'highpass=f=700'), .6, 0), (ring([(1174.7, 1, .07), (2349.3, .5, .05), (3520, .25, .03)], .24, 6), .42, .012), (ring([(1760, 1, .13), (3520, .5, .08), (5274, .25, .04)], .4, 7), .5, .085)), 'highpass=f=45', -3, 'Rack.mp3 ودقّة ونغمتين متولّدين', 'CC0')
+    return out
+
+
+def build_hits(snd, out, man, work=None):
+    man['hits'] = {}; print('\n%-9s %6s %7s %7s %7s %8s' % ('hit', 'sec', 'KB', 'pk dB', 'rms dB', 'centroid'))
+    for f in glob.glob(os.path.join(out, 'hits', '*.mp3')): os.remove(f)
+    for k in [k for k in man['files'] if k.startswith('hits/')]: del man['files'][k]
+    for name, (x, af, pk, src, lic) in hit_sounds(snd).items():
+        x = norm_peak(soft_limit(norm_peak(fade(trim_tail(ff(x, af), -52), .0003, .015), 0), 1.4), pk); p = f'hits/{name}.mp3'; sz = encode(x, os.path.join(out, p)); kind = name.rstrip('123')
+        man['hits'].setdefault(kind, []).append(p); man['files'][p] = dict(LIC_REL, by='SpringySpringo, zer0_sol + ضرب نار', license=lic, derived=src, bytes=sz, dur=round(len(x) / SR, 3), peak_db=round(db(peak(x)), 2), rms_db=round(db(rms(x)), 2), onset_ms=round(onset_ms(x), 2), kind='hit')
+        if work: write_wav(x, os.path.join(work, 'wav', name + '.wav'))
+        print('%-9s %6.3f %7.1f %7.1f %7.1f %8.0f' % (name, len(x) / SR, sz / 1024, db(peak(x)), db(rms(x)), centroid(x[:int(SR * .12)])))
+
+
+def finish(out, man):
+    man['total_bytes'] = sum(v['bytes'] for v in man['files'].values()); os.makedirs(out, exist_ok=True)
+    json.dump(man, open(os.path.join(out, 'manifest.json'), 'w'), ensure_ascii=False, indent=1, sort_keys=True); write_sources(out, man)
+
+
 def encode(x, path, q=3):
     """MP3 مونو. بنقصّ الـ metadata ونسيب LAME يكتب الـ delay عشان المتصفحات تعوّضه."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -209,12 +258,15 @@ def main():
     ap.add_argument('--work', default=None, help='فولدر شغل فاضي خارج المستودع (الافتراضي: tmp جديد)')
     ap.add_argument('--out', default=os.path.join(ROOT, 'assets', 'audio'))
     ap.add_argument('--keep-wav', action='store_true', help='يسيب نسخ wav في work للمراجعة بالصور')
+    ap.add_argument('--hits', action='store_true', help='أصوات الإصابة بس')
     a = ap.parse_args()
     work = a.work or tempfile.mkdtemp(prefix='darb-audio-')
     if os.path.abspath(work).startswith(ROOT): sys.exit('فولدر الشغل لازم يبقى خارج المستودع')
     os.makedirs(work, exist_ok=True)
     snd = unpack(a.zip, work); zhash = hashlib.sha256(open(a.zip, 'rb').read()).hexdigest()[:16]
     out = a.out
+    if a.hits:
+        man = json.load(open(os.path.join(out, 'manifest.json'))); build_hits(snd, out, man, a.keep_wav and work); finish(out, man); return
     for f in glob.glob(os.path.join(out, '**', '*.mp3'), recursive=True): os.remove(f)
     print('1) تقطيع الطلقات من الخام', file=sys.stderr)
     pools = {n: shot_pool(load(f'{snd}/shots/{n}.wav'), n, lo_gap=.5) for n in ('cz', 'sks', 'mosin')}
@@ -278,10 +330,7 @@ def main():
         if 'pump' not in m and 'bolt' in m: m['pump'] = m['bolt']
         if 'bolt' not in m and 'pump' in m: m['bolt'] = m['pump']
         man['weapons'][wid] = dict(files, gain=rc['gain'], tailGain=rc['tailg'], close=rc['close'])
-    man['total_bytes'] = sum(v['bytes'] for v in man['files'].values())
-    os.makedirs(out, exist_ok=True)
-    json.dump(man, open(os.path.join(out, 'manifest.json'), 'w'), ensure_ascii=False, indent=1, sort_keys=True)
-    write_sources(out, man)
+    build_hits(snd, out, man, a.keep_wav and work); finish(out, man)
     # جدول التقرير
     print('\n%-8s %-8s %6s %7s %7s %7s %8s' % ('weapon', 'file', 'sec', 'KB', 'pk dB', 'rms dB', 'centroid'))
     for w, n, d, b, pk, rm, c in rep: print('%-8s %-8s %6.3f %7.1f %7.1f %7.1f %8.0f' % (w, n, d, b / 1024, pk, rm, c))
@@ -301,8 +350,9 @@ def write_sources(out, man):
          'كل الملفات هنا اتولّدت بـ`python3 tools/audio/build.py` من `sounds_source.zip` (قراءة بس). الأصوات **اتعدّلت** (قطع، نغمة، فلاتر، طبقات مولّدة، توحيد مستوى).', '',
          '| المصدر | الرخصة | الاسم اللي لازم يتكتب |', '|---|---|---|',
          '| shots/cz, sks, mosin, shotty | CC BY 3.0 | Vincent Sevedge, https://opengameart.org/content/gunshot-sounds (الأصوات اتعدّلت) |',
-         '| reload/* | CC0 | مش مطلوب (SpringySpringo, zer0_sol) |',
-         '| أصوات الدرع والقتل والرجوع والصفير والفلاش ونبض القلب والكتم والانفجار | بتاعتنا | متولّدة بالكود في js/audio.js |', '',
+         '| reload/* (ومنها طقّة أصوات الإصابة hits/*) | CC0 | مش مطلوب (SpringySpringo, zer0_sol) |',
+         '| رنين وزجاج ودقّات أصوات الإصابة hits/* | بتاعتنا | متولّدة في tools/audio/build.py |',
+         '| أصوات الرجوع والصفير والفلاش ونبض القلب والكتم والانفجار | بتاعتنا | متولّدة بالكود في js/audio.js |', '',
          '| الملف | النوع | الرخصة | من إيه | المدة | الحجم |', '|---|---|---|---|---|---|']
     for p, v in sorted(man['files'].items()):
         L.append(f'| {p} | {v["kind"]} | {v["license"]} | {v["derived"]} | {v["dur"]}s | {v["bytes"]}B |')

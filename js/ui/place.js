@@ -1,23 +1,25 @@
-// نوع المكان في اللوبي (HIT_PLAN 4.1): صاحب الغرفة بيختار، والباقي يشوفوه مكتوب. مخفي طول ما EYE2.place مقفول، لأن الاختيار ساعتها مالوش أثر.
-//   placeUI.draw(room)            مع كل رسمة للوبي
+// نوع المكان في اللوبي (HIT_PLAN 4.1): صاحب الغرفة بيختار من شريحة «المكان»، والباقي يشوفوه مكتوب. مخفي طول ما EYE2.place مقفول، لأن الاختيار ساعتها مالوش أثر.
+//   placeUI.draw(room)            مع كل رسمة للوبي: الشريحة وسطر التحذير
+//   placeUI.note(kind)            سطر الشرح لكل اختيار (ورقة الاختيار في lobby.js)
 //   placeUI.crowd(people, room)   كل كشف وإنت بتصوّر. true = الاقتراح اتغيّر، ارسم تاني. عند الموبايل ده بس، ومابيغيّرش الاختيار
 import { EYE2 } from '../eye/flags.js';
-export const PLACE = { private: 'مكان خاص، كلنا لاعبين', public: 'مكان فيه ناس' };
+import { icon } from './icons.js';
+export const PLACE = { private: 'مكان خاص، كلنا لاعبين', public: 'مكان فيه ناس' }, SHORT = { private: 'خاص', public: 'فيه ناس' };
 export const WARN = 'أي حد في الكاميرا هيتحسب خصم، حتى لو مش بيلعب أو على تلفزيون.';
 const SAFE = 'بيتحسب اللي لبسه متصوّر بس.', SEEN = 'الكاميرا شايفة ناس أكتر من اللاعبين، وكلهم هيتحسبوا خصوم. ', ASK = { true: 'الأحسن «مكان فيه ناس».', false: 'قول لصاحب الغرفة يختار «مكان فيه ناس».' };
-const NEED = 6, TOP = 10, $ = id => document.getElementById(id); let of = null, n = 0, on = false;
+const NEED = 6, TOP = 10, $ = id => document.getElementById(id); let of = null, n = 0, on = false, was = '';
 const reset = room => { of = room; n = 0; on = false; };
 
 export const placeUI = {
+  note: k => k === 'private' ? WARN : SAFE,
   draw(room) {
-    const el = $('place'); if (!el) return; if (of !== room) reset(room); el.hidden = !EYE2.place; if (el.hidden) return; const now = PLACE[room.place] ? room.place : 'public', host = !!room.isHost, hint = on && now === 'private';
-    el.classList.toggle('guest', !host); $('place-t').textContent = host ? '' : PLACE[now];
-    for (const b of el.querySelectorAll('button')) { const k = b.dataset.p; b.hidden = !host; b.textContent = PLACE[k]; b.classList.toggle('on', k === now); b.classList.toggle('hint', hint && k === 'public'); b.setAttribute('aria-pressed', k === now); b.onclick = () => { n = 0; on = false; room.send({ t: 'place', place: k }); }; }
-    const t = $('place-n'); t.textContent = hint ? SEEN + ASK[host] : now === 'private' ? WARN : SAFE; t.classList.toggle('hint', hint);
+    const el = $('place'); if (!el) return; if (of !== room) reset(room); const t = $('place-n'); el.hidden = t.hidden = !EYE2.place; if (el.hidden) return; const now = PLACE[room.place] ? room.place : 'public'; if (now !== 'private') { n = 0; on = false; }
+    const hint = on, text = hint ? SEEN + ASK[!!room.isHost] : this.note(now), key = now + hint + text; if (key === was && t.textContent === text) return; was = key;
+    el.firstElementChild.innerHTML = icon(now === 'private' ? 'house' : 'people'); $('place-t').textContent = SHORT[now]; el.setAttribute('aria-label', 'نوع المكان: ' + PLACE[now]); el.dataset.p = now; el.classList.toggle('hint', hint); t.textContent = text; t.classList.toggle('hint', hint); t.classList.toggle('warn', now === 'private');
   },
   // أنا ورا الكاميرا، فاللي المفروض يبانوا هما الباقيين. لازم 6 كشوف زيادة عن اللي مش زيادة، عشان كشف واحد غلط مايقترحش
   crowd(people, room) {
-    if (!EYE2.place) return false; if (of !== room) reset(room); const clear = people.filter(o => o.torso > 20).length, was = on;
+    if (!EYE2.place || room.place !== 'private') return false; if (of !== room) reset(room); const clear = people.filter(o => o.torso > 20).length, was = on;
     n = Math.max(0, Math.min(TOP, n + (clear > room.list.length - 1 ? 1 : -1))); if (n >= NEED) on = true; return on !== was;
   },
 };

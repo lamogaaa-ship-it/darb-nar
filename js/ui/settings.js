@@ -3,11 +3,11 @@
 //   settings.set(k, v)     بيحفظ ويطبّق وينده اللي مسجّلين
 //   settings.on(k, fn)     fn(value) دلوقتي وكل ما تتغيّر
 //   settings.open() / close()
-// المطبّق على الصفحة: body[data-ui=full|clean|cine]، [data-hand]، [data-nums]، .calm، و--k، ومجموعة الألوان (--foe و--mate) من js/fx/colors.js.
+// المطبّق على الصفحة: body[data-ui=full|clean|cine]، [data-hand]، [data-nums=1|sum|0]، [data-buzz]، .calm، و--k، ومجموعة الألوان (--foe و--mate) من js/fx/colors.js.
 import { icon } from './icons.js';
 import { PALETTES, setColors } from '../fx/colors.js';
 
-export const DEF = { level: 'clean', hand: 'right', aim: 'hold', dip: true, view: 'first', calm: null, nums: true, size: 1, palette: 'normal', kit: 'smoke', sway: 'normal', pos: {} };
+export const DEF = { level: 'clean', hand: 'right', aim: 'hold', dip: true, view: 'first', calm: null, nums: 'on', buzz: true, size: 1, palette: 'normal', kit: 'smoke', sway: 'normal', pos: {} };
 const SIZE = { small: .86, mid: 1, big: 1.2 };
 const ROWS = [
   ['level', 'الشاشة', [['full', 'كامل'], ['clean', 'نضيف'], ['cine', 'سينمائي']], 'كامل: زراير واضحة. نضيف: الضرب والتصويب من غير زراير. سينمائي: العلامة بس'],
@@ -18,17 +18,19 @@ const ROWS = [
   ['sway', 'قوة التمايل', [['off', 'مقفول'], ['light', 'خفيف'], ['normal', 'عادي']], 'السلاح بيتأخر سنة ورا لفّة موبايلك. شكل بس، العلامة والضرب ثابتين'],
   ['kit', 'معدّة «كامل»', [['smoke', 'دخان'], ['flash', 'فلاش']], 'في الماتش التغيير بيتلبس مع الرجوع الجاي'],
   ['dip', 'وطّي الموبايل تعمّر', [[true, 'شغّال'], [false, 'مقفول']], 'وجّه الموبايل ناحية الأرض وارفعه'],
-  ['nums', 'أرقام الضرر', [[true, 'ظاهرة'], [false, 'مخفية']]],
+  ['nums', 'أرقام الضرر', [['on', 'شغّالة'], ['sum', 'مجمّعة بس'], ['off', 'مقفولة']], 'مجمّعة: رقم واحد بعد ما الرش يقف. علامة الإصابة والصوت شغّالين دايمًا'],
+  ['buzz', 'الاهتزاز', [[true, 'شغّال'], [false, 'مقفول']], 'Safari على iPhone مابيدعموش'],
   ['calm', 'وميض أقل', [[true, 'شغّال'], [false, 'مقفول']]],
   ['palette', 'ألوان الخصم والزميل', Object.entries(PALETTES).map(([k, p]) => [k, p.name, [p.foe, p.mate]]), 'بتتلخبط بين لونين؟ اختارهم من هنا'],
 ];
-const OK = { level: ['full', 'clean', 'cine'], hand: ['right', 'left'], aim: ['hold', 'tap'], view: ['first', 'shoulder'], kit: ['smoke', 'flash'], sway: ['off', 'light', 'normal'], palette: Object.keys(PALETTES), size: Object.values(SIZE) };
+const OK = { nums: ['on', 'sum', 'off'], level: ['full', 'clean', 'cine'], hand: ['right', 'left'], aim: ['hold', 'tap'], view: ['first', 'shoulder'], kit: ['smoke', 'flash'], sway: ['off', 'light', 'normal'], palette: Object.keys(PALETTES), size: Object.values(SIZE) };
 const read = () => { try { return JSON.parse(localStorage.getItem('dn-ui')) || {}; } catch { return {}; } };
 const old = k => { try { return localStorage.getItem('dn-' + k); } catch { return null; } };   // view وkit وpalette كانوا محفوظين لوحدهم قبل الشاشة دي
 const doc = typeof document !== 'undefined', quiet = () => doc && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function clean(raw) {
   const v = { ...DEF, pos: {} }; if (!raw || typeof raw !== 'object') return v;
+  if (typeof raw.nums === 'boolean') raw = { ...raw, nums: raw.nums ? 'on' : 'off' };   // كانت ظاهرة/مخفية لحد 0.9
   for (const k in DEF) if (k !== 'pos' && raw[k] !== undefined && (OK[k] ? OK[k].includes(raw[k]) : typeof raw[k] === 'boolean')) v[k] = raw[k];
   // أماكن الزراير: إزاحة عن المكان الأصلي، بكسر من ارتفاع الشاشة
   for (const lv of ['full', 'clean']) for (const [id, p] of Object.entries(raw.pos?.[lv] || {})) if (/^[a-z]{2,6}$/.test(id) && Number.isFinite(p?.x) && Number.isFinite(p?.y) && Math.abs(p.x) < 3 && Math.abs(p.y) < 1) (v.pos[lv] ||= {})[id] = { x: p.x, y: p.y };
@@ -40,7 +42,7 @@ let v = clean(raw), panel = null, back = null;
 if (doc) { const q = new URLSearchParams(location.search).get('ui'); if (OK.level.includes(q)) v.level = q; } // ?ui=full للتجربة
 
 function apply() {
-  if (!doc) return; const b = document.body, st = document.documentElement.style; b.dataset.ui = v.level; b.dataset.hand = v.hand; b.dataset.view = v.view; b.dataset.nums = v.nums ? 1 : 0; b.classList.toggle('calm', v.calm ?? quiet());
+  if (!doc) return; const b = document.body, st = document.documentElement.style; b.dataset.ui = v.level; b.dataset.hand = v.hand; b.dataset.view = v.view; b.dataset.nums = { on: 1, sum: 'sum', off: 0 }[v.nums]; b.dataset.buzz = v.buzz ? 1 : 0; b.classList.toggle('calm', v.calm ?? quiet());
   setColors(v.palette); st.setProperty('--k', v.size); place();
 }
 function place() {

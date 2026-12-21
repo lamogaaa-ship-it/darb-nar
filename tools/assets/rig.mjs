@@ -42,7 +42,7 @@ export const BONES = ['arm', 'elbow', 'wrist', ...FING.flatMap(f => [1, 2, 3, 4]
 const strip = s => s.replace(/_0\d+$|_00$/, '');
 export function boneMap(raw) {
   const out = {}, names = raw.nodes.map(n => [strip(n.getName()), n]), find = k => names.find(([s]) => s === k)?.[1];
-  if (find('Hand_L')) { // صقر: هيكل مختلف بأسامي مرقّمة
+  if (find('Hand_L')) { // Bolt-Action: هيكل مختلف بأسامي مرقّمة
     for (const S of ['L', 'R']) { out[S + '_arm'] = find('UpArm_' + S); out[S + '_elbow'] = find('BoneTwist_03.' + S); out[S + '_wrist'] = find('Hand_' + S); out[S + '_twista'] = find('BoneTwist_02.' + S); out[S + '_twistb'] = find('BoneTwist_01.' + S); out[S + '_clav'] = find('Arm_' + S); out[S + '_order'] = raw.nodes.filter(n => strip(n.getName()).startsWith('Bone_' + S + '.') && !/_end/.test(n.getName())); }
     return out;
   }

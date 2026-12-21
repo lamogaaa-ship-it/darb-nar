@@ -3,17 +3,17 @@
 // الأسلحة بالماسورة ناحية الشمال والكعب ناحية اليمين، viewBox 64x24.
 
 export const GUN_SHAPES = {
-  // كاسر: بندقية هجومية بخزنة منحنية وكعب
+  // ACR: بندقية هجومية بخزنة منحنية وكعب
   kaser: '<rect x="1" y="8.6" width="14" height="1.8"/><rect x="1" y="7.8" width="3" height="3.4"/><path d="M11 8.6h1.6V6.2h-1z"/><rect x="14" y="7.6" width="16" height="4.6" rx="1"/><rect x="14" y="6.4" width="14" height="1.2"/><rect x="30" y="6.4" width="17" height="6.8" rx="1"/><rect x="33" y="4.6" width="12" height="1.8"/><path d="M47 7.4h15l1 8.2-16-2.8z"/><path d="M43 13h5l-1.6 8h-4.4z"/><path d="M31 12.6h6l2.6 8.2-4.8 1.4z"/>',
-  // دبّور: رشاش خفيف بخزنة طويلة مستقيمة وكعب سلك
+  // SMG: رشاش خفيف بخزنة طويلة مستقيمة وكعب سلك
   dabbour: '<rect x="1" y="9" width="5.4" height="1.8"/><rect x="6" y="7" width="34" height="5.6" rx="1"/><rect x="10" y="5.4" width="22" height="1.6"/><rect x="22" y="12.2" width="4.6" height="10.6" rx=".6"/><path d="M33 12.2h4.4L36 20h-4.6z"/><rect x="40" y="7.4" width="22" height="1.6"/><rect x="40" y="13.4" width="22" height="1.6"/><rect x="60.4" y="7.4" width="1.8" height="7.6"/>',
-  // هوجة: شوتجن بماسورة طويلة وأنبوبة دبش وكعب خشب
+  // Pump Shotgun: شوتجن بماسورة طويلة وأنبوبة دبش وكعب خشب
   hoga: '<rect x="1" y="7.4" width="37" height="1.9"/><rect x="5" y="10.2" width="32" height="1.6"/><rect x="16" y="9.4" width="12" height="3.6" rx="1.2"/><rect x="37" y="6" width="12" height="7" rx="1"/><path d="M49 6.6l13 2 1 7.4-14-3.4z"/><path d="M43.6 13h4.4l-1.6 6.6H42z"/>',
-  // صقر: قناصة بعدسة فوقها وماسورة طويلة وعمود ثنائي
+  // Bolt-Action: قناصة بعدسة فوقها وماسورة طويلة وعمود ثنائي
   saqr: '<rect x="0" y="10.4" width="23" height="1.4"/><rect x="0" y="9.4" width="3.6" height="3.4"/><rect x="22" y="8.4" width="24" height="5" rx="1"/><rect x="17" y="3.6" width="26" height="3.4" rx="1.7"/><rect x="15" y="3" width="3" height="4.8" rx=".8"/><rect x="41" y="2.6" width="3.8" height="5.4" rx=".8"/><rect x="23" y="6.8" width="2" height="1.8"/><rect x="36" y="6.8" width="2" height="1.8"/><path d="M46 8.4l16 1.2v6.9l-16-3.1z"/><rect x="30" y="13.4" width="5" height="5" rx=".6"/><path d="M40 13.4h4.4L42.6 20H39z"/><path d="M8 11.8h1.6l-3.2 7.8H4.8zM12 11.8h1.6l3.2 7.8h-1.6z"/>',
-  // جبّار: رشاش تقيل بطبلة دايرية وماسورة بحاجز
+  // LMG: رشاش تقيل بطبلة دايرية وماسورة بحاجز
   gabbar: '<rect x="1" y="9" width="12" height="1.8"/><rect x="10" y="7.4" width="16" height="4.8" rx="1"/><rect x="26" y="6.6" width="19" height="6.6" rx="1"/><rect x="28" y="4.4" width="12" height="1.8" rx=".9"/><path d="M45 7l17 1 1 7-18-2.4z"/><path d="M44 13h4.4L47 20h-4z"/><path fill-rule="evenodd" d="M33 9.8a6.2 6.2 0 1 0 0 12.4 6.2 6.2 0 0 0 0-12.4zM33 13.8a2.2 2.2 0 1 1 0 4.4 2.2 2.2 0 0 1 0-4.4z"/>',
-  // لدغة: مسدس
+  // XD Mod.2: مسدس
   ladgha: '<rect x="16" y="5.8" width="32" height="5.2" rx="1.2"/><rect x="12.6" y="7.2" width="4.6" height="2.8" rx=".6"/><path d="M45 4.4h2.4v1.6H45zM17 4.6h2v1.4h-2z"/><path d="M22 11h24v2h-6l1.8 9.6H35l-3-8h-4.6v2H24l-2-2.6z"/>',
 };
 export const GUN_IDS = Object.keys(GUN_SHAPES);
@@ -60,6 +60,21 @@ export const ICONS = {
   vest: '<path fill-rule="evenodd" d="M7.4 2.6 4.8 5.2v5.2c0 1.1-.5 2-1.4 2.5v6.3c0 1.2.9 2.1 2.1 2.1h13c1.2 0 2.1-.9 2.1-2.1v-6.3c-.9-.5-1.4-1.4-1.4-2.5V5.2l-2.6-2.6C16.3 5.4 14.5 7.2 12 7.2S7.7 5.4 7.4 2.6zM3.4 11.6h17.2v1.3H3.4zm0 4.1h17.2V17H3.4z"/>',
   helmet: '<path d="M12 3.4c-5.2 0-8.9 3.7-8.9 8.9v2.9h5.3l1.5-2.7h8.6l2.5 1.2v-1.4c0-5.2-3.8-8.9-9-8.9z"/><path d="M3.3 16.7h6l-1.1 3.6c-2.8.2-4.7-1.2-4.9-3.6z"/>',
   check: `<path ${L} d="M5 12.5l4.5 4.5L19 7.5"/>`,
+  gear: '<path fill-rule="evenodd" d="M10.2 2h3.6l.5 2.7 1.9.8L18.4 4 21 6.6l-1.5 2.2.8 1.9 2.7.5v1.6l-2.7.5-.8 1.9 1.5 2.2L18.4 20l-2.2-1.5-1.9.8-.5 2.7h-3.6l-.5-2.7-1.9-.8L5.6 20 3 17.4l1.5-2.2-.8-1.9L1 12.8v-1.6l2.7-.5.8-1.9L3 6.6 5.6 4l2.2 1.5 1.9-.8zM12 8.3a3.7 3.7 0 1 0 0 7.4 3.7 3.7 0 0 0 0-7.4z"/>',
+  lock: `<path d="M6.5 10.5h11a1.5 1.5 0 0 1 1.5 1.5v7.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19.5V12a1.5 1.5 0 0 1 1.5-1.5z"/><path ${L} d="M8.3 10V7.2a3.7 3.7 0 0 1 7.4 0V10"/>`,
+  next: `<path ${L} d="M15 4.5 7.5 12l7.5 7.5"/>`, back: `<path ${L} d="M9 4.5 16.5 12 9 19.5"/>`,
+  // أوضاع اللعب: سيفين (دويل)، تلاتة (فرق)، علامة (الكل ضد الكل)، وشاخص (تدريب)
+  'm-duel': '<path d="M3 2.5 8.2 4l8.4 8.8 1.7-1.7 1.3 1.3-2.3 2.7 4 4.2-2 2-4.2-4-2.7 2.3-1.3-1.3 1.7-1.7L4.5 8.2z"/><path d="M21 2.5 15.8 4l-2.6 2.7 3 3.1 3.3-1.6zM10.1 10l-2.7 2.8-1.7-1.7-1.3 1.3 2.3 2.7-4 4.2 2 2 4.2-4 2.7 2.3 1.3-1.3-1.7-1.7 2-2.1z"/>',
+  'm-teams': '<circle cx="12" cy="7" r="3.2"/><path d="M6.7 18.5v-2.3a5.3 5.3 0 0 1 10.6 0v2.3z"/><circle cx="4.9" cy="9" r="2.3"/><circle cx="19.1" cy="9" r="2.3"/><path d="M1 17.5v-1.7a3.9 3.9 0 0 1 5-3.7 7 7 0 0 0-1.7 4.1v1.3zM23 17.5v-1.7a3.9 3.9 0 0 0-5-3.7 7 7 0 0 1 1.7 4.1v1.3z"/>',
+  'm-ffa': `<g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="7.3"/><path d="M12 1.8v6.2M12 16v6.2M1.8 12H8M16 12h6.2"/></g><circle cx="12" cy="12" r="1.3"/>`,
+  'm-solo': '<path fill-rule="evenodd" d="M12 1.5a3.6 3.6 0 0 1 3.6 3.6c0 1.4-.7 2.5-1.6 3.2 3.8.5 6 2.6 6 5.7v8.5H4V14c0-3.1 2.2-5.2 6-5.7-.900-.700-1.6-1.8-1.6-3.2A3.6 3.6 0 0 1 12 1.5zm0 9.3a4.7 4.7 0 1 0 0 9.4 4.7 4.7 0 0 0 0-9.4zm0 2a2.7 2.7 0 1 1 0 5.4 2.7 2.7 0 0 1 0-5.4z"/><circle cx="12" cy="15.5" r="1.2"/>',
+  // اللوبي
+  cam: `<g ${L}><path d="M4.500 7.800h3l1.500-2.300h6l1.500 2.300h3a1.500 1.500 0 0 1 1.500 1.500v8.700a1.500 1.500 0 0 1-1.500 1.500h-15A1.500 1.500 0 0 1 3 18V9.300a1.500 1.500 0 0 1 1.500-1.500z"/><circle cx="12" cy="13.300" r="3.400"/></g>`,
+  share: `<g ${L}><path d="M12 15V3.500M8 7.200l4-3.700 4 3.700"/><path d="M7 11H5.500v9.500h13V11H17"/></g>`,
+  plus: `<path ${L} d="M12 5v14M5 12h14"/>`, clock: `<g ${L}><circle cx="12" cy="13" r="8"/><path d="M12 8.500V13l3 2M9.500 2.500h5"/></g>`,
+  cup: `<g ${L}><path d="M7.500 3.500h9v6a4.500 4.500 0 0 1-9 0zM7.500 5H4v1.500a3.500 3.500 0 0 0 3.800 3.500M16.500 5H20v1.500a3.500 3.500 0 0 1-3.800 3.500M12 14v4M8 20.500h8"/></g>`,
+  house: `<g ${L}><path d="M3.500 11.500 12 4l8.500 7.500M6 10v9.500h12V10"/><path d="M10 19.500v-5h4v5"/></g>`, people: '<circle cx="8.500" cy="8" r="3.200"/><path d="M2 19v-1.200a6.500 6.500 0 0 1 13 0V19z"/><circle cx="17" cy="9" r="2.500"/><path d="M15.300 12.700A5.200 5.200 0 0 1 22 17.700V19h-5.200v-1.200c0-2-.500-3.700-1.500-5.100z"/>',
+  unlock: `<path d="M6.500 10.500h11a1.500 1.500 0 0 1 1.500 1.500v7.500a1.500 1.500 0 0 1-1.500 1.500h-11A1.500 1.500 0 0 1 5 19.500V12a1.500 1.500 0 0 1 1.500-1.500z"/><path ${L} d="M8.300 10V6.700a3.700 3.700 0 0 1 7-1.700"/>`,
   move: `<path ${L} d="M12 3v18M3 12h18M9.5 5.5 12 3l2.5 2.5M9.5 18.5 12 21l2.5-2.5M5.5 9.5 3 12l2.5 2.5M18.5 9.5 21 12l-2.5 2.5"/>`,
 };
 // شعارات اللاعب (بيختار واحد لكارته). رسمنا، من غير أي شبه بشعار حقيقي
@@ -73,9 +88,22 @@ export const MARKS = {
   star: '<path d="M12 2l2.9 6.6 7.1.7-5.4 4.7 1.6 7L12 17.3 5.8 21l1.6-7L2 9.3l7.1-.7z"/>',
   rank: '<path d="M12 3l8.5 8v4.6L12 8l-8.5 7.6V11z"/><path d="M12 11l8.5 8v2.6L12 14.4l-8.5 7.2V19z"/>',
 };
-export const markSVG = (id, cls) => `<svg class="${cls || 'ic'}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${MARKS[id] || MARKS.flame}</svg>`;
+export const markSVG = (id, cls) => `<svg class="${cls || 'ic'}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${Object.hasOwn(MARKS, id) ? MARKS[id] : MARKS.flame}</svg>`;
 export const icon = (name, cls) => `<svg class="${cls || 'ic'}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${ICONS[name]}</svg>`;
+// علامة تجهيز (خوذة، سترة): نصين فوق بعض مقسومين بخط متعرّج، عشان تتشرخ وتتكسر من غير رسمة تانية. الشكل في css/combat.css (.gm)
+export const gearMark = (name, cls) => `<span class="gm ${cls || ''}" aria-hidden="true">${icon(name, 'h1')}${icon(name, 'h2')}<i></i></span>`;
+// on: true لسه عليه، false راحت (بتتكسر وتختفي لو كانت باينة)، null مش معروفة: من غير علامة ولا مكان. cut: اتشرخت. rank: الدرجة 1..3، و0 مش معروفة
+export function setMark(e, on, cut = false, rank = 0) {
+  const was = e.dn; if (was === on && e.cut === cut && e.rank === rank) return; e.dn = on; e.cut = cut; e.rank = rank;
+  if (on) e.classList.add('k'); else if (on == null) e.classList.remove('k'); e.classList.toggle('on', !!on); e.classList.toggle('cut', !!on && cut); if (rank) e.dataset.r = rank; else delete e.dataset.r;
+  if (was && on === false && e.animate) {
+    const t = 700, d = [-1, 1], k = document.body.classList.contains('calm') ? .4 : 1; e.animate([{ opacity: 1 }, { opacity: 1, offset: .55 }, { opacity: 0 }], t);
+    [e.children[0], e.children[1]].forEach((h, i) => h.animate([{ transform: 'none' }, { transform: `translate(${d[i] * 8 * k}%,2%) rotate(${d[i] * 7 * k}deg)`, offset: .28, easing: 'ease-in' }, { transform: `translate(${d[i] * 42 * k}%,${70 * k}%) rotate(${d[i] * 48 * k}deg)` }], { duration: t, easing: 'ease-out' }));
+  }
+}
 export const gunSVG = (id, cls) => `<svg class="${cls || 'gi'}" viewBox="0 0 64 24" aria-hidden="true" focusable="false"><use href="#gi-${GUN_SHAPES[id] ? id : 'kaser'}"/></svg>`;
+// اللي قتل: سلاح أو قنبلة
+export const weaponSVG = id => id === 'frag' ? icon('frag', 'gi sq') : gunSVG(id, 'gi');
 
 // السبرايت بيتحط في الصفحة مرة واحدة، وكل أيقونة بعد كده <use>
 export function installIcons() {

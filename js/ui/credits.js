@@ -1,34 +1,37 @@
 // شاشة «شكر»: كل مكتبة وخط وموديل وصوت اتستخدم، باسم صاحبه ورخصته.
-// الحقول: what الاسم والاستخدام، by صاحبه، url الرابط، license الرخصة، changed هل اتعدّل في اللعبة، label نص الرابط لو العنوان نفسه فيه اسم سلاح حقيقي.
+// الحقول: what الاسم والاستخدام، by صاحبه، url الرابط، license الرخصة، changed هل اتعدّل في اللعبة، label نص الرابط لو غير العنوان.
 import { KIT } from '../viewmodel/manifest-kit.js';
 export const CREDITS = [
   // موديلات الأسلحة الجديدة (CC BY: الاسم والتعديل مطلوبين)
-  { what: 'سلاح «كاسر» وإيدين كل الأسلحة: Animated FPS hands (rifle animation pack)', by: 'Cransh (السلاح: doomsentinel، الإيدين: bumstrum/DJMaesen)', url: 'https://sketchfab.com/3d-models/animated-fps-hands-rifle-animation-pack-5f2d0ed780a94724b36ab505f7564057', license: 'CC BY 4.0', changed: true },
-  { what: 'سلاح «صقر»: FPS animations sniper rifle', by: 'Cransh (السلاح: Oleg Anufriev، الإيدين: DJMaesen)', url: 'https://sketchfab.com/3d-models/fps-animations-sniper-rifle-c15ae8393d824f5b929e3f69691cdd31', license: 'CC BY 4.0', changed: true },
-  { what: 'سلاح «لدغة»: FPS pistol animations', by: 'Cransh (السلاح: raimeiyonke، الإيدين: bumstrum/DJMaesen)', url: 'https://sketchfab.com/3d-models/fps-pistol-animations-0d7a343dcb6f401197a73c91aee93f6d', license: 'CC BY 4.0', changed: true },
-  { what: 'سلاح «دبّور»: smg animated', by: 'DJMaesen', url: 'https://sketchfab.com/3d-models/smg-animated-d5309f6b1e364ff7a7dd2e266756e722', license: 'CC BY 4.0', changed: true },
-  { what: 'سلاح «هوجة»: shotgun animated', by: 'DJMaesen', url: 'https://sketchfab.com/3d-models/shotgun-animated-c3d3cf425869463a84d650c15e3af0d2', license: 'CC BY 4.0', changed: true },
-  { what: 'سلاح «جبّار»: LMG animated', by: 'DJMaesen', url: 'https://sketchfab.com/3d-models/lmg-animated-50d67a9e586148a49c086fe3127e7abb', license: 'CC BY 4.0', changed: true },
-  { what: 'سلاح «سهم»: FPS weapon animations pack (لسه مش ظاهر في اللعبة)', by: 'BarcodeGames', url: 'https://sketchfab.com/3d-models/m4-fps-weapon-animations-pack-v1-662fc74dda2646cfb48fc610705768ef', label: 'sketchfab.com', license: 'CC BY 4.0', changed: true },
-  { what: 'سلاح «زلزال»: animations (لسه مش ظاهر في اللعبة)', by: 'LokitoBlu (السلاح: FJH)', url: 'https://sketchfab.com/3d-models/ak-74m-animations-blender-effd52406532433eaac9454740572c57', label: 'sketchfab.com', license: 'CC BY 4.0', changed: true },
-  { what: 'القنبلة اليدوية', by: 'Firewarden', url: 'https://sketchfab.com/3d-models/m67-52dc34ff97984927b0322326e3171467', license: 'CC BY 4.0', changed: true },
+  { what: 'سلاح ACR وإيدين كل الأسلحة: Animated FPS hands (rifle animation pack)', by: 'Cransh (السلاح: doomsentinel، الإيدين: bumstrum/DJMaesen)', url: 'https://sketchfab.com/3d-models/animated-fps-hands-rifle-animation-pack-5f2d0ed780a94724b36ab505f7564057', license: 'CC BY 4.0', changed: true },
+  { what: 'سلاح Bolt-Action: FPS animations sniper rifle', by: 'Cransh (السلاح: Oleg Anufriev، الإيدين: DJMaesen)', url: 'https://sketchfab.com/3d-models/fps-animations-sniper-rifle-c15ae8393d824f5b929e3f69691cdd31', license: 'CC BY 4.0', changed: true },
+  { what: 'سلاح XD Mod.2: FPS pistol animations', by: 'Cransh (السلاح: raimeiyonke، الإيدين: bumstrum/DJMaesen)', url: 'https://sketchfab.com/3d-models/fps-pistol-animations-0d7a343dcb6f401197a73c91aee93f6d', license: 'CC BY 4.0', changed: true },
+  { what: 'سلاح SMG: smg animated', by: 'DJMaesen', url: 'https://sketchfab.com/3d-models/smg-animated-d5309f6b1e364ff7a7dd2e266756e722', license: 'CC BY 4.0', changed: true },
+  { what: 'سلاح Pump Shotgun: shotgun animated', by: 'DJMaesen', url: 'https://sketchfab.com/3d-models/shotgun-animated-c3d3cf425869463a84d650c15e3af0d2', license: 'CC BY 4.0', changed: true },
+  { what: 'سلاح LMG: LMG animated', by: 'DJMaesen', url: 'https://sketchfab.com/3d-models/lmg-animated-50d67a9e586148a49c086fe3127e7abb', license: 'CC BY 4.0', changed: true },
+  { what: 'سلاح M4: M4 - FPS Weapon Animations Pack (v.1) (لسه مش ظاهر في اللعبة)', by: 'BarcodeGames', url: 'https://sketchfab.com/3d-models/m4-fps-weapon-animations-pack-v1-662fc74dda2646cfb48fc610705768ef', license: 'CC BY 4.0', changed: true },
+  { what: 'سلاح AK-74M: AK-74M Animations (BLENDER) (لسه مش ظاهر في اللعبة)', by: 'LokitoBlu (السلاح: FJH)', url: 'https://sketchfab.com/3d-models/ak-74m-animations-blender-effd52406532433eaac9454740572c57', license: 'CC BY 4.0', changed: true },
+  { what: 'القنبلة اليدوية: M67', by: 'Firewarden', url: 'https://sketchfab.com/3d-models/m67-52dc34ff97984927b0322326e3171467', license: 'CC BY 4.0', changed: true },
   { what: 'مسكة الصوابع على القنبلة: Fps Arms throwing', by: 'DJMaesen', url: 'https://sketchfab.com/3d-models/fps-arms-throwing-99ff0b0e5b144cbfbf67cb34f8ce83bb', license: 'CC BY 4.0', changed: true },
   { what: 'موديلات الأسلحة الحالية: Ultimate Guns Pack', by: 'Quaternius', url: 'https://quaternius.com', license: 'CC0 1.0', changed: true },
   // مؤثرات
   // أصوات
   { what: 'أصوات الضرب: Gunshot Sounds', by: 'Vincent Sevedge', url: 'https://opengameart.org/content/gunshot-sounds', license: 'CC BY 3.0', changed: true },
-  { what: 'أصوات التعمير وسحب أجزاء السلاح', by: 'SpringySpringo وzer0_sol', url: 'https://opengameart.org', license: 'CC0 1.0', changed: true },
+  { what: 'أصوات التعمير وسحب أجزاء السلاح، وطقّة أصوات الإصابة', by: 'SpringySpringo وzer0_sol', url: 'https://opengameart.org', license: 'CC0 1.0', changed: true },
   // مكتبات
   { what: 'three.js 0.170', by: 'three.js authors', url: 'https://threejs.org', license: 'MIT', changed: false },
   { what: 'meshoptimizer 1.3 (فك ضغط الموديلات)', by: 'Arseny Kapoulkine', url: 'https://github.com/zeux/meshoptimizer', license: 'MIT', changed: false },
   { what: 'PeerJS 1.5.4', by: 'PeerJS', url: 'https://peerjs.com', license: 'MIT', changed: false },
   { what: 'qrcode-generator 1.4.4', by: 'Kazuhiko Arase', url: 'https://github.com/kazuhikoarase/qrcode-generator', license: 'MIT', changed: false },
   { what: 'MediaPipe Tasks Vision 0.10.21 وموديل Pose Landmarker Lite', by: 'Google', url: 'https://ai.google.dev/edge/mediapipe', license: 'Apache 2.0', changed: false },
-  { what: 'موديلات الحكم الدقيق في اللعب وصفحة قياس الزمن (models.html): EfficientDet-Lite0 وSelfie Segmenter وSelfie Multiclass 256×256', by: 'Google (MediaPipe)', url: 'https://huggingface.co/litert-community/MediaPipe-ImageSegmenter-Selfie-Multiclass', license: 'Apache 2.0', changed: false },
+  { what: 'موديل EfficientDet-Lite0 (الحكم الدقيق في اللعب وصفحة قياس الزمن models.html)', by: 'Google (MediaPipe)', url: 'https://huggingface.co/litert-community/MediaPipe-ObjectDetector-EfficientDet-Lite0', license: 'Apache 2.0', changed: false },
+  { what: 'موديل Selfie Segmenter (الحكم الدقيق في اللعب وصفحة قياس الزمن)', by: 'Google (MediaPipe)', url: 'https://huggingface.co/litert-community/MediaPipe-ImageSegmenter-Selfie-Square', license: 'Apache 2.0', changed: false },
+  { what: 'موديل Selfie Multiclass 256×256 (الحكم الدقيق في اللعب وصفحة قياس الزمن)', by: 'Google (MediaPipe)', url: 'https://huggingface.co/litert-community/MediaPipe-ImageSegmenter-Selfie-Multiclass', license: 'Apache 2.0', changed: false },
   // خطوط
   { what: 'خط Lalezar', by: 'The Lalezar Project Authors', url: 'https://github.com/BornaIz/Lalezar', license: 'OFL 1.1', changed: false },
   { what: 'خط Readex Pro', by: 'The Readex Pro Project Authors', url: 'https://github.com/ThomasJockin/readexpro', license: 'OFL 1.1', changed: false },
   { what: 'مؤثرات النار والدخان والشرر: Brackeys VFX Bundle', by: 'Picster وKenney وThomas Iche وCodeManu', url: 'https://brackeysgames.itch.io/brackeys-vfx-bundle', license: 'CC0 1.0', changed: true },
+  { what: 'خلفيات القوايم (الرئيسية واختيار السلاح)', by: 'صاحب اللعبة', url: 'https://github.com/lamogaaa-ship-it/darb-nar', license: 'ملك اللعبة', changed: true },
   ...(KIT ? [{ license: 'رخصة الصانع', ...KIT.credit }] : []), // ملحقات التطبيق. في الرابط مش موجودة
 ];
 

@@ -1,16 +1,8 @@
 // توازن الأسلحة على الورق: كام طلقة ووقت القتل لكل سلاح ومسافة ومنطقة، من js/weapons.js نفسه. node tests/balance.mjs [--all]
 // الورق بيفترض إن كل طلقة بتصيب. في اللعب الحقيقي الإيد بتهتز، فالوقت أطول.
-import { WEAPONS, damage, bars, BARS } from '../js/weapons.js';
-import { absorb } from '../js/rules/referee.js';
-const HP = 100, SH = 50, DIST = [2, 5, 8, 12, 18, 30], all = process.argv.includes('--all'), SEC = 60;
-// هوجة: نسبة الرشّ اللي بيقع على جسم (عرض 0.46م، طول الجذع والراس 0.9م) لو العلامة في نص الصدر. 4000 رشّة موزّعة بانتظام على الدايرة
-const fit = (w, d) => { if (!w.pellets) return 1; let n = 0; const N = 4000; for (let i = 0; i < N; i++) { const r = w.spread * Math.sqrt((i + .5) / N) * d, a = i * 2.399963; if (Math.abs(r * Math.cos(a)) < .23 && Math.abs(r * Math.sin(a)) < .45) n++; } return n / N; };
-export function kill(w, zone, d, shield = SH) {
-  const pel = w.pellets ? Math.round(w.pellets * fit(w, d)) : 1; if (!pel) return { shots: Infinity, t: Infinity, dmg: 0 };
-  const one = damage(w, zone, d, pel), q = { hp: HP, sh: shield }; let n = 0;
-  while (q.hp > 0 && n < 99) { n++; absorb(q, one, w.shieldK); }  // نفس دالة الحكم
-  return { shots: n, t: (n - 1) * SEC / w.rpm, dmg: one };
-}
+import { WEAPONS, bars, BARS } from '../js/weapons.js';
+import { kill, SH } from '../js/ui/gunstats.js';   // نفس الحسبة اللي شاشة السلاح بتعرضها
+const DIST = [2, 5, 8, 12, 18, 30], all = process.argv.includes('--all');
 // الهدف من PLAY_PLAN 3.3 (جسم، 100 دم و50 درع). رقم = ثواني، {shots} = عدد طلقات، 'weak' = أبطأ من أحسن سلاح في المسافة بمرة ونص على الأقل
 const GOAL = { kaser: [.8, .8, 1.2], dabbour: [.7, 1.2, 'weak'], hoga: [{ shots: 2 }, 'weak', 'weak'], gabbar: [.9, .85, 1.1], saqr: [{ shots: 2 }, { shots: 2 }, { shots: 2 }], ladgha: [1, 1.3, 'weak'] };
 const BAND = [['قريب', [2, 5]], ['متوسط', [8, 12]], ['بعيد', [18, 30]]], TOL = .15, f = t => t === Infinity ? '  -  ' : t.toFixed(2).padStart(5);

@@ -98,7 +98,8 @@ xcodebuild -project ios/App/App.xcodeproj -scheme App -destination 'generic/plat
    - ❓ مش مؤكد: هل Google عايزة تعلن إن سيرفر التوصيل (PeerJS) بيشوف عنوان الـIP. الأضمن تعلنه.
 5. **تقييم عمري بصراحة.** أسلحة كتير في اللعبة من غير دم: [جدول Apple](https://developer.apple.com/help/app-store-connect/reference/app-information/age-ratings-values-and-definitions) بيقول 13+ للمتكرر. النتيجة النهائية من الاستبيان نفسه، فدي توقّع مش أكيد.
 6. **العنف:** ✅ مفيش دم ولا تصوير واقعي ولا أعداء من ناس أو دول حقيقية ([1.1](https://developer.apple.com/app-store/review/guidelines/#objectionable-content)، [Google](https://support.google.com/googleplay/android-developer/answer/9878810)).
-7. **الشروط التقنية:**
+7. **أسامي الأسلحة:** ⬜ قرار من إسلام قبل النشر. ACR وXD Mod.2 أسامي منتجات شركات وممكن تبقى علامات تجارية. الباقي تسميات عسكرية أو أسامي أنواع. التفاصيل والبديل في `docs/NAMES.md`.
+8. **الشروط التقنية:**
    - ✅ أندرويد: [API 36](https://support.google.com/googleplay/android-developer/answer/11926878) المطلوب دلوقتي.
    - ✅ آيفون: ملف الخصوصية موجود، ومفيش في كود التطبيق ولا الإضافات استخدام للـ[APIs اللي محتاجة سبب](https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api).
    - ❓ التشفير: المشروع مكتوب فيه إنه بيستخدم تشفير معفي بس (HTTPS وWebRTC القياسيين). [Apple](https://developer.apple.com/documentation/security/complying-with-encryption-export-regulations) بتقول إن تشفير النظام «typically» معفي، وممكن يتطلب تقرير سنوي لأمريكا. راجع الصفحة قبل أول رفع.

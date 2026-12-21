@@ -92,6 +92,17 @@ for (const [w, h] of SIZES) {
   await p.waitForFunction(() => !document.querySelector('.pc .g').getAnimations().length); ok(await page(() => getComputedStyle(document.querySelector('.pc .g')).opacity === '0'), 'الوميض اختفى'); await page(() => step(L, 110)); ok((await st()).s === 'mini', 'بعد ثانية ونص رجعت صغيرة');
   await page(() => { P.a.hp = 20; P.a.sh = 50; step(L, 3); }); ok(await page(() => { const c = document.querySelector('.pc').classList; return c.contains('lo') && c.contains('hs'); }), 'أقل من 30: لون الخطر. ومعاه درع: الخط الأزرق'); await page(() => { P.a.sh = 0; step(L, 3); }); ok(await page(() => !document.querySelector('.pc').classList.contains('hs')), 'الدرع خلص: الخط اتشال');
 }
+// ---------- التجهيز على الشارة: معلومة بس، واللي مش معروف مابيبانش، ومن غير ما عرضها يزيد ----------
+{
+  const st = () => page(() => { const c = document.querySelector('.pc'), m = k => { const e = c.querySelector('.' + k); return { on: e.classList.contains('on'), k: e.classList.contains('k'), cut: e.classList.contains('cut'), r: e.dataset.r || '', an: e.getAnimations({ subtree: true }).length, w: e.getBoundingClientRect().width }; }; const cap = c.querySelector('.pc-cap'), kit = c.querySelector('.pc-kit').getBoundingClientRect(), b = cap.getBoundingClientRect(); return { hm: m('hm'), vs: m('vs'), w: cap.offsetWidth, h: cap.offsetHeight, in: kit.left >= b.left - .5 && kit.right <= b.right + .5 && kit.top >= b.top - .5 && kit.bottom <= b.bottom + .5 }; });
+  await page(() => { reset({ a: { name: 'سعيد', hp: 100, sh: 50, gun: 'kaser' } }, 'a'); window.L = [mk('a', 640, 150, 4)]; step(L, 30); }); const a = await st();
+  ok(a.vs.on && !a.vs.r && !a.hm.k && a.w === 92 && a.h === 24 && a.in, `بروتوكول 5 (درع بس): علامة درع من غير درجة ولا خوذة، والشارة ${a.w}x${a.h}`);
+  await page(() => { Object.assign(P.a, { vest: 3, helm: true, sh: 75, shMax: 75 }); step(L, 5); }); const b = await st(); ok(b.vs.r === '3' && b.hm.on && b.w === 92 && b.h === 24 && b.in, `التجهيز معروف: خوذة وسترة درجة ${b.vs.r} في نفس المقاس ${b.w}x${b.h}`); await shot('gear');
+  await page(() => { P.a.sh = 20; step(L, 2); }); const d = await st(); ok(d.vs.on && d.vs.cut && !d.vs.an, 'الدرع قل: علامته اتشرخت'); await page(() => { P.a.sh = 0; P.a.helm = false; step(L, 2); }); const e = await st(); ok(!e.vs.on && e.vs.an === 3 && !e.hm.on && e.hm.an === 3, 'الدرع والخوذة راحوا: العلامتين بيتكسروا'); await page(() => step(L, 5)); ok((await st()).vs.an === 3, 'الكسر مرة واحدة مش كل فريم'); await shot('gear_break');
+  await p.waitForFunction(() => !document.querySelector('.pc .vs').getAnimations({ subtree: true }).length); ok(await page(() => getComputedStyle(document.querySelector('.pc .vs')).opacity === '0'), 'وبعدها اختفوا');
+  await page(() => { P.a.sh = 50; step(L, 2); __cards.fire('a'); }); ok(await page(() => { const n = document.querySelector('.pc-gi').getAnimations().filter(x => !x.transitionProperty).length; __cards.fire('a'); __cards.fire('مفيش'); return n === 1 && document.querySelector('.pc-gi').getAnimations().filter(x => !x.transitionProperty).length === 1; }), 'ضرب طلقة: أيقونة سلاحه بتتنفض، والطلقات الورا بعض مابتتراكمش');
+  for (const s of ['down', 'back']) { await page(s => { P.a[s] = T + 3000; step(L, 3); }, s); ok(await page(() => getComputedStyle(document.querySelector('.pc-kit')).display === 'none' && document.querySelector('.pc-cap').offsetWidth === 92), `${s === 'down' ? 'واقع' : 'راجع بحماية'}: السلاح والتجهيز بيسيبوا مكانهم للحالة`); await page(s => { P.a[s] = 0; step(L, 3); }, s); }
+}
 // ---------- بهتان وآخر مكان ----------
 {
   await page(() => { reset({ a: { name: 'سعيد', hp: 100 } }); window.L = [mk('a', 520, 150, 6, { fade: .5 })]; step(L, 30); }); ok(await page(() => Math.abs(rects()[0].op - .5) < .03), 'الشفافية من fade (0.5)');
@@ -141,6 +152,13 @@ for (const [w, h] of SIZES) {
   await page(() => { __combat.hit({ zone: 'limb' }); __combat.hit({ zone: 'body', shield: true }); }); ok(await page(() => ['armL', 'armR', 'legL', 'legR', 'chest', 'belly'].every(k => document.querySelector(`#bodyfig [data-p=${k}]`).getAnimations().length === 1)), 'zone من غير part: المنطقة كلها بتنوّر');
   await page(() => __combat.vitals({ sh: 100 })); ok(await page(() => document.getElementById('shbar').style.transform === 'scaleX(1)'), 'درع 100 بعد سلسلة 5 بيملا الشريط');
   await page(() => __combat.vitals({ sh: 25 })); ok(await page(() => document.getElementById('shbar').style.transform === 'scaleX(0.5)'), 'درع 25 نص الشريط');
+  // تجهيزي جنب الدم: درعي بعلامة بتتشرخ وتتكسر، والخوذة لو الشبكة بعتتها بس
+  const mine = () => page(() => { const [h, v] = document.getElementById('wear').children, b = document.getElementById('wear').getBoundingClientRect(), l = document.getElementById('life').getBoundingClientRect(); return { h: h.classList.contains('on'), hk: h.classList.contains('k'), v: v.classList.contains('on'), cut: v.classList.contains('cut'), r: v.dataset.r || '', an: v.getAnimations({ subtree: true }).length, in: b.left >= l.left - 1 && b.right <= l.right && b.bottom <= l.bottom + 3, w: b.width }; });
+  await page(() => { __combat.reset(); }); const g0 = await mine(); await page(() => __combat.vitals({ sh: 50 })); const g1 = await mine(); await page(() => __combat.vitals({ sh: 50, vest: 2, helm: true })); const g2 = await mine(); await shot('mine'); await page(() => __combat.vitals({ sh: 10, vest: 2, helm: true })); const g3 = await mine(); await page(() => __combat.vitals({ sh: 0, vest: 2, helm: true })); const g4 = await mine();
+  ok(!g0.v && g0.w === 0 && g1.v && !g1.hk && !g1.r && g1.in, 'درعي جنب الدم: علامة لما يبقى فيه درع، ومن غير خوذة لو مش معروفة'); ok(g2.h && g2.r === '2' && g2.in && g3.cut && !g4.v && g4.an === 3 && g4.h, `سترة درجة ${g2.r} وخوذة، اتشرخت عند 10 واتكسرت عند صفر`);
+  await page(() => __combat.reset()); ok((await mine()).w === 0, 'reset بينضّف علامات التجهيز من غير كسر');
+  // القنبلة ليها رسمتها في البانر والقايمة وكارت الوقعة، مش بندقية
+  await page(() => { __combat.kill({ w: 'frag', name: 'سعيد', dist: 4 }); __combat.feed({ from: 'me', to: 'x', w: 'frag', fromName: 'أنا', toName: 'سعيد', me: 'me' }); }); await p.waitForTimeout(250); await shot('kill_frag'); ok(await page(() => !document.querySelector('#kb .gi use') && !!document.querySelector('#kb .gi.sq path') && !!document.querySelector('#feed li:last-child .gi.sq path')), 'قتل بقنبلة: رسمة القنبلة في البانر والقايمة'); await page(() => { document.getElementById('feed').textContent = ''; });
   // بانر القتل والميداليات
   await page(() => { document.getElementById('hp').textContent = '73'; __combat.kill({ w: 'saqr', name: 'سعيد', dist: 31.6, zone: 'head', medals: ['head', 'far', 'streak'], streak: 3 }); __combat.streak(3); __combat.feed({ from: 'me', to: 'x', w: 'saqr', zone: 'head', fromName: 'أنا', toName: 'سعيد', me: 'me' }); __combat.feed({ from: 'y', to: 'me', w: 'hoga', fromName: 'منى', toName: 'أنا', me: 'me' }); });
   await p.waitForTimeout(500);
@@ -155,13 +173,15 @@ for (const [w, h] of SIZES) {
   // كارت الوقعة
   await page(() => __combat.death({ by: 'كريم', w: 'saqr', dist: 41.3, left: 34, hits: [{ part: 'chest', dmg: 75 }, { part: 'legR', dmg: 23 }], hd: 140, facing: 90, wait: 3600, zone: 'body' }));
   const d = await page(() => { const q = s => document.querySelector(s); const r = q('.dc-in').getBoundingClientRect(), cs = getComputedStyle(document.documentElement); return { n: q('.dc-n').textContent, w: q('.dc-w').textContent, l: q('.dc-l').textContent, cnt: q('.dc-r b').textContent, ar: q('.dc-c .ar').getAttribute('style'), chest: +q('.dc-f [data-p=chest]').style.fillOpacity, leg: +q('.dc-f [data-p=legR]').style.fillOpacity, head: q('.dc-f [data-p=head]').style.fill, r: { x: r.left, y: r.top, w: r.width, h: r.height }, vw: innerWidth, vh: innerHeight, hid: q('#dc').hidden, feedOp: getComputedStyle(q('#feed')).opacity }; });
-  ok(!d.hid && d.n === 'كريم' && /صقر/.test(d.w) && /41 م/.test(d.w) && d.l === 'كان فاضله 34 دم', `كارت الوقعة: ${d.n} · ${d.w} · ${d.l}`);
+  ok(!d.hid && d.n === 'كريم' && /Bolt-Action/.test(d.w) && /41 م/.test(d.w) && d.l === 'كان فاضله 34 دم', `كارت الوقعة: ${d.n} · ${d.w} · ${d.l}`);
   ok(d.chest > d.leg && d.chest <= 1 && d.head === '', `أماكن الإصابات بقد الضرر (صدر ${d.chest.toFixed(2)} > رجل ${d.leg.toFixed(2)}، الراس ساده)`);
   ok(/rotate\(50deg\)/.test(d.ar), `سهم الاتجاه بالنسبة لقدّامك (140−90 = 50°): ${d.ar}`); ok(d.cnt === '4' || d.cnt === '3', `عدّاد الرجوع ${d.cnt}`);
   ok(d.r.x >= 0 && d.r.y >= 0 && d.r.x + d.r.w <= d.vw && d.r.y + d.r.h <= d.vh, `الكارت جوه الشاشة (${Math.round(d.r.w)}x${Math.round(d.r.h)})`);
+  // الاسم إنجليزي والمسافة عربي: الاسم على اليمين والمسافة على شماله، وكل واحد مقروء لوحده
+  const bd = await page(() => { const n = document.querySelector('.dc-w bdi'), m = document.querySelector('.dc-d'), a = n.getBoundingClientRect(), b = m.getBoundingClientRect(); return { tag: !!n, a: a.left, b: b.right, t: n.textContent }; }); ok(bd.tag && bd.a >= bd.b - 1, `اتجاه الاسم الإنجليزي في كارت الوقعة: ${bd.t} يمين المسافة`);
   await shot('death');
   await page(() => __combat.death({ by: 'منى', w: 'frag', dist: 3, hits: [], wait: 0 }));
-  ok(await page(() => !document.querySelector('.dc-c') && document.querySelector('.dc-r').hidden && /قنبلة/.test(document.querySelector('.dc-w').textContent)), 'من غير hd: مفيش سهم. ومن غير wait: مفيش عدّاد. والقنبلة بتتسمّى');
+  ok(await page(() => !document.querySelector('.dc-c') && document.querySelector('.dc-r').hidden && /M67/.test(document.querySelector('.dc-w').textContent)), 'من غير hd: مفيش سهم. ومن غير wait: مفيش عدّاد. والقنبلة بتتسمّى');
   await page(() => __combat.alive()); ok(await page(() => document.getElementById('dc').hidden && !document.getElementById('hud').classList.contains('dead')), 'الرجوع بيقفل كارت الوقعة');
   await page(() => { __combat.reset(); });
 }

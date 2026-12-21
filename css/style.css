@@ -10,7 +10,7 @@
   --vh1:1vh;--k:1;--bs:calc(clamp(50px,var(--vh1)*17,64px)*var(--k));--fs:calc(clamp(84px,var(--vh1)*29,116px)*var(--k));--gap:10px}
 @supports (height:1dvh){:root{--vh1:1dvh}}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
-html,body{height:100%;overflow:hidden;overscroll-behavior:none;background:var(--fire);color:var(--ink);font:400 16px/1.5 Readex,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none;background:var(--hall);color:var(--ink);font:400 16px/1.5 Readex,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{height:100vh;height:100dvh}
 button,input{font:inherit;color:inherit;border:0;background:none}button{cursor:pointer;touch-action:manipulation}
 :focus-visible{outline:3px solid var(--sun);outline-offset:2px}
@@ -25,16 +25,10 @@ body[data-screen=home] #home,body[data-screen=loadout] #loadout,body[data-screen
 svg.ic,svg.gi{fill:currentColor;display:block;flex:none}
 
 /* ===== اللوبي وباقي الشاشات اللي قبل اللعب وبعده ===== */
-#lobby,#warn,#done,#credits{background:var(--fire);overflow-y:auto;touch-action:pan-y;align-items:center;gap:14px}
+#warn,#done,#credits{background:var(--fire);overflow-y:auto;touch-action:pan-y;align-items:center;gap:14px}
 .back{align-self:flex-start;min-height:44px;padding:0 16px;font-weight:600}
-#room{width:100%;max-width:420px;display:grid;gap:14px;margin-block:auto}#room .rl,#room .rr{display:grid;gap:14px;align-content:start}
 input{width:100%;min-height:58px;padding:0 18px;font-size:20px;font-weight:600;user-select:text;-webkit-user-select:text}input.glass{background:#fff3e2d9}input::placeholder{color:#17120e8c}
-#inv{padding:10px;display:grid;grid-template-columns:132px 1fr;gap:16px;align-items:center}#qr{background:#fff;padding:8px;border-radius:var(--glass-r-s);line-height:0}#qr svg{width:100%;height:auto}#inv span{font-weight:600;display:block}#code{font-size:52px;display:block}#share{min-height:44px;padding:0 16px;font-weight:600;width:100%}
-#tip{font-weight:600}#plist{list-style:none;padding:0;display:grid;gap:8px}#plist li{background:var(--glass-light);border:1px solid #ffffff80;border-radius:var(--glass-r);min-height:62px;padding:8px 14px;display:grid;grid-template-columns:34px 1fr auto;gap:10px;align-items:center;font-weight:600}
-#plist .sw{width:30px;height:38px;border-radius:7px;overflow:hidden;border:2px solid var(--ink);display:grid;background:#fff}#plist small{display:block;font-weight:400;font-size:13px}#plist button{background:var(--ink);color:var(--pale);border-radius:10px;min-height:44px;padding:0 14px}#plist button.ok{background:none;color:var(--ink);border:2px solid var(--ink)}
-#plist .act{display:flex;gap:6px}#plist button.team{color:#fff}#dlist li i,#score i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:6px;border:1px solid #17120e88}
-#mode{display:grid;grid-template-columns:1fr 1fr;padding:3px;gap:3px}#mode button{border-radius:11px}#mode button{min-height:48px;font-weight:600}#mode button.on{background:var(--ink);color:var(--pale)}#mode button:disabled{cursor:default}
-#room .rr #start{position:sticky;bottom:0}
+#dlist li i,#score i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:6px;border:1px solid #17120e88}
 #scan{justify-content:space-between;align-items:center;color:#fff;text-align:center;font-weight:600;font-size:19px;text-shadow:0 1px 4px #000}#scan p{background:var(--glass-strong);border:1px solid var(--glass-edge);border-radius:99px;padding:8px 18px;-webkit-backdrop-filter:blur(9px);backdrop-filter:var(--glass-blur)}#frame{position:absolute;inset:17% 18%;border:5px solid #fff;border-radius:22px;overflow:hidden}#frame i{position:absolute;bottom:0;left:0;right:0;height:0;background:#ff5a1f66}
 #done h2{font-size:58px;margin-top:auto}#dbig{font-size:110px}#dres{width:100%;max-width:440px;display:grid;gap:10px;margin-bottom:auto}#dlist{list-style:none;padding:0;display:grid;gap:6px}#dlist li{background:var(--glass-light);border:1px solid #ffffff73;border-radius:12px;padding:12px 16px;display:flex;justify-content:space-between;font-weight:600}#dlist li:first-child{background:var(--sun);border-color:#fff9}#done .big{max-width:420px}#dhome{min-height:48px;font-weight:600;padding:0 24px}
 /* تقرير الضرب */
@@ -42,6 +36,7 @@ input{width:100%;min-height:58px;padding:0 18px;font-size:20px;font-weight:600;u
 .rp-bar{display:flex;gap:2px;height:11px;border-radius:99px;overflow:hidden}.rp-bar i{min-width:5px}.p-head{background:#17120e}.p-body{background:#6b2106}.p-limb{background:#b8420f}.p-phone{background:#ffe36b}.p-near{background:#ffffffd9}.p-miss{background:#ffffff59}
 .rp-key{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:3px 13px;font-size:13px;font-weight:600}.rp-key i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:5px;box-shadow:0 0 0 1px #17120e33}.rp-why{list-style:none;padding:7px 0 0;border-top:1px solid #17120e2e;font-size:13px;line-height:1.55;display:grid}
 #warn>*{max-width:440px;width:100%}#warn h2{font-size:54px;margin-top:auto}#warn ul{padding-inline-start:20px;font-weight:600;font-size:19px;display:grid;gap:10px}#warn .big{margin-bottom:auto}
+#warn{background:radial-gradient(80% 90% at 70% 40%,#12323a 0,var(--hall) 72%);color:#fff}#warn .big{background:var(--go);color:var(--go-ink)}
 /* شكر */
 #credits{align-items:stretch;gap:10px}.crhead{display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:0;z-index:1;background:var(--fire);padding-block:2px 6px}.crhead h2{font-size:44px}
 #crnote{font-weight:600;font-size:15px}#crlist{list-style:none;padding:0;display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
@@ -62,14 +57,7 @@ input{width:100%;min-height:58px;padding:0 18px;font-size:20px;font-weight:600;u
 
 /* ===== العرض: الشاشات اللي قبل اللعب وبعده ===== */
 @media(orientation:landscape){
-  #lobby,#warn,#done,#credits{padding-block:calc(10px + var(--t)) calc(10px + var(--b))}
-  /* اللوبي: عمودين. اليمين فيه الرجوع والرقم والنوع، والشمال اللاعبين وزرار «ابدأ» تحتهم دايمًا باين */
-  #lobby{display:none}body[data-screen=lobby] #lobby{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);grid-template-rows:auto minmax(0,1fr);column-gap:18px;row-gap:8px;align-items:stretch;overflow:hidden}
-  #lobby .back{grid-column:1;grid-row:1;justify-self:start}#room{display:contents}
-  #room .rl{grid-column:1;grid-row:2;align-self:start;gap:10px}#room .rr{grid-column:2;grid-row:1/3;display:flex;flex-direction:column;gap:8px;min-height:0}
-  #room .rr #plist{flex:1;min-height:0;overflow-y:auto;touch-action:pan-y;align-content:start;gap:6px;padding-bottom:2px}#room .rr #start{position:static;flex:none;min-height:52px;font-size:24px}
-  #plist li{min-height:48px;padding:5px 12px}#plist small{font-size:12px;line-height:1.3}#plist button{min-height:40px;padding:0 12px;font-size:14px}
-  #inv{grid-template-columns:clamp(84px,calc(var(--vh1)*30),120px) 1fr;gap:12px}#code{font-size:clamp(36px,calc(var(--vh1)*13),52px)}#share{min-height:44px;font-size:14px;padding:0 6px;white-space:nowrap}#mode button{min-height:44px;font-size:14px;white-space:nowrap}#tip{font-size:14px;line-height:1.35}
+  #warn,#done,#credits{padding-block:calc(10px + var(--t)) calc(10px + var(--b))}
   #done{display:none}body[data-screen=done] #done{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:1fr auto auto auto 1fr;column-gap:24px;row-gap:8px;align-items:center;justify-items:center}
   #done h2{margin:0;grid-column:1;grid-row:2;font-size:clamp(40px,calc(var(--vh1)*15),58px)}#dbig{grid-column:1;grid-row:3;font-size:clamp(64px,calc(var(--vh1)*26),110px)}#again{grid-column:1;grid-row:4}#dhome{grid-column:1;grid-row:5;align-self:start}#dres{grid-column:2;grid-row:1/6;margin:0;align-self:center;max-height:100%;overflow-y:auto;touch-action:pan-y;scrollbar-width:none;gap:8px}#dlist{gap:5px}#dlist li{padding:5px 14px}#rep{padding:9px 14px 10px;gap:7px}#done .big{min-height:56px}
   #warn{display:none}body[data-screen=warn] #warn{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr auto auto 1fr;column-gap:28px;row-gap:12px;align-items:center;max-width:none}

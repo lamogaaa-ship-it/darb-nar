@@ -39,7 +39,11 @@ export class Cine {
     this.cam2 = quad(CAM2_F, { uRes: res, ...fit, ...E, ...this.C }); this.cam1 = quad(CAM1_F, { uRes: res, uShow: show, ...fit, ...B, ...E, ...L }); this.film = quad(FILM1_F, { uRes: res, ...F }, 'mul'); this.final = quad(GRADE_F, { uRes: res, uShow: show, ...this.S, ...B, ...L, ...F });
     this.plateQ = quad(PLATE_F, { uRes: res, uTex: U(null) }, 'over'); this.tileQ = quad(TILE_F, { uRes: V2(TW, TH), uVid: vid, uFit: V2(), uOff: V2(), uRot: V2(1, 0), uScale: U(1), uLut: U(null), uLutB: L.uLutB, uLutK: U(1), ...E, uMute: U(0), uDim: U(1), uPulse: U(0), uVig: U(0) });
     this.room = new RoomMap(renderer, video, this.tex); this.def = {}; this.show = 0; this.id = LOOKS[look] ? look : BASE; this.snap(); this.reset();
+    renderer.domElement.addEventListener('webglcontextlost', () => this.stale());
   }
+  // الـcontext ضاع: اللي على كارت الشاشة راح معاه، بس three بتسيب على كل texture سامع dispose من الجيل القديم. لو clear() ندهته بعد الرجوع بيمسح حاجة مش بتاعة الـcontext الجديد
+  // (WebKit: INVALID_OPERATION: delete: object does not belong to this context). فبنشيله، والجديد بيتسجّل لوحده أول ما الحاجة تترسم تاني. _listeners من three 0.170 (vendor)
+  stale() { for (const o of [this.shot, this.tex, this.tileRT, this.tileRT?.texture, this.plateQ.u.uTex.value, this.F.uNoise.value, ...Object.values(this.tables)]) if (o?._listeners) delete o._listeners.dispose; }
   // وقت «بنجهّز السلاح»: كل الـshaders والجداول الخمسة (جدول في كل لفة، عشان الشاشة ماتقفش)، فمفيش حاجة بتتحسب وسط اللعب
   warm() { return this.warming ||= this.prep(); }
   async prep() { this.L.uLut.value = this.L.uLutB.value = this.lut(this.cur); for (const p of [this.cam2, this.cam1, this.film, this.final, this.plateQ, this.tileQ, this.room.small]) p.warm(this.r); for (const id of IDS) if (!this.tables[id]) { await new Promise(r => setTimeout(r)); this.lut(id); } return true; }

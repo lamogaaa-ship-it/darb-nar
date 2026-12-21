@@ -5,11 +5,21 @@
 | المصدر | الرخصة | الاسم اللي لازم يتكتب |
 |---|---|---|
 | shots/cz, sks, mosin, shotty | CC BY 3.0 | Vincent Sevedge, https://opengameart.org/content/gunshot-sounds (الأصوات اتعدّلت) |
-| reload/* | CC0 | مش مطلوب (SpringySpringo, zer0_sol) |
-| أصوات الدرع والقتل والرجوع والصفير والفلاش ونبض القلب والكتم والانفجار | بتاعتنا | متولّدة بالكود في js/audio.js |
+| reload/* (ومنها طقّة أصوات الإصابة hits/*) | CC0 | مش مطلوب (SpringySpringo, zer0_sol) |
+| رنين وزجاج ودقّات أصوات الإصابة hits/* | بتاعتنا | متولّدة في tools/audio/build.py |
+| أصوات الرجوع والصفير والفلاش ونبض القلب والكتم والانفجار | بتاعتنا | متولّدة بالكود في js/audio.js |
 
 | الملف | النوع | الرخصة | من إيه | المدة | الحجم |
 |---|---|---|---|---|---|
+| hits/body1.mp3 | hit | CC0 | gunreload1.wav [1.26–1.58]ث ورنين قصير متولّد | 0.075s | 1609B |
+| hits/body2.mp3 | hit | CC0 | gunreload1.wav [1.26–1.58]ث ورنين قصير متولّد | 0.078s | 1661B |
+| hits/body3.mp3 | hit | CC0 | gunreload1.wav [1.26–1.58]ث ورنين قصير متولّد | 0.078s | 1661B |
+| hits/crack.mp3 | hit | CC0 | زجاج متولّد وRack.mp3 | 0.382s | 5728B |
+| hits/head1.mp3 | hit | CC0 | Rack.mp3 [0.58–1.1]ث ورنّة متولّدة | 0.3s | 3197B |
+| hits/head2.mp3 | hit | CC0 | Rack.mp3 [0.58–1.1]ث ورنّة متولّدة | 0.3s | 3171B |
+| hits/kill.mp3 | hit | CC0 | Rack.mp3 ودقّة ونغمتين متولّدين | 0.485s | 4316B |
+| hits/shield1.mp3 | hit | CC0 | زجاج متولّد وطقّة gunreload1.wav | 0.17s | 2964B |
+| hits/shield2.mp3 | hit | CC0 | زجاج متولّد وطقّة gunreload1.wav | 0.17s | 2938B |
 | weapons/dabbour_bolt.mp3 | mech | CC0 | Rack.mp3 [0.58–1.1]ث، نغمة×1.12 | 0.446s | 9487B |
 | weapons/dabbour_magIn.mp3 | mech | CC0 | gunreload1.wav [1.26–1.58]ث، نغمة×1.12 | 0.256s | 4504B |
 | weapons/dabbour_magOut.mp3 | mech | CC0 | gunreload1.wav [0.05–0.46]ث، نغمة×1.12 | 0.263s | 5575B |

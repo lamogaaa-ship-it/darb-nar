@@ -98,6 +98,8 @@ RECOIL[id] = { mass, back, up, roll, side, spring, damp, clip, ads, scope, heat,
 **ملحقات التطبيق** (`js/viewmodel/kit.js`): `mods.slots(id)`, `mods.list(id, slot)`, `mods.get(id)`, `mods.set(id, slot, name|null)`, `mods.on(fn)`. الخانات `sight, muzzle, side, charm`. شكل بس، من غير أي أثر في الأرقام. `gun.quiet` = على السلاح كاتم منهم.
 ملفاتها للتطبيق بس: `tools/assets/kit.mjs` بيطلّعها في `assets-private/kit` (متجاهل من git)، و`tools/app/sync.mjs` وحده بيحطها في `app/www`. في المستودع والرابط `manifest-kit.js` فيه `KIT = null`، فمفيش طلب ليها ولا لوحتها (`kit-ui.js`). ممنوع أي ملف أو صورة منها في commit.
 `gun.kit({ ads = 1, sway = 1 })` من السترة: `ads` مضروب في وقت رفع التصويب و`sway` في قوة التمايل. `gun.adsRate` سرعة الرفع، عشان تكبير الكاميرا يمشي معاها.
+### شكل الخصم رقمي: `js/viewmodel/look.js` (0.8.2، HIT_PLAN 1)
+`LOOK = { held, armor, shield }` وكله `false`: مفيش أي حاجة بتترسم على جسم الخصم. `held`: سلاحه و`fx.arming`. `armor`: الخوذة والسترة. `shield`: حافة الفريق ودرع الطاقة على الجسم. وهو مقفول مفيش تحميل ولا شغل كل فريم، و`held`/`armor`/`closet` في `main.js` بـ`null` لحد ما «هيئة الخصم» تتفتح (`dress()`، بـ`import()`)، فأي نداء جديد ليهم لازم يبقى `held?.` أو ورا `worn('held')`.
 ### سلاح الخصم: `js/viewmodel/held.js`
 `held.update(visible, gunOf, dt, cam, armor)` حيث `gunOf(id)` → معرّف السلاح، `held.fire(id)`, `held.point(id,'muzzle')` → شاشة أو null، `held.render()`.
 
@@ -126,17 +128,23 @@ fx.frame({ now, dt, visible, w, h, cam, playerOf })  // مرة كل فريم ق�
 fx.back() / fx.front()                          // قبل السلاح / بعد السلاح
 fx.muzzle({ x, y, w, own })                     // شاشة
 fx.tracer({ from, to, w })                      // شاشة
-fx.hit({ zone, at:{x,y}, key, w, shield })
+fx.hitAt(point, who)                            // مكان الإصابة، الباب الوحيد: الرقم والشرر بياخدوا منه. point على الشاشة أو null (= صدره)، who = id لاعب أو حاجة ليها position (طيارة). ض3 بيبعت نقطته هنا وبس
+fx.hit({ zone, at, key, w, dmg, sdmg, slot, foe })  // at من hitAt. dmg من الدم وsdmg من الدرع. slot: خانة من fx.hits.fire. الكود بينادي feel مش دي
+fx.cover(at, key)                               // «ساتر» رمادي مكان الطلقة، مرة كل 3 ثواني. جاهز ومستني ض4 (HIT_PLAN 3.2)
 fx.shieldBreak({ key, at })
 fx.kill({ weapon, key, dir:{x,y} })             // بياخد الكتاف والصدر من visible بالـkey
 fx.ghost(id, on) ; fx.respawn(id)
 fx.hurt({ dir, zone, low })                     // dir: زاوية على الشاشة بالراديان أو null. low: 0..1
-fx.death(on) ; fx.smoke({ id|pos, ms }) ; fx.explosion({ pos, near }) ; fx.flash(power) ; fx.nearMiss(dir)
+fx.death(on) ; fx.smoke({ id|pos, ms }) ; fx.explosion({ pos, near }) ; fx.flash(power, ms, go) ← go: الصوت والاهتزاز، بيتنده مع النور نفسه ; fx.nearMiss(dir)
 // نور الشاشة كلها (فلاش + انفجار) حد واحد مشترك: 3 في الثانية بالكتير. أي مؤثر جديد بينوّر الشاشة كلها لازم يعدّي عليه
 fx.arming(id, kind, on = true)                  // قنبلة في إيد الخصم. kind: frag|smoke|flash، والغلط يتتجاهل. التكرار بيمدّ 9 ثواني ومابيرجّعش النبض، وon=false بينهيها. بترجّع `{ side, on }` لـheld.arm
 fx.toss(to, kind, onland, from)                 // from: نقطة في العالم، أو id لاعب = من كفّه
 fx.colors = 'normal' | 'redgreen' | 'blueyellow'   // store: palette. بيكتب --foe --mate --shield. اللون علاقة (خصم/زميل) مش اسم الفريق
 ```
+
+**الإصابة عند اللي ضرب** (`js/fx/feel.js` بيجمع الرقم والعلامة والصوت والاهتزاز، و`js/fx/hits.js` الحسبة pure):
+`feel.fire(foe, shot, at)` قبل `room.send(shot)`: الرقم من نفس `damage/helmet/absorb` بتوع الحَكَم فورًا. `feel.judge(m, at)` رسالة `hp` من ضربي: بيعدّل الرقم بهدوء، وكسر الدرع من هنا. `feel.land(o)` من غير حَكَم (تدريب). القتل من رسالة `kill` بس.
+الرد من غير رقم للطلقة، فالمطابقة بـ`w + dist + part + hd` وبالترتيب: رد على طلقة بعدها = اللي قبلها اترفضت. `fire(.., soft = true)` للضربة المعلّقة (`beam`): رقم باهت لحد التأكيد.
 ### الرمي بالسحب: `js/fx/throw.js` (fx-artist)
 ```js
 const t = new Throw(fx, { cam, hand })                  // بيترسم مساره مع fx.front()
@@ -154,7 +162,8 @@ t.cancel()                                              // موت، خروج، �
 sfx.load()                                      // تحميل متأخر بعد أول لمسة. لو الملف ماوصلش: الصوت المتولّد بالكود
 sfx.gun(id, { own=true, dist=0, pan=0 })        // طلقة: قريب + ذيل + ميكانيكا. غيرك: مسافة واتجاه وكتم
 sfx.cue(id, 'magOut'|'magIn'|'bolt'|'pump')     // تعمير متزامن
-sfx.shield(), sfx.killShot(w), sfx.respawn(), sfx.whizz(pan), sfx.flashbang(), sfx.heart(on), sfx.muffle(0..1)
+sfx.hit(limb), sfx.head(), sfx.shield(mine), sfx.crack()  // تأكيد إصابتي (assets/audio/hits)، بعد الطلقة بـ45 مللي. mine: درعي أنا اتضرب
+sfx.killShot(w), sfx.respawn(), sfx.whizz(pan), sfx.flashbang(), sfx.heart(on), sfx.muffle(0..1)
 ```
 الحجم الكلي لـ`assets/audio` ≤ 1.5MB.
 
@@ -179,8 +188,9 @@ bindControls({ fire:{down,up}, aim(on), reload, swap, frag, smoke, med, look }) 
 // eyefiles.js : eyeFiles.auto() / warm() / hold(on) / need() / pct / done / await idle     ملفات العين (8.8MB): auto = WiFi مؤكدة بس، warm = بعد لمسة «العب» أو الكشف أو رابط دعوة، والتدريب بيوقفها
 ```
 **شاشات `data-screen`:** `home`, `loadout`, `lobby`, `warn`, `credits`, `hud`, `done`.
-**ids الرئيسية:** `me-card` (`me-badge, me-name, me-best`)، `go-set`، `show` (مكان السلاح)، `go-duel` (`go-inv`)، `go-solo`، `last` (`last-n, last-t, last-at`)، `reels`، `strip`. **ورقة «العب»** `play`: `play-t, play-x, nick, mk, jf, rc`. **ورقة الكارت** `me-sheet`: `me-form, me-x, me-in, me-marks`.
-**التجهيز** `loadout`: `ld-ok, ld-tabs, ld-stage, ld-big, ld-pick, ld-card`، والخانات بـ`data-slot` (main, side, kit, vest). **اللوبي:** `lb-kit`، و`ready` مخفي لمرحلة 6. **الإعدادات** `st-more`: `go-lab, go-credits, ver`. **التحميل** `load`: `lo-t, lo-pct, lo-bar, lo-note, lo-again, lo-back`. **لو main.js ماوصلش:** `noboot`.
+**القاعة** (0.9): `hall` خلفية الرئيسية واختيار السلاح. `hall.js`: `spotOf(room, W, H)` المكان الوحيد للسلاح والدايرة والقاعدة من إحداثيات الصورة. `armory.js`: السلاح 3D في القوايم (`show(w)`, `due(now)`, `frame(dt, now, {room, gun})`, `rest()`). `gunstats.js`: `stats(w)`, `kill(...)`, `best(w)`, `line(w)` من weapons.js. `loadout.stage()` بدل `spot()`. صور السلاح والمعدّة من `tools/ui/thumbs.mjs`: موديل اتغيّر = شغّلها تاني (`tests/stats.mjs` بينبّه).
+**ids الرئيسية:** `me-card` (`me-badge, me-name, me-best`)، `go-set`، `show` (السلاح: لمسة بتفتح التجهيز، وسحب بيلفّه)، الأوضاع `go-duel, go-teams, go-ffa` (بتفتح الورقة) و`go-solo` (بيبدأ على طول)، `go` الزرار الكبير بيكرر آخر وضع (`dn-mode`) وعليه `go-inv`، `last` (`last-n, last-t, last-at`)، `reels`، `strip` (السلاح الأساسي بس). **ورقة «العب»** `play`: `play-t, play-x, nick, mk, jf, rc`. **ورقة الكارت** `me-sheet`: `me-form, me-x, me-in, me-marks`.
+**التجهيز** `loadout`: `ld-ok, ld-back, ld-prev, ld-next, ld-tabs, ld-stage, ld-big, ld-pick, ld-card`، والكروت بـ`data-slot` (main, vest, kit)، والمسدس (side) بيتفتح من صف الأسلحة.  **اللوبي** `lobby` و`room`، والشكل في `data-v` (teams, duel, ffa): الكروت `plist` > `tm0, tm1` وكل لاعب `li.lp[data-pid]` ثابت بالـid، والخانة الفاضية `.slot`. `copy, code, share, qr, mode, place, len, goal, start, start-n, ready, ready-n, lb-host (lb-move, lb-lock), lb-kit, tip, place-n`، وورقة الاختيار `lb-pop > lb-opts`. القطع: `cut (cut-s, cut-x)` فوق اللوبي والتجهيز والتصوير. `js/ui/lobby.js`: `lobby.bind / link / draw(room) / hide()`. **الإعدادات** `st-more`: `go-lab, go-credits, ver`. **التحميل** `load`: `lo-t, lo-pct, lo-bar, lo-note, lo-again, lo-back`. **لو main.js ماوصلش:** `noboot`.
 **اتشالت في 0.8:** `pick, prev, next, card, wname, wkind, bars, enter`. `go-lab` و`go-credits` بقوا جوه الإعدادات: الاختبار يدوس `go-set` الأول.
 الـids الموجودة في `index.html` بيستخدمها `main.js` والاختبارات: ماتتغيّرش من غير ما تتكتب في التقرير.
 **«زجاج»**: لغة شكل واحدة لكل الواجهة، صاحبها ui-engineer. متغيّراتها في `css/glass.css` (`--glass-bg, --glass-edge, --glass-blur, --glass-r, --accent, --foe, --mate`)، وعلى `q = 0` من غير تمويه.
@@ -188,7 +198,8 @@ bindControls({ fire:{down,up}, aim(on), reload, swap, frag, smoke, med, look }) 
 
 ids «نضيف» الجديدة: `dres ed-ok ed-reset editbar gear go-set hint lock mag magarc mark pause pill pts rep resume ring-a ring-f set settings sh-n sh-t sheet st-close tl wheel why`. `mid` اتشال، `view` بقى صف في الإعدادات، و`quit` جوه ورقة الإيقاف.
 
-بطاقة الخصم: `cards.update(visible, playerOf, now, { aim, ppd, muzzle })` (aim: الـid اللي العلامة عليه، فالشارة تفتح. ppd: بكسل لكل درجة. muzzle(id): مكان ماسورة سلاحه عشان الشارة ماتركبش عليه) حيث `playerOf(id)` → `{ name, hp, sh, gun, ally, down, back }`.
+بطاقة الخصم: `cards.update(visible, playerOf, now, { aim, ppd, muzzle })` (aim: الـid اللي العلامة عليه، فالشارة تفتح. ppd: بكسل لكل درجة. muzzle(id): مكان ماسورة سلاحه عشان الشارة ماتركبش عليه) حيث `playerOf(id)` → `{ name, hp, sh, gun, ally, down, back, vest, helm }`. `vest`: درجة السترة 1..3 أو 0 مش معروفة. `helm`: true عليه، false طارت، null مش معروفة (بروتوكول 5): من غير علامة. `cards.fire(id)`: ضرب طلقة.
+اللاعب نفسه: `combat.vitals({ sh, vest, helm })` بنفس المعنى، وعلاماته في `#wear` جوه `#vit`.
 
 ## 7. الشبكة
 كل الرسائل أرقام ونصوص قصيرة. ممنوع أي صورة أو جزء من كادر الكاميرا. الحَكَم = موبايل صاحب الغرفة، وبيفحص النوع والمدى والمعدّل والحالة قبل أي حاجة. أرقام القواعد في `js/rules/` بس.
@@ -201,17 +212,18 @@ ids «نضيف» الجديدة: `dres ed-ok ed-reset editbar gear go-set hint l
 
 **الوقت:** مفيش ساعة جهاز على الشبكة. كل المواعيد مدد باقية بالمللي (`wait`, `shield`, `smoke`).
 
-**الرجوع بعد القطع (js/rules/link.js):** `welcome` فيها `key` سري لصاحبه بس. سكوت 4 ثواني = `away`: مابيضربش ومابيتضربش، ومكانه محفوظ 20 ثانية في الماتش (60 بالكتير في الماتش كله) و8 في اللوبي. العميل بيحاول لوحده بـ`hello {back:{id,key}}`، وبعد الرجوع ياخد البصمات كلها ثم `sync`، وحماية 1.5 ثانية. عند الضيف أحداث محلية: `cut` (قطع)، `sync` (رجع)، `lost` (خلاص). صاحب الغرفة نفسه لو قفل، الغرفة بتقفل.
+**الرجوع بعد القطع (js/rules/link.js):** `welcome` فيها `key` سري لصاحبه بس. سكوت 4 ثواني = `away`: مابيضربش ومابيتضربش، ومكانه محفوظ بفريقه وسلاحه 20 ثانية في الماتش (60 بالكتير في الماتش كله) و65 في اللوبي. العميل بيحاول لوحده بـ`hello {back:{id,key}}`: في الماتش 19 ثانية كل 0.7، وفي اللوبي 60 ثانية والمحاولات بتباعد (0.7، 1.4، 2.8، وبعدها كل 5). وقت نوم الموبايل مابيتحسبش، والباقي في `room.left = {ms, at}` للعدّاد (null لما يرجع). لو مكانه في اللوبي راح بيدخل من الأول بنفس تجهيزه، وبعد الرجوع ياخد البصمات كلها ثم `sync`، وحماية 1.5 ثانية. عند الضيف أحداث محلية: `cut {left}` (قطع)، `sync` (رجع)، `again` (دخل من الأول)، `lost {why}` (خلاص). `why` كود من `WHY` في link.js وبس: `bye` صاحب الغرفة خرج، `away` مابيردّش، `gone`، `full`، `playing`، `version`. الشاشة هي اللي بتكتب الكلام. صاحب الغرفة نفسه لو قفل، الغرفة بتقفل.
 
 | من اللاعب للحَكَم | الحقول |
 |---|---|
-| hello | `{ name, v, role?:'cam', back?:{id,key} }` |
+| hello | `{ name, v, role?:'cam', back?:{id,key}, mark?, tag? }`. الاسم بيعدّي على `nameOf` (limits.js): 16 حرف كامل و128 بايت بالكتير. `mark` علامة اللاعب `[a-z]{1,8}`، وأي حاجة تانية = من غير علامة. `tag` 24 رقم hex سري لكل دخول: لو الرد الأول تاه ودخل تاني، بياخد نفس مكانه |
 | ping / start / heal / smoke / unsmoke / bye | من غير حقول. `bye` خروج بقصد: المكان بيفضى على طول |
 | sig | `{ target, sig }` |
 | kit | `{ main, side, kit, vest, helmet }` زي `loadout.v`. أي خانة غلط = كله مرفوض. في الماتش بيتلبس مع الرجوع الجاي |
 | ready | `{ on }` في اللوبي بس. للعرض: صاحب الغرفة يقدر يبدأ من غيره |
-| mode / team | زي الموجود |
-| rules | `{ heal, near, revenge, streaks, medals, revive, sway, compass, glint: bool }` أي جزء منهم. صاحب الغرفة وفي اللوبي بس. `loot` مقفول لسه |
+| mode / team | `{ mode:'ffa'\|'teams'\|'duel' }` صاحب الغرفة بس. `duel` = `ffa` ومعاها `duel:true` للعرض · `{ target? }` صاحب الغرفة بينقل أي حد، والضيف بينقل نفسه لو `rules.swap`. 5 في الفريق بالكتير |
+| kick | `{ target }` صاحب الغرفة بس، وفي اللوبي، وعلى لاعب `away` بس: الخانة بتفضى على طول، ولو رجع بيدخل من الأول |
+| rules | `{ swap, heal, near, revenge, streaks, medals, revive, sway, compass, glint: bool }` أي جزء منهم. صاحب الغرفة وفي اللوبي بس. `loot` مقفول لسه |
 | gun | `{ w }` من التجهيز، أو السلاح النادر اللي الحَكَم ادّاهوله |
 | shot | `{ w, hd, n }` |
 | hit | `{ target, w, zone, part, n, dist, hd, last, ads }`. ومع النور: `lock:'beam', slot, age`. ومع المكان: `lock:'place'` لما اللاعب اتعرف من المكان الخاص بس (مرفوضة في `public`)، و`lock:'track'` محجوزة لض6، وأي قيمة تانية مرفوضة. المباشرة والمعلّقة (`age`) بيتحسبوا من نفس معدّل ضرب السلاح |
@@ -230,7 +242,7 @@ ids «نضيف» الجديدة: `dres ed-ok ed-reset editbar gear go-set hint l
 |---|---|
 | welcome / full | `{ id, v, key }` · `{ why:'version'|'full'|'playing'|'gone', v }` |
 | sig | `{ of, by, sig }`. البصمات بتروح لوحدها مرة واحدة، مش جوه القوايم. اللي بيدخل أو بيرجع ياخدها كلها قبل أول `lobby` أو `sync` |
-| lobby | `{ phase, mode, rules, players, cams }` |
+| lobby | `{ phase, mode, duel, rules, players, cams }`. في كل لاعب `mark` (نص فاضي لو مفيش). `duel` كمان في `sync` و`end`. كل الحقول الجديدة دي اختيارية: اللي مايعرفهاش بيتجاهلها، والـPROTO زي ما هو |
 | start | `{ wait, len, mode, rules, goal, players }`. goal: لوحده 10/12/15، وفرق 15/20/25 (لحد 4/6/8 لاعبين) |
 | sync | `{ phase, mode, rules, goal, wait, len, players, cams }`، وفي كل لاعب `wait/shield/smoke` الباقي |
 | place | `{ place:'private'\|'public' }` من صاحب الغرفة في اللوبي بس. بيرجع في `place` جوه `lobby` و`start` و`sync` و`end`، وبيثبت من «ابدأ». من غير اختيار: لاعبين اتنين أو أقل = `private`، أكتر = `public` |
