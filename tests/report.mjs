@@ -68,7 +68,7 @@ r.clear(); const z = r.summary(); ok(z.shots === 0 && !Object.keys(z.why).length
 
 // 7. main.js: report متعرّف، وبيتمسح أول الماتش وآخره، والسبب واحد للعلامة والتقرير
 const m = src('js/main.js');
-ok(/import \{ report \} from '\.\/eye\/report\.js'/.test(m), 'main.js بيستورد report');
+ok(/import\('\.\/eye\/report\.js'\)/.test(m) && /report = r;/.test(m) && /\[a, t\] of early\.q\.splice\(0\)\) r\.add\(\.\.\.a, t\)/.test(m), 'main.js بيجيب report مع الغرفة (roomKit)، واللي اتضرب قبلها بيتعاد عليه');
 ok(/m\.t === 'start'\) \{ report\.clear\(\)/.test(m) && /report\.button\([^;]*;\s*report\.clear\(\)/.test(m), 'بيتمسح أول الماتش وبعد ما التقرير يظهر');
 ok(!/typeof report === 'undefined'/.test(m), 'مفيش typeof report تاني');
 ok((m.match(/report\.add\(/g) || []).length === 1, 'report.add في مكان واحد (حكم الطلقة)');

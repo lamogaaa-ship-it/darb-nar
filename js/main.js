@@ -35,8 +35,6 @@ import { hud } from './ui/hud.js';
 import { wheel } from './ui/wheel.js';
 import { reticle } from './ui/reticle.js';
 import { hints } from './ui/hints.js';
-import { shotReport } from './ui/shotreport.js';
-import { report } from './eye/report.js';
 import { loadout } from './ui/loadout.js';
 import { Armory } from './ui/armory.js';
 import { hall } from './ui/hall.js';
@@ -45,7 +43,6 @@ import { loading } from './ui/loading.js';
 import { eyeFiles } from './ui/eyefiles.js';
 import { placeUI } from './ui/place.js';
 import { lobby } from './ui/lobby.js';
-import { dirs } from './ui/dirs.js';
 import { nameOf as cleanName } from './rules/limits.js';
 
 const $ = id => document.getElementById(id), body = document.body, video = $('cam'), Q = new URLSearchParams(location.search);
@@ -72,6 +69,17 @@ const over = $('over').getContext('2d');
 const S = { screen: 'home', mode: '', main: loadout.v.main, cur: null, ammo: {}, hp: 100, med: 1, alive: true, live: false, next: 0, hold: false, reloading: 0, heat: 0, bloom: 0, ads: false, zoom: 1, lastHurt: 0, overheated: false };
 const W = () => byId[S.cur];
 function show(n) { S.screen = n; body.dataset.screen = n; }
+// ---------- اللي بيتحمّل مع الغرفة ----------
+// تقرير الضرب (js/eye/report.js وjs/ui/shotreport.js) واتجاهات الماتش (js/ui/dirs.js) مش لازمين برّه الغرفة: roomKit() بيجيبهم مع دخولها (connect)، مش مع فتح الصفحة.
+// لحد ما report يوصل: كل طلقة بتتسجّل خام في early (نفس اللي اتبعت ووقته)، وبتتحسب عليه أول ما ييجي. فمفيش طلقة بتضيع، والأرقام هي هي
+const early = { q: [], t0: 0, clear() { this.q.length = 0; this.t0 = performance.now(); }, add(h, why, w, at) { this.q.push([[h && { ...h }, why, w, at], performance.now()]); }, judge() { }, summary: () => null, button: () => null };
+let report = early, shotReport = null, dirs = null, kitGo = null;
+function roomKit() {
+  return kitGo ||= Promise.all([import('./eye/report.js'), import('./ui/shotreport.js'), import('./ui/dirs.js')]).then(([R, U, D]) => {
+    const r = R.report; if (early.t0) r.clear(early.t0); for (const [a, t] of early.q.splice(0)) r.add(...a, t); report = r; shotReport = U.shotReport;
+    dirs = D.dirs; dirs.bind({ heading, on: () => S.mode === 'duel' && S.alive && S.live, teams: () => room?.mode === 'teams', allowed: () => room?.rules?.compass !== false, send: m => room?.send(m), sound: () => sfx.beep(true) });
+  }, e => { kitGo = null; console.warn('room kit', e); });
+}
 let tt; function toast(m, ms = 2400) { $('toast').textContent = m; $('toast').classList.add('on'); clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('on'), ms); }
 function banner(m, stay) { const b = $('banner'); b.className = ''; b.textContent = m; void b.offsetWidth; if (m) b.className = stay ? 'stay' : 'on'; lootUI?.duck(m ? stay ? Infinity : 1600 : 0); } // كبسولة الإنزال بتستخبى تحت البانر
 const busy = on => on ? loading.show() : loading.hide(), busyText = t => loading.title(t);
@@ -176,7 +184,7 @@ const VEST_N = { light: 1, mid: 2, heavy: 3 }, gearOf = (p, o) => { o.vest = VES
 const WORN = { vest: 2, helmet: true }, kits = {};
 const kitOf = id => { const c = closet?.kitOf(id); if (c !== undefined) return c; const p = playerOf(id); if (!p || p.down) return null; const k = kits[id] ||= {}; const n = P(id); k.vest = VEST_N[n?.kit?.vest] ?? WORN.vest; k.helmet = n?.kit ? !!n.helm : WORN.helmet; k.color = p.ally ? COLORS.mate : COLORS.foe; return k; };
 const vitals = () => combat.vitals(gearOf(P(room?.id), { sh: S.sh, max: S.shMax }));
-function clearGear() { dirs.clear(); $('tag').textContent = ''; anchors.clear(); held?.clear(); armor?.clear(); seenNow = []; cards.clear(); combat.reset(); unhide(); fx.clear(); sfx.heart(false); sfx.muffle(0); for (const o of [hidden, seen, masked]) for (const k in o) delete o[k]; }
+function clearGear() { dirs?.clear(); $('tag').textContent = ''; anchors.clear(); held?.clear(); armor?.clear(); seenNow = []; cards.clear(); combat.reset(); unhide(); fx.clear(); sfx.heart(false); sfx.muffle(0); for (const o of [hidden, seen, masked]) for (const k in o) delete o[k]; }
 // هزة الصورة جوه fx.explosion حسب البعد، وهنا الصوت والاهتزاز
 function shake(near = 1) { sfx.blast(Math.max(.35, near)); if (near > .25) buzz(near > .6 ? [120, 40, 80] : 60); }
 const ready = () => S.live && S.alive;
@@ -254,7 +262,7 @@ async function solo() {
     $('clock').textContent = drones.score; hud.note('موجة ' + drones.wave);
   }); $('clock').textContent = 0; hud.note('موجة 1'); $('sub').textContent = mo.on ? 'لف حواليك' : 'لف بالموبايل أو بصباعك';
 }
-function soloEnd() { hints.stop(); shotReport.hide(); cine.clear(); const best = Math.max(drones.score, +store.get('best', 0)); menu.best(best); $('dtitle').textContent = drones.score >= best && best > 0 ? 'أعلى نتيجة ليك' : 'وقعت'; $('dbig').textContent = drones.score; $('dlist').innerHTML = `<li><span>الموجة</span><b>${drones.wave}</b></li><li><span>حدّايات وقّعتها</span><b>${drones.kills}</b></li><li><span>أحسن نتيجة</span><b>${best}</b></li>`; $('again').onclick = solo; $('again').textContent = 'تاني'; show('done'); }
+function soloEnd() { hints.stop(); shotReport?.hide(); cine.clear(); const best = Math.max(drones.score, +store.get('best', 0)); menu.best(best); $('dtitle').textContent = drones.score >= best && best > 0 ? 'أعلى نتيجة ليك' : 'وقعت'; $('dbig').textContent = drones.score; $('dlist').innerHTML = `<li><span>الموجة</span><b>${drones.wave}</b></li><li><span>حدّايات وقّعتها</span><b>${drones.kills}</b></li><li><span>أحسن نتيجة</span><b>${best}</b></li>`; $('again').onclick = solo; $('again').textContent = 'تاني'; show('done'); }
 
 // ---------- اختبار الكشف ----------
 $('go-lab').onclick = () => permit(lab);
@@ -293,7 +301,7 @@ function scanStep(now) { const s = scanning; if (!s || now - s.last < 130) retur
 const nick = () => { const n = cleanName($('nick').value); if (!n) { toast('اكتب اسمك الأول'); $('nick').focus(); return null; } store.set('nick', n); return n; };
 const NETERR = { version: 'حدّث اللعبة: صاحبك على نسخة أجدد', older: 'صاحبك على نسخة قديمة. خليه يحدّث اللعبة', full: 'الغرفة مليانة', playing: 'الماتش شغّال، استنى يخلص', gone: 'مكانك في الغرفة راح', timeout: 'الغرفة مش بترد. اتأكد من الرقم والنت', 'peer-unavailable': 'مفيش غرفة بالرقم ده', 'browser-incompatible': 'المتصفح ده مش بيدعم اللعب مع صحابك' };
 async function connect(make) {
-  const n = nick(), back = () => { const c = $('rc').value; home(); menu.play(); $('rc').value = c; }; if (!n) return; show('lobby'); if (!await eyes()) return back(); busyText('بندخل الغرفة'); busy(true); const r = new Room(net); room = r; r.light.calm = settings.calm;
+  const n = nick(), back = () => { const c = $('rc').value; home(); menu.play(); $('rc').value = c; }; if (!n) return; show('lobby'); if (!await eyes()) return back(); busyText('بندخل الغرفة'); busy(true); const r = new Room(net); room = r; r.light.calm = settings.calm; roomKit();
   loading.leave(() => { r.close(); if (room === r) back(); });
   try { await preload([S.main, SIDEARM]); if (room !== r) return; await make(r, n); } catch (e) { r.close(); if (room !== r) return; room = null; busy(false); back(); toast(NETERR[e.type] || NETERR[e.message === 'version' && !(e.v > PROTO) ? 'older' : e.message] || 'النت مش واصل، جرّب تاني', 3800); return; }
   if (room !== r) return r.close(); busy(false); $('room').hidden = false; invite(r.code); sendKit(); show('lobby'); lobbyUI(); eye.early();   // الحكم بالبكسل: الموديلات بتنزل وتتركّب في اللوبي، عشان التركيب مايوقّفش العين في الماتش
@@ -305,7 +313,6 @@ const lobbyUI = () => { if (!room?.list) return; if (scanning?.id && !P(scanning
 // تصوير لاعب من كارته. لو الماتش بدأ أو الغرفة اتقفلت وإنت بتصوّر: مابيرجّعش للوبي
 async function snap(p) { const r = room, s = await scan(p.name, p.id); if (room !== r) return; if (S.screen === 'scan') { show('lobby'); lobbyUI(); } if (s) r.send({ t: 'sig', target: p.id, sig: s }); }
 const TICK = { in: () => sfx.beep(true), out: () => sfx.beep(false), ready: () => sfx.hit(), kit: () => sfx.swap(), team: () => sfx.swap(), tap: () => sfx.swap() };
-dirs.bind({ heading, on: () => S.mode === 'duel' && S.alive && S.live, teams: () => room?.mode === 'teams', allowed: () => room?.rules?.compass !== false, send: m => room?.send(m), sound: () => sfx.beep(true) });
 lobby.bind({ north: () => compass, send: m => { unlock(); room?.send(m); }, scan: snap, toast, sound: k => { if (S.screen === 'lobby') TICK[k]?.(); } });
 // كارت الخصم: كل اللي فوق راسه من الحَكَم. null = مفيش كارت (مش في الغرفة، أو في الدخان، أو أنا في الدخان)
 const cardMem = {}, LABCARD = { name: 'صاحبك', hp: 100, sh: 50, gun: 'kaser', ally: false, down: false, back: 0 }, cardOpt = { aim: null, ppd: 10, muzzle: id => worn('held') ? held.point(id, 'muzzle') : null };
@@ -340,11 +347,11 @@ function landing(id, m) {
 }
 const lands = {}, bodyWord = { scout: 'كشّاف', armor: 'درع كامل', raid: 'غارة' };
 // ---------- الإنزال (PLAY_PLAN 5.1، ورا rules.loot) ----------
-// مقفول = ولا ملف بيتحمّل (js/loot/drop.js وjs/ui/loot.js وcss/loot.css بـimport ديناميكي)، ولا حساس حركة زيادة، ولا رسالة. المنطق في drop.js، والرسم في fx.loot، والواجهة في lootUI
+// مقفول = ولا ملف بيتحمّل (js/loot/drop.js وjs/ui/loot.js وcss/loot.css وjs/fx/loot.js بـimport ديناميكي)، ولا حساس حركة زيادة، ولا رسالة. بيتحمّلوا أول ما rules.loot يتفتح في اللوبي، أو مع start. المنطق في drop.js، والرسم في fx.loot، والواجهة في lootUI
 let loot = null, lootUI = null, lootGo = null, lootLive = false; const lootQ = [], masked = {};   // masked: تمويه من الصندوق، id → لحد إمتى. شارته بتستخبى عندي
 const LOOT_T = new Set(['drop', 'open', 'taken', 'hp', 'start', 'end', 'lost']);
 function lootLoad() {
-  return lootGo ||= Promise.all([import('./loot/drop.js'), import('./ui/loot.js')]).then(([{ Loot }, U]) => {
+  return lootGo ||= Promise.all([import('./loot/drop.js'), import('./ui/loot.js'), fx.lootFX()]).then(([{ Loot }, U]) => {
     loot = new Loot({ send: m => room?.send(m), me: () => room?.id, heading: () => compass.heading() }); lootUI = U.lootUI; loot.on('taken', gift);
     lootUI.bind(loot, { feed, toast, name: nameOf, can: () => S.mode === 'duel' && S.live && S.alive, aim: DROPS.aim, cone: DROPS.cone });
     if (lootLive) lootStart(); for (const m of lootQ.splice(0)) loot.hear(m);
@@ -362,6 +369,7 @@ function gift(e) {
 }
 function net(m) {
   if (!room) return; const me = room.id;
+  if (m.t === 'lobby' && m.rules?.loot === true) lootLoad();   // تحميل بس: الربط والحساس مع start
   if (m.t === 'start' || m.t === 'sync' && m.phase === 'play') lootRules((m.rules || room.rules)?.loot === true); else if (m.t === 'end' || m.t === 'lost' || m.t === 'sync') lootOff();
   if (lootLive && LOOT_T.has(m.t)) loot ? loot.hear(m) : m.t !== 'hp' && lootQ.push(m);
   // النت قطع: اللعب بيقف والشاشة زي ما هي، وnet.js بيحاول يرجع لوحده لحد 20 ثانية. sync = رجعنا لنفس المكان
@@ -379,8 +387,8 @@ function net(m) {
   if (m.t === 'shot' && m.id !== me) { if (worn('held')) held.fire(m.id); cards.fire(m.id); sfx.gun(m.w, { own: false, dist: 12, pan: 0 }); }
   if (m.t === 'near' && m.target === me) { sfx.whizz(m.side); fx.nearMiss?.(foeDir(m.hd)); buzz(20); }
   if (m.t === 'seen') S.seenBy = m.n;
-  if (m.t === 'radar' && S.alive) dirs.radar(m.l);
-  if (m.t === 'mark' && S.mode === 'duel' && dirs.mark(m.id, m.hd, m.kind, nameOf(m.id))) { feed(nameOf(m.id) + (m.kind === 'help' ? ' محتاج مساعدة' : m.kind === 'go' ? ' بينادي' : ' علّم خصم')); sfx.beep(); }
+  if (m.t === 'radar' && S.alive) dirs?.radar(m.l);
+  if (m.t === 'mark' && S.mode === 'duel' && dirs?.mark(m.id, m.hd, m.kind, nameOf(m.id))) { feed(nameOf(m.id) + (m.kind === 'help' ? ' محتاج مساعدة' : m.kind === 'go' ? ' بينادي' : ' علّم خصم')); sfx.beep(); }
   if (m.t === 'rec' || m.t === 'start' || m.t === 'sync' || m.t === 'left') for (const n of hud.rec(room.list.filter(p => p.rec && p.id !== me).map(p => p.name), m.t === 'start')) if (S.mode === 'duel') feed(n + ' بدأ يسجّل');
   if (worn('held') && m.t === 'arm') held.arm(m.id, fx.arming(m.id, m.kind, m.on)); // القنبلة بإيد والسلاح في التانية
   if (m.t === 'toss' && m.id !== me) { feed(nameOf(m.id) + (m.kind === 'flash' ? ' رمى فلاش' : ' رمى قنبلة')); sfx.pin(); const to = lands[m.id + m.kind] = landing(m.id, m); if (to) fx.toss(to, m.kind, null, m.id); if (worn('held')) held.arm(m.id, fx.arming(m.id, m.kind, false)); }
@@ -396,7 +404,7 @@ function net(m) {
   if (m.t === 'end') { forget(); body.classList.remove('dazed'); }
   if (m.t === 'spawn' && m.id === me) { suit(); vitals(); } // لبسي الجديد قبل ما العدد والدم يترسموا
   if (m.t === 'spawn') { const p = P(m.id); if (p) { p.alive = true; p.hp = m.hp ?? 100; p.sh = m.sh ?? p.sh; p.backAt = 0; p.safeUntil = performance.now() + (m.shield ?? 2000); } if (m.id === me) { S.alive = true; S.med = 1; medUI(); stock(); setHp(m.hp ?? 100); S.sh = m.sh ?? 50; combat.alive(); hints.start(); vitals(); seeKey = ''; arm(); sfx.respawn(); fx.death(false); banner('رجعت'); } else fx.respawn(m.id, m.shield || 2000); roster(); }
-  if (m.t === 'end') { hints.stop(); report.judge(m.players?.find?.(p => p?.id === me)?.st); shotReport.show(report.summary(), { mode: m.mode === 'teams' ? 'فرق' : 'كل واحد لنفسه', info: `${innerWidth}x${innerHeight}، الكشف ${Math.round(eye.ms) || 0} مللي و${Math.round(eye.fps) || 0} في الثانية` }) && report.button($('rep'), { mode: m.mode, eye: eye.info?.where, ms: Math.round(eye.ms) || 0 }); report.clear(); S.live = false; letGo(); const L = [...m.players].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths), win = L[0]; const T = m.mode === 'teams', mine = L.find(p => p.id === me), ts = [0, 1].map(t => sumOf(L, t)); clearGear(); $('dtitle').textContent = T ? ts[0] === ts[1] ? 'تعادل' : ts[mine?.team] > ts[1 - mine?.team] ? 'فريقك كسب' : `الفريق ال${TEAMS[ts[0] > ts[1] ? 0 : 1].name} كسب` : L[1] && L[1].kills === win?.kills ? 'تعادل' : win?.id === me ? 'كسبت' : `${win?.name} كسب`; $('dbig').textContent = T ? `${ts[mine?.team ?? 0]} - ${ts[1 - (mine?.team ?? 0)]}` : mine?.kills ?? 0; menu.ended({ title: $('dtitle').textContent, big: $('dbig').textContent, won: T ? ts[mine?.team] > ts[1 - mine?.team] : win?.id === me && L[1]?.kills !== win.kills }); $('dlist').innerHTML = ''; for (const p of L) { const li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('b'); a.textContent = p.name; if (T) a.prepend(chip(p.team)); b.textContent = `${p.kills} قتلة، ${p.deaths} وقعة`; li.append(a, b); $('dlist').append(li); } cine.clear(); S.mode = body.dataset.mode = ''; banner(''); body.classList.remove('scoped'); $('again').textContent = 'ارجع للغرفة'; $('again').onclick = () => { if (!room) return home(); show('lobby'); lobbyUI(); }; show('done'); }
+  if (m.t === 'end') { hints.stop(); const info = `${innerWidth}x${innerHeight}، الكشف ${Math.round(eye.ms) || 0} مللي و${Math.round(eye.fps) || 0} في الثانية`, ms = Math.round(eye.ms) || 0, tell = () => { report.judge(m.players?.find?.(p => p?.id === me)?.st); shotReport.show(report.summary(), { mode: m.mode === 'teams' ? 'فرق' : 'كل واحد لنفسه', info }) && report.button($('rep'), { mode: m.mode, eye: eye.info?.where, ms }); report.clear(); }; shotReport ? tell() : roomKit().then(() => shotReport && tell()); S.live = false; letGo(); const L = [...m.players].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths), win = L[0]; const T = m.mode === 'teams', mine = L.find(p => p.id === me), ts = [0, 1].map(t => sumOf(L, t)); clearGear(); $('dtitle').textContent = T ? ts[0] === ts[1] ? 'تعادل' : ts[mine?.team] > ts[1 - mine?.team] ? 'فريقك كسب' : `الفريق ال${TEAMS[ts[0] > ts[1] ? 0 : 1].name} كسب` : L[1] && L[1].kills === win?.kills ? 'تعادل' : win?.id === me ? 'كسبت' : `${win?.name} كسب`; $('dbig').textContent = T ? `${ts[mine?.team ?? 0]} - ${ts[1 - (mine?.team ?? 0)]}` : mine?.kills ?? 0; menu.ended({ title: $('dtitle').textContent, big: $('dbig').textContent, won: T ? ts[mine?.team] > ts[1 - mine?.team] : win?.id === me && L[1]?.kills !== win.kills }); $('dlist').innerHTML = ''; for (const p of L) { const li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('b'); a.textContent = p.name; if (T) a.prepend(chip(p.team)); b.textContent = `${p.kills} قتلة، ${p.deaths} وقعة`; li.append(a, b); $('dlist').append(li); } cine.clear(); S.mode = body.dataset.mode = ''; banner(''); body.classList.remove('scoped'); $('again').textContent = 'ارجع للغرفة'; $('again').onclick = () => { if (!room) return home(); show('lobby'); lobbyUI(); }; show('done'); }
 }
 
 // ---------- اللفة الرئيسية ----------
@@ -440,7 +448,7 @@ function frame(now) {
   if (S.screen === 'hud') fx.front();
   cine.end(); // آخر رسمة في الفريم: التلوين على الصورة كلها، وCSS الـ<video>
   if (S.mode === 'duel' && S.screen === 'hud') { const s = Math.max(0, Math.min(180, Math.ceil((endAt - now) / 1000))); $('clock').textContent = `${s / 60 | 0}:${String(s % 60).padStart(2, '0')}`; }
-  if (S.mode === 'duel' && S.screen === 'hud') { tellPose(dt); dirs.frame(now); lootUI?.frame(now); body.classList.toggle('dazed', fx.lens.blind > .35); }
+  if (S.mode === 'duel' && S.screen === 'hud') { tellPose(dt); dirs?.frame(now); lootUI?.frame(now); body.classList.toggle('dazed', fx.lens.blind > .35); }
   if (!window.__hold) requestAnimationFrame(frame);
 }
 // مين من الخصوم شايفه الموبايل ده: بيتبلّغ للحَكَم لما القايمة تتغير (العميل نفسه بيحدّها بمرتين في الثانية)
@@ -463,5 +471,5 @@ function aimUI() { const a = eye.aim, d = S.mode === 'duel' && a && !a.who && !a
 
 size(); loadout.show(); if (Q.get('r')) menu.invite(Q.get('r')); menu.ready();
 platform.onInvite(c => { if (S.mode || room) return; Q.set('r', c); menu.invite(c); });
-if (Q.has('debug')) window.__dn = { S, eye, gun, LOOK, dress, get held() { return held; }, get armor() { return armor; }, get closet() { return closet; }, cine, looks, get drones() { return drones; }, get room() { return room; }, frame, scan, THREE, cam, mo, compass, pc, size, fx, gallery, nades, sfx, hidden, seen, anchors, get seenNow() { return seenNow; }, home, ui: { loadout, menu, armory, hall, lobby, dirs, loading, eyeFiles, settings, hud, wheel, reticle, hints, shotReport, cards, combat } };
+if (Q.has('debug')) window.__dn = { S, eye, gun, LOOK, dress, get held() { return held; }, get armor() { return armor; }, get closet() { return closet; }, cine, looks, get drones() { return drones; }, get room() { return room; }, frame, scan, THREE, cam, mo, compass, pc, size, fx, gallery, nades, sfx, hidden, seen, anchors, get seenNow() { return seenNow; }, home, ui: { loadout, menu, armory, hall, lobby, get dirs() { return dirs; }, loading, eyeFiles, settings, hud, wheel, reticle, hints, get shotReport() { return shotReport; }, cards, combat } };
 requestAnimationFrame(frame);

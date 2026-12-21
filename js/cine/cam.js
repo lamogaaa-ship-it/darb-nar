@@ -1,42 +1,22 @@
-// الكاميرا بأعلى جودة (CINE_PLAN القسم 2، س1). js/camera.js بيفتح الكاميرا على طول بالمقاس ده (first)، فمفيش تغيير بعد الفتح، وده بيظبط نفس الـtrack بعد كده بـapplyConstraints لو q أو السقف اتغيّروا:
+// الكاميرا بأعلى جودة (CINE_PLAN القسم 2، س1). js/camera.js بيفتح الكاميرا على طول بالمقاس ده (first في js/camera.js)، فمفيش تغيير بعد الفتح، وده بيظبط نفس الـtrack بعد كده بـapplyConstraints لو q أو السقف اتغيّروا:
 // الدقة والفريمات حسب الجودة، والإعدادات اللي الجهاز بيظهّرها بس، ومساعد الإضاءة، وشاشة «الكاميرا» في اختبار الكشف.
 // العين بتاخد نفس <video> الخام: هنا مفيش أي حاجة بتتغيّر في الكادر غير الدقة (والقفل والتعريض لو مفاتيحهم مفتوحة). js/detect.js بيصغّر القصّة لـ256 زي ما هو.
+// الملف ده بيتحمّل بس لو مفتاح من CAM2 اتفتح (js/cine/index.js). المفاتيح وطلب الفتح نفسه في js/camera.js عشان مايتحمّلش مع أول الصفحة.
 // قياس النور 32×18 مرتين في الثانية (createImageBitmap بمقاس صغير، فمفيش نسخة 1080 على الصفحة): متوسطات بس، مفيش كشف ولا حفظ ولا إرسال.
 
-// كل المفاتيح false = 0.9 بالحرف (ولا constraint زيادة ولا عنصر في الصفحة). مفتاح مايتفتحش غير لما رقمه يكسب على موبايل.
-// hd: ‏1920×1080 على q ≥ 1. fast: ‏60 فريم على q = 2. tune: فريمات ثابتة (حد أدنى) وتعويض تعريض خفيف في النور العالي. lock: قفل الأبيض في الماتش واختبار الكشف.
-// tip: جملة النور في اللوبي واختبار الكشف. panel: زرار «الكاميرا» في اختبار الكشف. للتجربة: ‎?cam2=1 كله، أو ‎?cam2=hd,panel
-export const CAM2 = { hd: false, fast: false, tune: false, lock: false, tip: false, panel: false };
-try { const s = new URLSearchParams(location.search).get('cam2'); if (s) for (const k of Object.keys(CAM2)) if (s === '1' || s.split(',').includes(k)) CAM2[k] = true; } catch { }
+import { CAM2, ON, pick, born, tuned } from '../camera.js';
+export { CAM2 };
 
-const HD = [1920, 1080], SD = [1280, 720];
 const SLOW = 25, WIN = 3000;          // الرسم تحت SLOW فريم في الثانية لفترتين WIN ورا بعض = ننزل درجة (60←30، وبعدها 1080←720). مفيش طلوع تاني لحد ما الماتش يخلص (clear). 25 مش 28: الآيفون في توفير الطاقة بيقف على 30 بالظبط
 const QUIET = 2500;                   // بعد أي تغيير في الكاميرا: الكادر بيقف لحظة، فمفيش قياس ولا تغيير تاني قبلها
 const DARK = 45, BURN = 245;          // متوسط الإضاءة (0–255، نفس حساب luma في eye-core.js) تحته المكان ضلمة. البكسل فوق BURN محروق
 const SAY = { dark: 'المكان ضلمة، ولّع نور', back: 'النور في وش الكاميرا، لِف' };
 const IC = ['whiteBalanceMode', 'colorTemperature', 'exposureMode', 'exposureCompensation', 'focusMode', 'torch', 'zoom', 'iso', 'exposureTime', 'pointsOfInterest'];
 const NAME = { focusMode: 'التركيز', whiteBalanceMode: 'توازن الأبيض', colorTemperature: 'حرارة اللون', exposureMode: 'التعريض', exposureCompensation: 'تعويض التعريض', iso: 'ISO', exposureTime: 'زمن التعريض', torch: 'الكشّاف', zoom: 'الزووم', frameRate: 'الفريمات', width: 'العرض', height: 'الطول' };
-const ON = Object.values(CAM2).some(Boolean);   // مرة واحدة بعد قراية الرابط، مش كل فريم
 const SWAP = 600;                     // مللي بعد تغيير الدقة: الكادر ممكن يقف أو يتنطّ
 
-// الدرجة من غير caps: 1080 على q ≥ 1 (hd)، و60 على q = 2 (fast)، وإلا 720 على 30 زي camera.js. ceil: سقف البطء في الماتش
-const pick = (q, ceil) => { const hd = CAM2.hd && q >= 1 && ceil >= 1, [W, H] = hd ? HD : SD; return { W, H, fps: CAM2.fast && q >= 2 && ceil >= 2 ? 60 : 30 }; };
-let one = null;                       // الـCamTune الوحيد (cine)، عشان الفتح ياخد نفس السقف لو الكاميرا رجعت من الخلفية في نص ماتش بطيء
-const born = new WeakMap();           // track ← اللي اتطلب وقت الفتح (camera.js)
-// طلبات الفتح بالترتيب لـcamera.js، أو null لو المفاتيح مقفولة (يبقى ASK بتاع 0.9 بالحرف). كله ideal ماعدا min بتاع tune، فالرفض نادر:
-// موبايل مابيقدرش يفتح 1080 (NotReadableError/OverconstrainedError) بيرجع لـ720 على 30. tag بيتحط على الـtrack بـopened()
-export function first(q) {
-  if (!CAM2.hd && !CAM2.fast && !CAM2.tune) return null; q = Math.max(0, Math.min(2, +q || 0));
-  const g = pick(q, one ? one.ceil : 2), base = { width: { ideal: g.W }, height: { ideal: g.H } }, L = [];
-  if (CAM2.tune) L.push({ c: { ...base, frameRate: { ideal: g.fps, min: Math.min(g.fps, 24) } }, tag: { ...g, fixed: true } });
-  L.push({ c: { ...base, frameRate: { ideal: g.fps } }, tag: { ...g, fixed: false } });
-  if (g.W !== SD[0] || g.fps !== 30) L.push({ c: { width: { ideal: SD[0] }, height: { ideal: SD[1] }, frameRate: { ideal: 30 } }, tag: { W: SD[0], H: SD[1], fps: 30, fixed: false, fell: `${g.W}x${g.H}@${g.fps}` } });
-  return L;
-}
-export const opened = (t, tag) => { if (t && tag) born.set(t, tag); };
-
 export class CamTune {
-  constructor(video) { this.v = video; this.log = []; this.light = null; this.say = ''; this.reset(true); one = this; }
+  constructor(video) { this.v = video; this.log = []; this.light = null; this.say = ''; this.reset(true); tuned(this); }
   // نهاية الماتش أو الرجوع للرئيسية: الأبيض يرجع أوتوماتيك، والدرجات اللي نزلت بسبب البطء بتتجرّب تاني في الماتش الجاي
   reset(first) { this.epoch = (this.epoch || 0) + 1; this.ceil = 2; this.slow = 0; this.n = 0; this.sum = 0; this.hudAt = 0; if (!first && (this.locked || this.sent)) this.unlock(); } // sent: اتبعت manual فعلًا، حتى لو القفل لسه شغّال أو مستني يتعاد بعد تغيير المقاس. epoch: أي lock شغّال بيقف بعد الـawait
   note(what, v) { const e = { t: Math.round(performance.now()), what, ...v }; this.log.push(e); if (this.log.length > 40) this.log.shift(); console.info('[cam2]', what, JSON.stringify(v)); }
