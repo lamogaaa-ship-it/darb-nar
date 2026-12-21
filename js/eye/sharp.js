@@ -83,6 +83,11 @@ export class Sharp extends Cue {
     if (this.due()) return;   // التركيب قبل التسخين: واحد بينشّن على شخص طول الوقت كان بيمنع الموديل يتركّب
     if (close && t - this.dwell >= SHARP.dwell && !this.jobs.length && t - (this.plate?.at ?? -1e9) >= SHARP.warm && (EYE2.fast && d.fastOn ? this.pay(t) : (this.tank ?? 1) > 0)) { this.stat.warm++; this.pay(t); this.push(t, [{ x: 0, y: 0 }], SHARP.near * Math.PI / 180 * f, true); }
   }
+  // ماسك أقدم من every ينفع للضغطة؟ الجيرو بيقول العلامة اتحركت قد إيه (off). من غيره: العين السريعة لازم تكون شافت الشخص بعد الماسك في نفس المكان والمقاس تقريبًا، وإلا اللاعب ممكن يكون لفّ والماسك بيحكم على مكان قديم
+  steady(P, t, r) {
+    if (this.det.drift?.(P.at)) return true; const box = this.gate(t, [{ x: 0, y: 0 }], r, SHARP.box, true); if (!box || !(box.born > P.at)) return false; const h = P.box.y1 - P.box.y0, k = (box.y1 - box.y0) / Math.max(1, h);
+    return k > .8 && k < 1.25 && Math.hypot((box.x0 + box.x1 - P.box.x0 - P.box.x1) / 2, (box.y0 + box.y1 - P.box.y0 - P.box.y1) / 2) <= Math.max(2 * r, .03 * h);
+  }
   // «هتتحسب» (العلامة، EYE2.fast): آخر ماسك عليه صندوق عمره أقل من count، والعلامة دلوقتي (بعد لفّة الموبايل) على بكسلات شخص بنفس قاعدة الحكم من غير الهيكل. مش وعد: الحكم وقت الضغط هو اللي بيقرر
   hot() {
     const P = this.plate, d = this.det, t = now(); if (!P?.box || !P.sel || t - P.at > SHARP.count || !this.on) return false; const o = this.off(P.at), x = P.vw / 2 + o.x, y = P.vh / 2 + o.y, m = P.map; if (x < m.sx || x > m.sx + m.w || y < m.sy || y > m.sy + m.h) return false;
@@ -92,12 +97,12 @@ export class Sharp extends Cue {
   // سرعة الشخص اللي تحت العلامة (بكسل كادر في المللي)، بنفس سماح الرعشة بتاع detect.moved
   glide(t) { if (!t) return { x: 0, y: 0 }; const v = Math.hypot(t.vx, t.vy) / t.size * 500, k = Math.max(0, Math.min(1, (v - .2) / .2)); return { x: t.vx * k, y: t.vy * k }; }
   // صندوق شخص تحت العلامة عمره قليل، في كادر دلوقتي: من هيكل العين السريعة أو من كاشف حكم قريب. born: وقت ما اتشاف فعلًا
-  gate(t, pts, r, age = SHARP.box) {
+  gate(t, pts, r, age = SHARP.box, mine = false) {   // mine: من العين السريعة بس، من غير صناديق الحكم
     const d = this.det, m = d.map, L = [], c = { x: m.vw / 2, y: m.vh / 2 }, add = (b, at, v) => { const o = this.off(at), x = v.x * (t - at) - o.x, y = v.y * (t - at) - o.y; L.push({ ...b, x0: b.x0 + x, x1: b.x1 + x, y0: b.y0 + y, y1: b.y1 + y }); };
     const fast = EYE2.fast && d.fastOn, win = fast ? Math.max(age, d.fresh) : SHARP.box;   // العين السريعة: الهيكل بيتحدّث أقل (الكاشف واخد دور)، فالصندوق بيعيش قد لقطة 0.8، والصناديق نفسها متوقّعة لحد دلوقتي (ahead)
     if (fast) for (const b of d.boxes) if (t - b.at < win) { const g = d.ahead(b, t); if (!d.boxOdd(g, m.vw, m.vh)) L.push({ ...g, born: b.at }); }
     if (t - d.at < win) for (const q of d.tracks) { if (d.odd(q.o)) continue; const [x0, y0, x1, y1] = q.o.box, M = q.o.m, e = q.o.torso * SHARP.pad; add({ x0: M.sx + (x0 - e) * M.k, x1: M.sx + (x1 + e) * M.k, y0: M.sy + (y0 - e) * M.k, y1: M.sy + (y1 + e) * M.k, score: 1, born: d.at, fast: !q.o.boxed }, d.at, this.glide(q)); }
-    const P = this.plate; if (P && t - P.at < age) for (const b of P.boxes) if (t - (b.born ?? P.at) < age) add({ ...b, born: b.born ?? P.at }, P.at, { x: 0, y: 0 }); return pick(L, c, pts, r);
+    const P = mine ? null : this.plate; if (P && t - P.at < age) for (const b of P.boxes) if (t - (b.born ?? P.at) < age) add({ ...b, born: b.born ?? P.at }, P.at, { x: 0, y: 0 }); return pick(L, c, pts, r);
   }
   // لقطة كاملة للحظة الضغط: مين فين، وحكم العين السريعة عليه، وهيكله لو القصّة مالهاش هيكل
   snap() {
@@ -121,7 +126,7 @@ export class Sharp extends Cue {
     const on = at => { const o = this.off(at), dt = t - at; return { ...shot, o: { x: o.x - snap.v.x * dt, y: o.y - snap.v.y * dt } }; }, P = this.plate;   // العلامة فين في كادر أقدم: لفّة الموبايل ناقص حركة الهدف
     const use = age => P && t - P.at <= age && (P.box || !P.warm) && this.holds(P, on(P.at));
     // العين السريعة: الضغطة بتلاقي حكم التسخين جاهز (ready)، أو بتلحق تسخين شغّال دلوقتي بدل ما تستنى حكم جديد ورا الكشف العادي
-    const fast = EYE2.fast && d.fastOn; if (use(SHARP.every) || fast && P?.box && use(SHARP.ready)) { this.stat.reuse++; if (P.warm) this.stat.ready = (this.stat.ready || 0) + 1; this.settle(on(P.at), P); return true; }
+    const fast = EYE2.fast && d.fastOn; if (use(SHARP.every) || fast && P?.box && this.steady(P, t, r) && use(SHARP.ready)) { this.stat.reuse++; if (P.warm) this.stat.ready = (this.stat.ready || 0) + 1; this.settle(on(P.at), P); return true; }
     const L = this.jobs.filter(j => !j.end && !j.warm), hot = fast && this.jobs.find(j => j.warm && j.run && !j.end && t - j.at <= SHARP.ready), live = L.find(j => t - j.at <= SHARP.join) || (L.length > 1 && t - L.at(-1).at <= SHARP.stale ? L.at(-1) : null) || hot; if (live) { this.stat.joined++; const s = on(live.at); live.shots.push(s); live.pts.push(...pts.map(p => ({ x: p.x + s.o.x, y: p.y + s.o.y }))); return true; }
     if (!this.pay(t)) { this.stat.refused++; if (use(SHARP.stale)) this.settle(on(P.at), P); else this.give(shot, shot.old, 'old'); return true; }
     if (!this.push(t, pts, r, false, { ...shot, o: { x: 0, y: 0 } }, cheap, box)) { this.stat.skip++; if (use(SHARP.stale)) this.settle(on(P.at), P); else this.give(shot, shot.old, 'old'); return true; }
