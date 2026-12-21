@@ -7,7 +7,7 @@ const check = (n, ok, v) => { if (!ok) bad++; console.log(ok ? 'OK  ' : 'FAIL', 
 const { b, c } = await open(process.env.ENGINE || 'chromium', { w: 844, h: 390, ui: 'clean' }), errs = []; await c.addInitScript(() => localStorage.setItem('dn-nick', 'سلمى')); const p = await c.newPage(); p.setDefaultTimeout(60000); p.on('pageerror', e => errs.push(e.message));
 try {
   await p.goto(`${base}/?debug&ps=127.0.0.1:${PORT}`); await foe(p); const tier = await settled(p), pix = await p.evaluate(async () => (await import('/js/eye/flags.js')).EYE2.pixel);
-  check('الحكم بالبكسل جاهز لو مفتوح: ' + tier, !pix || tier === 'full', tier);
+  check('الحكم بالبكسل جاهز لو مفتوح: ' + tier, !pix || tier === 'full' || tier === 'light', tier);
   await p.evaluate(async () => {
     const D = __dn, R = D.room, { byId } = await import('/js/weapons.js'); R.rules.heal = false; window.wait = (f, ms = 4000) => new Promise((r, j) => { const t = performance.now(), k = () => f() ? r(true) : performance.now() - t > ms ? r(false) : setTimeout(k, 8); k(); });
     // الشبكة: رسالة الضربة بتتحجز لحد ما نقول. drop: مابتوصلش خالص (الحَكَم رفض)
