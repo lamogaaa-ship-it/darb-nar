@@ -18,7 +18,9 @@ const stem = s => 'res-pixel-' + [set, s.match(/--light=(\w+)/)?.[1] || 'normal'
 if (mode === 'plan') {
   const [url, dir] = a.slice(1).filter(x => !x.startsWith('--')), ev = +o('every', 3);
   for (const [, s, k] of [...CONDS, ...V2S]) console.log(`node tests/hit.mjs game ${url} ${dir} --set=${set} --data=${root} ${s} --every=${ev * k} --tag=${tag}`);
-  for (const l of ['normal', 'dark']) console.log(`node tests/hit.mjs game ${url} ${dir} --set=${set} --data=${root} --src=rec --light=${l} --every=${ev * 2} --tag=${tag}`);
+  // طلقات rec-04 (المنطقة الحقيقية) بس لو الفولدر موجود. السطر ده على stderr عشان اللي بيقرا الأوامر سطر سطر مايشغّلوش
+  if (existsSync(`${root}/rec-04`)) for (const l of ['normal', 'dark']) console.log(`node tests/hit.mjs game ${url} ${dir} --set=${set} --data=${root} --src=rec --light=${l} --every=${ev * 2} --tag=${tag}`);
+  else console.error(`# مفيش ${root}/rec-04: أوامر --src=rec (المنطقة الحقيقية) اتشالت من الخطة، وصفوف «منطقة» مش هتطلع في الجدول`);
   process.exit(0);
 }
 

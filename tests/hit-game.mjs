@@ -14,6 +14,7 @@ function load(a) {
   const o = opts(a), set = o('set', 'tune'), light = o('light', 'normal'), root = o('data', 'tests/data/coco'), every = +o('every', 1), kinds = o('kinds', '').split(',').filter(Boolean); let L = [];
   if (o('src', 'pixel') === 'pixel') L = JSON.parse(readFileSync(`${root}/pixel/${o('cases', 'cases')}.json`)).filter(c => c.set === set).map(c => ({ id: c.id, file: c.file, shots: c.shots.map(s => ({ n: s.n, k: s.k, x: s.x, y: s.y, s: s.s, d: s.d, f: s.frac, rect: s.rect })) }));
   else {
+    for (const f of [root + '/rec-04', root + '/cases.json']) if (!existsSync(f)) { console.error(`المسجّل وقف: --src=rec محتاج ${f}، ومش موجود`); process.exit(1); }
     const files = Object.fromEntries(JSON.parse(readFileSync(root + '/cases.json')).map(c => [c.id, c])), by = {};
     for (const f of readdirSync(root + '/rec-04').filter(f => f.endsWith('.json')).sort()) for (const r of JSON.parse(readFileSync(`${root}/rec-04/${f}`))) if (r.set === set) for (const c of r.conds) if (c.light === light) (by[r.id] ||= []).push(...c.shots.map(([k, x, y, deg, want]) => ({ n: r.n, k, x, y, deg, want, s: F * .52 / c.dist / r.T, d: c.dist, phone: c.phone, front: r.front })));
     L = Object.entries(by).map(([id, shots]) => ({ id: +id, file: files[id].file, people: files[id].people.filter(p => p.good), shots }));
@@ -23,13 +24,32 @@ function load(a) {
   return L.filter(c => c.shots.length).slice(+o('from', 0), +o('to', 1e9));
 }
 
+// ليه load رجّعت فاضي: الملف، والحالات اللي set بتاعها هو المطلوب، والطلقات بعد kinds وevery
+function why(a) {
+  const o = opts(a), set = o('set', 'tune'), root = o('data', 'tests/data/coco'), src = o('src', 'pixel'), f = src === 'pixel' ? `${root}/pixel/${o('cases', 'cases')}.json` : `${root}/rec-04`;
+  if (!existsSync(f)) return `مفيش ${f}`;
+  if (src !== 'pixel') return `مفيش طلقات set=${set} وlight=${o('light', 'normal')} في ${f}`;
+  const C = JSON.parse(readFileSync(f)), S = C.filter(c => c.set === set), sets = [...new Set(C.map(c => c.set))].join('، ');
+  if (!S.length) return `${f} فيه ${C.length} حالة، ومفيش ولا واحدة set=${set} (الموجود: ${sets || 'من غير set'})`;
+  return `${S.length} حالة set=${set} في ${f}، بس مفيش طلقات بعد --kinds=${o('kinds', '')} و--every=${o('every', 1)} و--from/--to`;
+}
 export const count = a => load(a).reduce((n, c) => n + c.shots.length, 0);
 export async function record(a) {
   const url = a.find(x => x.startsWith('http')) || 'http://127.0.0.1:8183', dir = a.find(x => !x.startsWith('http') && !x.startsWith('--')), o = opts(a), pages = +o('pages', 2), file = `${dir}/${stem(a)}-${String(+o('from', 0)).padStart(3, '0')}.json`;
   if (existsSync(file)) { console.log('موجود', file); return; } mkdirSync(dir, { recursive: true });
   // تسجيل واحد بعملية واحدة: حارتين في الطابور مايكتبوش في نفس الملف. قفل عملية ماتت بيتشال
   const lock = file + '.lock', alive = () => { try { process.kill(+readFileSync(lock, 'utf8'), 0); return true; } catch { return false; } }; if (existsSync(lock) && !alive()) rmSync(lock, { force: true }); try { writeFileSync(lock, String(process.pid), { flag: 'wx' }); } catch { console.log('متاخد في حارة تانية', file); return; } process.on('exit', () => { try { if (+readFileSync(lock, 'utf8') === process.pid) rmSync(lock); } catch { } });
-  const part = file + '.part', had = existsSync(part) ? readFileSync(part, 'utf8').split('\n').slice(0, -1).map(l => JSON.parse(l)) : [], did = new Set(had.map(h => h.id)), cases = load(a).filter(c => !did.has(c.id)); if (had.length) console.log('مكمّل بعد', had.length, 'صورة'); const { open } = await import('./lib.mjs'), t0 = Date.now();
+  const part = file + '.part', had = existsSync(part) ? readFileSync(part, 'utf8').split('\n').slice(0, -1).map(l => JSON.parse(l)) : [], did = new Set(had.map(h => h.id)), cases = load(a).filter(c => !did.has(c.id)); if (had.length) console.log('مكمّل بعد', had.length, 'صورة');
+  // قبل ما المتصفح يفتح: الطلقات موجودة، والصور والماسكات على الديسك، والسيرفر شايفهم. غير كده المسجّل يقف برسالة فيها السبب
+  const root = o('data', 'tests/data/coco').replace(/\/$/, ''), web = '/' + root.replace(/^\.?\//, ''), move = +o('move', 0), labRel = ['pixel/lab', 'lab'].find(d => existsSync(`${root}/${d}`)), die = m => { console.error('المسجّل وقف:', m); process.exit(1); };
+  if (!cases.length && !had.length) die(why(a));
+  if (cases.length) {
+    const noImg = cases.filter(c => !existsSync(`${root}/img/${c.file}`)); if (noImg.length) die(`${noImg.length} من ${cases.length} صورة مش موجودة في ${root}/img (أولها ${noImg[0].file})`);
+    if (move && !labRel) die(`--move محتاج ماسكات الناس (PNG بالـid) في ${root}/pixel/lab أو ${root}/lab، والاتنين مش موجودين`);
+    const lab = c => `${labRel}/${String(c.id).padStart(12, '0')}.png`, noLab = move ? cases.filter(c => !existsSync(`${root}/${lab(c)}`)) : []; if (noLab.length) die(`${noLab.length} من ${cases.length} ماسك مش موجود في ${root}/${labRel} (أولها ${lab(noLab[0])})`);
+    for (const u of [`${web}/img/${cases[0].file}`, ...move ? [`${web}/${lab(cases[0])}`] : []]) { const r = await fetch(url + u).catch(e => ({ status: e.message })); if (r.status !== 200) die(`السيرفر ${url} مش شايف ${u} (${r.status}). --data لازم يبقى مسار نسبي من فولدر الشغل، وهو هو نفس المسار من جذر السيرفر`); }
+  }
+  const { open } = await import('./lib.mjs'), t0 = Date.now();
   const shard = async i => {
     const { b, c } = await open('chromium', { w: 800, h: 800 }), p = await c.newPage(); await p.exposeFunction('__save', l => appendFileSync(part, l + '\n')); p.on('pageerror', e => console.log('ERR', e.message)); p.on('console', m => (m.type() === 'warning' && /sharp|worker|failed|stuck|lost/.test(m.text()) || /^#/.test(m.text())) && console.log(i, m.text().slice(0, 200), ((Date.now() - t0) / 1000).toFixed(0) + 's')); await p.goto(url + '/css/style.css');
     await p.evaluate(async ({ cases, light, blur, near, grain, img, RAD, move, lab, nofall }) => {
@@ -72,8 +92,8 @@ export async function record(a) {
       const wipe = () => { Object.assign(cue, { plate: null, lastBig: null, jobs: [], tank: null, dwell: null, lastJob: -1e9, scanAt: -1e9 }); if (cue.v08) Object.assign(cue.v08, { jobs: [], tank: null, past: [...(cue.past || [])], bad: 0 }); }, fire = async (spread, a, q, pre) => { for (let i = 0; !cue.on || det.busy || det.checking; i++) { if (i > 3000) throw new Error('الحكم مش جاهز: ' + JSON.stringify([cue.tier, Object.keys(cue.have), [...cue.ban], det.busy, det.checking, cue.bad])); cue.pump(); await new Promise(r => setTimeout(r, 10)); } pre?.(); return new Promise((ok, no) => { const dog = setTimeout(() => no(new Error('طلقة من غير رد: ' + JSON.stringify([cue.tier, cue.jobs.length, det.busy, det.checking, cue.bad, cue.stat]))), 15000); const Q = [a / 6.283, q]; Math.random = () => Q.length ? Q.shift() : 0; const t = performance.now(); raw = null; const res = h => { clearTimeout(dog); const w = h && (h.why === 'cover' ? 'cover' : h.who ? 'hit' : h.status); ok([w || 'none', h?.zone ?? null, h ? rd(h.dist) : null, raw, Math.round(performance.now() - t), h?.by ?? null]); }; if (!cue.fire(gun, spread, res)) res(null); Math.random = random; }); };   // false = مفيش رد جاي (زي main.js: verdict(first) وfirst فاضي)
       let n = 0, done = 0; for (const o of cases) {
         const out = [];
-        const im = await createImageBitmap(await (await fetch(`${img}/${o.file}`)).blob()), phones = {}; let px = null, mk = null;
-        if (move) { const g = await createImageBitmap(await (await fetch(`${lab}/${String(o.id).padStart(12, '0')}.png`)).blob()), [M, mx] = canvas(g.width, g.height, { willReadFrequently: true }); mx.drawImage(g, 0, 0); const d = mx.getImageData(0, 0, g.width, g.height); for (let k = 0; k < d.data.length; k += 4) { const v = d.data[k]; d.data[k + 3] = v >= 1 && v < 200 && v !== 100 ? 255 : 0; } mx.putImageData(d, 0, 0); mk = M; }   // ماسك الناس من lab: 1..199 من غير 100
+        const get = async u => { const r = await fetch(u); if (!r.ok) throw new Error(`السيرفر رجّع ${r.status} لـ${u}`); return createImageBitmap(await r.blob()).catch(e => { throw new Error(`${u} مش صورة: ${e.message}`); }); }, im = await get(`${img}/${o.file}`), phones = {}; let px = null, mk = null;
+        if (move) { const g = await get(`${lab}/${String(o.id).padStart(12, '0')}.png`), [M, mx] = canvas(g.width, g.height, { willReadFrequently: true }); mx.drawImage(g, 0, 0); const d = mx.getImageData(0, 0, g.width, g.height); for (let k = 0; k < d.data.length; k += 4) { const v = d.data[k]; d.data[k + 3] = v >= 1 && v < 200 && v !== 100 ? 255 : 0; } mx.putImageData(d, 0, 0); mk = M; }   // ماسك الناس من lab: 1..199 من غير 100
 
         for (const s of o.shots) {
           seed = (o.id * 31 + s.x * 7 + s.y * 13 + (s.d * 10 | 0)) % 2147483646 + 1; for (let z = 0; z < 4; z++) rnd(); let src = im; if (s.phone) { if (!px) { px = canvas(im.width, im.height, { willReadFrequently: true })[1]; px.drawImage(im, 0, 0); } src = phones[s.n] ||= held(im, o.people.find(p => p.n === s.n), px); }
@@ -93,9 +113,9 @@ export async function record(a) {
         }
         im.close(); n += out.length; await window.__save(JSON.stringify({ id: o.id, out })); if (++done % 5 === 0) console.log(`# ${done}/${cases.length} صور، ${n} طلقة`);
       }
-    }, { cases: cases.filter((_, n) => n % pages === i), light: o('light', 'normal'), blur: +o('blur', 0), near: a.includes('--near'), grain: a.includes('--grain'), img: '/' + o('data', 'tests/data/coco').replace(/^\.?\//, '').replace(/\/$/, '') + '/img', RAD, nofall: a.includes('--nofall'), move: +o('move', 0), lab: '/' + o('data', 'tests/data/coco').replace(/^\.?\//, '').replace(/\/$/, '') + '/pixel/lab' }); await b.close();
+    }, { cases: cases.filter((_, n) => n % pages === i), light: o('light', 'normal'), blur: +o('blur', 0), near: a.includes('--near'), grain: a.includes('--grain'), img: '/' + o('data', 'tests/data/coco').replace(/^\.?\//, '').replace(/\/$/, '') + '/img', RAD, nofall: a.includes('--nofall'), move: +o('move', 0), lab: `${web}/${labRel || 'pixel/lab'}` }); await b.close();
   };
-  await Promise.all(Array.from({ length: pages }, (_, i) => shard(i))); const all = readFileSync(part, 'utf8').split('\n').slice(0, -1).flatMap(l => JSON.parse(l).out); writeFileSync(file + '.tmp', JSON.stringify(all)); renameSync(file + '.tmp', file); rmSync(part); console.log(file, 'طلقات', all.length, Math.round((Date.now() - t0) / 1000) + 's');
+  await Promise.all(Array.from({ length: pages }, (_, i) => shard(i))); if (!existsSync(part)) die(`الصفحات خلصت ومفيش ولا صورة اتسجّلت (${cases.length} صورة كانت مستنية)`); const all = readFileSync(part, 'utf8').split('\n').slice(0, -1).flatMap(l => JSON.parse(l).out); writeFileSync(file + '.tmp', JSON.stringify(all)); renameSync(file + '.tmp', file); rmSync(part); console.log(file, 'طلقات', all.length, Math.round((Date.now() - t0) / 1000) + 's');
 }
 
 const pc = (L, f) => L.length ? +(L.filter(f).length / L.length * 100).toFixed(1) : null;
