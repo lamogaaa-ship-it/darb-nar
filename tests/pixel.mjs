@@ -149,7 +149,14 @@ ok('جنب الهيكل بالسماح بس مش «ساتر»', rule(.1, .1, tru
   ok('خرج من الغرفة وهو بينزّل: اتلغى بهدوء (مفيش تحذير ولا تكرار)، ومفيش حاجة مستنية ولا متركّبة', sigs[0]?.aborted && asked.length === 1 && !warns.length && !b.cue.loading.size && !Object.keys(b.cue.got).length && !b.log.some(m => m.t === 'model') && !b.cue.tick, { asked: asked.length, warns });
   globalThis.fetch = async (u, o) => { asked.push(u); return real(u, o); }; b.room = () => ({ place: 'private', down: [] }); feed(b, () => [man(RED, 4)], 2); await until(() => Object.keys(b.cue.got).length === 3); ok('ودخل ماتش بعدها: التنزيل بيكمّل زي الأول', asked.length === 4, asked.length);
   asked = []; const c = lobby(); feed(c, () => [man(RED, 4)], 6); await new Promise(r => setTimeout(r, 50)); ok('التدريب واختبار الكشف (مفيش غرفة): مفيش تنزيل', !asked.length && c.cue.tier === 'old');
+  { let fail = 1; asked = []; globalThis.fetch = async (u, o) => { asked.push(u); if (fail-- > 0) throw new Error('net'); return real(u, o); }; warns.length = 0;
+    const x = lobby(); x.cue.early(); await until(() => warns.length); const mid = x.cue.loading.size; x.cue.drop(); x.cue.early(); T += 1000; await until(() => x.cue.ready() && !x.cue.tick);
+    ok('تنزيل فشل (backoff 5 ثواني)، وخرج ودخل غرفة تانية في النص: الموديل بيتنزّل ويتركّب، من غير تكرار', mid === 3 && x.cue.ready() && x.log.filter(m => m.t === 'model').length === 3 && asked.length === 4 && !x.cue.loading.size, { mid, asked: asked.length, have: Object.keys(x.cue.have) }); }
   globalThis.fetch = wf; console.warn = warn; }
+// سؤال للـworker وقته خلص: بيتشال من pend على طول، والرد المتأخر بيتساب
+{ const d = new Detector(video), fake = { postMessage() { } }; d.w = fake; d.talk(fake); const t0 = Date.now(); let why = ''; await d.ask({ t: 'test' }, null, 30, 'test timeout').catch(e => why = e.message); const left = d.pend.size;
+  let late = 'none'; try { fake.onmessage({ data: { id: d.qid, t: 'tested', ok: true } }); } catch (e) { late = e.message; } const next = d.ask({ t: 'test' }); fake.onmessage({ data: { id: d.qid, t: 'tested', ok: true } }); const r = await next;
+  ok('ask بوقت: بيرفض بسببه وبيتمسح من pend، والرد المتأخر مابيكسرش حاجة ولا بيتحسب لسؤال تاني', why === 'test timeout' && left === 0 && late === 'none' && r.ok && !d.pend.size && Date.now() - t0 < 1000, { why, left, late }); }
 // التحميل المتأخر: العين بتفتح من غير sharp.js، والحكم بالبكسل بيتحمّل مع اللوبي (early) أو أول ماتش. أول طلقة قبله بتمشي زي المقفول بالحرف
 { const asked = [], wf = globalThis.fetch; globalThis.fetch = async u => { asked.push(u); throw new Error('net'); }; const mk = async () => { const d = new Detector(video); await d.load(); d.roster = [P('foe', RED)]; return d; };
   const a = await mk(); a.room = () => null; a.take([man(RED, 5)], BIG, T, 50); ok('فتح العين واختبار الكشف والتدريب: Cue المقفول، ومفيش تحميل للحكم بالبكسل', a.cue.constructor === Cue && !a.sharpP && a.pixOn);
