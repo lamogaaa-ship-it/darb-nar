@@ -24,18 +24,19 @@ export class Detector {
       try {
         this.w = new Worker(new URL('./eye-worker.js', import.meta.url));
         const r = await wait(this.ask({ t: 'load', force: dg }), 45000, 'worker timeout'); this.info = { ...r.info, where: 'worker' };
-        if (EYE2.cue) await import('./eye/cue.js').then(({ Cue }) => this.cue ||= new Cue(this)).catch(e => console.warn(e)); return; // في الـworker بس: في الصفحة كل قصّة هتوقّف الرسم
+        if (EYE2.pixel) await import('./eye/sharp.js').then(({ Sharp }) => this.cue ||= new Sharp(this)).catch(e => console.warn(e)); else if (EYE2.cue) await import('./eye/cue.js').then(({ Cue }) => this.cue ||= new Cue(this)).catch(e => console.warn(e)); return; // في الـworker بس: في الصفحة كل قصّة هتوقّف الرسم
       } catch (e) { console.warn('worker eye failed, using page', e); this.w?.terminate(); this.w = null; }
     }
     const { Core } = await import('./eye-core.js'); this.core = new Core(); this.info = { ...await this.core.load(dg), where: 'page' };
   }
   ask(m, move) { return new Promise((ok, no) => { this.w.onmessage = ({ data }) => data.t === 'err' ? no(new Error(data.msg)) : ok(data); this.w.onerror = e => no(new Error(e.message || 'worker error')); this.w.postMessage(m, move || []); }); }
   // بعد الرجوع من الخلفية كارت الشاشة ممكن يكون وقع. نتأكد، ولو وقع نحمّل من جديد.
-  async check() {
+  // lost: الـcontext مات فعلًا، فمفيش داعي للاختبار
+  async check(lost) {
     if (!this.info?.ok || this.checking) return; this.checking = true;
     while (this.busy) await new Promise(r => setTimeout(r, 30));
     this.busy = true; let ok = false;
-    try { ok = (this.w ? await wait(this.ask({ t: 'test' }), 5000, 'test timeout') : this.core.test()).ok; } catch (e) { console.warn(e); }
+    if (!lost) try { const r = this.w ? await wait(this.ask({ t: 'test' }), 5000, 'test timeout') : this.core.test(); ok = r.ok; if (ok && r.lost?.length) this.cue?.fell?.(r.lost); } catch (e) { console.warn(e); }
     if (!ok) { this.w?.terminate(); this.w = this.core = null; this.loading = null; try { await this.load(); } catch (e) { console.warn(e); } }
     this.busy = this.checking = false;
   }
@@ -58,7 +59,7 @@ export class Detector {
       } else { this.core.fit(m.H); this.core.x.drawImage(this.v, m.sx, m.sy, m.w, m.h, 0, 0, CW, m.H); res = this.core.run(this.core.c, m); }
       this.fail = 0;
     } catch (e) { console.warn(e); this.busy = false; if ((this.fail = (this.fail || 0) + 1) >= 3) { this.fail = 0; this.check(); } return; }
-    this.busy = false; this.take(res.people, m, shot, performance.now() - t0); this.onresult?.(performance.now()); this.cue?.pump();
+    this.busy = false; if (res.lost?.includes('pose')) { console.warn('eye context lost'); this.check(true); return; } if (res.lost?.length) this.cue?.fell?.(res.lost); this.luma = res.luma ?? -1; this.take(res.people, m, shot, performance.now() - t0); this.onresult?.(performance.now()); this.cue?.pump();
   }
   take(people, m, shot, ms) {
     // الوسط من آخر 5، مش المتوسط: أول لقطة فيها تسخين الموديل وممكن تاخد ثانية، ومش لازم تخلّي اللعبة فاكرة الموبايل بطيء
@@ -130,17 +131,20 @@ export class Detector {
     best.dist = best.o.dist; best.sig = best.o.sig; Object.assign(best, this.identify(best.o)); return best;
   }
   // كام رشّة لمست الهدف (للشوتجن)، والباقي طلقة واحدة
-  shoot(w, spread) {
+  shoot(w, spread, rnd = Math.random) {
     if (!this.map || performance.now() - this.at > this.fresh) return null; const a = this.look(); if (!a) return null;
-    const { x, y, f } = this.cross(), d = this.moved(a.o), h = this.pellets(a.o, x - d.x, y - d.y, f, w, spread); if (!h) return null;
-    return { who: a.who, status: a.status, zone: h.zone, hits: h.hits, dist: a.dist, ...a.lock && { lock: a.lock }, ...a.why && { why: a.why } };
+    const { x, y, f } = this.cross(), d = this.moved(a.o), h = this.pellets(a.o, x - d.x, y - d.y, f, w, spread, rnd); if (!h) return null;
+    return { who: a.who, status: a.status, zone: h.zone, hits: h.hits, dist: a.dist, ...this.hitAt(h, this.map.k), ...a.lock && { lock: a.lock }, ...a.why && { why: a.why } };
   }
-  pellets(o, x, y, f, w, spread) {
-    const n = w.pellets || 1; let hits = 0, zone = null; const rank = { head: 3, body: 2, limb: 1 };
-    for (let i = 0; i < n; i++) { const an = Math.random() * 6.283, d = Math.sqrt(Math.random()) * spread * f, z = this.zoneAt(o, x + Math.cos(an) * d, y + Math.sin(an) * d); if (z) { hits++; if (!zone || rank[z] > rank[zone]) zone = z; } }
+  pellets(o, x, y, f, w, spread, rnd = Math.random) {
+    const n = w.pellets || 1; let hits = 0, zone = null, p = null; const rank = { head: 3, body: 2, limb: 1 };
+    for (let i = 0; i < n; i++) { const an = rnd() * 6.283, d = Math.sqrt(rnd()) * spread * f, dx = Math.cos(an) * d, dy = Math.sin(an) * d, z = this.zoneAt(o, x + dx, y + dy); if (z) { hits++; if (!zone || rank[z] > rank[zone]) zone = z, p = { x: dx, y: dy }; } }
     if (!hits) return null;
-    if (n > 1 && zone === 'head' && hits > 2) zone = 'body'; return { zone, hits };
+    if (n > 1 && zone === 'head' && hits > 2) zone = 'body'; return { zone, hits, p };
   }
+  // نقطة الإصابة على الشاشة (CSS px): إزاحتها عن العلامة ببكسل الكادر. الفيديو object-fit: cover وعليه الزووم. مع EYE2.pixel بس، عشان المقفول يفضل زي ما هو
+  at2d(p) { const w = globalThis.innerWidth || this.v.videoWidth, h = globalThis.innerHeight || this.v.videoHeight, k = Math.max(w / this.v.videoWidth, h / this.v.videoHeight) * this.zoom; return { x: w / 2 + p.x * k, y: h / 2 + p.y * k }; }
+  hitAt(h, k) { return EYE2.pixel ? { at: this.at2d({ x: h.p.x * k, y: h.p.y * k }) } : {}; }
   identify(o) {
     const t = this.tracks.find(t => t.o === o), all = this.known(), S = all.map(r => ({ id: r.id, self: r.self, s: t?.sum[r.id]?.sig === r.sig ? t.sum[r.id].s : score(o.sig, r.sig) })), room = this.close(); if (room) return this.which(o, S, room);
     const v = decide(S), r = v.status === 'enemy' ? this.roster.find(r => r.id === v.id) : undefined; return r?.ally ? { ...v, status: 'ally', ally: r } : { ...v, who: r };
