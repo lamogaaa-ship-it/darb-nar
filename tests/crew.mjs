@@ -1,16 +1,17 @@
 // وضع المصوّر (js/cine/crew.js، CINE_PLAN 4.4، ورا ‎?cam=1). محاكاة في Chromium على الماك، مش موبايلات. مكتوم الصوت.
-//   node tests/crew.mjs http://127.0.0.1:8080      ONLY=off,on,perf (الافتراضي off,on)   OUT=فولدر الصور   PORT=بورت الغرف
+//   node tests/crew.mjs http://127.0.0.1:8080      ONLY=off,on,warm,perf (الافتراضي off,on,warm)   OUT=فولدر الصور   PORT=بورت الغرف
 //   off: المفتاح مقفول = مفيش زرار ولا crew.js ولا طبقة، وأول فتحة 87 ملف (tools/preload.mjs --check).
 //   on: صاحب غرفة حقيقي (صفحة) ولاعب مضاف عنده (p1)، ومصوّر بيدخل من «ادخل مصوّر» والماتش شغّال، بكاميرا وهمية فيها لاعبين مرسومين (tests/figure.js).
 //       المصوّر مش في اللاعيبة ولا في العدد، والضربة عليه مرفوضة. بيستقبل الأحداث، والشارات والخط ورقم الضرر (نفس رقم الحَكَم) بيترسموا، ومفيش أي رسم على الجسم.
 //       «سجّل» من clip.js: الطبقة جوه #gl وقت التسجيل، والغرفة بتعرف (rec)، والملف على الموبايل بس. آخر الماتش: النتيجة ولقطاته، والرجوع للوبي.
+//   warm: صاحب الغرفة و5 لاعبين مضافين عنده (6 = الإحماء بيتفتح لوحده)، والماتش بيبدأ بإحماء 20 ثانية، والمصوّر بيدخل في نصه: مايغيّرش warm ولا عدد اللاعيبة
 //   perf: زمن الفريم بإبطاء المعالج SLOW مرات: صاحب الغرفة في الماتش (المفتاح مقفول) قصاد BASE، والمصوّر وهو بيرسم وبيسجّل. شغّله لوحده (slot.py timing)
 import { execSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { PeerServer } from 'peer';
 import { open, BODYFILES } from './lib.mjs';
-const url = (process.argv[2] || 'http://127.0.0.1:8080').replace(/\/$/, ''), only = (process.env.ONLY || 'off,on').split(','), out = process.env.OUT, PORT = +(process.env.PORT || 9233), fig = fileURLToPath(new URL('./figure.js', import.meta.url)); let bad = 0, sv = null; if (out) mkdirSync(out, { recursive: true });
+const url = (process.argv[2] || 'http://127.0.0.1:8080').replace(/\/$/, ''), only = (process.env.ONLY || 'off,on,warm').split(','), out = process.env.OUT, PORT = +(process.env.PORT || 9233), fig = fileURLToPath(new URL('./figure.js', import.meta.url)); let bad = 0, sv = null; if (out) mkdirSync(out, { recursive: true });
 const check = (n, ok, v) => { if (!ok) bad++; console.log(ok ? 'OK  ' : 'FAIL', n, v === undefined ? '' : typeof v === 'string' ? v : JSON.stringify(v)); };
 const till = (p, fn, arg, ms = 30000) => p.waitForFunction(fn, arg, { timeout: ms }).then(() => true, () => false);
 const errs = p => { p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/favicon|XNNPACK|Failed to load resource/.test(m.text()) || m.type() === 'warning' && /crew|clip|cine/.test(m.text())) p.errs.push(m.text().slice(0, 300)); }); return p; };
@@ -25,6 +26,7 @@ async function host(c, q = '') {
 async function crew(c, code) {
   const p = errs(await c.newPage()); p.setDefaultTimeout(60000); await p.addInitScript({ path: fig }); await p.addInitScript(f => { window.__fig = f; localStorage.setItem('dn-nick', 'المصوّر'); }, FIG);
   await p.goto(`${url}/?debug&cam=1&ps=127.0.0.1:${PORT}`); await p.waitForFunction(() => window.__dn?.crew && document.getElementById('jf-cam')); await p.evaluate(() => { __dn.pc.off = true; });
+  if (process.env.DBG) await p.evaluate(() => { const c = __dn.crew, n = c.net.bind(c); window.__seen = []; c.net = m => { __seen.push([m.t, m.phase, m.wait | 0, m.warm | 0, performance.now() | 0]); return n(m); }; });
   await p.tap('#go-ffa'); await p.fill('#rc', code); await p.tap('#jf-cam'); return p;
 }
 
@@ -123,6 +125,25 @@ if (only.includes('on')) {
   await h.evaluate(() => __dn.room.handle('host', { t: 'start' })); check('الماتش التاني: المصوّر دخل مع البداية', await till(k, () => __dn.S.mode === 'cam' && __dn.S.screen === 'hud', null, 10000));
   await k.tap('#cr-out'); const left = await till(h, () => !Object.keys(__dn.room.cams).length, null, 8000); check('«اخرج»: المصوّر خرج من الغرفة والماتش مكمّل', left && await h.evaluate(() => __dn.S.mode === 'duel'));
   check('من غير errors (صاحب الغرفة والمصوّر)', !h.errs.length && !k.errs.length, [...h.errs, ...k.errs]); await b.close();
+}
+
+if (only.includes('warm')) {
+  const { b, c } = await open('chromium', { w: 844, h: 390 }); sv ||= PeerServer({ port: PORT, path: '/', host: '127.0.0.1' });
+  const h = await host(c), code = await h.evaluate(() => __dn.room.code);
+  await h.evaluate(() => { const r = __dn.room; for (const [i, n] of ['نور', 'مصطفى', 'منى', 'هدى'].entries()) { r.add('p' + (i + 2), n); r.players['p' + (i + 2)].gun = 'kaser'; } r.lobby(); });
+  const pre = await h.evaluate(() => ({ n: __dn.room.list.length, warm: __dn.room.rules.warm }));
+  await h.evaluate(() => __dn.room.handle('host', { t: 'start' })); const on = await till(h, () => __dn.S.screen === 'hud' && !!__dn.warm, null, 20000);
+  const before = await h.evaluate(() => ({ n: __dn.room.list.length, players: Object.keys(__dn.room.players).length, rule: __dn.room.rules.warm, tw: __dn.room.tw, t0: __dn.room.t0, until: __dn.warm && Math.round(__dn.warm.until) }));
+  check('warm: 6 لاعبين والإحماء اتفتح لوحده وبدأ', pre.n === 6 && pre.warm === true && on && before.tw > Date.now(), { pre, before });
+  const k = await crew(c, code), inCam = await till(k, () => __dn.S.mode === 'cam' && __dn.S.screen === 'hud', null, 60000);
+  const banner = await till(k, () => /إحماء/.test(document.getElementById('banner').textContent), null, 8000), kb = await k.evaluate(() => document.getElementById('banner').textContent);
+  if (process.env.DBG) console.log(JSON.stringify(await k.evaluate(() => ({ cues: __dn.crew.cues.length, live: __dn.crew.live, room: { phase: __dn.room.phase, hi: __dn.room.hi }, seen: window.__seen.filter(x => x[0] !== 'sway' && x[0] !== 'pulse').slice(0, 12) }))));
+  await h.waitForTimeout(1500);
+  const after = await h.evaluate(() => ({ n: __dn.room.list.length, players: Object.keys(__dn.room.players).length, cams: Object.keys(__dn.room.cams).length, rule: __dn.room.rules.warm, tw: __dn.room.tw, t0: __dn.room.t0, until: __dn.warm && Math.round(__dn.warm.until), phase: __dn.room.phase, banner: document.getElementById('banner').textContent }));
+  check('warm: المصوّر دخل وسط الإحماء، ومشافش نفسه لاعب', inCam && after.cams === 1 && banner, { inCam, kb });
+  check('warm: الإحماء زي ما هو (المفتاح والمدة وعدّاد صاحب الغرفة)، وعدد اللاعيبة 6', after.rule === true && after.tw === before.tw && after.t0 === before.t0 && after.until === before.until && after.n === 6 && after.players === 6 && after.phase === 'play' && /من 5/.test(after.banner), { before, after });
+  if (out) await k.screenshot({ path: `${out}/crew_844x390_warm.jpg`, quality: 80 });
+  check('warm: من غير errors', !h.errs.length && !k.errs.length, [...h.errs, ...k.errs]); await b.close();
 }
 
 if (only.includes('perf')) {

@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { TEAMS } from '../gear.js';
 import { byId } from '../weapons.js';
+import { warmIn } from '../net.js';   // net.js محمّل أصلًا (main.js)
 
 const LINE = .18, SLOW = .3, HOLD = 1.1, FEED = 4500, NFEED = 3, SEEN = 3000, HIT = 700;   // الخط بثواني المؤثرات. التبطيء: سرعة المؤثرات ومدته بالثانية الحقيقية. الأحداث بالمللي
 const WORD = { scout: 'كشّاف', armor: 'درع كامل', raid: 'غارة' }, ZONE = { head: 'في الراس', limb: 'في الرجل أو الدراع' };
@@ -35,7 +36,9 @@ body.crew #crew-note{display:block}
 export class Crew {
   // io من main.js: { fx, cine, eye, anchors, sfx, S, show, home, toast, banner, lobbyUI, forget, heading, aimCam, worldAt, room(), join(code) }
   constructor(io) {
-    this.io = io; this.cards = true; this.bars = false; this.slow = true; this.live = false; this.vis = []; this.lines = []; this.feed = []; this.seen = {}; this.lands = {}; this.last = {}; this.k = 1; this.hold = 0; this.barK = 0; this.endAt = 0; this.goal = 0; this.gl = false; this.tw = new Map(); this.tags = {}; this.timers = [];
+    this.io = io; this.cards = true; this.bars = false; this.slow = true; this.live = false; this.vis = []; this.lines = []; this.feed = []; this.seen = {}; this.lands = {}; this.last = {}; this.k = 1; this.hold = 0; this.barK = 0; this.endAt = 0; this.goal = 0; this.gl = false; this.tw = new Map(); this.fonts = new Map(); this.tags = {}; this.timers = []; this.cues = []; this.rev = 1;
+    // الرسم كل فريم من غير objects جديدة: الشريط بيتحسب لما النتيجة أو الـroster أو الثانية تتغيّر بس (rev)
+    this.bp = [0, 1, 2, 3].map(() => ({ t: '', c: null, f: '', w: 0, dim: false })); this.bn = 0; this.bkey = { rev: 0, s: 0, left: -1 }; this.fo = { now: 0, dt: 0, visible: null, w: 0, h: 0, cam: null, playerOf: null }; this.bo = { now: 0, dt: 0, cam: null };
     this.a = new THREE.Vector3(); this.b = new THREE.Vector3(); this.f = new THREE.Vector3(); this.o = new THREE.Vector3(); this.stats = { draw: 0, lines: 0, nums: 0, booms: 0 };
     document.head.appendChild(Object.assign(document.createElement('style'), { id: 'crew-css', textContent: CSS }));
     // «ادخل مصوّر» تحت «ادخل» في ورقة «العب»: نفس رقم الغرفة
@@ -53,18 +56,18 @@ export class Crew {
   }
   // المصوّر = الغرفة دي اتدخلت بـrole 'cam'. أي غرفة تانية (أو الرجوع للرئيسية) = مقفول
   get on() { return this.io.room()?.hi?.role === 'cam'; }
-  P(id) { return this.io.room()?.list?.find(p => p.id === id); }
+  P(id) { const L = this.io.room()?.list; if (L) for (const p of L) if (p.id === id) return p; return undefined; }
   name(id) { return this.P(id)?.name || 'لاعب'; }
 
   // ---------- الرسايل: true = اتعاملت هنا، وmain.js مايكمّلش ----------
   net(m) {
-    const io = this.io, t = m.t; document.body.classList.add('crew');
+    const io = this.io, t = m.t; document.body.classList.add('crew'); if (t !== 'sway' && t !== 'pulse' && t !== 'shot' && t !== 'hp') this.rev++;
     if (t === 'lost' || t === 'again') return false;
     if (t === 'cut') { if (!this.live) return false; io.banner('النت قطع، بنرجّعك', true); return true; }
     if (t === 'start') { this.enter(m); return true; }
     if (t === 'end') { if (this.live) this.end(m); else io.lobbyUI(); return true; }
     if (t === 'sync' || t === 'lobby') {
-      if (m.phase === 'play') { this.time(m); if (!this.live) this.timers.push(setTimeout(() => { if (this.on && !this.live && io.room()?.phase === 'play') this.enter(m); })); else if (t === 'sync') { io.banner(''); this.roster(); } }   // الدخول بعد ما main.js يخلّص (show('lobby'))، والوقت من sync
+      if (m.phase === 'play') { this.time(m); if (!this.live) { if (!this.pend || t === 'sync') this.pend = m; this.entry ||= setTimeout(() => { const e = this.pend; this.pend = null; this.entry = 0; if (e && this.on && !this.live && io.room()?.phase === 'play') this.enter(e); }); } else if (t === 'sync') { io.banner(''); this.roster(); this.cue(m); } }   // الدخول بعد ما main.js يخلّص (show('lobby')): دخلة واحدة، بالـsync لو وصل (فيه الوقت والإحماء والعدّ) وإلا بالـlobby
       else if (t === 'sync' && this.live) this.end(m); if (!this.live) io.lobbyUI(); return true;
     }
     if (!this.live) { if (t !== 'sway' && t !== 'pulse') io.lobbyUI(); return true; }
@@ -85,13 +88,19 @@ export class Crew {
   enter(m) {
     const io = this.io, S = io.S, b = document.body; if (this.live) return; this.live = true; this.reset(); io.fx.clear(); io.anchors.clear();
     S.mode = b.dataset.mode = 'cam'; S.live = false; S.alive = false; S.zoom = 1; this.time(m); this.roster(); io.show('hud'); io.banner('');
-    if (m.t === 'start' && m.wait > 0) [3, 2, 1].forEach((n, i) => { const at = m.wait - 3000 + i * 1000; if (at >= 0) this.timers.push(setTimeout(() => this.live && io.banner(n), at)); });
+    this.cue(m);
     io.cine.recorder().catch(e => console.warn('crew clip', e));
+  }
+  // الإحماء والعدّ من start أو sync (اللي فيه الباقي منهم): بانر «إحماء» صغير (warm في css/combat.css) لحد ما يخلص، وبعده 3 2 1. المصوّر مابيتعرّفش على حد ومش في العدد
+  cue(m) {
+    const io = this.io, wm = warmIn(m); for (const t of this.cues) clearTimeout(t); this.cues.length = 0; if (!(m.wait > 0)) return;
+    if (wm > 0) { io.banner('إحماء: اللاعيبة بيتعرّفوا على بعض', true); $('banner')?.classList.add('warm'); this.cues.push(setTimeout(() => this.live && io.banner(''), wm)); }
+    [3, 2, 1].forEach((n, i) => { const at = m.wait - 3000 + i * 1000; if (at >= 0) this.cues.push(setTimeout(() => this.live && io.banner(n), at)); });
   }
   time(m) { if (Number.isFinite(m.len)) this.endAt = performance.now() + (m.wait || 0) + m.len * 1000; if (m.goal) this.goal = m.goal; }
   // كل اللاعبين في العين (الواقعين كمان: الشارة بتقول «وقع»). مفيش «أنا» ولا زمايل: الألوان من الفريق
   roster() { const r = this.io.room(), e = this.io.eye; if (!r?.list) return; e.me = null; e.roster = r.list.filter(p => p.id !== r.id).map(p => ({ id: p.id, name: p.name, sig: r.sigOf(p), ally: false })); }
-  reset() { for (const t of this.timers) clearTimeout(t); this.timers = []; this.lines.length = 0; this.feed.length = 0; this.vis = []; this.k = 1; this.hold = 0; for (const o of [this.seen, this.lands, this.last]) for (const k in o) delete o[k]; this.gl = false; this.cv.style.visibility = ''; this.io.cine.top(null); }
+  reset() { clearTimeout(this.entry); this.entry = 0; this.pend = null; for (const t of [...this.timers, ...this.cues]) clearTimeout(t); this.timers = []; this.cues.length = 0; this.lines.length = 0; this.feed.length = 0; this.vis = []; this.k = 1; this.hold = 0; for (const o of [this.seen, this.lands, this.last]) for (const k in o) delete o[k]; this.gl = false; this.cv.style.visibility = ''; this.io.cine.top(null); }
   off() { if (this.live) { this.live = false; this.reset(); } if (!this.on) document.body.classList.remove('crew'); }
   // آخر الماتش: شاشة النتيجة من غير كارت ماتش ولا تقرير ضرب (مالوش طلقات)، و«لقطاتك» من clip.js لو سجّل
   end(m) {
@@ -158,7 +167,7 @@ export class Crew {
     const io = this.io, { fx, cine, anchors, eye } = io, w = innerWidth, h = innerHeight; io.aimCam(fx.cam);
     anchors.fresh = eye.fresh > 400 ? eye.fresh : 0; this.vis = anchors.visible(now, fx.cam, w, h, dt);
     if (this.hold > 0) { this.hold -= dt; this.k += (SLOW - this.k) * Math.min(1, dt * 14); } else this.k += (1 - this.k) * Math.min(1, dt * 2.2); if (Math.abs(1 - this.k) < .01) this.k = 1;
-    const fdt = dt * this.k; fx.frame({ now, dt: fdt, visible: this.vis, w, h, cam: fx.cam, playerOf: this.who || (this.who = id => this.state(id)) }); cine.plate(null); cine.begin({ now, dt, cam: fx.cam });
+    const fdt = dt * this.k, fo = this.fo, bo = this.bo; fo.now = now; fo.dt = fdt; fo.visible = this.vis; fo.w = w; fo.h = h; fo.cam = fx.cam; fo.playerOf = this.who ||= id => this.state(id); fx.frame(fo); cine.plate(null); bo.now = now; bo.dt = dt; bo.cam = fx.cam; cine.begin(bo);
     this.barK += ((this.bars ? 1 : 0) - this.barK) * Math.min(1, dt * 5); this.draw(now, fdt, w, h);
     // التسجيل والصورة بياخدوا #gl بس: الطبقة بتدخل جواه طول ما فيه تسجيل، وبتستخبى من الصفحة عشان ماتترسمش مرتين
     const c = cine.clip, gl = !!(c && (c.man || c.snap)); if (gl !== this.gl) { this.gl = gl; this.cv.style.visibility = gl ? 'hidden' : ''; } cine.top(gl ? this.cv : null);
@@ -172,38 +181,47 @@ export class Crew {
     x.setTransform(s, 0, 0, s, 0, 0); x.clearRect(0, 0, W, H); const calm = document.body.classList.contains('calm');
     const bh = this.barK > .01 ? Math.max(0, (H - W / 2.39) / 2) * this.barK : 0; if (bh) { x.fillStyle = '#000'; x.fillRect(0, 0, W, bh); x.fillRect(0, H - bh, W, bh); }
     // خط الطلقة: رفيع، أبيض دافي، بيختفي في LINE من وقت المؤثرات (التبطيء بيطوّله)
-    x.lineCap = 'round'; for (const l of this.lines) { l.t += fdt; const a = 1 - l.t / LINE; if (a <= 0) continue; const g = x.createLinearGradient(l.ax, l.ay, l.bx, l.by); g.addColorStop(0, `rgba(255,236,200,${(.15 * a).toFixed(3)})`); g.addColorStop(1, `rgba(255,244,220,${(.95 * a).toFixed(3)})`); x.strokeStyle = g; x.lineWidth = calm ? 1.5 : 2; x.beginPath(); x.moveTo(l.ax, l.ay); x.lineTo(l.bx, l.by); x.stroke(); }
-    if (this.lines.length && this.lines[0].t >= LINE) this.lines = this.lines.filter(l => l.t < LINE);
+    x.lineCap = 'round'; x.strokeStyle = '#fff4dc'; x.lineWidth = calm ? 1.5 : 2; for (const l of this.lines) { l.t += fdt; const a = 1 - l.t / LINE; if (a <= 0) continue; x.globalAlpha = .9 * a; x.beginPath(); x.moveTo(l.ax, l.ay); x.lineTo(l.bx, l.by); x.stroke(); } x.globalAlpha = 1;
+    while (this.lines.length && this.lines[0].t >= LINE) this.lines.shift();   // كلهم بيكبروا بنفس السرعة: الأقدم أول
     if (this.cards) for (const v of this.vis) this.badge(x, v, W, bh);
     this.board(x, W, H, bh, now);
-    x.font = `600 11px ${FONT}`; x.textAlign = 'left'; x.fillStyle = 'rgba(255,255,255,.55)'; x.fillText('ضرب نار', 12, H - bh - 10);   // علامة الركن في التسجيل
+    x.font = this.font(600, 11); x.textAlign = 'left'; x.fillStyle = 'rgba(255,255,255,.55)'; x.fillText('ضرب نار', 12, H - bh - 10);   // علامة الركن في التسجيل
     this.stats.draw = performance.now() - t0;
   }
-  text(x, t) { let w = this.tw.get(x.font + t); if (w === undefined) { w = x.measureText(t).width; if (this.tw.size > 300) this.tw.clear(); this.tw.set(x.font + t, w); } return w; }
+  text(x, t) { let m = this.tw.get(x.font); if (!m) { if (this.tw.size > 12) this.tw.clear(); this.tw.set(x.font, m = new Map()); } let w = m.get(t); if (w === undefined) { if (m.size > 200) m.clear(); m.set(t, w = x.measureText(t).width); } return w; }
+  // الخط بالوزن والمقاس: نفس الـstring كل فريم
+  font(wt, px) { const k = wt * 1000 + px; let f = this.fonts.get(k); if (!f) this.fonts.set(k, f = `${wt} ${px}px ${FONT}`); return f; }
   pill(x, l, t, w, h, r, fill, edge) { x.beginPath(); if (x.roundRect) x.roundRect(l, t, w, h, r); else x.rect(l, t, w, h); x.fillStyle = fill; x.fill(); if (edge) { x.strokeStyle = edge; x.lineWidth = 1; x.stroke(); } }
   // الشارة فوق الراس: نقطة الفريق، الاسم، والدم والدرع. واقع: «وقع» من غير شرايط
   badge(x, v, W, bh) {
     const p = this.P(v.id); if (!p || v.fade < .05) return; const r = this.io.room(), T = r?.mode === 'teams', hd = v.pts.head, k = clamp((hd.r || 14) / 18, .8, 1.15), down = p.alive === false;
-    x.font = `600 ${Math.round(12 * k)}px ${FONT}`; const name = p.name, tw = this.text(x, name), w = Math.max(64 * k, tw + (down ? 50 : 26) * k), h = 30 * k, B = v.box; let top = hd.y - (hd.r || 14) * 1.25 - h - 6 * k, cx = clamp(hd.x, w / 2 + 4, W - w / 2 - 4);
+    x.font = this.font(600, Math.round(12 * k)); const name = p.name, tw = this.text(x, name), w = Math.max(64 * k, tw + (down ? 50 : 26) * k), h = 30 * k, B = v.box; let top = hd.y - (hd.r || 14) * 1.25 - h - 6 * k, cx = clamp(hd.x, w / 2 + 4, W - w / 2 - 4);
     // مفيش مكان فوق الراس (قريب من حافة الكادر): جنب الجسم على مستوى الراس، عمرها ما بتركب عليه
-    if (top < bh + 4) { top = Math.max(bh + 4, hd.y - h / 2); const R = B.x + B.w + 6 + w / 2, L = B.x - 6 - w / 2; cx = R + w / 2 <= W - 4 ? R : L - w / 2 >= 4 ? L : -1; if (cx < 0) return; } const l = cx - w / 2; (this.tags[v.id] ||= {}).r = [l, top, w, h];
+    if (top < bh + 4) { top = Math.max(bh + 4, hd.y - h / 2); const R = B.x + B.w + 6 + w / 2, L = B.x - 6 - w / 2; cx = R + w / 2 <= W - 4 ? R : L - w / 2 >= 4 ? L : -1; if (cx < 0) return; } const l = cx - w / 2, R = (this.tags[v.id] ||= { r: [0, 0, 0, 0] }).r; R[0] = l; R[1] = top; R[2] = w; R[3] = h;
     x.globalAlpha = clamp(v.fade, 0, 1) * (v.lost ? .6 : 1); this.pill(x, l, top, w, h, 9 * k, 'rgba(14,12,18,.66)', 'rgba(255,255,255,.2)');
     x.fillStyle = T ? TEAMS[p.team === 1 ? 1 : 0].color : '#fff'; x.beginPath(); x.arc(l + w - 9 * k, top + 10 * k, 3.4 * k, 0, 7); x.fill();
-    x.direction = 'rtl'; x.textAlign = 'right'; x.fillStyle = down ? 'rgba(255,255,255,.6)' : '#fff'; x.fillText(name, l + w - 16 * k, top + 15 * k); if (down) { x.textAlign = 'left'; x.font = `500 ${Math.round(10 * k)}px ${FONT}`; x.fillText('وقع', l + 7 * k, top + 15 * k); }
+    x.direction = 'rtl'; x.textAlign = 'right'; x.fillStyle = down ? 'rgba(255,255,255,.6)' : '#fff'; x.fillText(name, l + w - 16 * k, top + 15 * k); if (down) { x.textAlign = 'left'; x.font = this.font(500, Math.round(10 * k)); x.fillText('وقع', l + 7 * k, top + 15 * k); }
     if (!down) { const bw = w - 14 * k, bx = l + 7 * k, by = top + 20 * k, hp = clamp((p.hp ?? 100) / 100, 0, 1), sh = clamp((p.sh || 0) / 75, 0, 1); x.fillStyle = 'rgba(255,255,255,.18)'; x.fillRect(bx, by, bw, 3 * k); x.fillStyle = hp < .35 ? '#ff3d1c' : '#fff'; x.fillRect(bx + bw * (1 - hp), by, bw * hp, 3 * k); if (sh > 0) { x.fillStyle = SH; x.fillRect(bx + bw * (1 - sh), by + 4.5 * k, bw * sh, 2 * k); } }
     x.globalAlpha = 1; x.direction = 'inherit';
   }
   // شريط البث تحت: النتيجة والوقت، وفوقه آخر الأحداث
   board(x, W, H, bh, now) {
-    const r = this.io.room(); if (!r?.list) return; const T = r.mode === 'teams', L = r.list, s = clamp(H / 390, .85, 1.4), h = 28 * s, y = bh ? H - bh / 2 - h / 2 : H - h - 10 * s, left = Math.max(0, Math.ceil((this.endAt - now) / 1000)), clock = this.endAt ? `${left / 60 | 0}:${String(left % 60).padStart(2, '0')}` : '';
-    x.direction = 'rtl'; x.textBaseline = 'middle'; const big = `700 ${Math.round(14 * s)}px ${FONT}`, sm = `600 ${Math.round(12 * s)}px ${FONT}`, gap = 12 * s; let parts;
-    if (T) { const n = t => L.filter(p => p.team === t).reduce((a, p) => a + (p.kills || 0), 0); parts = [{ t: `${TEAMS[0].name} ${n(0)}`, c: TEAMS[0].color, f: big }, { t: clock + (this.goal ? ` · لحد ${this.goal}` : ''), f: sm, dim: true }, { t: `${n(1)} ${TEAMS[1].name}`, c: TEAMS[1].color, f: big }]; }
-    else parts = [...[...L].sort((a, b) => (b.kills || 0) - (a.kills || 0)).slice(0, 3).map((p, i) => ({ t: `${p.name} ${p.kills || 0}`, f: i ? sm : big })), { t: clock + (this.goal ? ` · لحد ${this.goal}` : ''), f: sm, dim: true }];
-    let w = 0; for (const p of parts) { x.font = p.f; p.w = this.text(x, p.t) + (p.c ? 12 * s : 0); w += p.w + gap; } w += gap;
+    const r = this.io.room(); if (!r?.list) return; const s = clamp(H / 390, .85, 1.4), h = 28 * s, y = bh ? H - bh / 2 - h / 2 : H - h - 10 * s, left = this.endAt ? Math.max(0, Math.ceil((this.endAt - now) / 1000)) : -1, gap = 12 * s, sm = this.font(600, Math.round(12 * s)), K = this.bkey;
+    x.direction = 'rtl'; x.textBaseline = 'middle';
+    if (K.rev !== this.rev || K.s !== s || K.left !== left) { K.rev = this.rev; K.s = s; K.left = left; this.parts(x, r, s, left, sm); }
+    const parts = this.bp, n = this.bn; let w = gap; for (let i = 0; i < n; i++) w += parts[i].w + gap;
     const l = (W - w) / 2; this.pill(x, l, y, w, h, h / 2, 'rgba(12,10,16,.72)', 'rgba(255,255,255,.16)'); let at = l + w - gap;   // من اليمين للشمال
-    for (const p of parts) { x.font = p.f; x.textAlign = 'right'; if (p.c) { x.fillStyle = p.c; x.beginPath(); x.arc(at - 4 * s, y + h / 2, 4 * s, 0, 7); x.fill(); } x.fillStyle = p.dim ? 'rgba(255,255,255,.7)' : '#fff'; x.fillText(p.t, at - (p.c ? 12 * s : 0), y + h / 2 + 1); at -= p.w + gap; }
+    for (let i = 0; i < n; i++) { const p = parts[i]; x.font = p.f; x.textAlign = 'right'; if (p.c) { x.fillStyle = p.c; x.beginPath(); x.arc(at - 4 * s, y + h / 2, 4 * s, 0, 7); x.fill(); } x.fillStyle = p.dim ? 'rgba(255,255,255,.7)' : '#fff'; x.fillText(p.t, at - (p.c ? 12 * s : 0), y + h / 2 + 1); at -= p.w + gap; }
     // الأحداث: سطر لكل قتلة أو حدث، أحدث واحد تحت، بيظهر ويختفي في 160 مللي
-    let fy = y - 6 * s; x.textAlign = 'center'; for (let i = this.feed.length - 1; i >= 0; i--) { const e = this.feed[i], age = now - e.at; if (age > FEED) continue; const a = Math.min(1, age / 160, (FEED - age) / 160); x.font = e.big ? sm : `500 ${Math.round(11 * s)}px ${FONT}`; const tw = this.text(x, e.t) + 20 * s, fh = 22 * s; fy -= fh; x.globalAlpha = a; this.pill(x, W / 2 - tw / 2, fy, tw, fh, fh / 2, e.big ? 'rgba(20,14,12,.8)' : 'rgba(12,10,16,.6)', e.big ? 'rgba(255,170,90,.5)' : null); x.fillStyle = '#fff'; x.fillText(e.t, W / 2, fy + fh / 2 + 1); x.globalAlpha = 1; fy -= 4 * s; }
-    if (this.feed.length && now - this.feed[0].at > FEED) this.feed = this.feed.filter(e => now - e.at <= FEED); x.textBaseline = 'alphabetic'; x.direction = 'inherit';
+    let fy = y - 6 * s; x.textAlign = 'center'; for (let i = this.feed.length - 1; i >= 0; i--) { const e = this.feed[i], age = now - e.at; if (age > FEED) continue; const a = Math.min(1, age / 160, (FEED - age) / 160); x.font = e.big ? sm : this.font(500, Math.round(11 * s)); const tw = this.text(x, e.t) + 20 * s, fh = 22 * s; fy -= fh; x.globalAlpha = a; this.pill(x, W / 2 - tw / 2, fy, tw, fh, fh / 2, e.big ? 'rgba(20,14,12,.8)' : 'rgba(12,10,16,.6)', e.big ? 'rgba(255,170,90,.5)' : null); x.fillStyle = '#fff'; x.fillText(e.t, W / 2, fy + fh / 2 + 1); x.globalAlpha = 1; fy -= 4 * s; }
+    while (this.feed.length && now - this.feed[0].at > FEED) this.feed.shift(); x.textBaseline = 'alphabetic'; x.direction = 'inherit';
+  }
+  // محتوى الشريط (بيتنادى لما النتيجة أو الـroster أو الثانية تتغيّر بس): فرق = نتيجة الفريقين، الكل = أعلى 3. نفس الـobjects (this.bp)
+  parts(x, r, s, left, sm) {
+    const L = r.list, big = this.font(700, Math.round(14 * s)), clock = (left < 0 ? '' : `${left / 60 | 0}:${String(left % 60).padStart(2, '0')}`) + (this.goal ? ` · لحد ${this.goal}` : ''), set = (i, t, f, c = null, dim = false) => { const p = this.bp[i]; p.t = t; p.f = f; p.c = c; p.dim = dim; x.font = f; p.w = this.text(x, t) + (c ? 12 * s : 0); };
+    if (r.mode === 'teams') { const n = [0, 0]; for (const p of L) if (p.team === 0 || p.team === 1) n[p.team] += p.kills || 0; set(0, `${TEAMS[0].name} ${n[0]}`, big, TEAMS[0].color); set(1, clock, sm, null, true); set(2, `${n[1]} ${TEAMS[1].name}`, big, TEAMS[1].color); this.bn = 3; return; }
+    const top = this.top3 ||= [null, null, null]; top[0] = top[1] = top[2] = null;   // أعلى 3 من غير sort ولا نسخة
+    for (const p of L) { const k = p.kills || 0; for (let i = 0; i < 3; i++) if (!top[i] || k > (top[i].kills || 0)) { for (let j = 2; j > i; j--) top[j] = top[j - 1]; top[i] = p; break; } }
+    let i = 0; for (; i < 3 && top[i]; i++) set(i, `${top[i].name} ${top[i].kills || 0}`, i ? sm : big); set(i, clock, sm, null, true); this.bn = i + 1;
   }
 }

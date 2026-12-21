@@ -118,7 +118,7 @@ export class Room {
   enough() { const L = Object.values(this.players); return L.length > 1 && (this.mode !== 'teams' || new Set(L.map(p => p.team)).size === 2); }
   mates(p, q) { return this.mode === 'teams' && p.team === q.team; }
   drop(id) {
-    if (!id) return; this.box[id]?.stop(); delete this.box[id]; delete this.conns[id]; delete this.seen[id]; if (this.players[id]) this.disarm(this.players[id]); if (Object.hasOwn(this.cams, id)) { delete this.cams[id]; return this.lobby(); }
+    if (!id) return; this.box[id]?.stop(); delete this.box[id]; delete this.conns[id]; delete this.seen[id]; if (this.players[id]) this.disarm(this.players[id]); if (Object.hasOwn(this.cams, id)) { delete this.cams[id]; if (this.camRate) delete this.camRate[id]; return this.lobby(); }
     if (!this.players[id]) return; this.lootCut(this.players[id], 'away'); delete this.players[id]; delete this.last[id]; for (const p of Object.values(this.players)) delete p.sigs[id]; this.cast({ t: 'left', id }); this.lobby(); if (this.phase === 'play' && !this.enough()) this.end(); else this.reseen(Date.now());
   }
   // بيرفض بكلمة واضحة وبيقفل الوصلة، ومابيدخّلش حد في الغرفة
