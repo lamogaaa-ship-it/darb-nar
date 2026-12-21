@@ -15,7 +15,7 @@ export const SHARP = {
   share: .6, burst: 3, stuck: 900,     // الميزانية، زي CUE
   spray: 600, far: 700, scan: 500,    // الرشّة: حكم بعد حكم بأقل من spray = رخيص (الصغير بس، والكبير من حكم عمره لحد far، ومن غير هيكل لو الصندوق من العين السريعة، والكاشف سؤال واحد بالدور كل scan)
   quiet: 1500, hold: 15000, falls: 3, idle: 300,            // الموديل بيتركّب في الـworker لما اللاعب يهدى quiet، أو بعد hold على أي حال: التركيب بيوقّف الكشف لحظة
-  ready: 400, count: 450, blind: 250,              // العين السريعة (EYE2.fast): حكم عليه صندوق عمره لحد ready بيتستخدم على طول (التسخين بيجدده كل warm، فالضغطة بتلاقيه جاهز)، وده نفس سقف لقطة 0.8 (detect FRESH) ونفس stale. count: عمر ماسك «هتتحسب» على العلامة. blind: من غير جيرو، أطول وقت من غير دليل من العين السريعة (steady)
+  ready: 400, count: 450, blind: 250, dim: 3000,              // العين السريعة (EYE2.fast): حكم عليه صندوق عمره لحد ready بيتستخدم على طول (التسخين بيجدده كل warm، فالضغطة بتلاقيه جاهز)، وده نفس سقف لقطة 0.8 (detect FRESH) ونفس stale. count: عمر ماسك «هتتحسب» على العلامة. blind: من غير جيرو، أطول وقت من غير دليل من العين السريعة (steady)
 };
 // [الملف، حجمه]: الحجم بيمسك أي تنزيل ناقص. الترتيب: الخفيف الأول، والكبير في الآخر
 export const FILES = { sel: ['selfie_segmenter.tflite', 249537], det: ['efficientdet_lite0.tflite', 7254339], mul: ['selfie_multiclass_256x256.tflite', 16371837] }, HOME = new URL('../../assets/models/', import.meta.url), V = new URL(import.meta.url).search;
@@ -99,6 +99,8 @@ export class Sharp extends Cue {
     const k = t - d.at > d.fresh ? null : near(d.tracks, q => ({ x: q.x, y: q.y, size: q.size, at: q.at, id: q.bid ?? q.o })), b = near((d.boxes || []).filter(q => t - q.at <= SHARP.ready), q => ({ x: (q.x0 + q.x1) / 2, y: (q.y0 + q.y1) / 2, size: Math.max(1, q.y1 - q.y0) * .5, at: q.at, id: q.id }));
     return k || b ? { k, b } : null;
   }
+  // الضلمة والضباب والحركة (الرجوع لـ0.8 بيحكم بالهيكل بس): العين السريعة بتقف dim بعد آخر مرة عشان الهيكل ياخد كل الكشف بسلّم القصّات القديم (البوابة المزدوجة: الليل كان بيخسر 6 نقط)
+  dim(t) { const d = this.det, F = PIX.fall; if (d.luma >= 0 && d.luma <= F.luma) this.dimAt = t; return t - (this.dimAt ?? -1e9) < SHARP.dim; }
   // «هتتحسب» (العلامة، EYE2.fast): آخر ماسك عليه صندوق عمره أقل من count، والعلامة دلوقتي (بعد لفّة الموبايل) على بكسلات شخص بنفس قاعدة الحكم من غير الهيكل. مش وعد: الحكم وقت الضغط هو اللي بيقرر
   hot() {
     const P = this.plate, d = this.det, t = now(); if (!P?.box || !P.sel || t - P.at > SHARP.count || !this.on) return false; const o = this.off(P.at), x = P.vw / 2 + o.x, y = P.vh / 2 + o.y, m = P.map; if (x < m.sx || x > m.sx + m.w || y < m.sy || y > m.sy + m.h) return false;
@@ -131,7 +133,7 @@ export class Sharp extends Cue {
     const U = Array.from({ length: 2 * (w.pellets || 1) }, () => Math.random()), again = () => { let i = 0; return () => i < U.length ? U[i++] : Math.random(); };
     const { videoWidth: vw, videoHeight: vh } = d.v, f = focalOf(vw, vh), pts = rays(w, spread, f, again()), r = radius(w, f), cheap = t - this.lastJob < SHARP.spray, box = this.gate(t, pts, r, cheap ? SHARP.far : SHARP.box);
     const e = this.why = this.env(t), F = PIX.fall, fall = e.luma >= 0 && e.luma <= F.luma ? 'dark' : e.spd >= F.move ? 'move' : e.sm >= F.blur ? 'blur' : F.box && !box ? 'box' : null;
-    if (fall) { this.stat.back[fall]++; const h = d.shoot(w, spread, again()); if (h) { done(h); return true; } return !!d.crops?.() && this.v08.fire(w, spread, done); }   // القصّات بنفس شرط main.js وهو مقفول (مكان public: لأ)
+    if (fall) { this.stat.back[fall]++; if (fall !== 'box') this.dimAt = t; const h = d.shoot(w, spread, again()); if (h) { done(h); return true; } return !!d.crops?.() && this.v08.fire(w, spread, done); }   // القصّات بنفس شرط main.js وهو مقفول (مكان public: لأ)
     const snap = this.snap(); this.stat.shots++;
     const shot = { t, pts, r, snap, old: d.shoot(w, spread, again()), done: h => { this.stat.late.push(now() - t); if (this.stat.late.length > 200) this.stat.late.shift(); done(h); } };
     const on = at => { const o = this.off(at), dt = t - at; return { ...shot, o: { x: o.x - snap.v.x * dt, y: o.y - snap.v.y * dt } }; }, P = this.plate;   // العلامة فين في كادر أقدم: لفّة الموبايل ناقص حركة الهدف

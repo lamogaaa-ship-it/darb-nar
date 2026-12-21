@@ -24,7 +24,7 @@ export class Detector {
     this.busy = false; this.last = 0; this.cue = null; this.onresult = null; this.drift = null; this.info = null; this.boxes = []; this.bid = 0; this.scanAt = -1e9; this.scanMs = 0; this.scans = 0;
   }
   // العين السريعة بالصناديق شغّالة دلوقتي؟ المفتاح، والكاشف متركّب في الـworker (موديلات الحكم بالبكسل)، وجوه ماتش. غير كده العين زي 0.9 بالحرف
-  get fastOn() { return !!EYE2.fast && !!this.w && !!this.cue?.have?.det && !!this.room?.(); }
+  get fastOn() { return !!EYE2.fast && !!this.w && !!this.cue?.have?.det && !!this.room?.() && !this.cue.dim?.(performance.now()); }
   // q: لازم تتنده قبل اللعب. force: 'main' أو 'cpu' أو 'gpu' للتجربة من الرابط (?eye=)
   load(force) { return this.loading ||= this.open(force).catch(e => { this.loading = null; throw e; }); }
   async open(force) {
