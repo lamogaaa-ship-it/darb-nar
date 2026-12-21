@@ -6,7 +6,7 @@
 //   report.button(el)           ?debug بس: زرار «نزّل الأرقام» جوه el، بينزّل كل طلقة JSON على الموبايل نفسه (EYE_PLAN 7.5)
 // why فيها مفاتيح WHY اللي في js/ui/shotreport.js بس. أي سبب تاني بيتعدّ في other ومابيترسمش، لحد ما الواجهة يبقى ليها كلام ليه.
 export const KNOWN = ['none', 'lost', 'far', 'dark', 'ally', 'stranger', 'mirror', 'unsure', 'blind', 'smoke'];
-const ZONES = ['head', 'body', 'limb'], CAP = 4000;   // المسجّل: آخر 4000 طلقة بالكتير (حوالي 400KB)
+const ZONES = ['head', 'body', 'limb'], CAP = 4000;   // المسجّل: آخر 4000 طلقة بالكتير (حوالي 500KB)
 const DEBUG = (() => { try { return new URLSearchParams(globalThis.location?.search || '').has('debug'); } catch { return false; } })();
 const now = () => (globalThis.performance || Date).now();
 const bump = (o, k) => { o[k] = (o[k] || 0) + 1; };
@@ -18,7 +18,7 @@ export class Report {
     const s = this.s, ok = !why && !!h?.who; s.shots++;
     if (ok) { s.hits++; if (ZONES.includes(h.zone)) s[h.zone]++; if (h.part === 'phone') s.phone++; if (h.lock) bump(s.lock, h.lock); }
     else if (why === 'near') s.near++;
-    else bump(KNOWN.includes(why) ? s.why : s.other, why || 'none');
+    else { const k = why || 'none'; bump(KNOWN.includes(k) ? s.why : s.other, k); }
     if (this.log && this.log.length < CAP) this.log.push({
       t: Math.round((at ?? now()) - this.t0), w: w ?? null, ok: +ok, why: ok ? null : why || 'none', zone: h?.zone ?? null, part: h?.part ?? null, n: h?.hits ?? 0,
       dist: typeof h?.dist === 'number' ? +h.dist.toFixed(1) : null, status: h?.status ?? null, lock: h?.lock ?? null, cue: h?.cue ? 1 : 0, late: at == null ? null : Math.round(now() - at),

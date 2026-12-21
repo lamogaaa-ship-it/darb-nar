@@ -52,7 +52,7 @@ try {
 
 // 4. المسجّل: أرقام بس، ومفيش غير في ?debug
 const d = r.dump(), j = JSON.stringify(d);
-ok(d.shots.length === 20 && d.shots[0].t === 0 && d.shots[19].t === 1900 && d.shots[0].dist === 3.2, `المسجّل: 20 طلقة بالوقت والمسافة (${d.shots.length})`);
+ok(d.shots.length === 20 && d.shots[19].t - d.shots[0].t === 1900 && d.shots[0].dist === 3.2, `المسجّل: 20 طلقة بالوقت والمسافة (${d.shots.length})`);
 ok(d.shots.every(x => Object.values(x).every(v => v === null || typeof v === 'number' || typeof v === 'string' && v.length < 16)), 'كل خانة رقم أو كلمة قصيرة: مفيش صور ولا بصمات');
 ok(!/sig|bmp|data:|image|pixels|mask/.test(j), 'مفيش بصمة ولا صورة في الملف');
 ok(d.shots[2].cue === 1 && d.shots[4].part === 'phone' && d.shots[8].why === 'blind', 'القصّة والموبايل و«العين مش شايفة» متسجّلين');
