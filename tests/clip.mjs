@@ -15,9 +15,9 @@ function spy() {
   const c = HTMLCanvasElement.prototype.captureStream; if (c) HTMLCanvasElement.prototype.captureStream = function (...a) { if (this.id === 'gl') window.__cs++; return c.apply(this, a); };
 }
 // دويل حقيقي بالحَكَم: أنا صاحب الغرفة، وp1 متضاف من غير شبكة
-async function duel(kind, q) {
-  const { b, c } = await open(kind), p = await c.newPage(); p.setDefaultTimeout(60000); p.errs = [];
-  p.on('pageerror', e => p.errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/favicon/.test(m.text() + m.location().url) || m.type() === 'warning' && /clip|cine/.test(m.text())) p.errs.push(m.text().slice(0, 300)); });
+async function duel(kind, q, size = {}) {
+  const { b, c } = await open(kind, size), p = await c.newPage(); p.setDefaultTimeout(60000); p.errs = [];
+  p.on('pageerror', e => p.errs.push(process.env.DBG ? e.stack.slice(0, 600) : e.message)); p.on('console', m => { if (m.type() === 'error' && !/favicon|XNNPACK/.test(m.text() + m.location().url) || m.type() === 'warning' && /clip|cine/.test(m.text())) p.errs.push(m.text().slice(0, 300)); });
   sv ||= PeerServer({ port: PORT, path: '/', host: '127.0.0.1' }); await p.addInitScript(spy); await p.addInitScript(`localStorage.setItem('dn-nick', 'سلمى'); localStorage.setItem('dn-gun', 'kaser');`); await p.goto(`${url}/?debug&ps=127.0.0.1:${PORT}${q}`); await p.waitForFunction(() => window.__dn?.gun.gun); await p.evaluate(() => { __dn.pc.off = true; });
   await p.tap('#go-duel'); await p.tap('#mk'); await p.waitForFunction(() => __dn.room?.code && __dn.room.players?.host);
   await p.evaluate(() => { const r = __dn.room; r.add('p1', 'كريم'); r.players.p1.gun = 'kaser'; r.handle('host', { t: 'start' }); });
@@ -29,7 +29,8 @@ const has = (p, kind, ms = 20000) => p.waitForFunction(k => __dn.cine.clip.items
 const meta = p => p.evaluate(() => Promise.all(__dn.cine.clip.items.map(it => new Promise(ok => {
   const base = { kind: it.kind, type: it.blob.type, size: it.blob.size, said: +it.dur.toFixed(2) }; setTimeout(() => ok({ ...base, timeout: true }), 10000);
   if (!it.video) { const i = new Image(); i.onload = () => ok({ ...base, w: i.naturalWidth, h: i.naturalHeight }); i.onerror = () => ok({ ...base, err: 'img' }); i.src = it.url; return; }
-  const v = document.createElement('video'); v.muted = true; v.preload = 'auto'; v.onloadeddata = () => { const d = v.duration; v.onseeked = () => { const c = document.createElement('canvas'); c.width = 64; c.height = 36; const x = c.getContext('2d'); x.drawImage(v, 0, 0, 64, 36); const px = x.getImageData(0, 0, 64, 36).data; let l = 0; for (let i = 0; i < px.length; i += 4) l += px[i + 1]; ok({ ...base, dur: +d.toFixed(2), w: v.videoWidth, h: v.videoHeight, luma: +(l / (px.length / 4)).toFixed(1) }); }; v.currentTime = isFinite(d) ? d * .6 : 1; }; v.onerror = () => ok({ ...base, err: v.error?.code }); v.src = it.url;
+  const audio = async () => { const u = new Uint8Array(await it.blob.arrayBuffer()), { tracks } = await import('/js/cine/mux.js'); let peak = -1; try { const b = await new OfflineAudioContext(1, 1, 48000).decodeAudioData(u.slice().buffer); for (let c = 0; c < b.numberOfChannels; c++) for (const x of b.getChannelData(c)) peak = Math.max(peak, Math.abs(x)); } catch { } return { tracks: tracks(u, it.blob.type).join('+'), peak: +peak.toFixed(4) }; };
+  const v = document.createElement('video'); v.muted = true; v.preload = 'auto'; v.onloadeddata = () => { const d = v.duration; v.onseeked = () => { const c = document.createElement('canvas'); c.width = 64; c.height = 36; const x = c.getContext('2d'); x.drawImage(v, 0, 0, 64, 36); const px = x.getImageData(0, 0, 64, 36).data; let l = 0; for (let i = 0; i < px.length; i += 4) l += px[i + 1]; audio().then(a => ok({ ...base, dur: +d.toFixed(2), w: v.videoWidth, h: v.videoHeight, luma: +(l / (px.length / 4)).toFixed(1), ...a })); }; v.currentTime = isFinite(d) ? d * .6 : 1; }; v.onerror = () => ok({ ...base, err: v.error?.code }); v.src = it.url;
 }))));
 
 if (only.includes('off')) for (const kind of kinds) {
@@ -69,11 +70,25 @@ if (only.includes('on')) for (const kind of kinds) {
   for (const m of M) {
     if (m.kind === 'photo') { check(`${kind} الصورة بتتفتح بمقاس الرسم`, m.w === W && m.size > 5000, m); continue; }
     const [lo, hi] = m.kind === 'clip' ? [2, 4.6] : m.kind === 'last' ? [1.5, 15.5] : [7, 15.5];
-    check(`${kind} ${m.kind}: بيتفتح وليه مدة وحجم`, !m.err && !m.timeout && isFinite(m.dur) && m.dur >= lo && m.dur <= hi && Math.abs(m.dur - m.said) < 1.2 && m.size > 20000 && m.w > 0 && m.luma > 25, m); // luma: الكادر فيه الكاميرا (العروسة على رمادي)، مش أسود
+    check(`${kind} ${m.kind}: بيتفتح وليه مدة وحجم`, !m.err && !m.timeout && isFinite(m.dur) && m.dur >= lo && m.dur <= hi && Math.abs(m.dur - m.said) < 1.2 && m.size > 20000 && m.w > 0 && m.luma > 25 && m.tracks === 'video+audio', m); // luma: الكادر فيه الكاميرا (العروسة على رمادي)، مش أسود. tracks: فيه صوت
   }
+  const hd = M.find(m => m.kind === 'head'); check(`${kind} صوت اللعبة في الكليب (القتلة في الراس بتتسمع)`, hd?.peak > .001, hd && { peak: hd.peak, tracks: hd.tracks });
   check(`${kind} الصيغة: ${kind === 'webkit' ? 'mp4' : 'webm'}`, vids.every(m => m.type === (kind === 'webkit' ? 'video/mp4' : 'video/webm')), vids.map(m => m.type));
   const s = await p.evaluate(() => __dn.cine.clip.stats); check(`${kind} اللصق ماوقعش لأي لقطة`, !s.joinFail && !s.fail, s);
   check(`${kind} مفتوح: من غير errors`, !p.errs.length, p.errs); console.log(kind, 'ثواني', ((Date.now() - t0) / 1000).toFixed(0)); await b.close();
+}
+
+// المكان: 3 مقاسات بالعرض. #clipbar مايركبش على البوصلة ولا الأحداث ولا أي زرار، و«لقطاتك» مايركبش على كارت الماتش ولا الزراير. OUT=فولدر الصور
+if (only.includes('shots')) for (const [w, h] of [[568, 320], [740, 360], [844, 390]]) {
+  const kind = kinds[0], { b, p } = await duel(kind, '&clip=1', { w, h }), out = process.env.OUT; await p.waitForFunction(() => __dn.cine.clip?.cur, null, { timeout: 20000 });
+  const hit = (a, list) => p.evaluate(([a, list]) => { const R = e => e && e.offsetParent !== null && getComputedStyle(e).visibility !== 'hidden' && getComputedStyle(e).display !== 'none' ? e.getBoundingClientRect() : null, over = (x, y) => x && y && x.width && y.width && x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 1 && y.top < x.bottom - 1, mine = [...document.querySelectorAll(a)].map(R).filter(Boolean); const bad = [], ring = (m, r) => { const cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2, x = Math.max(m.left, Math.min(cx, m.right)), y = Math.max(m.top, Math.min(cy, m.bottom)); return Math.hypot(x - cx, y - cy) < r.width / 2; }; for (const s of list) for (const e of document.querySelectorAll(s)) { const r = R(e); if (mine.some(m => s === '#sweep' ? r && ring(m, r) : over(m, r))) bad.push(s); } /* #sweep دايرة حوالين العلامة، مش مربع */ return { n: mine.length, bad, box: mine.map(r => [r.left, r.top, r.right, r.bottom].map(Math.round)) }; }, [a, list]);
+  const HUD = ['#bear', '#sweep', '#radar', '#feed li', '#feed', '#top', '#tl', '#score', '#frag', '#smk', '#med', '#gear', '#ping', '#fire', '#aim', '#rel', '#swp', '#life', '#cross', '#pause'];
+  await kill(p, { zone: 'head', medals: ['head'] }); await p.waitForTimeout(400); let r = await hit('#clipbar button, #cl-note', HUD); if (out) await p.screenshot({ path: `${out}/hud-${w}x${h}.png` });
+  check(`${w}×${h} #clipbar مابيغطّيش حاجة في الـHUD`, r.n >= 3 && !r.bad.length, r);
+  await p.tap('#cl-rec'); await p.waitForTimeout(1300); r = await hit('#clipbar button, #cl-note', HUD); if (out) await p.screenshot({ path: `${out}/hud-rec-${w}x${h}.png` }); check(`${w}×${h} وهو بيسجّل برضه`, !r.bad.length, r); await p.tap('#cl-rec');
+  await p.evaluate(() => { const r = __dn.room, P = r.players; P.host.st = { shots: 9, hits: 5, heads: 1, far: 14, best: 1 }; P.p1.st = { shots: 4, hits: 1, heads: 0, far: 3, best: 0 }; }); await p.evaluate(() => __dn.room.end()); await p.waitForFunction(() => __dn.S.screen === 'done' && document.querySelectorAll('#clips li').length >= 1 && !document.querySelector('#clips li.wait'), null, { timeout: 20000 }).catch(async e => { if (out) await p.screenshot({ path: `${out}/done-fail-${w}x${h}.png` }); console.log(await p.evaluate(() => JSON.stringify({ scr: __dn.S.screen, items: __dn.cine.clip.items.map(i => i.kind), clips: !!document.getElementById('clips'), li: document.querySelectorAll('#clips li').length, wait: !!document.querySelector('#clips li.wait'), parent: document.getElementById('clips')?.parentElement?.id, ending: __dn.cine.clip.ending, stats: __dn.cine.clip.stats })), p.errs); throw e; }); await p.waitForTimeout(500);
+  r = await hit('#clips', ['#mcard', '#again', '#dhome', '#dtitle', '#dbig', '#rep']); const card = await p.evaluate(() => !document.getElementById('mcard').hidden); if (out) await p.screenshot({ path: `${out}/done-${w}x${h}.png` });
+  check(`${w}×${h} «لقطاتك» مابيركبش على كارت الماتش ولا الزراير`, r.n === 1 && !r.bad.length, { ...r, card }); if (p.errs.length) check('من غير errors', false, p.errs); await b.close();
 }
 
 if (only.includes('perf')) {

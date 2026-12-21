@@ -86,5 +86,8 @@ function joinMp4(us, at, dur) {
   return parts;
 }
 
+// أنواع التراكات في ملف واحد: ['video', 'audio'] (للاختبار ولأي حد عايز يتأكد إن فيه صوت)
+export function tracks(u, type) { const T = { 1: 'video', 2: 'audio', vide: 'video', soun: 'audio' }; return Object.values((/mp4/.test(type) ? mp4(u) : webm(u)).kind).map(k => T[k] || String(k)).sort().reverse(); }
+
 // us: Uint8Array لكل قطعة
 export function join(us, at, dur, type) { return new Blob(/mp4/.test(type) ? joinMp4(us, at, dur) : joinWebm(us, at, dur), { type: type.split(';')[0] }); }

@@ -22,10 +22,12 @@ export function pick(mp4 = CLIP.mp4 || /Apple/.test(navigator.vendor || '')) {
 
 export class Clip {
   constructor(cine) {
-    this.c = cine; this.type = pick(); this.ok = !!(this.type && cine.canvas.captureStream); this.segs = []; this.cur = null; this.man = null; this.items = []; this.rec = false; this.cool = 0; this.wait = null; this.mine = -1e9; this.any = null; this.snap = false; this.until = 0; this.busy = Promise.resolve(); this.closing = 0; this.old = false;
+    this.c = cine; this.type = pick(); this.ok = !!(this.type && cine.canvas.captureStream); this.segs = []; this.cur = null; this.man = null; this.items = []; this.rec = false; this.cool = 0; this.wait = null; this.mine = -1e9; this.any = null; this.snap = false; this.until = 0; this.busy = Promise.resolve(); this.closing = 0; this.old = false; this.pend = new Set();
     this.fr = { t: 0, sum: 0, n: 0, base: 0, avg: 0 }; this.stats = { made: 0, turns: 0, saved: 0, stops: 0, fail: 0, joinFail: 0 };
     this.ui = new ClipUI(this, CLIP);
   }
+  // كل لقطة لسه بتتقفل أو بتتلصق: آخر الماتش بيستناها كلها
+  track(p) { if (!p) return p; this.pend.add(p); p.finally(() => this.pend.delete(p)).catch(() => { }); return p; }
   get ext() { return /mp4/.test(this.type) ? 'mp4' : 'webm'; }
   // ثواني محفوظة في الذاكرة دلوقتي من آخر 15 ثانية (القطع الكاملة + اللي بتتسجّل)
   held(now = performance.now()) { return (this.segs.reduce((a, s) => a + s.t1 - s.t0, 0) + (this.cur ? now - this.cur.t0 : 0)) / 1000; }
@@ -36,7 +38,7 @@ export class Clip {
   src(fps) {
     if (this.s?.fps === fps) return this.s; const g = this.c.canvas, cap = this.c.mode === 2 ? 1080 : 720; let v;
     if (g.height > cap * 1.15) { const k = cap / g.height, s = this.small = document.createElement('canvas'); s.width = Math.round(g.width * k / 2) * 2; s.height = cap; this.sx = s.getContext('2d', { alpha: false }); v = s.captureStream(fps); } else { this.small = this.sx = null; v = g.captureStream(fps); }
-    const a = A.listen?.() || null; if (a?.stream) for (const t of a.stream.getAudioTracks()) v.addTrack(t); return this.s = { v, a, fps };
+    const a = A.listen?.() || null; if (a?.stream) for (const t of a.stream.getAudioTracks()) v.addTrack(t.clone()); return this.s = { v, a, fps }; // الصوت نسخة: المخرج واحد ومشترك، وإيقاف النسخة مابيوقّفهوش
   }
   free(s) { if (!s || s === this.cur?.src || s === this.man?.src) return; for (const t of s.v.getTracks()) t.stop(); s.a?.stop(); if (s === this.s) { this.s = null; this.small = this.sx = null; } }
   size() { const s = this.small || this.c.canvas; return [s.width, s.height]; }
@@ -88,7 +90,7 @@ export class Clip {
       try { blob = join(await Promise.all(list.map(s => s.blob.arrayBuffer().then(b => new Uint8Array(b)))), at, dur, this.type); } catch (e) { this.stats.joinFail++; console.warn('clip join', e.message); list = list.slice(-1); blob = list[0].blob; }
       this.keep({ kind, blob, dur: (list.at(-1).t1 - list[0].t0) / 1000 });
     });
-    return job;
+    return this.track(job);
   }
   // القتلة بتتحفظ بعدها بـ2.5 ثانية (عشان اللي بعدها يبان). قتلات ورا بعض في 6 ثواني = لقطة واحدة بأعلى نوع
   kill(m, me) {
@@ -105,13 +107,13 @@ export class Clip {
       const dur = Math.max(0, o.t1 - o.t0 - o.paused), raw = new Blob(o.parts, { type: this.type }); if (!raw.size) return; let blob = raw;
       try { blob = join([new Uint8Array(await raw.arrayBuffer())], [0], dur, this.type); } catch (e) { this.stats.joinFail++; console.warn('clip join', e.message); }
       this.keep({ kind: 'clip', blob, dur: dur / 1000 });
-    }); this.ui.tick(performance.now(), true); return job;
+    }); this.ui.tick(performance.now(), true); return this.track(job);
   }
   shoot() { if (this.ok && this.c.on && this.c.mode > 0) this.snap = true; }
   // جوه cine.end(): الفريم لسه في الـcanvas (من غير preserveDrawingBuffer لازم في نفس الفريم)
   photo(now) {
     this.snap = false; this.until = now + STAMP; const g = this.c.canvas;
-    const job = new Promise(ok => g.toBlob(b => { if (b?.size) this.keep({ kind: 'photo', blob: b, dur: 0 }); ok(); }, 'image/jpeg', .92)); this.photos = (this.photos || Promise.resolve()).then(() => job);
+    const job = new Promise(ok => g.toBlob(b => { if (b?.size) this.keep({ kind: 'photo', blob: b, dur: 0 }); ok(); }, 'image/jpeg', .92)); this.track(job);
   }
 
   // ---------- لقطاتك ----------
@@ -132,7 +134,7 @@ export class Clip {
   // نهاية الماتش أو الخروج (cine.clear): آخر قتلة في الماتش (لو بتاعتي وفي آخر 15 ثانية) بتتحفظ، والكليب بيتقفل، و«لقطاتك» على شاشة النهاية. أي حاجة تانية بتتمسح
   stop() {
     const now = performance.now(), jobs = []; let kind = this.wait?.kind; this.wait = null; this.snap = false; this.until = 0; this.ending = true;
-    if (this.any?.mine && now - this.mine < KEEP - 1000) kind = 'last'; if (kind && this.cur) jobs.push(this.save(kind, true)); if (this.man) jobs.push(this.stopRec()); if (this.photos) jobs.push(this.photos);
+    if (this.any?.mine && now - this.mine < KEEP - 1000) kind = 'last'; if (kind && this.cur) this.save(kind, true); if (this.man) this.stopRec(); jobs.push(...this.pend);
     if (this.cur) this.halt(); this.any = null; this.mine = -1e9; if (this.rec) { this.rec = false; this.c.onrec?.(false); } this.ui.tick(now, false);
     const all = Promise.all(jobs).catch(e => console.warn('clip', e?.message)).finally(() => { this.ending = false; this.segs = []; });
     setTimeout(() => { if (document.body.dataset.screen === 'done') { this.old = true; if (this.items.length || jobs.length) this.ui.shelf(this.items, all); } else all.then(() => this.drop()); });
