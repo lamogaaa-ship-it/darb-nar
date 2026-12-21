@@ -11,9 +11,9 @@ import { Box, FULL_PIPE, PULSE, unpack } from './rules/pulse.js';
 import { AWAY_PLAY, BACK_SAFE, HOLD_LOBBY, MUTE, TRY, WHY, gapOf, isKey, keyOk, newKey, tooLong } from './rules/link.js';
 import { BEAM, KEEP, LOCK_MS, askOf, cleanLock, cleanSaw, litOf, median, onceOnly, pick, tally } from './rules/light.js';
 import { cleanMark, cleanOpen } from './rules/slots.js';
-import { LOCKED, PLACES, RAID, REVIVE, RULES, SCOUT_MS, SCOUT_STEP, STREAKS, autoWarm, cleanRules, countHit, deny, newStats, placeOf, radar, reviveStep, statsOf, teamWait, warmOf } from './rules/extras.js';
+import { LOCKED, PLACES, RAID, REVIVE, RULES, SCOUT_MS, SCOUT_STEP, STREAKS, Known, autoWarm, cleanRules, countHit, deny, newStats, placeOf, radar, reviveStep, statsOf, teamWait, warmIn, warmOf } from './rules/extras.js';
 import { AIR, ARMS, BLIND, FLOOD, LATEST, LIMITS, MAX, MAX_CAMS, MAX_TEAM, NADES, RESPAWN_MS, SAFE_MS, UPS, absorb, cleanHit, cleanSees, cleanSway, fireGate, fresh, goalOf, helmet, hitsOf, hostLimit, logHit, look, medals, regen, seenCounts, spotOf, spotted, weaponOf } from './rules/referee.js';
-export { PROTO };
+export { PROTO, Known, warmIn };   // Known وwarmIn لـmain.js (الإحماء عند اللاعب): من هنا عشان قايمة التحميل الأول ماتتغيّرش
 // لاعب جاي من صاحب الغرفة: الفريق 0 أو 1، والتجهيز والسلاح من القوايم بتاعتنا بس. الشاشات بتبني منهم class ومسار صورة
 const seenAs = p => ({ ...p, name: nameOf(p.name) || 'لاعب', team: p.team === 1 ? 1 : 0, kit: cleanKit(p.kit || {}) || undefined });
 // حَكَم اللوت (js/rules/loot.js) مابيتحمّلش مع الصفحة: صاحب الغرفة بيجيبه أول ما rules.loot يتفتح في اللوبي، أو مع start (begin) لو لسه. أول صندوق بعدها بـ40 ثانية على الأقل.

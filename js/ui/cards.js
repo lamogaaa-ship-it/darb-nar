@@ -3,6 +3,7 @@
 //     aim: الـid اللي العلامة عليه. ppd: بكسل لكل درجة (للـ6 درجات). muzzle(id): مكان ماسورة سلاحه على الشاشة لو بيترسم (LOOK.held)، عشان الشارة ماتركبش عليه
 //   cards.clear()، cards.box(id) مكان المفتوحة، cards.nudge(id) هزّة ضربة الراس
 // playerOf(id) -> { name, hp, sh, gun, ally, down, back, vest, helm } أو null (مفيش شارة).
+//   warm: true في الإحماء لحد ما الهوية تتقفل عندي: الشارة رمادي (class wm)
 //   vest: درجة السترة 1..3، وhelm: الخوذة لسه عليه. لو مش معروفين (0 وnull) علامتهم مابتبانش.
 //   cards.fire(id)   ضرب طلقة: أيقونة سلاحه بترد لورا
 //   down: true، أو وقت الرجوع (performance.now)، أو { until, total }. back: نفس الشكل (حماية الرجوع).
@@ -50,7 +51,7 @@ export class Cards {
     const el = document.createElement('div'); el.className = 'pc'; el.innerHTML = MARKUP; el.style.display = 'none'; const line = document.createElement('i'); line.className = 'pc-l'; line.style.display = 'none'; this.root.append(line, el);
     const q = s => el.querySelector(s), all = s => [...el.querySelectorAll(s)];
     return { id, el, line, name: null, gun: null, ally: null, hp: -1, sh: -1, hs: null, lo: false, bk: 0, dn: 0, dnAt: 0, dnT: 0, ring: -1, cnt: -1, late: false, gTop: 0, gAt: 0, gsTop: 0, gsAt: 0, hitAt: -1e9,
-      shape: '', open: false, big: false, bg: false, bigAt: -1e9, far: false, pr: 0, side: 0, s: 1, w: 92, h: 24, gx: 0, gy: 0, x: 0, y: 0, ok: false, placed: false, shown: false, tx: NaN, ty: NaN, ts: NaN, ta: -1, z: 0, la: -1, lv: false, seenAt: 0,
+      wm: false, shape: '', open: false, big: false, bg: false, bigAt: -1e9, far: false, pr: 0, side: 0, s: 1, w: 92, h: 24, gx: 0, gy: 0, x: 0, y: 0, ok: false, placed: false, shown: false, tx: NaN, ty: NaN, ts: NaN, ta: -1, z: 0, la: -1, lv: false, seenAt: 0,
       nm: q('.pc-n'), use: q('.pc-gi use'), gi: q('.pc-gi'), hm: q('.hm'), vs: q('.vs'), gr: false, shotAt: 0, f: all('.f'), g: all('.g'), gs: all('.gs'), shb: all('.s'), arc: q('.pc-far .a'), rarc: q('.pc-ring .a'), dnn: q('.dnn'), pm: null, pmShown: false, pa: -1, pmx: NaN, pmy: NaN };
   }
   get(id) { let c = this.m.get(id); if (!c) this.m.set(id, c = this.make(id)); return c; }
@@ -60,6 +61,7 @@ export class Cards {
     const name = typeof p.name === 'string' ? p.name : '', gun = typeof p.gun === 'string' ? p.gun : 'kaser', cl = c.el.classList;
     if (name !== c.name) { c.name = name; c.nm.textContent = name; }
     if (gun !== c.gun) { c.gun = gun; c.use.setAttribute('href', '#gi-' + gun); }
+    const wm = !!p.warm; if (wm !== c.wm) { c.wm = wm; cl.toggle('wm', wm); }   // إحماء: الهوية لسه ماتقفلتش = رمادي، ولما تتقفل بياخد لون علاقته (خصم أو زميل)
     const ally = !!p.ally; if (ally !== c.ally) { c.ally = ally; cl.toggle('ally', ally); c.line.classList.toggle('ally', ally); if (c.pm) c.pm.classList.toggle('ally', ally); }
     const hp = clamp(Math.round(num(p.hp, 100)), 0, 100), sh = clamp(Math.round(num(p.sh, 0)), 0, 100);
     if (c.hp >= 0 && (hp < c.hp || sh < c.sh)) c.hitAt = now;
