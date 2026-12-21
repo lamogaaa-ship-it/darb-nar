@@ -67,7 +67,7 @@ export class Armory {
 
   // ---------- السلاح ----------
   async show(w) {
-    this.want = w.id; await this.gun.set(w, true); eyeFiles.auto(); const g = this.gun.gun;   // الموديل وصل: النت فاضي وقت الـcompile، فملفات العين تبدأ (على WiFi بس) if (this.want !== w.id || this.gun.w !== w || !g) return; this.gun.update(0);
+    this.want = w.id; await this.gun.set(w, true); eyeFiles.auto(); const g = this.gun.gun; if (this.want !== w.id || this.gun.w !== w || !g) return; this.gun.update(0); // eyeFiles.auto(): الموديل وصل والنت فاضي وقت الـcompile، فملفات العين تبدأ (على WiFi بس)
     this.scene.environment = this.light(this.room || 'home').texture; try { await this.r.compileAsync(g, this.cam, this.scene); } catch { } if (this.want !== w.id || this.gun.gun !== g || !this.gun.show) return; this.take(g);
   }
   take(g) {
