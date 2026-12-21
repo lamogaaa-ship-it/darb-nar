@@ -10,29 +10,30 @@ export const CAM2 = { hd: false, fast: false, tune: false, lock: false, tip: fal
 try { const s = new URLSearchParams(location.search).get('cam2'); if (s) for (const k of Object.keys(CAM2)) if (s === '1' || s.split(',').includes(k)) CAM2[k] = true; } catch { }
 
 const HD = [1920, 1080], SD = [1280, 720];
-const SLOW = 28, WIN = 3000;          // الرسم تحت SLOW فريم في الثانية لفترتين WIN ورا بعض = ننزل درجة (60←30، وبعدها 1080←720). مفيش طلوع تاني لحد ما الماتش يخلص (clear)
+const SLOW = 25, WIN = 3000;          // الرسم تحت SLOW فريم في الثانية لفترتين WIN ورا بعض = ننزل درجة (60←30، وبعدها 1080←720). مفيش طلوع تاني لحد ما الماتش يخلص (clear). 25 مش 28: الآيفون في توفير الطاقة بيقف على 30 بالظبط
 const QUIET = 2500;                   // بعد أي تغيير في الكاميرا: الكادر بيقف لحظة، فمفيش قياس ولا تغيير تاني قبلها
 const DARK = 45, BURN = 245;          // متوسط الإضاءة (0–255، نفس حساب luma في eye-core.js) تحته المكان ضلمة. البكسل فوق BURN محروق
 const SAY = { dark: 'المكان ضلمة، ولّع نور', back: 'النور في وش الكاميرا، لِف' };
 const IC = ['whiteBalanceMode', 'colorTemperature', 'exposureMode', 'exposureCompensation', 'focusMode', 'torch', 'zoom', 'iso', 'exposureTime', 'pointsOfInterest'];
 const NAME = { focusMode: 'التركيز', whiteBalanceMode: 'توازن الأبيض', colorTemperature: 'حرارة اللون', exposureMode: 'التعريض', exposureCompensation: 'تعويض التعريض', iso: 'ISO', exposureTime: 'زمن التعريض', torch: 'الكشّاف', zoom: 'الزووم', frameRate: 'الفريمات', width: 'العرض', height: 'الطول' };
-const any = () => Object.values(CAM2).some(Boolean);
+const ON = Object.values(CAM2).some(Boolean);   // مرة واحدة بعد قراية الرابط، مش كل فريم
+const SWAP = 600;                     // مللي بعد تغيير الدقة: الكادر ممكن يقف أو يتنطّ
 
 export class CamTune {
   constructor(video) { this.v = video; this.log = []; this.light = null; this.say = ''; this.reset(true); }
   // نهاية الماتش أو الرجوع للرئيسية: الأبيض يرجع أوتوماتيك، والدرجات اللي نزلت بسبب البطء بتتجرّب تاني في الماتش الجاي
-  reset(first) { this.ceil = 2; this.slow = 0; this.n = 0; this.sum = 0; this.hudAt = 0; if (!first && (this.locked || this.applied?.lock)) this.unlock(); } // applied.lock: آخر أمر اتبعت فعلًا، حتى لو القفل مستني يتعاد بعد تغيير المقاس
+  reset(first) { this.epoch = (this.epoch || 0) + 1; this.ceil = 2; this.slow = 0; this.n = 0; this.sum = 0; this.hudAt = 0; if (!first && (this.locked || this.sent)) this.unlock(); } // sent: اتبعت manual فعلًا، حتى لو القفل لسه شغّال أو مستني يتعاد بعد تغيير المقاس. epoch: أي lock شغّال بيقف بعد الـawait
   note(what, v) { const e = { t: Math.round(performance.now()), what, ...v }; this.log.push(e); if (this.log.length > 40) this.log.shift(); console.info('[cam2]', what, JSON.stringify(v)); }
 
   // كل فريم من cine.begin. q: الجودة، on: شاشة فيها كاميرا (اللعب أو اختبار الكشف)
   tick(now, dt, q, on) {
-    if (!any()) return; const b = document.body, scr = b.dataset.screen, mode = b.dataset.mode;
+    if (!ON) return; const b = document.body, scr = b.dataset.screen, mode = b.dataset.mode;
     if (now - (this.seen || 0) > 250) { this.seen = now; const t = this.v.srcObject?.getVideoTracks?.()[0]; if (t !== this.t) this.adopt(t, now); }
     const t = this.t; if (!t || t.readyState !== 'live' || this.v.readyState < 2) return;
     // الرسم: متوسط الفريمات وإحنا في اللعب بس
     if (on && dt > 0 && now > this.calm) { this.n++; this.sum += dt; if (this.sum * 1000 >= WIN) { const fps = this.n / this.sum; this.fps = fps; this.slow = fps < SLOW ? this.slow + 1 : 0; this.n = this.sum = 0; if (this.slow >= 2) { this.slow = 0; this.down(fps); } } } else if (!on) { this.n = this.sum = 0; }
-    if (now > this.calm && !this.busy) this.fit(q);
-    const look = on && (mode === 'lab' || mode === 'duel'); if (look) { this.hudAt ||= now; if (CAM2.lock && !this.locked && !this.busy && now - this.hudAt > 2000 && now > this.calm) this.lock(); } else { this.hudAt = 0; if ((this.locked || this.applied?.lock) && !on && !this.busy) this.unlock(); }
+    if (now > this.calm && !this.busy) this.fit(q, on);
+    const look = on && (mode === 'lab' || mode === 'duel'); if (look) { this.hudAt ||= now; if (CAM2.lock && !this.locked && !this.busy && now - this.hudAt > 2000 && now > this.calm) this.lock(); } else { this.hudAt = 0; if ((this.locked || this.sent) && !on && !this.busy) this.unlock(); }
     const room = scr === 'lobby' || scr === 'scan', lab = on && mode === 'lab', open = this.box && !this.box.hidden;
     if ((CAM2.tip && (room || lab)) || open || (CAM2.tune && on)) { if (now - (this.probed || 0) > 500 && !this.probing) { this.probed = now; this.probe(now); } }
     if (CAM2.tune && on && !this.busy && now > this.calm && now - (this.evAt || 0) > 3000) this.expose(now);
@@ -42,7 +43,7 @@ export class CamTune {
 
   // track جديد (أول فتح، رجوع بعد مكالمة، تغيير العدسة): بنقرا اللي الجهاز بيقدر عليه واللي اتفتح فعلًا
   adopt(t, now) {
-    this.t = t; this.locked = false; this.ev = 0; this.applied = {}; this.calm = now + 400; this.busy = false; if (!t) return;
+    this.t = t; this.epoch = (this.epoch || 0) + 1; this.locked = this.sent = false; this.ev = 0; this.applied = {}; this.calm = now + 400; this.busy = false; if (!t) return;
     const caps = this.caps = t.getCapabilities?.() || {}; this.opened = this.settings(); this.note('opened', { ...this.opened, caps: Object.keys(caps).filter(k => !/deviceId|groupId|facingMode|resizeMode|aspectRatio|backgroundBlur/.test(k)) });
   }
   settings() { const s = this.t?.getSettings?.() || {}; return { w: s.width || this.v.videoWidth, h: s.height || this.v.videoHeight, fps: s.frameRate ? +s.frameRate.toFixed(1) : null, wb: s.whiteBalanceMode, ct: s.colorTemperature, ev: s.exposureCompensation, focus: s.focusMode }; }
@@ -52,14 +53,15 @@ export class CamTune {
     let [W, H] = hd ? HD : SD; if (c.width?.max && c.height?.max) { const k = Math.min(1, Math.max(c.width.max, c.height.max) / W, Math.min(c.width.max, c.height.max) / H); W = Math.round(W * k); H = Math.round(H * k); }
     return { W, H, fps: c.frameRate?.max ? Math.min(fps, Math.floor(c.frameRate.max)) : fps };
   }
-  // نفس اتجاه طلب camera.js (العرض الأكبر)، والموبايل بيلفّه لوحده بالطول
-  async fit(q) {
-    if (!CAM2.hd && !CAM2.fast && !CAM2.tune) return; const g = this.goal(q), a = this.applied;
+  // نفس اتجاه طلب camera.js (العرض الأكبر)، والموبايل بيلفّه لوحده بالطول. في الماتش السلّم بينزل بس: أي q أقل بيبقى سقف لحد آخر الماتش، وpace أو المعرض لو رفعوها مابترجعش 1080
+  async fit(q, on) {
+    if (!CAM2.hd && !CAM2.fast && !CAM2.tune) return; if (on) this.ceil = Math.min(this.ceil, q); const g = this.goal(q), a = this.applied, t = this.t;
     if (a.W === g.W && a.H === g.H && a.fps === g.fps) return; this.busy = true; const was = this.settings(), base = { width: { ideal: g.W }, height: { ideal: g.H } };
-    let ok = false, fixed = false;
-    if (CAM2.tune) ok = fixed = await this.apply({ ...base, frameRate: { ideal: g.fps, min: Math.min(g.fps, 24) } });  // الحد الأدنى بيمنع الكاميرا تطوّل التعريض في الضلمة والصورة تتمط مع الحركة
-    if (!ok) ok = await this.apply({ ...base, frameRate: { ideal: g.fps } });
-    this.applied = { ...this.applied, ...g, fixed }; if (ok && this.locked) this.locked = false; this.calm = performance.now() + QUIET; this.busy = false; const got = this.settings(); // بعد تغيير المقاس: القفل بيتعاد على نفس الحرارة (فيه أجهزة بترجّع الأبيض أوتوماتيك مع المقاس)
+    // busyUntil: لحظة تغيير الدقة في نص الماتش الكادر ممكن يقف أو يتنطّ. العين أو تقرير الطلقات ممكن يستخدموه يتجاهلوا اللقطات اللي فيها (هنا بس بيتعلّم، ومحدش بيقراه لسه)
+    if (on) this.busyUntil = performance.now() + SWAP; let ok = false, fixed = false;
+    if (CAM2.tune) ok = fixed = await this.apply({ ...base, frameRate: { ideal: g.fps, min: Math.min(g.fps, 24) } }, t);  // الحد الأدنى بيمنع الكاميرا تطوّل التعريض في الضلمة والصورة تتمط مع الحركة
+    if (t !== this.t) return; if (!ok) ok = await this.apply({ ...base, frameRate: { ideal: g.fps } }, t); if (t !== this.t) return; // الـtrack اتبدّل وإحنا مستنيين: الجديد ليه حسابه
+    if (on && ok) this.busyUntil = performance.now() + SWAP; this.applied = { ...this.applied, ...g, fixed }; if (ok && this.locked) this.locked = false; this.calm = performance.now() + QUIET; this.busy = false; const got = this.settings(); // بعد تغيير المقاس: القفل بيتعاد على نفس الحرارة (فيه أجهزة بترجّع الأبيض أوتوماتيك مع المقاس)
     this.note(ok ? 'size' : 'size refused', { asked: `${g.W}x${g.H}@${g.fps}`, from: `${was.w}x${was.h}@${was.fps}`, got: `${got.w}x${got.h}@${got.fps}`, fixed });
   }
   down(fps) { if (this.ceil <= 0) return; const hadFast = CAM2.fast && this.applied.fps > 30; this.ceil = hadFast ? 1 : 0; this.note('slow', { fps: +fps.toFixed(1), ceil: this.ceil }); }
@@ -69,20 +71,21 @@ export class CamTune {
     if (ok && (this.v.videoWidth !== w || this.v.videoHeight !== h) && this.applied.W) { await this.apply({ width: { ideal: this.applied.W }, height: { ideal: this.applied.H }, frameRate: { ideal: this.applied.fps } }); this.note('size restored', { after: k }); }
     return ok;
   }
-  async apply(c) { try { await this.t.applyConstraints(c); return true; } catch (e) { this.note('refused', { c: JSON.stringify(c), e: e.name }); return false; } }
+  async apply(c, t = this.t) { try { await t.applyConstraints(c); return true; } catch (e) { this.note('refused', { c: JSON.stringify(c), e: e.name }); return false; } }
 
   // قفل الأبيض بعد ما اللوبي صوّر اللبس: الألوان تثبت طول الماتش (الشكل وبصمة اللبس). المش متاح بيتعوّض في التلوين (room.js)
   async lock() {
-    const c = this.caps || {}; this.locked = true; if (!c.whiteBalanceMode?.includes?.('manual')) { this.applied.lock = 'none'; return; }
-    this.busy = true; const ct = this.t.getSettings?.().colorTemperature, ok = await this.extra('whiteBalanceMode', 'manual'); if (ok && ct && c.colorTemperature) await this.extra('colorTemperature', ct);
+    const c = this.caps || {}, e = this.epoch; this.locked = true; if (!c.whiteBalanceMode?.includes?.('manual')) { this.applied.lock = 'none'; return; }
+    this.busy = this.sent = true; const ct = this.t.getSettings?.().colorTemperature, ok = await this.extra('whiteBalanceMode', 'manual'); if (e !== this.epoch) return; // reset جه في النص: مفيش حرارة بعد continuous
+    if (ok && ct && c.colorTemperature) { await this.extra('colorTemperature', ct); if (e !== this.epoch) return; }
     this.applied.lock = ok ? (ct ? `${Math.round(ct)}K` : 'on') : 'refused'; this.busy = false; this.note('wb lock', { lock: this.applied.lock });
   }
-  async unlock() { this.locked = false; if (this.applied?.lock && this.applied.lock !== 'none' && this.t?.readyState === 'live') { this.busy = true; await this.extra('whiteBalanceMode', 'continuous'); this.busy = false; } if (this.applied) this.applied.lock = null; }
+  async unlock() { this.locked = false; if (this.sent && this.t?.readyState === 'live') { this.sent = false; this.busy = true; await this.extra('whiteBalanceMode', 'continuous'); this.busy = false; } if (this.applied) this.applied.lock = null; }
   // تعويض خفيف (حوالي ثلث وقفة) لما فيه حتت محروقة والمكان مش ضلمة. في الضلمة صفر دايمًا، عشان العين ماتاخدش كادر أغمق
   async expose(now) {
     this.evAt = now; const r = this.caps?.exposureCompensation, L = this.light; if (!r || !L) return;
     const step = r.step || .1, want = L.mean > 90 && L.burn > .03 ? Math.max(r.min, -Math.max(step, Math.round(.33 / step) * step)) : 0; if (Math.abs(want - this.ev) < step / 2) return;
-    this.busy = true; if (await this.extra('exposureCompensation', want)) { this.ev = want; this.applied.ev = want; this.note('ev', { ev: want, mean: L.mean, burn: L.burn }); } this.busy = false;
+    const t = this.t; this.busy = true; const ok = await this.extra('exposureCompensation', want); if (t !== this.t) return; if (ok) { this.ev = want; this.applied.ev = want; this.note('ev', { ev: want, mean: L.mean, burn: L.burn }); } this.busy = false;
   }
 
   // ---------- النور ----------

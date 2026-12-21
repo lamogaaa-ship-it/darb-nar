@@ -50,10 +50,14 @@ if (only.includes('logic')) for (const kind of ['chromium', 'webkit']) {
         await p.evaluate(() => { window.__tone = .65; window.__sun = true; }); const back = await p.waitForFunction(() => /وش الكاميرا/.test(document.getElementById('camtip')?.textContent), null, { timeout: 6000 }).then(() => true, () => false); check(`${tag}: «النور في وش الكاميرا، لِف»`, back, await p.evaluate(() => __dn.cine.camq.light));
         if (P === 'android') { const ev = await p.waitForFunction(() => __dn.cine.camq.applied.ev < 0, null, { timeout: 6000 }).then(() => true, () => false); check(`${tag}: تعويض تعريض خفيف في النور العالي`, ev, await p.evaluate(() => __dn.cine.camq.applied)); }
         await p.evaluate(() => { window.__tone = 0; window.__sun = false; }); const gone = await p.waitForFunction(() => document.getElementById('camtip') && getComputedStyle(document.getElementById('camtip')).opacity === '0', null, { timeout: 7000 }).then(() => true, () => false); check(`${tag}: الجملة بتختفي لما النور يتصلّح`, gone);
-        if (P === 'android') {
+        if (P === 'ios') {
           await p.evaluate(() => { document.body.dataset.q = 0; }); await p.waitForFunction(() => cam.videoWidth === 1280, null, { timeout: 8000 }).catch(() => { }); check(`${tag}: q=0 بترجع 720 (الـ<video> القديم)`, await size(p) === '1280x720', await size(p));
-          await p.evaluate(() => { document.body.dataset.q = 2; }); await p.waitForFunction(() => cam.videoWidth === 1920, null, { timeout: 8000 }).catch(() => { });
+          await p.evaluate(() => { document.body.dataset.q = 2; }); await p.waitForTimeout(3500); check(`${tag}: q=0 سقف لحد آخر الماتش (pace رفعها = تفضل 720)`, await size(p) === '1280x720', await size(p));
+        }
+        if (P === 'android') {
           await p.evaluate(() => { const c = __dn.cine.camq, T = c.tick.bind(c); c.tick = (n, d, q, o) => T(n, o ? .05 : d, q, o); }); const slow = await p.waitForFunction(() => cam.videoWidth === 1280, null, { timeout: 25000 }).then(() => true, () => false); check(`${tag}: الرسم تحت 30 = بتنزل 60←30 وبعدها 1080←720`, slow, await p.evaluate(() => __dn.cine.camq.log.filter(e => /slow|size/.test(e.what)).map(e => e.what + ' ' + (e.got || e.fps))));
+          check(`${tag}: لحظة التغيير في الماتش متعلّمة (busyUntil)`, await p.evaluate(() => __dn.cine.camq.busyUntil > 0), await p.evaluate(() => __dn.cine.camq.busyUntil));
+          await p.evaluate(() => { const c = __dn.cine.camq; delete c.tick; document.body.dataset.q = 2; }); await p.waitForTimeout(3500); check(`${tag}: بعد النزول q=2 مابترجّعش 1080 لحد آخر الماتش`, await size(p) === '1280x720', await size(p));
           await p.tap('#pause'); await p.tap('#quit'); await p.waitForFunction(() => __dn.S.screen === 'home'); await p.waitForTimeout(400); const un = await p.evaluate(() => __applied.filter(a => /whiteBalanceMode/.test(a)).at(-1)); check(`${tag}: الأبيض بيرجع أوتوماتيك بعد الخروج`, /continuous/.test(un), un);
         }
       }
