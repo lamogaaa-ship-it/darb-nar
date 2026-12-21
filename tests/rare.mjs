@@ -67,6 +67,10 @@ async function rare(port) {
       await p.waitForFunction(() => __dn.S.live && !__dn.room.players.host.open, { timeout: 15000 });
     };
     await take('sahm', 1); await take('zelzal', 2);
+    // رجع بعد قطع: sync فيها rare (السلاح اللي الحَكَم شايله) بيلبّسه، ومن غيرها بيرجع للأساسي. نفس دالة الرسايل في main.js (room.on)
+    await p.evaluate(() => { const r = __dn.room; r.on({ ...r.snap(Date.now()), rare: 'sahm' }); }); ok(await p.waitForFunction(() => __dn.S.cur === 'sahm' && __dn.gun.gun?.userData.w.id === 'sahm' && __dn.S.main === 'sahm', null, { timeout: 15000 }).catch(() => null), 'sync فيها rare: مالبسش النادر');
+    await p.evaluate(() => { const r = __dn.room; r.on(r.snap(Date.now())); }); ok(await p.waitForFunction(() => __dn.S.cur === 'kaser' && __dn.S.main === 'kaser' && !__dn.S.rare, null, { timeout: 15000 }).catch(() => null), 'sync من غير rare: مارجعش للأساسي');
+    await p.evaluate(() => { const r = __dn.room; r.on({ ...r.snap(Date.now()), rare: '__proto__' }); }); await p.waitForTimeout(500); ok(await p.evaluate(() => __dn.S.cur === 'kaser' && !__dn.S.rare), 'sync بـrare باظ غيّر السلاح');
     // ذاكرة الرسم: بعد ما النادر راح، الموديل لسه في الكاش (اللعبة الجاية preload بتفضّي صوره)
     info.files = p.files;
   } catch (e) { bad.push('rare: ' + e.message); } finally { await b.close(); }

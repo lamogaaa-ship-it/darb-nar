@@ -345,7 +345,7 @@ addEventListener('pagehide', e => { if (!e.persisted) room?.bye(); }); // قفل
 const linked = () => S.mode === 'duel' && !!room && (room.isHost || !!room.up); // مقطوع وقت العدّ التنازلي: العدّاد مايفتحش الضرب، وsync هي اللي بتفتحه
 // بعد القطع: الأرقام المطلقة من الحَكَم، والمدد الباقية بتتحسب من دلوقتي
 function resync(m) {
-  const now = performance.now(), my = P(room.id); warmStart(warmIn(m)); endAt = now + m.wait + m.len * 1000; seeKey = ''; for (const p of room.list) { theirGun[p.id] = p.gun; p.backAt = p.alive ? 0 : now + (p.wait || 0); p.safeUntil = now + (p.shield || 0); if (p.away) hidden[p.id] = Infinity; else if (p.smoke) hidden[p.id] = now + p.smoke; else delete hidden[p.id]; }
+  const now = performance.now(), my = P(room.id); warmStart(warmIn(m)); rareSync(m.rare, my); endAt = now + m.wait + m.len * 1000; seeKey = ''; for (const p of room.list) { theirGun[p.id] = p.gun; p.backAt = p.alive ? 0 : now + (p.wait || 0); p.safeUntil = now + (p.shield || 0); if (p.away) hidden[p.id] = Infinity; else if (p.smoke) hidden[p.id] = now + p.smoke; else delete hidden[p.id]; }
   const up = my.alive && !S.alive; if (!my.alive && S.alive) { S.alive = false; fx.death(true); } if (up) return net({ t: 'spawn', id: my.id, hp: my.hp, sh: my.sh, kit: my.kit, shield: my.shield || 0 }), setTimeout(() => { if (linked()) S.live = true; }, m.wait);
   setHp(my.hp); S.sh = my.sh; vitals(); roster(); board(); setTimeout(() => { if (linked()) S.live = true; }, m.wait);
 }
@@ -382,6 +382,12 @@ function gift(e) {
 async function takeRare(id) {
   const w = byId[id]; S.rare = id; await gun.ready(w); if (S.rare !== id || S.mode !== 'duel' || !S.alive) return;
   S.main = id; S.ammo[id] = w.mag; equip(id);
+}
+// رجعت بعد قطع: السلاح النادر زي ما الحَكَم شايله (sync.rare). من غيره = مش معايا (صاحب غرفة قديم عمره ما بيدّيه، فمفيش فرق)
+function rareSync(v, my) {
+  const r = typeof v === 'string' && byId[v]?.rare ? v : null; if (r === S.rare) return;
+  if (r) { if (my?.alive) takeRare(r); return; }
+  const was = S.cur; dropRare(); if (S.alive && byId[was]?.rare) equip(S.main);
 }
 // وقعت: النادر راح (الحَكَم بيشيله هو كمان). الرجوع أو الإنعاش بيطلع بالأساسي بتاع التجهيز
 function dropRare() { if (!S.rare) return; S.rare = null; if (byId[S.main]?.rare) S.main = P(room?.id)?.kit?.main || loadout.v.main; }
