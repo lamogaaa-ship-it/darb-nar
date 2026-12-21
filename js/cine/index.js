@@ -9,6 +9,7 @@ import { LOOKS, IDS, BASE, N, bake, soft } from './looks.js';
 import { CAM1_F, CAM2_F, FILM1_F, GRADE_F, TILE_F, PLATE_F } from './shaders.js';
 import { quad } from './quad.js';
 import { RoomMap } from './room.js';
+import { CamTune } from './cam.js';
 import { RECOIL } from '../viewmodel/recoil.js';
 
 const U = value => ({ value }), V2 = (x = 0, y = 0) => U(new THREE.Vector2(x, y)), _s = new THREE.Vector2(), _v = new THREE.Vector3(), _q = new THREE.Quaternion(), ID = new THREE.Quaternion();
@@ -38,7 +39,7 @@ export class Cine {
     this.S = { uScene: U(null), uMove: V2(), uPix: V2(), uSoft: U(.5) }; this.C = { uStep: V2(), uSharp: U(.5), uFloor: U(.01), uClean: U(0) };
     this.cam2 = quad(CAM2_F, { uRes: res, ...fit, ...E, ...this.C }); this.cam1 = quad(CAM1_F, { uRes: res, uShow: show, ...fit, ...B, ...E, ...L }); this.film = quad(FILM1_F, { uRes: res, ...F }, 'mul'); this.final = quad(GRADE_F, { uRes: res, uShow: show, ...this.S, ...B, ...L, ...F });
     this.plateQ = quad(PLATE_F, { uRes: res, uTex: U(null) }, 'over'); this.tileQ = quad(TILE_F, { uRes: V2(TW, TH), uVid: vid, uFit: V2(), uOff: V2(), uRot: V2(1, 0), uScale: U(1), uLut: U(null), uLutB: L.uLutB, uLutK: U(1), ...E, uMute: U(0), uDim: U(1), uPulse: U(0), uVig: U(0) });
-    this.room = new RoomMap(renderer, video, this.tex); this.def = {}; this.show = 0; this.id = LOOKS[look] ? look : BASE; this.snap(); this.reset();
+    this.room = new RoomMap(renderer, video, this.tex); this.camq = new CamTune(video); this.def = {}; this.show = 0; this.id = LOOKS[look] ? look : BASE; this.snap(); this.reset();
     renderer.domElement.addEventListener('webglcontextlost', () => this.stale());
   }
   // الـcontext ضاع: اللي على كارت الشاشة راح معاه، بس three بتسيب على كل texture سامع dispose من الجيل القديم. لو clear() ندهته بعد الرجوع بيمسح حاجة مش بتاعة الـcontext الجديد
@@ -75,7 +76,7 @@ export class Cine {
   plate(c, stamp = '') { if (!c) { this.over = null; return; } const k = c.width + 'x' + c.height + stamp; if (this.over !== c || this.stamp !== k) { this.plateQ.u.uTex.value?.dispose(); const t = new THREE.CanvasTexture(c); t.flipY = false; t.premultiplyAlpha = true; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; this.plateQ.u.uTex.value = t; this.over = c; this.stamp = k; } }
 
   // نهاية الماتش والرجوع للرئيسية: مفيش أي حاجة من الكاميرا تفضل، لا أرقام ولا صور ولا نسخ على كارت الشاشة. أي قراية لسه جارية بتترمي
-  clear() { this.reset(); this.room.restore(); this.room.clear(); this.show = 0; this.mode = 0; this.shot?.dispose(); this.shot = this.S.uScene.value = null; this.tex.dispose(); this.tileRT?.dispose(); this.tileRT = null; this.tiling = 0; if (this.tileBuf) { this.tileBuf.fill(0); this.tileBuf = this.tileOut = null; } }
+  clear() { this.camq.reset(); this.reset(); this.room.restore(); this.room.clear(); this.show = 0; this.mode = 0; this.shot?.dispose(); this.shot = this.S.uScene.value = null; this.tex.dispose(); this.tileRT?.dispose(); this.tileRT = null; this.tiling = 0; if (this.tileBuf) { this.tileBuf.fill(0); this.tileBuf = this.tileOut = null; } }
 
   // المؤثرات: الشكل بيكبّر الفرق بين الغامق والفاتح، فالنور المضاف (وهج، شرر) بيترسم أقل بنفس النسبة (power) ويطلع بعد التلوين زي ما اتصمم، وحد الوميض مايتكسرش.
   // المعتم (دخان، تراب، شاشة الموت) زي ما هو: لو اتغمّق هو كمان وميض القنبلة على خلفية فاتحة بيزيد، ولو شفّ الخصم بيبان من ورا الدخان. الجودة 1 و0 مابيلوّنوش المرسوم أصلًا فالقوة 1
@@ -96,6 +97,7 @@ export class Cine {
   // on: شاشة فيها كاميرا (اللعب). cam: كاميرا المشهد بعد aimCam. بترجّع true لو الكاميرا اترسمت جوه #gl
   begin({ now, dt, cam, on = true }) {
     this.power.value = 1; this.now = now; const t0 = performance.now(), v = this.v, b = document.body, q = clamp(+(b.dataset.q ?? 2), 0, 2), R = this.room; this.calm = b.classList.contains('calm') || !!(this.motion ||= matchMedia('(prefers-reduced-motion: reduce)')).matches; this.on = on; this.at = this.pose(now);
+    this.camq.tick(now, dt, q, on); // الدقة والإعدادات ومساعد النور (js/cine/cam.js). كل مفاتيح CAM2 مقفولة = بترجع على طول
     if (!on) { this.show = this.mode = 0; this.has = false; if (this.k < 1 || this.cur !== this.id) this.snap(); return false; } // برّه اللعب: مفيش أي قراية من الكاميرا
     const fed = q > 0 && !R.lost && v.readyState > 1 && v.videoWidth > 0; if (fed) { this.warm(); this.vw = v.videoWidth; this.vh = v.videoHeight; } R.step(now, dt, fed, fed && q > 1, this.pose);
     this.turn(dt); const g = this.goal, m = this.mix, k = 1 - Math.exp(-dt * 4); m.mute += (g.mute - m.mute) * k; m.dim += (g.dim - m.dim) * k; m.edge += (g.edge - m.edge) * Math.min(1, dt * 12); this.pulsed += dt;
