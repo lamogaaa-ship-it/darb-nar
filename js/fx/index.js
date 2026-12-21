@@ -16,7 +16,6 @@ import { setColors, COLORS } from './colors.js';
 import { FLASH, SMOKE as GAS } from '../gear.js';
 import { LOOK } from '../viewmodel/look.js';
 import { Hits } from './hits.js';
-import { LootFX } from './loot.js';
 
 const R = Math.random, rnd = (a, b) => a + R() * (b - a), NONE = [], PALE = [1, .95, .86], WHITE = [1, 1, 1], INK = [.06, .05, .04], SMOKE = [1.35, 1.32, 1.28], DUST = [1.75, 1.6, 1.4], BRASS = [.86, .62, .24], EMBER = [1, .55, .16], TURQ = ZONES.shield;
 const QK = [.4, .7, 1];                       // نصيب الجسيمات في كل مستوى جودة
@@ -26,6 +25,14 @@ const MARK = { limb: .15, body: .15, shield: .16, head: .19, broke: .34, kill: .
 const HITC = { body: WHITE, limb: WHITE, head: [1, .74, .16], kill: [1, .22, .13], cover: [.8, .82, .85] }; // لون الرقم والعلامة: أبيض جسم، أصفر راس، أحمر قتل. الدرع من COLORS.shield
 const SHEET = { w: 1024, h: 256, cw: 72, ch: 120, font: 88 };  // ورقة الأرقام: صف سليم وصف مشروخ (الراس)، وجنبهم علامة القتل وكلمة «ساتر»
 const RANK = { limb: 0, body: 1, shield: 2, head: 3, broke: 4, kill: 5 };
+// اللوت (js/fx/loot.js) مابيتحمّلش مع الصفحة: fx.lootFX() بيجيبه مع rules.loot (main.js lootLoad) أو مع فتح معرض المؤثرات.
+// لحد ما ييجي ده مكانه، وبيعمل زي LootFX من غير مصدر (مفيش صندوق ولا رسم). bind بيتحفظ، وبيتعمل على LootFX أول ما ييجي
+class NoLoot {
+  constructor(fx) { this.fx = fx; this.from = null; }
+  get live() { return false; }
+  bind(L) { this.from = L || null; if (L) this.fx.lootFX().catch(e => console.warn('loot fx', e)); }
+  view() { } clear() { } warm() { } tick() { } draw() { }
+}
 
 export class FX extends Nades {
   constructor(renderer, { cine = null, dom } = {}) {
@@ -33,10 +40,14 @@ export class FX extends Nades {
     this.now = 0; this.w = this.vw = 1; this.h = this.vh = 1; this.visible = NONE; this.q = 2; this.calm = false; this.stats = { calls: 0, live: 0, ms: 0 }; this.numbers = true; this.lowHp = 0; this.few = 1; this.k = 1; this.tmp = [0, 0, 0]; this.hit3 = new THREE.Vector3(); this.iq = new THREE.Quaternion(); this.cv = new THREE.Vector3(); this.clouds = new Clouds(); this.overlays = new Set(); this.pid = 0;
     this.motion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)'); this.pq = new THREE.Quaternion(); this.hasQ = false; this.tq = new THREE.Quaternion(); this.tv = new THREE.Vector3(); this.yaw = 0; this.stop = 0;
     this.mark = { type: '', t: 9, c: WHITE, n: 0 }; this.seal = { t: 9, id: null, c: WHITE, x: 0, y: 0, r: 0 }; this.arcs = Array.from({ length: 4 }, () => ({ t: 9, a: 0, yaw: 0, p: 1, c: WHITE })); this.hits = new Hits(); this.ats = Array.from({ length: 8 }, () => ({ x: 0, y: 0, who: null, pos: null })); this.ai = 0; this.card = null; this.cov = { t: 9, at: -1e9, x: 0, y: 0, who: null, ax: 0, ay: 0 }; // card(id): مكان شارته على الشاشة، عشان الرقم مايركبش عليها
-    this.loot = new LootFX(this); // fx.loot.bind(loot) من main.js ورا rules.loot (js/fx/loot.js)
+    this.loot = new NoLoot(this); // fx.loot.bind(loot) من main.js ورا rules.loot (js/fx/loot.js، بيتحمّل بـlootFX)
     this.find = id => { if (id == null) return null; for (const v of this.visible) if ((v.id === id || v.key === id) && !v.lost && v.fade > .05) return v; return null; };
   }
 
+  // ملف اللوت وLootFX الحقيقي، مرة واحدة. بيرجّع الملف (LootFX وLootDemo وTIERS). اللي اتربط قبل ما ييجي بيتربط عليه (bind بيسخّن الـshaders لو fx جاهز)
+  lootFX() {
+    return this.lootGo ||= import('./loot.js').then(m => { const was = this.loot; if (was instanceof NoLoot) { this.loot = new m.LootFX(this); if (was.from) this.loot.bind(was.from); } return m; }, e => { this.lootGo = null; throw e; });
+  }
   // بيتنده لوحده أول فريم. الأحسن يتنده بدري (وقت «بنجهّز السلاح») عشان تجهيز الـshaders مايقعش وسط ماتش
   load() { return this.loading ||= this.build(); }
   async build() {

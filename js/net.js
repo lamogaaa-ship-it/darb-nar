@@ -11,12 +11,17 @@ import { Box, FULL_PIPE, PULSE, unpack } from './rules/pulse.js';
 import { AWAY_PLAY, BACK_SAFE, HOLD_LOBBY, MUTE, TRY, WHY, gapOf, isKey, keyOk, newKey, tooLong } from './rules/link.js';
 import { BEAM, KEEP, LOCK_MS, askOf, cleanLock, cleanSaw, litOf, median, onceOnly, pick, tally } from './rules/light.js';
 import { cleanMark, cleanOpen } from './rules/slots.js';
-import { AREAS, after, areaOf, boost, dropMsg, give, newDrop, openWhy } from './rules/loot.js';
 import { LOCKED, PLACES, RAID, REVIVE, RULES, SCOUT_MS, SCOUT_STEP, STREAKS, cleanRules, countHit, deny, newStats, placeOf, radar, reviveStep, statsOf, teamWait } from './rules/extras.js';
 import { AIR, ARMS, BLIND, FLOOD, LATEST, LIMITS, MAX, MAX_CAMS, MAX_TEAM, NADES, RESPAWN_MS, SAFE_MS, UPS, absorb, cleanHit, cleanSees, cleanSway, fireGate, fresh, goalOf, helmet, hitsOf, hostLimit, logHit, look, medals, regen, seenCounts, spotOf, spotted, weaponOf } from './rules/referee.js';
 export { PROTO };
 // لاعب جاي من صاحب الغرفة: الفريق 0 أو 1، والتجهيز والسلاح من القوايم بتاعتنا بس. الشاشات بتبني منهم class ومسار صورة
 const seenAs = p => ({ ...p, name: nameOf(p.name) || 'لاعب', team: p.team === 1 ? 1 : 0, kit: cleanKit(p.kit || {}) || undefined });
+// حَكَم اللوت (js/rules/loot.js) مابيتحمّلش مع الصفحة: صاحب الغرفة بيجيبه أول ما rules.loot يتفتح في اللوبي، أو مع start (begin) لو لسه. أول صندوق بعدها بـ40 ثانية على الأقل.
+// مقاسات المكان بس لازمة للكل (الضيف بياخد area من الحَكَم)، فهي هنا من gear.js زي ما هي في rules/loot.js
+const AREAS = Object.keys(DROPS.areas), areaOf = v => oneOf(v, AREAS, null);
+let K = null, kGo = null;
+export const lootKit = () => kGo ||= import('./rules/loot.js').then(m => K = m, e => { kGo = null; throw e; });
+const lootNeed = () => { if (!K) lootKit().catch(e => console.warn('loot rules', e)); };
 export const LEN = 180;   // مدة الماتش بالثواني
 const PREFIX = 'darb-nar-v2-', RESPAWN = RESPAWN_MS, SHIELD = SAFE_MS, HELLO_MS = 5000;
 const opts = () => { const q = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('ps'); if (!q) return { debug: 1 }; const [host, port] = q.split(':'); return { host, port: +port, path: '/', debug: 1, config: { iceServers: [] } }; };
@@ -179,7 +184,7 @@ export class Room {
     if (t === 'place') { const w = oneOf(m.place, PLACES); if (w && id === 'host' && this.phase !== 'play') { this.placePick = w; this.lobby(); } return; }
     if (t === 'team') { if (this.phase !== 'play') { const q = id === 'host' ? this.pl(m.target) : this.rules.swap && p; if (q && Object.values(this.players).filter(x => x.team !== q.team).length < MAX_TEAM) { q.team = 1 - q.team; this.lobby(); } } return; }
     if (t === 'kick') { const q = this.pl(m.target); if (id === 'host' && this.phase !== 'play' && q?.away) this.drop(q.id); return; }   // صاحب الغرفة بيفضّي خانة حد النت قاطع عنده، وهو بس
-    if (t === 'rules') { if (id === 'host' && this.phase !== 'play') { this.rules = cleanRules(m, this.rules, k => !LOCKED.includes(k)); const a = areaOf(m.area); if (a) this.area = a; if (EYE2.beam && flag(m.beam) !== null) this.wantBeam = m.beam; this.lobby(); } return; }
+    if (t === 'rules') { if (id === 'host' && this.phase !== 'play') { this.rules = cleanRules(m, this.rules, k => !LOCKED.includes(k)); if (this.rules.loot) lootNeed(); const a = areaOf(m.area); if (a) this.area = a; if (EYE2.beam && flag(m.beam) !== null) this.wantBeam = m.beam; this.lobby(); } return; }
     if (t === 'rec') { const on = flag(m.on); if (on !== null && on !== p.rec) { p.rec = on; this.cast({ t: 'rec', id, on }); } return; }      // «بيسجّل»: الكل لازم يعرف
     if (t === 'saw') return this.onSaw(p, m, now);
     if (t === 'call') { if (id === 'host' && this.phase !== 'play' && this.glow().beam && !this.calls.length) { const L = Object.values(this.players).filter(q => q.lit).map(q => q.id); this.calls = [...L, ...L]; } return; }
@@ -246,7 +251,7 @@ export class Room {
     const g = fireGate(this.last[p.id], w, at); if (g === null || (this.glow().beam && !onceOnly(p, at, 60000 / w.rpm))) return no('fast'); this.last[p.id] = g;   // يمنع الضرب الأسرع من السلاح. حساب واحد للمباشر والمعلّق، وإلا المعلّق يبقى سلاح تاني
     if (h.part === 'phone' && k.lock === 'beam' && this.beams.some(b => b.slot === k.slot && b.id === q.id && b.seen.get(p.id))) h.zone = 'head';   // الموبايل قدام الوش: الضربة على مكان الومضة راس
     countHit(p.st, h); this.unsmoke(p, now); this.lootCut(p, 'shot'); const { zone, popped } = helmet(q, h.zone);
-    this.hurt(p, q, damage(w, zone, h.dist, h.n) * boost(p, now), w.id, zone, now, { ...h, popped });   // boost: «ضرر مضاعف» من اللوت، و1 من غيره
+    this.hurt(p, q, damage(w, zone, h.dist, h.n) * (K ? K.boost(p, now) : 1), w.id, zone, now, { ...h, popped });   // boost: «ضرر مضاعف» من اللوت، و1 من غيره
   }
   // طلقة للصوت ونار سلاح الخصم عند الباقيين. اللي ضرب مايرجعلوش صداها.
   onShot(p, m) {
@@ -313,15 +318,15 @@ export class Room {
   lootInfo() { return this.rules.loot ? { area: this.area } : {}; }
   // صندوق واحد في الوقت: الجديد بيشيل القديم لو ماحدش أخده. كل لاعب بياخد خطواته (المتأخر أقرب)، والمصوّر الرقم الأساسي
   lootTick(now) {
-    if (!this.rules.loot || now < this.t0) return; const L = Object.values(this.players);
-    if (this.lootAt && now >= this.lootAt) { for (const p of L) this.lootCut(p, 'gone'); const d = this.lootD = newDrop(++this.lootN, now, this.area, L, this.mode === 'teams'); this.lootAt = after(now, DROPS.every); for (const p of L) this.lootShow(p); for (const id in this.cams) this.post(id, dropMsg(d)); }
+    if (!this.rules.loot || now < this.t0) return; if (!K) return lootNeed(); if (this.lootAt < 0) this.lootAt = K.after(this.t0, DROPS.first); const L = Object.values(this.players);   // lootAt -1: الملف ماكانش وصل وقت begin
+    if (this.lootAt && now >= this.lootAt) { for (const p of L) this.lootCut(p, 'gone'); const d = this.lootD = K.newDrop(++this.lootN, now, this.area, L, this.mode === 'teams'); this.lootAt = K.after(now, DROPS.every); for (const p of L) this.lootShow(p); for (const id in this.cams) this.post(id, K.dropMsg(d)); }
     const d = this.lootD, p = d && !d.by && L.filter(p => p.open?.id === d.id && now - p.open.at >= DROPS.open).sort((a, b) => a.open.at - b.open.at)[0]; if (p) this.lootTake(p, d, now);
   }
-  lootShow(p) { const d = this.lootD; if (this.rules.loot && this.phase === 'play' && d && !d.by) this.to(p.id, dropMsg(d, p)); }
+  lootShow(p) { const d = this.lootD; if (this.rules.loot && this.phase === 'play' && d && !d.by) this.to(p.id, K.dropMsg(d, p)); }
   // open { id, steps, on }: بيبدأ يفتح لما يكون وصل (خطواته كفاية، ومش أسرع من 3 في الثانية من ساعة ما نزل). الفتح بيكشفه من الدخان
   onOpen(p, o, now) {
     if (!p.alive || p.away) return; if (!o.on) return this.lootCut(p, 'stop'); if (p.open?.id === o.id) return;
-    const d = this.lootD, why = openWhy(d, p, o, now); if (why) return this.to(p.id, { t: 'open', id: o.id, by: p.id, on: false, why });
+    const d = this.lootD, why = K ? K.openWhy(d, p, o, now) : 'gone'; if (why) return this.to(p.id, { t: 'open', id: o.id, by: p.id, on: false, why });
     this.unsmoke(p, now); p.open = { id: d.id, at: now }; this.cast({ t: 'open', id: d.id, by: p.id, on: true, ms: DROPS.open });
   }
   // الفتح بيتقطع: stop ساب، hit اتضرب، shot ضرب، away النت قطع أو خرج، taken حد سبقه، gone صندوق جديد نزل مكانه
@@ -329,10 +334,10 @@ export class Room {
   // أول واحد كمّل ثانيتين ياخده، والباقي بيتقطع عليهم
   lootTake(p, d, now) {
     d.by = p.id; p.open = null; for (const q of Object.values(this.players)) if (q.open?.id === d.id) this.lootCut(q, 'taken');
-    const hp = give(p, d.what, now); this.cast({ t: 'taken', id: d.id, by: p.id, what: d.what }); if (hp) this.cast({ t: 'hp', id: p.id, hp: p.hp, sh: p.sh, heal: true });
+    const hp = K.give(p, d.what, now); this.cast({ t: 'taken', id: d.id, by: p.id, what: d.what }); if (hp) this.cast({ t: 'hp', id: p.id, hp: p.hp, sh: p.sh, heal: true });
   }
   begin() {
-    if (!this.enough()) return; this.place = this.where(); this.phase = 'play'; this.t0 = Date.now() + 4000; this.t1 = this.t0 + LEN * 1000; this.last = {}; this.calls = []; this.goal = goalOf(this.mode, Object.keys(this.players).length); this.lootD = null; this.lootN = 0; this.lootAt = this.rules.loot ? after(this.t0, DROPS.first) : 0;
+    if (!this.enough()) return; this.place = this.where(); this.phase = 'play'; this.t0 = Date.now() + 4000; this.t1 = this.t0 + LEN * 1000; this.last = {}; this.calls = []; this.goal = goalOf(this.mode, Object.keys(this.players).length); this.lootD = null; this.lootN = 0; this.lootAt = !this.rules.loot ? 0 : K ? K.after(this.t0, DROPS.first) : (lootNeed(), -1);
     for (const p of Object.values(this.players)) { Object.assign(p, { kills: 0, deaths: 0, streak: 0, nemesis: null, spot: null, sw: null, swT: 0, gone: 0, st: newStats(), foe: null, scout: 0, raid: null, fired: [], locks: {}, open: null, double: 0, rare: null }); if (p.away) p.away = Date.now(); fresh(p, this.t0 + 1000); }
     this.cast({ t: 'start', wait: 4000, len: LEN, mode: this.mode, place: this.place, rules: this.rules, ...this.lootInfo(), ...this.glow(), goal: this.goal, players: this.view().map(v => ({ ...v, shield: Math.max(0, this.players[v.id].safe - Date.now()) })) });   // shield: حماية أول الماتش الباقية بالمللي، زي snap. حقل زيادة: النسخة القديمة بتتجاهله
   }

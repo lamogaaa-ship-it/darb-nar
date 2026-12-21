@@ -84,10 +84,11 @@ const walkSig = (n, seed = 5) => signal([still(1), { kind: 'walk', f: 1.8, A: 2.
 { const c = client(); c.L.hear({ t: 'drop', id: 'l1', hd: 90, steps: 2, tier: 'common' }); feed(c.L, walkSig(4)); c.L.hold(true); c.L.hear({ t: 'open', id: 'l1', by: 'b', on: true, ms: 2000 }); c.L.hear({ t: 'drop', id: 'l1', hd: 90, steps: 2, tier: 'common' }); check('رجع بعد قطع النت: نفس الصندوق بخطواته، والفتح اتقطع', c.L.view().state === 'here' && c.L.view().walked === 2); }
 
 // ---------- الحَكَم: Room الحقيقي ----------
-import { Room } from '../js/net.js';
+import { Room, lootKit } from '../js/net.js';
 import { DEF_KIT } from '../js/rules/kit.js';
 import { damage, byId } from '../js/weapons.js';
 import * as K from '../js/rules/loot.js';
+await lootKit();   // net.js بيحمّل حَكَم اللوت وقت الحاجة (rules.loot). الماتشات هنا متزامنة، فبنحمّله الأول
 import { sane } from '../js/rules/limits.js';
 let T = 1e6; Date.now = () => T; const realRandom = Math.random; let calls = 0; Math.random = () => { calls++; return realRandom(); };
 function match(mode, names, loot = true, area) { const ev = [], r = new Room(m => ev.push(structuredClone(m))); r.isHost = true; r.id = 'host'; const tick0 = r.tick.bind(r); r.tick = () => { for (const k in r.conns) r.seen[k] = T; tick0(); }; for (const n of names) r.add(n, n); r.handle('host', { t: 'mode', mode }); if (loot) r.handle('host', { t: 'rules', loot: true, ...area && { area } }); const wire = {}; for (const id of names) if (id !== 'host') { wire[id] = []; r.plug(id, { pid: id, open: true, send(m) { wire[id].push(...(m.t === 'pulse' ? m.m : [m])); }, close() { } }); } T += 1100; r.handle('host', { t: 'start' }); T += 4100; r.tick(); return { r, ev, P: r.players, wire, got: (id, t) => { r.box[id].flush(T); for (const k in r.conns) r.seen[k] = T; return wire[id].filter(m => m.t === t); }, last: t => ev.filter(e => e.t === t).at(-1) }; }

@@ -1,12 +1,39 @@
 // الكاميرا: العدسة الأساسية، والرجوع لوحدها بعد مكالمة أو خروج من المتصفح.
-import { first, opened } from './cine/cam.js';
+// CAM2 (CINE_PLAN س1): المفاتيح والمقاس اللي بيتطلب من أول getUserMedia هنا، عشان مايتحمّلش ملف زيادة مع أول الصفحة.
+// الباقي (CamTune: الدقة بعد الفتح، والقفل، والنور، وشاشة «الكاميرا») في js/cine/cam.js، وبيتحمّل بس لو مفتاح اتفتح (js/cine/index.js).
+// كل المفاتيح false = 0.9 بالحرف (ولا constraint زيادة ولا عنصر في الصفحة). مفتاح مايتفتحش غير لما رقمه يكسب على موبايل.
+// hd: ‏1920×1080 على q ≥ 1. fast: ‏60 فريم على q = 2. tune: فريمات ثابتة (حد أدنى) وتعويض تعريض خفيف في النور العالي. lock: قفل الأبيض في الماتش واختبار الكشف.
+// tip: جملة النور في اللوبي واختبار الكشف. panel: زرار «الكاميرا» في اختبار الكشف. للتجربة: ‎?cam2=1 كله، أو ‎?cam2=hd,panel
+export const CAM2 = { hd: false, fast: false, tune: false, lock: false, tip: false, panel: false };
+try { const s = new URLSearchParams(location.search).get('cam2'); if (s) for (const k of Object.keys(CAM2)) if (s === '1' || s.split(',').includes(k)) CAM2[k] = true; } catch { }
+
+export const ON = Object.values(CAM2).some(Boolean);   // مرة واحدة بعد قراية الرابط، مش كل فريم
+export const HD = [1920, 1080], SD = [1280, 720];
+
+// الدرجة من غير caps: 1080 على q ≥ 1 (hd)، و60 على q = 2 (fast)، وإلا 720 على 30 زي ASK تحت. ceil: سقف البطء في الماتش
+export const pick = (q, ceil) => { const hd = CAM2.hd && q >= 1 && ceil >= 1, [W, H] = hd ? HD : SD; return { W, H, fps: CAM2.fast && q >= 2 && ceil >= 2 ? 60 : 30 }; };
+let one = null;                       // الـCamTune الوحيد (cine)، عشان الفتح ياخد نفس السقف لو الكاميرا رجعت من الخلفية في نص ماتش بطيء
+export const born = new WeakMap();           // track ← اللي اتطلب وقت الفتح (camera.js)
+// طلبات الفتح بالترتيب لـcamera.js، أو null لو المفاتيح مقفولة (يبقى ASK بتاع 0.9 بالحرف). كله ideal ماعدا min بتاع tune، فالرفض نادر:
+// موبايل مابيقدرش يفتح 1080 (NotReadableError/OverconstrainedError) بيرجع لـ720 على 30. tag بيتحط على الـtrack بـopened()
+export function first(q) {
+  if (!CAM2.hd && !CAM2.fast && !CAM2.tune) return null; q = Math.max(0, Math.min(2, +q || 0));
+  const g = pick(q, one ? one.ceil : 2), base = { width: { ideal: g.W }, height: { ideal: g.H } }, L = [];
+  if (CAM2.tune) L.push({ c: { ...base, frameRate: { ideal: g.fps, min: Math.min(g.fps, 24) } }, tag: { ...g, fixed: true } });
+  L.push({ c: { ...base, frameRate: { ideal: g.fps } }, tag: { ...g, fixed: false } });
+  if (g.W !== SD[0] || g.fps !== 30) L.push({ c: { width: { ideal: SD[0] }, height: { ideal: SD[1] }, frameRate: { ideal: 30 } }, tag: { W: SD[0], H: SD[1], fps: 30, fixed: false, fell: `${g.W}x${g.H}@${g.fps}` } });
+  return L;
+}
+export const opened = (t, tag) => { if (t && tag) born.set(t, tag); };
+export const tuned = t => { one = t; };   // CamTune بيسجّل نفسه هنا (js/cine/cam.js)
+
 const ASK = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } };
 // الرفض ده مش بسبب المقاس: مفيش داعي نجرّب مقاس تاني
 const HARD = new Set(['NotAllowedError', 'SecurityError', 'NotFoundError', 'TypeError']);
 export class Camera {
   constructor(video, store) { this.v = video; this.store = store; this.want = false; }
   get live() { const t = this.v.srcObject?.getVideoTracks()[0]; return !!t && t.readyState === 'live'; }
-  // CAM2 مقفول: طلب واحد بـASK زي 0.9 بالحرف. مفتوح: المقاس اللي CAM2 هيطلبه حسب q من أول الفتح (js/cine/cam.js first)، ولو الموبايل رفضه يرجع لـ720 على 30.
+  // CAM2 مقفول: طلب واحد بـASK زي 0.9 بالحرف. مفتوح: المقاس اللي CAM2 هيطلبه حسب q من أول الفتح (first فوق)، ولو الموبايل رفضه يرجع لـ720 على 30.
   // getUserMedia بينجح مرة واحدة بس في كل فتح، والرفض مابيفتحش الكاميرا. نفس الطريق في الرجوع من الخلفية وتغيير العدسة
   async ask(video) {
     const L = first(document.body?.dataset.q ?? 2) || [{ c: ASK }]; let err;

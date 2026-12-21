@@ -3,7 +3,7 @@
 //                               w: رقم السلاح، at: وقت الضغط (performance.now). الاتنين للمسجّل بس
 //   report.summary()            { shots, hits, head, body, limb, phone, near, why:{...}, other:{...}, lock:{...}, text:[...] }
 //   report.judge(st)            مع end: st بتاعي من الحَكَم. بيضيف ref:{hits,shots,deny} وسطر «الحَكَم قبل X من Y» وتحته «رفض: ...» (عرض بس). st باظ = مفيش ref
-//   report.clear()              أول الماتش وآخره
+//   report.clear()              أول الماتش وآخره. clear(t0) وadd(..., seen): main.js بيعيد بيهم الطلقات اللي اتضربت قبل ما الملف ده يتحمّل (early) بوقتها الحقيقي
 //   report.button(el)           ?debug بس: زرار «نزّل الأرقام» جوه el، بينزّل كل طلقة JSON على الموبايل نفسه (EYE_PLAN 7.5)
 // why فيها مفاتيح WHY اللي في js/ui/shotreport.js بس. أي سبب تاني بيتعدّ في other ومابيترسمش، لحد ما الواجهة يبقى ليها كلام ليه.
 import { judged } from '../rules/extras.js';
@@ -18,8 +18,8 @@ const bump = (o, k) => { o[k] = (o[k] || 0) + 1; };
 
 export class Report {
   constructor({ debug = DEBUG } = {}) { this.debug = debug; this.clear(); }
-  clear() { this.s = { shots: 0, hits: 0, head: 0, body: 0, limb: 0, phone: 0, near: 0, why: {}, other: {}, lock: {}, ref: null }; this.log = this.debug ? [] : null; this.t0 = now(); }
-  add(h, why, w, at) {
+  clear(t0 = now()) { this.s = { shots: 0, hits: 0, head: 0, body: 0, limb: 0, phone: 0, near: 0, why: {}, other: {}, lock: {}, ref: null }; this.log = this.debug ? [] : null; this.t0 = t0; }
+  add(h, why, w, at, seen) {
     const s = this.s, ok = !why && !!h?.who; s.shots++;
     if (ok) { s.hits++; if (ZONES.includes(h.zone)) s[h.zone]++; if (h.part === 'phone') s.phone++; if (h.lock) bump(s.lock, h.lock); }
     else if (why === 'near') s.near++;
@@ -27,7 +27,7 @@ export class Report {
     if (this.log && this.log.length >= CAP) this.log.shift();   // آخر CAP طلقة: القديمة بتقع
     if (this.log) this.log.push({
       t: Math.round((at ?? now()) - this.t0), w: w ?? null, ok: +ok, why: ok ? null : why || 'none', zone: h?.zone ?? null, part: h?.part ?? null, n: h?.hits ?? 0,
-      dist: typeof h?.dist === 'number' ? +h.dist.toFixed(1) : null, status: h?.status ?? null, lock: h?.lock ?? null, cue: h?.cue ? 1 : 0, late: at == null ? null : Math.round(now() - at),
+      dist: typeof h?.dist === 'number' ? +h.dist.toFixed(1) : null, status: h?.status ?? null, lock: h?.lock ?? null, cue: h?.cue ? 1 : 0, late: at == null ? null : Math.round((seen ?? now()) - at),
     });
   }
   // ref.hits: اللي الحَكَم قبله ومايعدّيش طلقاتي هنا. ref.shots: الطلقات اللي وصلت الحَكَم (shot بتشيل المؤجّل في n)، والفرق عن طلقاتي = اللي لسه في السكة لما الماتش خلص. المقارنة بطلقاتي هنا

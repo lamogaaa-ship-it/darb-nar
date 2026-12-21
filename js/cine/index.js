@@ -9,7 +9,7 @@ import { LOOKS, IDS, BASE, N, bake, soft } from './looks.js';
 import { CAM1_F, CAM2_F, FILM1_F, GRADE_F, TILE_F, PLATE_F } from './shaders.js';
 import { quad } from './quad.js';
 import { RoomMap } from './room.js';
-import { CamTune } from './cam.js';
+import { ON as CAM2_ON } from '../camera.js';
 import { RECOIL } from '../viewmodel/recoil.js';
 
 const U = value => ({ value }), V2 = (x = 0, y = 0) => U(new THREE.Vector2(x, y)), _s = new THREE.Vector2(), _v = new THREE.Vector3(), _q = new THREE.Quaternion(), ID = new THREE.Quaternion();
@@ -17,6 +17,9 @@ const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
 const TW = 192, TH = 108;             // مقاس صورة المعرض
 const PUSH = 65;                     // سرعة الزنبرك في js/fx/lens.js لكل بكسل عايزينه في القمة، على 60 فريم (على 30 القمة أقل بحوالي الربع)
 const SWAP = .6, FADE = .45;         // ثواني: النقلة بين شكلين، وظهور الكاميرا من الـshader. أكتر من نص ثانية للشكل عشان اللي بيقلّب بسرعة مايعملش وميض
+
+// CAM2 مقفول (الافتراضي): ولا CamTune ولا ملفه بيتحمّل. tick بترجع على طول زي ما كانت بتعمل جوه CamTune، وlog فاضي
+const IDLE = { log: [], tick() { }, reset() { } };
 
 const SOFT = Object.fromEntries(IDS.map(id => [id, soft(LOOKS[id])]));
 function table(look) {
@@ -39,7 +42,7 @@ export class Cine {
     this.S = { uScene: U(null), uMove: V2(), uPix: V2(), uSoft: U(.5) }; this.C = { uStep: V2(), uSharp: U(.5), uFloor: U(.01), uClean: U(0) };
     this.cam2 = quad(CAM2_F, { uRes: res, ...fit, ...E, ...this.C }); this.cam1 = quad(CAM1_F, { uRes: res, uShow: show, ...fit, ...B, ...E, ...L }); this.film = quad(FILM1_F, { uRes: res, ...F }, 'mul'); this.final = quad(GRADE_F, { uRes: res, uShow: show, ...this.S, ...B, ...L, ...F });
     this.plateQ = quad(PLATE_F, { uRes: res, uTex: U(null) }, 'over'); this.tileQ = quad(TILE_F, { uRes: V2(TW, TH), uVid: vid, uFit: V2(), uOff: V2(), uRot: V2(1, 0), uScale: U(1), uLut: U(null), uLutB: L.uLutB, uLutK: U(1), ...E, uMute: U(0), uDim: U(1), uPulse: U(0), uVig: U(0) });
-    this.room = new RoomMap(renderer, video, this.tex); this.camq = new CamTune(video); this.def = {}; this.show = 0; this.id = LOOKS[look] ? look : BASE; this.snap(); this.reset();
+    this.room = new RoomMap(renderer, video, this.tex); this.camq = IDLE; if (CAM2_ON) import('./cam.js').then(({ CamTune }) => { this.camq = new CamTune(video); }).catch(e => console.warn('cam2', e)); this.def = {}; this.show = 0; this.id = LOOKS[look] ? look : BASE; this.snap(); this.reset();
     renderer.domElement.addEventListener('webglcontextlost', () => this.stale());
   }
   // الـcontext ضاع: اللي على كارت الشاشة راح معاه، بس three بتسيب على كل texture سامع dispose من الجيل القديم. لو clear() ندهته بعد الرجوع بيمسح حاجة مش بتاعة الـcontext الجديد
