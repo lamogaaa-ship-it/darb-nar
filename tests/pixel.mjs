@@ -14,7 +14,7 @@ const man = (sig, d, X = C.x, Y = C.y, m = BIG) => { const u = F * .52 / d / 50 
 const P = (id, sig, ally) => ({ id, name: id, sig, ally }), gun = WEAPONS[0], shotgun = WEAPONS.find(w => w.pellets > 1), video = { videoWidth: VW, videoHeight: VH };
 
 // ---------- 1: مقفول ----------
-ok('المفتاح في المستودع مقفول', EYE2.pixel === false);
+ok('المفتاح في المستودع مفتوح (بوابة القسم 6 على final في 0.9.1)', EYE2.pixel === true); EYE2.pixel = false; // فحوص «مقفول» اللي تحت: لما يتقفل يبقى 0.8 بالحرف. السطر بتاع Sharp تحت بيفتحه تاني
 {
   const dir = mkdtempSync(join(tmpdir(), 'dnpx-')); mkdirSync(dir + '/js/eye', { recursive: true }); writeFileSync(dir + '/package.json', '{"type":"module"}'); const show = f => execFileSync('git', ['-C', root, 'show', `${BASE}:js/${f}`], { encoding: 'utf8' }); for (const f of ['detect.js', 'lens.js', 'look.js', 'eye/cue.js', 'eye/flags.js']) writeFileSync(`${dir}/js/${f}`, show(f));
   const was = await import(pathToFileURL(dir + '/js/detect.js')), wasCue = await import(pathToFileURL(dir + '/js/eye/cue.js')), fetched = []; globalThis.fetch = async u => { fetched.push(u); throw new Error('net'); }; globalThis.createImageBitmap = async (v, ...a) => ({ a, close() { } });
