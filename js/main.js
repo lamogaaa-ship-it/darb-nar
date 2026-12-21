@@ -83,7 +83,7 @@ function roomKit() {
 let tt; function toast(m, ms = 2400) { $('toast').textContent = m; $('toast').classList.add('on'); clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('on'), ms); }
 // الإحماء (PLAY 4): الهوية بتتقفل عندي لوحدي (eye.aim.who/ally)، والشارة رمادي لحد ما تتقفل. محلي تمامًا، مفيش حاجة بتتبعت. بيقعد في مكان البانر، وصغير
 let warm = null;
-function warmStart(ms) { warmOff(); if (!(ms > 0)) return; warm = { until: performance.now() + ms, known: new Known(), list: null, ids: [], sec: -1, n: -1, hold: 0 }; banner('إحماء: بص حواليك', true); $('banner').classList.add('warm'); warm.hold = 0; }
+function warmStart(ms) { warmOff(); if (!(ms > 0)) return; warm = { until: performance.now() + ms, tot: Math.ceil(ms / 1000), known: new Known(), list: null, ids: [], sec: -1, n: -1, hold: 0 }; banner('إحماء: بص حواليك', true); $('banner').classList.add('warm'); $('banner').style.setProperty('--wp', 1); warm.hold = 0; }
 function warmOff() { if (!warm) return; warm = null; banner(''); }
 // الـids بتتحسب لما قايمة الغرفة تتغيّر بس، والنص لما الثانية أو العدّاد يتغيّروا بس. لو بانر تاني ظهر (banner بتحط hold) نستناه يخلص وبعدها نرجّع بانر الإحماء
 function warmStep(now) {
@@ -92,7 +92,7 @@ function warmStep(now) {
   if (warm.list !== room.list) { warm.list = room.list; warm.ids = room.list.filter(p => p.id !== room.id).map(p => p.id); warm.n = -1; }
   if (now < warm.hold) return; const b = $('banner'), back = warm.hold > 0; if (back) { warm.hold = 0; b.className = 'stay warm'; warm.sec = -1; }
   const sec = Math.ceil((warm.until - now) / 1000), n = warm.known.count(warm.ids); if (!back && sec === warm.sec && n === warm.n) return;
-  warm.sec = sec; warm.n = n; b.textContent = `إحماء: بص حواليك · ${sec}\nاتعرّف على ${n} من ${warm.ids.length}`;
+  warm.sec = sec; warm.n = n; b.textContent = `إحماء: بص حواليك · ${sec}\nاتعرّف على ${n} من ${warm.ids.length}`; b.style.setProperty('--wp', Math.max(0, (sec - 1) / warm.tot)); /* شريط الإحماء: بيوصل لثانية بعد دي في ثانية خطي (CSS) */
 }
 function banner(m, stay) { const b = $('banner'); b.className = ''; b.textContent = m; void b.offsetWidth; if (m) b.className = stay ? 'stay' : 'on'; lootUI?.duck(m ? stay ? Infinity : 1600 : 0); if (warm) warm.hold = performance.now() + (!m ? 1 : stay ? 1600 : 1700); } // كبسولة الإنزال بتستخبى تحت البانر
 const busy = on => on ? loading.show() : loading.hide(), busyText = t => loading.title(t);
