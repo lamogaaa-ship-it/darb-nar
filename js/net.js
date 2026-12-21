@@ -19,9 +19,9 @@ const seenAs = p => ({ ...p, name: nameOf(p.name) || 'لاعب', team: p.team ==
 // حَكَم اللوت (js/rules/loot.js) مابيتحمّلش مع الصفحة: صاحب الغرفة بيجيبه أول ما rules.loot يتفتح في اللوبي، أو مع start (begin) لو لسه. أول صندوق بعدها بـ40 ثانية على الأقل.
 // مقاسات المكان بس لازمة للكل (الضيف بياخد area من الحَكَم)، فهي هنا من gear.js زي ما هي في rules/loot.js
 const AREAS = Object.keys(DROPS.areas), areaOf = v => oneOf(v, AREAS, null);
-let K = null, kGo = null;
+let K = null, kGo = null, kFail = -Infinity;   // kFail: آخر مرة الاستيراد فشل. المحاولة الجاية بعدها بثانية على الأقل (lootTick بيتنده كتير)
 export const lootKit = () => kGo ||= import('./rules/loot.js').then(m => K = m, e => { kGo = null; throw e; });
-const lootNeed = () => { if (!K) lootKit().catch(e => console.warn('loot rules', e)); };
+const lootNeed = () => { if (K || kGo || Date.now() - kFail < 1000) return; lootKit().catch(e => { kFail = Date.now(); console.warn('loot rules', e); }); };
 export const LEN = 180;   // مدة الماتش بالثواني
 const PREFIX = 'darb-nar-v2-', RESPAWN = RESPAWN_MS, SHIELD = SAFE_MS, HELLO_MS = 5000;
 const opts = () => { const q = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('ps'); if (!q) return { debug: 1 }; const [host, port] = q.split(':'); return { host, port: +port, path: '/', debug: 1, config: { iceServers: [] } }; };

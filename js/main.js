@@ -71,8 +71,8 @@ const W = () => byId[S.cur];
 function show(n) { S.screen = n; body.dataset.screen = n; }
 // ---------- اللي بيتحمّل مع الغرفة ----------
 // تقرير الضرب (js/eye/report.js وjs/ui/shotreport.js) واتجاهات الماتش (js/ui/dirs.js) مش لازمين برّه الغرفة: roomKit() بيجيبهم مع دخولها (connect)، مش مع فتح الصفحة.
-// لحد ما report يوصل: كل طلقة بتتسجّل خام في early (نفس اللي اتبعت ووقته)، وبتتحسب عليه أول ما ييجي. فمفيش طلقة بتضيع، والأرقام هي هي
-const early = { q: [], t0: 0, clear() { this.q.length = 0; this.t0 = performance.now(); }, add(h, why, w, at) { this.q.push([[h && { ...h }, why, w, at], performance.now()]); }, judge() { }, summary: () => null, button: () => null };
+// لحد ما report يوصل: كل طلقة بتتسجّل خام في early (نفس اللي اتبعت ووقته)، وبتتحسب عليه أول ما ييجي. فمفيش طلقة بتضيع، والأرقام هي هي. وسقفها 4000 زي المسجّل في report.js (CAP): الأقدم بيقع
+const early = { q: [], t0: 0, clear() { this.q.length = 0; this.t0 = performance.now(); }, add(h, why, w, at) { if (this.q.length >= 4000) this.q.shift(); this.q.push([[h && { ...h }, why, w, at], performance.now()]); }, judge() { }, summary: () => null, button: () => null };
 let report = early, shotReport = null, dirs = null, kitGo = null;
 function roomKit() {
   return kitGo ||= Promise.all([import('./eye/report.js'), import('./ui/shotreport.js'), import('./ui/dirs.js')]).then(([R, U, D]) => {
