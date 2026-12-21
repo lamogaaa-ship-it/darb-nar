@@ -10,9 +10,11 @@ onmessage = async ({ data: m }) => {
     }
     if (m.t === 'run') { let r; try { r = core.run(m.bmp, m.map); } finally { m.bmp?.close(); } postMessage({ t: 'res', ...r, lost: eyes ? eyes.lost() : dead(core.gl) ? ['pose'] : [] }); }
     // الحكم بالبكسل (EYE2.pixel بس): model = موديل واحد من الصفحة، sharp = حكم على كادر. v: رقم النسخة على عنوان الملف. r لوحدها عشان رد متأخر مايتفهمش إنه رد test
-    if ((m.t === 'model' || m.t === 'sharp') && !pixel) throw new Error('pixel off');
+    if ((m.t === 'model' || m.t === 'sharp' || m.t === 'scan') && !pixel) throw new Error('pixel off');
     if (m.t === 'model') { eyes ||= new (await import('./eye/models.js' + m.v)).Models(core); const r = await eyes.add(m.name, m.buf); postMessage({ t: 'model', r: { ...r, lost: eyes.lost() } }); }
     if (m.t === 'sharp') { let r; try { r = eyes.run(m); } catch (e) { if (!eyes.lost().length) throw e; r = {}; } finally { m.bmp?.close(); } r.lost = eyes.lost(); postMessage({ t: 'sharp', ...r }, [r.sel, r.mul, r.hair].filter(Boolean).map(a => a.buffer)); }
+    // العين السريعة بالصناديق (EYE2.fast): الكاشف لوحده على قصّة واسعة. null = الكاشف مش متركّب
+    if (m.t === 'scan') { let r; try { r = eyes?.scan(m.bmp, m.map) ?? null; } finally { m.bmp?.close(); } postMessage({ t: 'scan', r, lost: eyes ? eyes.lost() : [] }); }
     if (m.t === 'test') postMessage({ t: 'tested', ...core.test(), lost: eyes?.lost() });
   } catch (e) { postMessage({ t: 'err', at: m.t, msg: String(e?.message || e) }); }
 };

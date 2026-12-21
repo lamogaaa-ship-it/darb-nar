@@ -4,7 +4,7 @@ import { CW } from '../lens.js';
 import { mannequin, padded, dead } from '../eye-core.js';
 import { FilesetResolver, ImageSegmenter, ObjectDetector } from '../../vendor/mediapipe/vision_bundle.mjs';
 const { asks, bodyCut, pick, smearOf } = await import('./pixel.js' + new URL(import.meta.url).search); // بنفس رقم النسخة: الـimportmap مابيوصلش للـworker
-const ASK = 320, GOOD = { det: 70, sel: 30, mul: 110 };   // مقاس صورة الكاشف، والزمن اللي مابعدوش داعي نجرّب الطريق التاني (كارت/معالج)
+export const ASK = 320; const GOOD = { det: 70, sel: 30, mul: 110 };   // مقاس صورة الكاشف، والزمن اللي مابعدوش داعي نجرّب الطريق التاني (كارت/معالج)
 const now = () => performance.now(), off = n => new OffscreenCanvas(n, n), turn = () => new Promise(r => setTimeout(r));   // turn: دور للكشف العادي اللي مستني في الطابور بين كل خطوة تركيب والتانية
 
 export class Models {
@@ -37,6 +37,8 @@ export class Models {
     let out; m.segment(c, r => { const L = r.confidenceMasks, get = i => L[i].getAsFloat32Array(); if (name === 'sel') { const a = get(0), s = new Uint8Array(a.length); for (let i = 0; i < a.length; i++) s[i] = a[i] * 255 + .5; out = { sel: s }; } else { const a = get(0), h = get(1), f = get(3), mul = new Uint8Array(a.length), hair = new Uint8Array(a.length); for (let i = 0; i < a.length; i++) { mul[i] = 255.5 - a[i] * 255; hair[i] = Math.max(h[i], f[i]) * 255 + .5; } out = { mul, hair }; } });
     return out;
   }
+  // العين السريعة بالصناديق (EYE2.fast): bmp قصّة واسعة جاهزة بمقاس ASK×ASK من الصفحة، وm مكانها في الكادر. الصناديق ببكسل الكادر
+  scan(bmp, m) { if (!this.det) return null; this.x.drawImage(bmp, 0, 0, ASK, ASK); const k = m.w / ASK, t = now(); return { boxes: this.det.detect(this.c).detections.map(({ boundingBox: b, categories }) => ({ x0: m.sx + b.originX * k, y0: m.sy + b.originY * k, x1: m.sx + (b.originX + b.width) * k, y1: m.sy + (b.originY + b.height) * k, score: categories[0].score })), ms: now() - t }; }
   boxes(src, m) { padded(this.x, src, m, ASK, ASK); const k = m.w / ASK; return this.det.detect(this.c).detections.map(({ boundingBox: b, categories }) => ({ x0: m.sx + b.originX * k, y0: m.sy + b.originY * k, x1: m.sx + (b.originX + b.width) * k, y1: m.sy + (b.originY + b.height) * k, score: categories[0].score })); }
   // حكم واحد. q: { bmp الكادر كله, vw, vh, zoom, pts, r, box صندوق موثوق أو null, mul نشغّل الكبير؟, pose نشغّل الهيكل؟, ask سؤال واحد بس للكاشف (رقمه) أو كلهم }
   run(q) {
