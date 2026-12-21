@@ -14,7 +14,8 @@ export const TIERS = {
   epic: { name: 'أسطوري', col: [1, .72, .14], hot: [1, .95, .7], bands: 3, w: .26 },
 };
 const st = globalThis.document?.documentElement.style; for (const k in TIERS) st?.setProperty('--loot-' + k, `rgb(${TIERS[k].col.map(v => Math.round(v * 255)).join(' ')})`);
-const tierOf = t => TIERS[t] || TIERS.common;
+const tierOf = t => typeof t === 'string' && Object.hasOwn(TIERS, t) ? TIERS[t] : TIERS.common;   // جاية من الشبكة: 'constructor' و'__proto__' ومش نص = عادي
+const num = v => typeof v === 'number' && Number.isFinite(v);
 
 const STEP = .7, NEAR = 1.45, FAR = 10.5;   // متر للخطوة (للرسم بس)، وأقرب وأبعد مكان للصندوق
 const CAP = .22;                            // أقصى طول للصندوق من طول الشاشة
@@ -107,8 +108,9 @@ export class LootFX {
 
   // ---------- الأحداث ----------
   drop(e) {
+    if (!num(e?.steps)) { this.clear(); return; }   // خطوات مش رقم: مفيش صندوق خالص
     if (this.d && this.d.id === e.id && !this.d.end) return; const T = tierOf(e.tier), old = this.d;
-    this.d = { id: e.id, tier: T, t: 0, end: null, et: 0, first: !!e.first, dist: Math.min(FAR, Math.max(NEAR, (e.steps || 4) * STEP)), yaw: null, fill: 0, shown: 0, drain: 2.5, bump: 0, wob: 0, other: 0, otherAt: 0, otherMs: 2000, here: 0, ring: 0, mote: 0, open: false, s: 1, px: 0, py: 0, ok: false };
+    this.d = { id: e.id, tier: T, t: 0, end: null, et: 0, first: !!e.first, dist: Math.min(FAR, Math.max(NEAR, (e.steps || 4) * STEP)), yaw: null, hideB: 0, hideL: 0, fill: 0, shown: 0, drain: 2.5, bump: 0, wob: 0, other: 0, otherAt: 0, otherMs: 2000, here: 0, ring: 0, mote: 0, open: false, s: 1, px: 0, py: 0, ok: false };
     if (old && !old.end && old.ok) this.puff(old.px, old.py, old.size, GRAY, 2);
     const u = this.body.material.uniforms, b = this.beam.material.uniforms; u.uCol.value.fromArray(T.col); u.uHot.value.fromArray(T.hot); b.uCol.value.fromArray(T.col); b.uHot.value.fromArray(T.hot); b.uBands.value = this.fx.q ? T.bands : 0;
   }
@@ -119,13 +121,14 @@ export class LootFX {
     const d = this.d; if (!d || d.end || e.id !== d.id) return;
     if (!e.mine) { d.other = e.on ? 1e-3 : 0; d.otherAt = this.fx.now; d.otherMs = e.ms || 2000; return; }
     if (e.on) { d.open = true; return; } d.open = false; const hard = e.why === 'hit' || e.why === 'shot'; d.drain = hard ? (this.fx.calm ? 3 : 8) : 2.4;
-    if (hard && d.ok && d.shown > .04) this.snap(d);
+    if (hard && d.ok && d.shown > .04 && d.hideB < .5) this.snap(d);
   }
   taken(e) { const d = this.d; if (!d || d.end || e.id !== d.id) return; d.open = false; d.other = 0; d.end = e.mine ? 'mine' : 'other'; d.et = 0; this.lit = false; if (!d.ok) return; if (e.mine) this.burst(d); else this.puff(d.px, d.py, d.size, GRAY, 3); }
 
   // ---------- كل فريم ----------
   tick(now, dt, cam) {
     const fx = this.fx; let v = this.src ? this.src(now) : this.v, d = this.d;
+    if (v && !num(v.left)) { this.clear(); return; }   // حالة باظت: الصندوق يختفي، وlive وbusy بيبقوا false
     if (v && (!d || d.id !== v.id) && v.state !== 'taken') { this.drop({ id: v.id, tier: v.tier, steps: v.left, first: false }); d = this.d; if (v.state !== 'walk') d.t = LAND + .5; }   // جه من غير drop (رجوع بعد قطع)
     if (!d) { this.root.visible = false; return; }
     if (!d.end && (!v || v.id !== d.id)) { d.end = 'fade'; d.et = 0; }
@@ -133,10 +136,10 @@ export class LootFX {
     const calm = fx.calm, q = fx.q, T = d.tier; d.t += dt; if (d.end) d.et += dt; const ET = d.end === 'mine' ? 1.1 : d.end === 'other' ? .7 : .4; if (d.end && d.et >= ET) { this.clear(); return; }
     // المكان: اتجاه الكاميرا + dir، والبوصلة بتهزّ فبيتنعّم. من غير بوصلة: قدامك وقت ما نزل، وبيفضل مكانه
     const f = this.f.set(0, 0, -1).applyQuaternion(cam.quaternion); if (Math.abs(f.x) + Math.abs(f.z) > .05) this.yaw = Math.atan2(f.x, -f.z);
-    if (v && !d.end && v.dir != null) { const goal = this.yaw + v.dir * Math.PI / 180; d.yaw = d.yaw == null ? goal : d.yaw + turn(goal - d.yaw) * (1 - Math.exp(-dt * 3)); } else if (d.yaw == null) d.yaw = this.yaw;
+    if (v && !d.end && num(v.dir)) { const goal = this.yaw + v.dir * Math.PI / 180; d.yaw = d.yaw == null ? goal : d.yaw + turn(goal - d.yaw) * (1 - Math.exp(-dt * 3)); } else if (d.yaw == null) d.yaw = this.yaw;
     if (v && !d.end) { const goal = v.state === 'walk' ? Math.min(FAR, Math.max(NEAR, v.left * STEP)) : NEAR; d.dist += (goal - d.dist) * (1 - Math.exp(-dt * 2.6)); }
     // الفتح: من view (ساعة اللوت نفسه). حد تاني بيفتح: مؤقت من وقت الرسالة بلون أبيض. القفل بالراحة، والضربة بسرعة
-    const mine = v && !d.end && v.state === 'open' ? v.open : 0, them = d.other ? Math.min(1, (now - d.otherAt) / d.otherMs) : 0, want = d.end === 'mine' ? 1 : Math.max(mine, them * .9);
+    const mine = v && !d.end && v.state === 'open' && num(v.open) ? Math.max(0, Math.min(1, v.open)) : 0, them = d.other ? Math.min(1, (now - d.otherAt) / d.otherMs) : 0, want = d.end === 'mine' ? 1 : Math.max(mine, them * .9);
     d.fill = want >= d.fill ? want : Math.max(want, d.fill - dt * d.drain); d.shown += (d.fill - d.shown) * Math.min(1, dt * 14);
     if (d.here) d.here += dt; d.bump = Math.max(0, d.bump - dt * 4); d.wob = Math.max(0, d.wob - dt * 2.2);
 
@@ -151,16 +154,21 @@ export class LootFX {
     if (d.end === 'mine') { const e = d.et / ET; S *= 1 + .3 * ease(Math.min(1, e * 2)); A *= 1 - sm(.25, .55, e); lidY += 1.6 * ease(e); lidR = e * (calm ? 2 : 6); fat = Math.sin(Math.min(1, e * 1.6) * Math.PI) * (calm ? .4 : 1.4) * (this.lit ? 1 : .3); beamA *= 1 - sm(.3, 1, e); }
     else if (d.end === 'other') { const e = d.et / ET; S *= 1 - ease(e); A *= 1 - sm(.5, 1, e); lo = ease(e); }
     else if (d.end === 'fade') { const e = d.et / ET; A *= 1 - e; beamA *= 1 - e; }
+    S = Math.min(S, CAP * fx.h / Math.max(1, raw));   // النبضة وتكبير الاستلام مايعدّوش CAP
+    // مفيش حاجة على جسم حد في الكاميرا: لو الصندوق أو العمود قطع صندوق شخص ظاهر بيبهت (بالراحة، مش فجأة)
+    const half = raw * S * .75, bw = Math.max(3, k * T.w * Math.max(.6, s) / z * 1.6), top = d.py - raw * S * .7; let hb = 0, hl = 0;
+    if (on) for (const o of fx.visible) { if (o.lost || !(o.fade > .05) || !o.box) continue; const b = o.box, inX = (l, r) => r > b.x && l < b.x + b.w; if (inX(d.px - half, d.px + half) && d.py + half > b.y && d.py - half < b.y + b.h) hb = 1; if (inX(d.px - bw / 2, d.px + bw / 2) && top > b.y) hl = 1; }
+    const kk = 1 - Math.exp(-dt * 6); d.hideB += (hb - d.hideB) * kk; d.hideL += (hl - d.hideL) * kk; A *= 1 - .75 * d.hideB; beamA *= 1 - .85 * d.hideL;
     const dim = this.running && !d.end ? 1 : 0, quake = d.other && !calm && !d.end ? Math.sin(d.t * 37) * .045 : 0, wob = calm ? 0 : Math.sin(d.t * 19) * .09 * d.wob;
     this.root.visible = true; this.box.position.copy(p); this.box.scale.setScalar(S); this.box.rotation.set(0, -d.yaw + (calm || !q ? 0 : d.t * .22), wob + quake); this.lid.position.y = BH / 2 + lidY; this.lid.rotation.set(lidR * .3, lidR, quake * 1.5);
     const breathe = d.here && !d.open && !d.other && !calm ? .12 * Math.sin(d.here * 3.14) : 0, u = this.body.material.uniforms;   // نفَس واحد كل ثانيتين: مستنيك تثبّت عليه
-    u.uGlow.value = (.42 + breathe + (d.here ? .18 : 0)) * (d.end === 'mine' ? 1 + 2 * d.et : 1); u.uFill.value = d.shown; u.uA.value = A; u.uDim.value = dim; u.uLine.value = d.other && !mine ? .6 : 1; this.body.visible = this.lid.visible = A > .01 && S > .01;
+    u.uGlow.value = (.42 + breathe + (d.here ? .18 : 0)) * (d.end === 'mine' ? this.lit && !calm ? 1 + 2 * d.et : 1 + .4 * d.et : 1); u.uFill.value = d.shown; u.uA.value = A; u.uDim.value = dim; u.uLine.value = d.other && !mine ? .6 : 1; this.body.visible = this.lid.visible = A > .01 && S > .01;
     if (d.other && !mine) u.uHot.value.setRGB(1, 1, 1); else u.uHot.value.fromArray(T.hot);
-    const b = this.beam.material.uniforms, top = this.p.y + BH / 2 * S; this.beam.position.set(p.x, top, p.z); this.beam.scale.set(T.w * (q ? 1 : .8) * Math.max(.6, s), BEAM, 1); this.beam.rotation.set(0, Math.atan2(cam.position.x - p.x, cam.position.z - p.z), 0);
+    const b = this.beam.material.uniforms, ty = this.p.y + BH / 2 * S; this.beam.position.set(p.x, ty, p.z); this.beam.scale.set(T.w * (q ? 1 : .8) * Math.max(.6, s), BEAM, 1); this.beam.rotation.set(0, Math.atan2(cam.position.x - p.x, cam.position.z - p.z), 0);
     b.uA.value = beamA * (dim ? .5 : 1) * (calm ? .8 : 1); b.uT.value = calm ? 0 : d.t; b.uLo.value = lo; b.uHead.value = d.end ? 0 : (1 - sm(.35, .5, tl)) * (calm ? .4 : 1); b.uFat.value = fat; this.beam.visible = b.uA.value > .01;
     if (!fx.kit || !d.ok) return;
     // نقط نور طالعة من الغطا وهو بيتفتح (على قد الجودة)
-    const gap = [.22, .1, .06][q] * (calm ? 1.6 : 1); if (d.shown > .05 && !d.end) { d.mote += dt; while (d.mote > gap) { d.mote -= gap; const o = fx.P.next(GLOW, d.px + rnd(-.35, .35) * d.size, d.py - d.size * .55, rnd(.06, .12) * d.size * (1 + d.shown), rnd(.7, 1.2), d.other && !mine ? [1, 1, 1] : T.col); o.vy = -rnd(.6, 1.3) * d.size; o.vx = rnd(-.15, .15) * d.size; o.a = .5 + .5 * d.shown; o.add = .5; o.rise = .2; o.fall = 1.4; fx.P.put(); } } else d.mote = 0;
+    const gap = [.22, .1, .06][q] * (calm ? 1.6 : 1); if (d.shown > .05 && !d.end && d.hideB < .5) { d.mote += dt; while (d.mote > gap) { d.mote -= gap; const o = fx.P.next(GLOW, d.px + rnd(-.35, .35) * d.size, d.py - d.size * .55, rnd(.06, .12) * d.size * (1 + d.shown), rnd(.7, 1.2), d.other && !mine ? [1, 1, 1] : T.col); o.vy = -rnd(.6, 1.3) * d.size; o.vx = rnd(-.15, .15) * d.size; o.a = .5 + .5 * d.shown; o.add = .5; o.rise = .2; o.fall = 1.4; fx.P.put(); } } else d.mote = 0;
   }
   // الحاجات اللي ثابتة على الصندوق: نور ناعم حواليه، وحلقة «ثبّت هنا» بتقفل عليه وهو بيتفتح
   draw(B) {

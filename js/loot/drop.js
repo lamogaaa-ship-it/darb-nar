@@ -9,7 +9,7 @@
 // الحالة كل فريم: loot.view() → { id, hd, tier, steps, left, walked, state:'walk'|'here'|'open'|'taken', open:0..1, run, dir } أو null
 // اللي بيوصّل (main.js): loot.hear(m) لكل رسالة من الغرفة، loot.listen() بعد إذن الحركة، loot.hold(true/false) لما العلامة تثبت على الصندوق أو تسيبه، loot.view() كل فريم
 // الاتجاه والخطوات تقريبيين: جوه البيت البوصلة بتغلط جنب الحديد. من غير بوصلة الخطوة بتتعد في أي اتجاه (dir:null) والواجهة تقول كده.
-import { DROPS, POWERS } from '../gear.js';
+import { DROPS, POWERS, BOXES } from '../gear.js';
 import { Steps } from './steps.js';
 
 const turn = (a, b) => ((a - b) % 360 + 540) % 360 - 180;   // زي heading.js، من غير three
@@ -27,8 +27,9 @@ export class Loot {
     if (m.t === 'start' || m.t === 'end' || m.t === 'lost') return this.reset();
     if (m.t === 'drop') {
       if (d && d.id === m.id) { d.steps = m.steps; if (d.state === 'open' || d.state === 'here' || d.state === 'walk') { d.state = d.walked >= d.steps ? 'here' : 'walk'; d.holding = false; } return; }   // نفس الصندوق بعد الرجوع: الخطوات محفوظة، والفتح اتقطع وهو بعيد
-      this.d = { id: m.id, hd: m.hd, tier: m.tier, steps: m.steps, walked: 0, state: 'walk', at: 0, ms: 0, holding: false };
-      this.emit('drop', { id: m.id, hd: m.hd, steps: m.steps, tier: m.tier, first: this.first }); this.first = false; return;
+      const tier = typeof m.tier === 'string' && Object.hasOwn(BOXES, m.tier) ? m.tier : 'common';   // جاية من الشبكة: أي حاجة تانية = عادي
+      this.d = { id: m.id, hd: m.hd, tier, steps: m.steps, walked: 0, state: 'walk', at: 0, ms: 0, holding: false };
+      this.emit('drop', { id: m.id, hd: m.hd, steps: m.steps, tier, first: this.first }); this.first = false; return;
     }
     if (!d || m.id !== d.id) { if (m.t === 'hp' && m.id === me && !m.heal && d?.state === 'open') this.cut('hit'); return; }
     if (m.t === 'open') {
