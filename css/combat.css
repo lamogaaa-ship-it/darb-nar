@@ -45,6 +45,9 @@
 /* وقع: دايرة العدّ. لو بصّيت عليه بتفتح باسمه */
 .pc-ring{width:26px;height:26px}.pc-ring .dnn{position:absolute;inset:0;font:600 11px/25px Readex,sans-serif;text-align:center}.pc .pc-ring .a{stroke:var(--sun);transition:none}
 .pc.dn .pc-cap .pc-ln,.pc.dn .pc-kit{display:none}.pc.dn .pc-dn{display:block}.pc.dn .pc-n{opacity:.75}
+/* إحماء: الهوية لسه ماتقفلتش = رمادي. لما تتقفل اللون بيتبدّل بنعومة (مفيش وميض، وفي «وميض أقل» بيتبدّل فورًا) */
+.pc.wm{--c:#8d949e}.pc-d,.pc-far path{transition:background-color .35s,fill .35s}.calm .pc-d,.calm .pc-far path{transition:none}
+#banner.warm,#top:has(#sub.on)~#banner.warm{font-size:clamp(16px,calc(var(--vh1)*5.2),22px);line-height:1.4;text-shadow:0 1px 3px #000a}
 /* راجع: حماية */
 .pc.bk .pc-cap{border-color:var(--ice);box-shadow:0 0 0 1px #7fd0ff66,0 0 9px #7fd0ff80}.pc.bk .pc-bk{display:block}.pc.bk .pc-kit{display:none}.pc.bk .pc-mini{box-shadow:0 0 0 1.5px var(--ice)}.pc.bk .pc-far path{fill:var(--ice)}
 .pc.lo .pc-ln .f{animation:lo .8s infinite alternate}@keyframes lo{to{opacity:.55}}
