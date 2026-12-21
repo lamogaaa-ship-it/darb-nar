@@ -146,7 +146,7 @@ export class Room {
   away(p, now) { if (p.away) return; p.away = now; look(p, [], now); p.sw = null; p.rv = null; this.disarm(p); this.lootCut(p, 'away'); this.box[p.id]?.stop(); this.cast({ t: 'away', id: p.id, on: true }, p.id); this.reseen(now); }
   back(p, now) {
     p.gone += now - p.away; p.away = 0; if (p.alive) p.safe = Math.max(p.safe, now + BACK_SAFE); p.lastHurt = Math.max(p.lastHurt, now);   // الدم مايرجعش من وقت القطع
-    this.to(p.id, this.snap(now)); this.lootShow(p); this.cast({ t: 'away', id: p.id, on: false, shield: Math.max(0, p.safe - now) }, p.id); this.reseen(now);
+    this.to(p.id, { ...this.snap(now), ...p.rare && { rare: p.rare } }); this.lootShow(p); this.cast({ t: 'away', id: p.id, on: false, shield: Math.max(0, p.safe - now) }, p.id); this.reseen(now);   // rare في sync: السلاح النادر اللي معاه عند الحَكَم (taken ممكن تكون تاهت وهو مقطوع)، والعميل بيمشي وراه
   }
   welcomeBack(c, b) {
     const p = b && typeof b === 'object' ? this.pl(b.id) : null; if (!p || p.id === 'host' || !keyOk(p, b.key)) return this.refuse(c, 'gone');
