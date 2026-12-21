@@ -37,7 +37,7 @@ ok('المفتاح في المستودع مقفول', EYE2.pixel === false);
 }
 
 // ---------- 2: القواعد ----------
-const { PIX, rays, radius, asks, bodyCut, smearOf, pick, disc, rule, part, judge, boxDist, stand, level } = await import('../js/eye/pixel.js'), zoneAt = Detector.prototype.zoneAt, R = radius(gun, F);
+const { PIX, rays, radius, asks, bodyCut, smearOf, darkOf, pick, disc, rule, part, judge, boxDist, stand, level } = await import('../js/eye/pixel.js'), zoneAt = Detector.prototype.zoneAt, R = radius(gun, F);
 // ماسك مصنوع: شكل في بكسل الكادر ← Uint8 على القصّة
 const paint = (m, f) => { const a = new Uint8Array(CW * CW); for (let j = 0; j < CW; j++) for (let i = 0; i < CW; i++) a[j * CW + i] = Math.round(f(m.sx + (i + .5) * m.k, m.sy + (j + .5) * m.k) * 255); return a; }, rect = (x0, y0, x1, y1, v = 1) => (x, y) => x > x0 && x < x1 && y > y0 && y < y1 ? v : 0, B = (x0, y0, x1, y1, score = .9) => ({ x0, y0, x1, y1, score }), zero = [{ x: 0, y: 0 }];
 const plate = (box, { sel, mul = sel, hair, boxes } = {}) => { const map = bodyCut(box, C, VW, VH); return { map, box, boxes: boxes || [box], sel: paint(map, sel), mul: mul && paint(map, mul), hair: hair && paint(map, hair) }; }, at = (p, x, y, people = [], pts = zero) => judge(p, { x, y }, pts, R, people.map(o => ({ o, x: 0, y: 0 })), zoneAt);
@@ -86,6 +86,13 @@ const stood = { boxes: [body], sel: him, pose: m => [man(RED, 4, 640, 360, m)] }
   ok('مهزوزة خالص: الصغير بيحكم', rule(.95, .02, false, false, 1) === 'hit' && rule(.5, .02, false, false, 1) === 'miss' && rule(.1, .1, true, true, 1) === 'cover');
   ok('نص اهتزاز: متدرّج مش قفزة', rule(.95, .3, false, false, .5) === 'miss' && rule(.95, .6, false, false, .5) === 'hit');
   ok('القصّة بتوسع مع الاهتزاز لحد loose', Math.abs(bodyCut(b, C, VW, VH, Infinity, 1).w / bodyCut(b, C, VW, VH).w - (1 + PIX.loose)) < 1e-9); }
+// الضلمة (البند 2): دليلين بالتدريج، والنور زي ما هو
+{ const [lo, hi] = PIX.dark;
+  ok('الضلمة: صفر في النور ومن غير قياس، واحد تحت أولها، ونص في النص', darkOf(hi + 1) === 0 && darkOf(-1) === 0 && darkOf(null) === 0 && darkOf(lo - 1) === 1 && Math.abs(darkOf((lo + hi) / 2) - .5) < 1e-9);
+  ok('النور: نفس الحكم بالظبط', [[.1, .95, false], [.75, .75, false], [.95, .3, true], [.95, .05, true]].every(([s, m, p]) => rule(s, m, p, p, 0, 0) === rule(s, m, p, p)));
+  ok('ضلمة خالص: الكبير لوحده مايكفيش، والاتنين لازم ≥ two', rule(.1, .98, false, false, 0, 1) === 'miss' && rule(.8, .95, false, false, 0, 1) === 'miss' && rule(.95, .95, false, false, 0, 1) === 'hit');
+  ok('نص ضلمة: متدرّج', rule(.5, .95, false, false, 0, .5) === 'hit' && rule(.4, .95, false, false, 0, .5) === 'miss');
+  ok('الساتر مايتأثرش بالضلمة', rule(.05, .05, true, true, 0, 1) === 'cover'); }
 // الرش المتواصل
 { const d = feed(rig(() => stood, { ms: 60 })), L = []; const t0 = T; for (let i = 0; i < 30; i++) { const at = t0 + i * 100; if (T < at) T = at; L.push(fire(d)); await flush(); if (i % 2) { d.take([man(RED, 4)], BIG, T, 50); } } await flush(); ok('مفيش سلسلة أحكام قديمة ماسكة في بعض', d.cue.lastBig && d.cue.lastBig.back === null); ok('رش 3 ثواني: كل طلقة ليها حكم واحد ومعظمها بالبكسل', L.every(r => r.n === 1 && r.h?.who) && d.cue.stat.by.old <= 3, { ...d.cue.stat, late: undefined }); const g = sharps(d); ok('حكم حاد كل 120 مللي تقريبًا، والكبير مش في كل حكم', g.length >= 10 && g.length <= 26 && g.filter(m => m.mul).length < g.length * .7, [g.length, g.filter(m => m.mul).length]); }
 // الرشّة مفيهاش حد تحت العلامة: الكاشف سؤال واحد بالدور كل scan، والباقي من غير حكم جديد (البند 1: الكشف العادي مايتسرقش)

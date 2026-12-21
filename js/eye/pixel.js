@@ -13,6 +13,7 @@ export const PIX = {
   hair: .5, top: 1 / 3,               // راس من غير هيكل: شعر أو وش عند النقطة، وفي الجزء ده الفوقاني من الصندوق
   tall: 1.7, wide: .5, close: .5,     // مسافة تقريبية من الصندوق: طول واقف، عرض كتاف، وأقل مسافة بالمتر
   expo: 33, smear: [3, 10], loose: .6, // الاهتزاز: زمن تعريض الكادر (مللي، تقريبي)، وطول المسحة على الماسك (بكسل) اللي بيبدأ عنده الكبير يتسحب ناحية الصغير ويخلص، والقصّة بتوسع لحد 60% زيادة
+  dark: [50, 100], two: [.9, .9],    // الضلمة (البند 2): luma القصّة قبل التفتيح، من dark[1] (نور، صفر) لـdark[0] (ضلمة، واحد). الإصابة في الضلمة محتاجة دليلين: الصغير ≥ two[0]·z والكبير ≥ .7 + (two[1] − .7)·z. اتظبط على tune (EYE_PLAN، المنحنى في التقرير)
   limit: 150, slow: 400,              // زمن الحكم (مللي): فوق limit المستوى الكامل بيبقى خفيف، وفوق slow الخفيف بيبقى حكم 0.8
 };
 const RAD = Math.PI / 180, RANK = { head: 3, body: 2, limb: 1 }, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -44,9 +45,11 @@ export function disc(mask, m, X, Y, r) {
   return top / 255;
 }
 // حكم نقطة واحدة. mul = null: الماسك الكبير مش موجود (المستوى الخفيف). pose: هيكل القصّة قال إصابة. deep: قالها من غير سماح، وده شرط «ساتر» (طلقة جنب الجسم بشوية مش ساتر)
-// u: الاهتزاز. الكبير بيتسحب ناحية الصغير بالتدريج، من غير عتبة واحدة
-export function rule(sel, mul, pose, deep = pose, u = 0) {
+// u: الاهتزاز. الكبير بيتسحب ناحية الصغير بالتدريج، من غير عتبة واحدة. z: الضلمة من darkOf، بتطلب دليلين بالتدريج
+export const darkOf = luma => luma == null || luma < 0 ? 0 : clamp((PIX.dark[1] - luma) / (PIX.dark[1] - PIX.dark[0]), 0, 1);
+export function rule(sel, mul, pose, deep = pose, u = 0, z = 0) {
   if (mul !== null && u > 0) mul += (Math.max(mul, sel) - mul) * u;
+  if (z > 0 && mul !== null) { const v = rule(sel, mul, pose, deep); return v === 'hit' && !(sel >= PIX.two[0] * z && mul >= PIX.both + (PIX.two[1] - PIX.both) * z) ? 'miss' : v; }   // الضلمة: الكبير بيتخيّل شخص والماسكين بيسيحوا على الحافة
   if (mul === null) return sel >= PIX.lone ? 'hit' : sel < PIX.no && deep ? 'cover' : 'miss';
   if (sel >= PIX.both && mul >= PIX.both || mul >= PIX.lone) return 'hit';   // الكبير متأكد يكفي لوحده: الصغير بيفوّت القريب قوي والقاعد واللي باين منه جزء
   if (sel < PIX.no && mul < PIX.no) return deep ? 'cover' : 'miss';   // الاتنين قالوا خلفية: ساتر، حتى لو الهيكل بيخمّن إن فيه جسم وراه
@@ -70,7 +73,7 @@ export function judge(plate, aim, pts, r, people, zoneAt) {
       const m = q.o.m, x = (X + q.x - m.sx) / m.k, y = (Y + q.y - m.sy) / m.k, wide = zoneAt(q.o, x, y, q.o.torso * .03 + r / m.k); if (wide && (!b || q.o.dist < b.o.dist)) { const deep = zoneAt(q.o, x, y); b = { o: q.o, zone: deep || wide, deep: !!deep }; }   // الجزء من النقطة نفسها الأول، والسماح بعده: صدر جنب الراس مايبقاش راس
       const g = q.o.box, e = q.o.torso * .25; if (x > g[0] - e && x < g[2] + e && y > g[1] - e && y < g[3] + e && (!by || q.o.dist < by.dist)) by = q.o;                                       // النقطة جنب هيكله: لبس واسع أو شنطة
     }
-    const v = rule(sel, mul, !!b, !!b?.deep, plate.u || 0); if (v === 'miss') continue;
+    const v = rule(sel, mul, !!b, !!b?.deep, plate.u || 0, darkOf(plate.luma)); if (v === 'miss') continue;
     const box = pick(plate.boxes || [], { x: X, y: Y }, [{ x: 0, y: 0 }], r) || plate.box; (v === 'hit' ? hits : cover).push({ p, o: b?.o || by, box, zone: b?.zone || skin(plate, box, X, Y, r) || part(box, X, Y) });
   }
   if (!hits.length) return cover.length ? { cover: true, hits: 0, ...cover[0] } : null;
