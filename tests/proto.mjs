@@ -148,5 +148,14 @@ const w0 = room.waits.size; room.close(); check('close(): مؤقتات الـhel
     const O = await import(dir + '/js/net.js'), OK = await import(dir + '/js/rules/loot.js'), ow = await import(dir + '/js/weapons.js'), h = new O.Room(() => { }), hc = await h.host('قديم'), n = new Room(m => n.ev.push(m)); n.ev = []; await n.join(hc, 'جديد');
     check('0.9.1 صاحب الغرفة وعميل جديد: دخل بنفس PROTO وhello فيها rare', O.PROTO === PROTO && n.id && h.players[n.id]?.name === 'جديد');
     let seq = 0; const r = () => (seq = (seq * 9301 + 49297) % 233280) / 233280, got = new Set(); for (let i = 0; i < 6000; i++) got.add(OK.giftOf(OK.tierOf(r), r)); check('0.9.1 عمره ما بيطلّع نادر (6000 صندوق)', !got.has('sahm') && !got.has('zelzal') && !ow.byId.sahm, [...got]);
-    h.close(); n.close(); } }
+    h.close(); n.close();
+    // والعكس: عميل 0.9.1 حقيقي عند حَكَم جديد. حد تاني ماسك نادر: gun وkill بمعرّف النادر بيوصلوه ومابيوقّعوش، وشاشته بترسم أيقونة سلاح عادي
+    const H = new Room(() => { }), HC = await H.host('جديد'), A = new Room(() => { }), oev = [], OC = new O.Room(m => oev.push(m)); let boom = null; await A.join(HC, 'معاه'); await OC.join(HC, 'قديم').catch(e => { boom = e; });
+    try { await until(() => OC.list?.length === 3); check('0.9.1 عند حَكَم جديد: دخل، ومن غير rare في hello', !boom && H.players[OC.id]?.rareOk === false && H.players[A.id]?.rareOk === true, boom?.message);
+      H.send({ t: 'start' }); await until(() => oev.some(m => m.t === 'start')); off += 6000; const pa = H.players[A.id], po = H.players[OC.id]; pa.rare = 'sahm'; A.send({ t: 'gun', w: 'sahm' }); await until(() => oev.some(m => m.t === 'gun' && m.w === 'sahm'));
+      po.safe = 0; H.hurt(pa, po, 500, 'sahm', 'body', Date.now(), { part: 'chest', dist: 4 }); await until(() => oev.some(m => m.t === 'kill'));
+      const k = oev.find(m => m.t === 'kill'), g = oev.find(m => m.t === 'gun' && m.w === 'sahm'), icon = (await import(dir + '/js/ui/icons.js')).weaponSVG('sahm'), od = await import(dir + '/js/weapons.js');
+      check('0.9.1: gun وkill بمعرّف النادر وصلوا من غير ما حاجة تقع، والقايمة عنده اتحدّثت', k?.w === 'sahm' && k.to === OC.id && g.id === A.id && OC.list.find(p => p.id === A.id)?.gun === 'sahm', OC.list.map(p => [p.id === A.id, p.gun, p.alive]));
+      check('0.9.1: الأيقونة بترجع لشكل ACR، والأرقام مالهاش دعوة (ضرره من الحَكَم)', icon.includes('#gi-kaser') && !od.byId.sahm, icon.slice(0, 120));
+    } catch (e) { check('0.9.1 عند حَكَم جديد: وقع ' + e.message, false); } finally { OC.close(); A.close(); H.close(); } } }
 process.exit(bad ? 1 : 0);

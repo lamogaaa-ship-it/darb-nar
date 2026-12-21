@@ -255,7 +255,7 @@ ids «نضيف» الجديدة: `dres ed-ok ed-reset editbar gear go-set hint l
 | sig | `{ of, by, sig }`. البصمات بتروح لوحدها مرة واحدة، مش جوه القوايم. اللي بيدخل أو بيرجع ياخدها كلها قبل أول `lobby` أو `sync` |
 | lobby | `{ phase, mode, duel, rules, players, cams }`. في كل لاعب `mark` (نص فاضي لو مفيش). `duel` كمان في `sync` و`end`. كل الحقول الجديدة دي اختيارية: اللي مايعرفهاش بيتجاهلها، والـPROTO زي ما هو |
 | start | `{ wait, len, mode, rules, goal, players }`. goal: لوحده 10/12/15، وفرق 15/20/25 (لحد 4/6/8 لاعبين). في كل لاعب `shield` اختياري: الحماية الباقية بالمللي (زي `sync`)، والموبايل بيحط منه `safeUntil`. لو مش موجود (صاحب غرفة قديم) = `wait + 1000` |
-| sync | `{ phase, mode, rules, goal, wait, len, players, cams }`، وفي كل لاعب `wait/shield/smoke` الباقي |
+| sync | `{ phase, mode, rules, goal, wait, len, players, cams, rare? }`، وفي كل لاعب `wait/shield/smoke` الباقي. `rare` (من 0.9.2): السلاح النادر اللي الحَكَم شايله للي رجع ده بس، والعميل بيلبسه أو بيرجع للأساسي لو مش موجود. نسخة قديمة بتتجاهله |
 | place | `{ place:'private'\|'public' }` من صاحب الغرفة في اللوبي بس. بيرجع في `place` جوه `lobby` و`start` و`sync` و`end`، وبيثبت من «ابدأ». من غير اختيار: لاعبين اتنين أو أقل = `private`، أكتر = `public` |
 | end | زي `lobby` + `st:{ shots, hits, heads, dmg, far, best, revenge, revives, deny }` لكل لاعب. `deny` اختياري: عدّ أسباب رفض الحَكَم `{ down, safe, fast, smoke, away, gun, shape, lock, mate, dead, who, off, flood }` (الصفر مابيتبعتش)، للتقرير بس، و`judged()` في js/rules/extras.js بتنضّفه هو و`hits` |
 | left / away | `{ id }` · `{ id, on, shield }` |

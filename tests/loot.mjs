@@ -127,6 +127,7 @@ const takeBox = (x, id, what) => { const d = toDrop(x); d.what = what; T += 3000
   T += 1000; x.P.c.sh = 0; x.P.c.hp = 100; hit('b', 'c', 'sahm'); check('نادر: ضربة M4 بأرقامه هو (مش ACR)', x.P.c.hp === 100 - damage(byId.sahm, 'body', 3) && damage(byId.sahm, 'body', 3) !== damage(byId.kaser, 'body', 3), [x.P.c.hp, damage(byId.sahm, 'body', 3)]);
   T += 500; x.P.c.hp = 100; hit('b', 'c', 'kaser'); check('نادر: طلقة بالسلاح القديم وهو ماسك النادر مرفوضة', x.P.c.hp === 100);
   T += 500; x.P.c.hp = 100; hit('b', 'c', 'sahm', 'body', 30); check('نادر: سقوط ضرر M4 على 30 متر من أرقامه', x.P.c.hp === 100 - damage(byId.sahm, 'body', 30), x.P.c.hp);
+  x.r.away(x.P.b, T); T += 2000; x.r.back(x.P.b, T); x.P.b.safe = 0; const sy = x.got('b', 'sync').at(-1), sc = (x.r.away(x.P.c, T), x.r.back(x.P.c, T), x.got('c', 'sync').at(-1)); x.P.c.safe = 0; check('نادر: رجع بعد قطع، والـsync بتاعته فيها السلاح النادر (وبتاعة غيره لأ)', sy?.rare === 'sahm' && sc && !('rare' in sc), [sy?.rare, sc && 'rare' in sc]);
   T += 500; x.P.b.hp = 5; x.P.b.sh = 0; hit('c', 'b', 'kaser'); check('نادر: وقع، فالنادر راح وسلاحه عند الحَكَم رجع الأساسي', !x.P.b.alive && x.P.b.rare === null && x.P.b.gun === x.P.b.kit.main, [x.P.b.rare, x.P.b.gun]);
   x.r.handle('b', { t: 'gun', w: 'sahm' }); check('نادر: بعد الوقعة رسالة gun بيه مرفوضة', x.P.b.gun === x.P.b.kit.main);
   T += 9000; x.r.tick(); check('نادر: رجع بالأساسي بتاعه', x.P.b.alive && x.P.b.gun === x.P.b.kit.main && !x.P.b.rare); }
