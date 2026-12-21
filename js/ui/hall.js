@@ -35,6 +35,9 @@ export function spotOf(room, W, H) {
 }
 
 // ---------- الصور ----------
+// ملفات عين اللعبة ليها الأولوية: أي صورة بتستنى لحد ما مفيش تنزيل عين شغّال، والقاعات اللي مش باينة بتنزل بعد ما ملفات العين تخلص
+// (أو لما اللاعب يفتحها). على الداتا ومن غير لمسة «العب» مابتتنزّلش قبل ما تتفتح
+import { eyeFiles } from './eyefiles.js';
 const doc = typeof document !== 'undefined', box = doc && document.getElementById('hall'), layers = {}, size = { w: 0, h: 0 };
 let on = null, open = false, tx = 0, ty = 0, loads = 0;
 function fit() {
@@ -42,14 +45,15 @@ function fit() {
   for (const k in layers) { const { x, y, w, h } = spotOf(k, size.w, size.h).img; Object.assign(layers[k].style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px', right: 'auto', bottom: 'auto' }); }
 }
 // الصورة الكبيرة بعد الكود والسلاح، فمابتاخدش من سرعتهم على النت البطيء. لحد ما توصل: المموّهة اللي جوه الـCSS
-function load(k) {
-  const l = layers[k]; if (!l || l.firstChild) return; const i = new Image(); i.alt = ''; i.decoding = 'async'; i.fetchPriority = 'low'; i.src = new URL(`../../assets/ui/${k}.webp`, import.meta.url).href; l.append(i);
+async function load(k) {
+  const l = layers[k]; if (!l || l.firstChild || l.wait) return; l.wait = true; try { await new Promise(r => setTimeout(r)); while (eyeFiles.busy) await eyeFiles.idle; } finally { l.wait = false; } if (l.firstChild) return; const i = new Image(); i.alt = ''; i.decoding = 'async'; i.fetchPriority = 'low'; i.src = new URL(`../../assets/ui/${k}.webp`, import.meta.url).href; l.append(i);
   loads++; return i.decode().then(() => i.classList.add('in'), () => { i.remove(); setTimeout(load, 8000, k); }).finally(() => { loads--; });
 }
 export const hall = {
   go(room) { if (!box || on === room) return; on = room; fit(); for (const k in layers) layers[k].classList.toggle('on', k === room); if (room && open) load(room); box.classList.toggle('on', !!room); },
   // السلاح بان (أو ماوصلش): صورة الشاشة المفتوحة تنزل، وبعدها الباقيين
-  async start() { if (open) return; open = true; if (on) await load(on); for (const k in layers) load(k); },
+  // على النت البطيء (السلاح ظهر بعد 4 ثواني) صورة الشاشة المفتوحة بتستنى ثانيتين: لو اللاعب لمس «العب» على طول، ملفات العين بتاخد النت لوحدها
+  async start() { if (open) return; open = true; if (performance.now() > 4000) await new Promise(r => setTimeout(r, 2000)); if (on) await load(on); await eyeFiles.ready; for (const k in layers) load(k); },
   tilt(x, y) { if (!box) return; const a = mid(x * 22, -SLACK, SLACK), b = mid(y * 22, -SLACK, SLACK); if (Math.abs(a - tx) < .15 && Math.abs(b - ty) < .15) return; tx = a; ty = b; box.style.transform = `translate3d(${a.toFixed(1)}px,${b.toFixed(1)}px,0)`; },
   get busy() { return loads > 0; },   // صورة بتنزل أو بتتفك: مش وقت حكم على السرعة
   get shift() { return { x: tx, y: ty }; },
