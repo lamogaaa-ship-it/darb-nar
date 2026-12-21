@@ -10,7 +10,6 @@ const STILL = { x: 0, y: 0 };
 // حراسة المكان الخاص (HIT_PLAN 3.4): مسافة معقولة بالمتر (tall: طول واقف)، وجسمي أنا: لازق في آخر الكادر من تحت، طوله أكتر من body منه، والموبايل مايل لتحت أكتر من tilt درجة
 const GUARD = { near: .4, far: 40, tall: 1.7, edge: .98, body: .6, tilt: 35 };
 const CUE0 = EYE2.cue;               // مفتاح القصّات زي ما هو في الملف، قبل ما main.js يفتحه من الرابط (?cue=1) لـ«اختبار الكشف» بس
-const wait = (p, ms, m) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(m)), ms))]);
 
 export class Detector {
   constructor(video) {
@@ -24,7 +23,7 @@ export class Detector {
     if (force !== 'main' && typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined' && typeof createImageBitmap === 'function') {
       try {
         this.w = new Worker(new URL('./eye-worker.js', import.meta.url)); this.talk(this.w);
-        const r = await wait(this.ask({ t: 'load', force: dg, pixel: !!EYE2.pixel }), 45000, 'worker timeout'); this.info = { ...r.info, where: 'worker' };
+        const r = await this.ask({ t: 'load', force: dg, pixel: !!EYE2.pixel }, null, 45000, 'worker timeout'); this.info = { ...r.info, where: 'worker' };
         if (EYE2.cue) await import('./eye/cue.js').then(({ Cue }) => this.cue ||= new Cue(this)).catch(e => console.warn(e)); return; // في الـworker بس: في الصفحة كل قصّة هتوقّف الرسم. الحكم بالبكسل مش هنا: pix()
       } catch (e) { console.warn('worker eye failed, using page', e); this.w?.terminate(); this.w = null; }
     }
@@ -43,14 +42,17 @@ export class Detector {
   // كل سؤال للـworker برقم، والرد بيرجع لصاحبه. كده تركيب موديل (EYE2.pixel) مابيمسكش busy، والكشف العادي بيكمّل وهو مستني تحميل أو تجهيز.
   // الرد المتأخر بعد ما سؤاله اتلغى بالوقت بيتساب، ومايتفهمش إنه رد سؤال تاني
   talk(w) { const P = this.pend = new Map(); this.qid = 0; w.onmessage = ({ data }) => { const q = P.get(data.id); if (!q) return; P.delete(data.id); data.t === 'err' ? q.no(new Error(data.msg)) : q.ok(data); }; w.onerror = e => { const L = [...P.values()]; P.clear(); for (const q of L) q.no(new Error(e.message || 'worker error')); }; }
-  ask(m, move) { return new Promise((ok, no) => { const id = ++this.qid; this.pend.set(id, { ok, no }); this.w.postMessage({ ...m, id }, move || []); }); }
+  // ms: الوقت خلص = السؤال بيتشال من pend على طول وبيرفض بـwhy (حتى لو pend اتمسح مع worker جديد)، ورده لو وصل بعدين بيتساب
+  ask(m, move, ms, why = 'worker timeout') {
+    return new Promise((ok, no) => { const id = ++this.qid, P = this.pend, T = ms ? setTimeout(() => { P.delete(id); no(new Error(why)); }, ms) : 0; P.set(id, { ok: r => { clearTimeout(T); ok(r); }, no: e => { clearTimeout(T); no(e); } }); this.w.postMessage({ ...m, id }, move || []); });
+  }
   // بعد الرجوع من الخلفية كارت الشاشة ممكن يكون وقع. نتأكد، ولو وقع نحمّل من جديد.
   // lost: الـcontext مات فعلًا، فمفيش داعي للاختبار
   async check(lost) {
     if (!this.info?.ok || this.checking) return; this.checking = true;
     while (this.busy || this.cue?.fitting) await new Promise(r => setTimeout(r, 30));   // تركيب موديل شغّال: مانقطعهوش بالاختبار ولا بإعادة التحميل
     this.busy = true; let ok = false;
-    if (!lost) try { const r = this.w ? await wait(this.ask({ t: 'test' }), 5000, 'test timeout') : this.core.test(); ok = r.ok; if (ok && r.lost?.length) this.cue?.fell?.(r.lost); } catch (e) { console.warn(e); }
+    if (!lost) try { const r = this.w ? await this.ask({ t: 'test' }, null, 5000, 'test timeout') : this.core.test(); ok = r.ok; if (ok && r.lost?.length) this.cue?.fell?.(r.lost); } catch (e) { console.warn(e); }
     if (!ok) { this.w?.terminate(); this.pend?.clear(); this.w = this.core = null; this.loading = null; try { await this.load(); } catch (e) { console.warn(e); } }
     this.busy = this.checking = false;
   }
@@ -69,7 +71,7 @@ export class Detector {
     try {
       if (this.w) {
         const bmp = await createImageBitmap(this.v, m.sx, m.sy, m.w, m.h, { resizeWidth: CW, resizeHeight: m.H }).catch(() => createImageBitmap(this.v, m.sx, m.sy, m.w, m.h));
-        res = await wait(this.ask({ t: 'run', bmp, map: m }, [bmp]), 4000, 'eye stuck');
+        res = await this.ask({ t: 'run', bmp, map: m }, [bmp], 4000, 'eye stuck');
       } else { this.core.fit(m.H); this.core.x.drawImage(this.v, m.sx, m.sy, m.w, m.h, 0, 0, CW, m.H); res = this.core.run(this.core.c, m); }
       this.fail = 0;
     } catch (e) { console.warn(e); this.busy = false; if ((this.fail = (this.fail || 0) + 1) >= 3) { this.fail = 0; this.check(); } return; }

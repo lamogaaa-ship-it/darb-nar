@@ -15,7 +15,7 @@ export const cut = (d, vw, vh) => { const s = Math.min(vw, vh, focalOf(vw, vh) *
 // مكان الشخص ومقاسه ببكسل الكادر
 export const place = o => ({ x: o.m.sx + (o.sh.x + o.hip.x) / 2 * o.m.k, y: o.m.sy + (o.sh.y + o.hip.y) / 2 * o.m.k, size: o.torso * o.m.k });
 export const twin = (a, b) => { const r = a.size / b.size; return r > .5 && r < 2 && Math.hypot(a.x - b.x, a.y - b.y) < Math.max(a.size, b.size) * .5; };
-const now = () => performance.now(), wait = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('cue stuck')), ms))]);
+const now = () => performance.now();
 
 export class Cue {
   constructor(det, rule = CUE) { this.det = det; this.rule = rule; this.past = []; this.jobs = []; this.tank = null; this.t = 0; this.ms = 0; this.bad = 0; this.stat = { shots: 0, jobs: 0, crops: 0, full: 0, reuse: 0, late: [] }; }
@@ -74,7 +74,7 @@ export class Cue {
     try {
       for (let i = 0; i < j.maps.length && j.shots.length && now() - j.at < CUE.stuck; i++) {
         const bmp = await j.pics[i].catch(() => null); if (!bmp) break; // الفيديو مش جاهز (راجع من الخلفية): مش غلطة worker
-        const t = now(), res = await wait(d.ask({ t: 'run', bmp, map: j.maps[i] }, [bmp]), 4000), ms = now() - t; j.pics[i] = null;
+        const t = now(), res = await d.ask({ t: 'run', bmp, map: j.maps[i] }, [bmp], 4000, 'cue stuck'), ms = now() - t; j.pics[i] = null;
         this.ms = this.ms ? this.ms * .8 + ms * .2 : ms; this.tank -= ms; this.stat.crops++; j.people.push(...res.people);
         j.shots = j.shots.filter(s => { const h = this.judge(j.people, s.snap, s.w, s.spread, s.o); if (h) s.done(h); return !h; });
       }

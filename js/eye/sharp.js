@@ -17,7 +17,7 @@ export const SHARP = {
 };
 // [الملف، حجمه]: الحجم بيمسك أي تنزيل ناقص. الترتيب: الخفيف الأول، والكبير في الآخر
 export const FILES = { sel: ['selfie_segmenter.tflite', 249537], det: ['efficientdet_lite0.tflite', 7254339], mul: ['selfie_multiclass_256x256.tflite', 16371837] }, HOME = new URL('../../assets/models/', import.meta.url), V = new URL(import.meta.url).search;
-const now = () => performance.now(), rest = ms => new Promise(r => setTimeout(r, ms)), wait = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('sharp stuck')), ms))]), mid = L => [...L].sort((a, b) => a - b)[L.length >> 1];
+const now = () => performance.now(), rest = (ms, stop) => new Promise(r => { const T = setTimeout(r, ms); stop?.addEventListener('abort', () => { clearTimeout(T); r(); }, { once: true }); }), mid = L => [...L].sort((a, b) => a - b)[L.length >> 1];
 
 // التخزين في Cache Storage عشان مايتنزّلوش تاني. جوه التطبيق أو متصفح من غيره: fetch عادي
 async function file(name, stop) {
@@ -26,7 +26,7 @@ async function file(name, stop) {
 }
 
 export class Sharp extends Cue {
-  constructor(det, old) { super(det, { ...CUE, close: -Infinity, share: SHARP.share, burst: SHARP.burst }); this.have = {}; this.ban = new Set(); this.got = {}; this.times = { full: [], light: [] }; this.plate = null; this.src = null; this.lastShot = -1e9; this.stat = { ...this.stat, by: { full: 0, light: 0, old: 0 }, cover: 0, none: 0, joined: 0, warm: 0, refused: 0, cheap: 0, skip: 0, part: {} }; this.lastJob = this.scanAt = -1e9; this.scanN = 0; this.v08 = old instanceof Cue ? old : new Cue(det); this.stat.back = { dark: 0, move: 0, blur: 0, box: 0 }; this.stat.fit = {}; this.why = null; this.loading = new Set(); }
+  constructor(det, old) { super(det, { ...CUE, close: -Infinity, share: SHARP.share, burst: SHARP.burst }); this.have = {}; this.ban = new Set(); this.got = {}; this.times = { full: [], light: [] }; this.plate = null; this.src = null; this.lastShot = -1e9; this.stat = { ...this.stat, by: { full: 0, light: 0, old: 0 }, cover: 0, none: 0, joined: 0, warm: 0, refused: 0, cheap: 0, skip: 0, part: {} }; this.lastJob = this.scanAt = -1e9; this.scanN = 0; this.v08 = old instanceof Cue ? old : new Cue(det); this.stat.back = { dark: 0, move: 0, blur: 0, box: 0 }; this.stat.fit = {}; this.why = null; this.loading = new Map(); }
   // المستوى دلوقتي. الموبايل اللي الكامل تقيل عليه بيفضل خفيف لآخر الجلسة
   get tier() { const { have: h, times: t } = this, sum = (...k) => k.reduce((s, n) => s + (h[n]?.ms || 0), this.det.info?.ms || 0), T = (L, first) => L.length > 4 ? mid(L) : first; return !this.det.w || this.det.w !== this.src || this.bad > 1 ? 'old' : level({ det: h.det, sel: h.sel, mul: h.mul, full: T(t.full, sum('sel', 'mul')), light: T(t.light, sum('sel')) }); }
   get on() { return this.tier !== 'old'; }
@@ -44,7 +44,7 @@ export class Sharp extends Cue {
     this.start(); if (this.tick) return; const go = () => { this.tick = null; if (this.dropped || !this.src || this.ready() || !this.loading.size && !this.fitting && !Object.keys(this.got).length) return; this.feed(); this.tick = setTimeout(go, 200); }; go();
   }
   // خرج من الغرفة: التنزيل اللي شغّال بيتلغى بهدوء، واللي نزل ومااتركّبش بيتساب (في الكاش). تركيب شغّال جوه الـworker بيخلص لوحده ويفضل متركّب
-  drop() { this.dropped = true; this.stop?.abort(); this.stop = null; this.got = {}; clearTimeout(this.tick); this.tick = null; }
+  drop() { this.dropped = true; this.stop?.abort(); this.stop = null; this.got = {}; this.loading.clear(); clearTimeout(this.tick); this.tick = null; }
   // كل موديل يا متركّب يا متساب (اتمنع، أو الكبير وsaveData)
   ready() { return Object.keys(FILES).every(n => this.have[n] || this.ban.has(n) || n === 'mul' && globalThis.navigator?.connection?.saveData); }
   // كارت الشاشة ساب موديلات: المستوى بينزل لوحده (الكبير ناقص = خفيف، والباقي = 0.8) لحد ما يتركّبوا تاني، والهيكل نفسه = الـworker كله من جديد. أكتر من falls مرات: خلاص لآخر الجلسة
@@ -54,8 +54,8 @@ export class Sharp extends Cue {
     if (names.includes('pose')) setTimeout(() => this.det.check(true)); else { this.since = now(); this.fetch(names); }
   }
   fetch(names) {
-    const src = this.src, stop = (this.stop ||= globalThis.AbortController ? new AbortController() : null)?.signal, off = () => this.src !== src || stop?.aborted; names = names.filter(n => !this.ban.has(n) && !(n === 'mul' && globalThis.navigator?.connection?.saveData)); for (const n of names) this.loading.add(n);
-    (async () => { for (const n of names) { for (let i = 0; i < 3 && !off(); i++) try { const buf = await file(n, stop); if (!off()) { this.got[n] = buf; this.since = now(); } break; } catch (e) { if (off()) break; console.warn(e); await rest(5000 * 4 ** i); } this.loading.delete(n); } })();
+    const src = this.src, stop = (this.stop ||= globalThis.AbortController ? new AbortController() : null)?.signal, off = () => this.src !== src || stop?.aborted; names = names.filter(n => !this.ban.has(n) && !(n === 'mul' && globalThis.navigator?.connection?.saveData)); const own = {}; for (const n of names) this.loading.set(n, own);
+    (async () => { for (const n of names) { for (let i = 0; i < 3 && !off(); i++) try { const buf = await file(n, stop); if (!off()) { this.got[n] = buf; this.since = now(); } break; } catch (e) { if (off()) break; console.warn(e); await rest(5000 * 4 ** i, stop); } if (this.loading.get(n) === own) this.loading.delete(n); } })();
   }
   // موديل مستني ودوره جه؟ اللاعب هادي، أو ضرب متواصل بقاله hold
   due() { const t = now(); return Object.keys(this.got).length > 0 && (t - this.lastShot >= SHARP.quiet || t - this.since >= SHARP.hold); }
@@ -64,7 +64,7 @@ export class Sharp extends Cue {
   // برّه الماتش (اللوبي): بس لما العين مش شغّالة (آخر كشف من أكتر من idle)، فالتصوير مايقفش
   async feed() {
     const d = this.det, n = Object.keys(this.got)[0], src = d.w; if (!this.due() || this.fitting || d.checking || !src || !d.room?.() && now() - d.last < SHARP.idle) return; const buf = this.got[n]; delete this.got[n]; this.fitting = true; const t = now();
-    try { const { r } = await wait(d.ask({ t: 'model', name: n, buf, v: V }, [buf]), 12000); if (d.w === src) { this.stat.fit[n] = Math.round(now() - t); if (r.ok) this.have[n] = r; else { this.ban.add(n); console.warn(n, r.why); } if (r.lost?.length) this.fell(r.lost); } } catch (e) { console.warn(e); if (d.w === src) { this.ban.add(n); setTimeout(() => d.check()); } }
+    try { const { r } = await d.ask({ t: 'model', name: n, buf, v: V }, [buf], 12000, 'sharp stuck'); if (d.w === src) { this.stat.fit[n] = Math.round(now() - t); if (r.ok) this.have[n] = r; else { this.ban.add(n); console.warn(n, r.why); } if (r.lost?.length) this.fell(r.lost); } } catch (e) { console.warn(e); if (d.w === src) { this.ban.add(n); setTimeout(() => d.check()); } }
     this.fitting = false; this.since = now(); if (this.on) this.jobs = this.jobs.filter(j => j.pic);
   }
 
@@ -134,7 +134,7 @@ export class Sharp extends Cue {
     const j = this.jobs.find(j => !j.end && j.pic), d = this.det; if (this.v08.jobs.some(q => !q.end) && !d.busy && !d.checking) return this.v08.pump(); if (now() - this.since >= SHARP.hold && this.due()) return this.feed(); if (!j) { if (this.jobs.some(j => !j.end)) return super.pump(); return this.feed(); } if (d.busy || d.checking) return; d.busy = j.run = true; let P = null;
     try {
       const bmp = await j.pic.catch(() => null), t = now(); if (bmp && this.on && t - j.at < SHARP.stuck) {
-        const B = j.back?.job.plate, ok = B?.mul && B.box, mul = this.tier === 'full' && !ok, res = await wait(d.ask({ t: 'sharp', bmp, vw: j.vw, vh: j.vh, zoom: j.zoom, pts: j.pts, r: j.r, box: j.box, mul, pose: !j.warm && !(j.cheap && (j.box?.fast || j.mates)), ask: j.ask, max: PIX.max, smear: j.smear, v: V }, [bmp]), 4000), ms = now() - t;
+        const B = j.back?.job.plate, ok = B?.mul && B.box, mul = this.tier === 'full' && !ok, res = await d.ask({ t: 'sharp', bmp, vw: j.vw, vh: j.vh, zoom: j.zoom, pts: j.pts, r: j.r, box: j.box, mul, pose: !j.warm && !(j.cheap && (j.box?.fast || j.mates)), ask: j.ask, max: PIX.max, smear: j.smear, v: V }, [bmp], 4000, 'sharp stuck'), ms = now() - t;
         const { t: _, lost, ...r } = res; if (lost?.length) this.fell(lost); else { P = { ...r, at: j.at, warm: j.warm, vw: j.vw, vh: j.vh, tier: r.mul || ok && this.tier === 'full' ? 'full' : 'light', back: !r.mul && ok && this.tier === 'full' ? { plate: B, x: j.back.x, y: j.back.y } : null, mates: r.people ? null : j.mates }; if (P.box) P.boxes = P.boxes?.length ? P.boxes : [P.box];
         // stat.part: الوقت بيروح فين، مجموع وعدد لكل مرحلة من الـworker
         this.ms = this.ms ? this.ms * .8 + ms * .2 : ms; this.tank -= ms; this.stat.jobs++; for (const [k, v] of Object.entries({ ...r.ms, all: ms, ...j.warm && { warm: ms } })) { const q = this.stat.part[k] ||= [0, 0]; q[0] += v; q[1]++; } if (P.box && !j.warm) { const L = this.times[r.mul ? 'full' : 'light']; L.push(ms); if (L.length > 9) L.shift(); } j.plate = P; j.back = null; if (r.mul) this.lastBig = j; if (!this.plate || this.plate.at < P.at) this.plate = P; }
