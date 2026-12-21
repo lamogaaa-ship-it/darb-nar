@@ -136,6 +136,7 @@ export class Clip {
   async share(it) {
     const file = new File([it.blob], it.name, { type: it.blob.type });
     try { if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: 'ضرب نار' }); return 'shared'; } } catch (e) { if (e?.name === 'AbortError') return 'cancel'; }
+    if (!this.items.includes(it)) return 'cancel'; // اللقطة اتشالت والـURL اتقفل وإحنا مستنيين المشاركة
     const a = document.createElement('a'); a.href = it.url; a.download = it.name; a.rel = 'noopener'; document.body.append(a); a.click(); a.remove(); return 'saved';
   }
   drop() { this.ui.shelf(null); for (const it of this.items) URL.revokeObjectURL(it.url); this.items = []; this.old = false; this.toss = true; }
