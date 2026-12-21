@@ -19,6 +19,8 @@ import { RECOIL } from '../viewmodel/recoil.js';
 export const CLIP = { rec: false, back: false, mp4: false };
 try { const s = new URLSearchParams(location.search).get('clip'); if (s) for (const k of Object.keys(CLIP)) if (s === '1' ? k !== 'mp4' : s.split(',').includes(k)) CLIP[k] = true; } catch { }
 const CLIP_ON = CLIP.rec || CLIP.back;
+// وضع المصوّر (CINE_PLAN 4.4، js/cine/crew.js): موبايل زيادة بيدخل الغرفة مصوّر مش لاعب. مقفول = crew.js مابيتحمّلش ومفيش زرار. للتجربة: ‎?cam=1
+export const CREW = (() => { try { return new URLSearchParams(location.search).get('cam') === '1'; } catch { return false; } })();
 const U = value => ({ value }), V2 = (x = 0, y = 0) => U(new THREE.Vector2(x, y)), _s = new THREE.Vector2(), _v = new THREE.Vector3(), _q = new THREE.Quaternion(), ID = new THREE.Quaternion();
 const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
 const TW = 192, TH = 108;             // مقاس صورة المعرض
@@ -48,13 +50,13 @@ export class Cine {
     const E = this.E = { uWb: U(new THREE.Vector3(1, 1, 1)), uGain: U(1) }, L = this.L = { uLut: U(null), uLutB: U(null), uLutK: U(1), uMute: U(0), uDim: U(1), uPulse: U(0) }, B = this.B = { uWarp: U(new THREE.Vector4()), uDir: V2(.7, .2), uWide: U(1), uAmt: U(0), uBlur: U(0), uEdge: U(0) }, F = this.F = { uNoise: U(noise()), uJit: V2(), uVig: U(0), uGrain: U(0), uPx: U(1) };
     this.S = { uScene: U(null), uMove: V2(), uPix: V2(), uSoft: U(.5) }; this.C = { uStep: V2(), uSharp: U(.5), uFloor: U(.01), uClean: U(0) };
     this.cam2 = quad(CAM2_F, { uRes: res, ...fit, ...E, ...this.C }); this.cam1 = quad(CAM1_F, { uRes: res, uShow: show, ...fit, ...B, ...E, ...L }); this.film = quad(FILM1_F, { uRes: res, ...F }, 'mul'); this.final = quad(GRADE_F, { uRes: res, uShow: show, ...this.S, ...B, ...L, ...F });
-    this.plateQ = quad(PLATE_F, { uRes: res, uTex: U(null) }, 'over'); this.tileQ = quad(TILE_F, { uRes: V2(TW, TH), uVid: vid, uFit: V2(), uOff: V2(), uRot: V2(1, 0), uScale: U(1), uLut: U(null), uLutB: L.uLutB, uLutK: U(1), ...E, uMute: U(0), uDim: U(1), uPulse: U(0), uVig: U(0) });
-    this.room = new RoomMap(renderer, video, this.tex); this.camq = IDLE; if (CAM2_ON) import('./cam.js').then(({ CamTune }) => { this.camq = new CamTune(video); }).catch(e => console.warn('cam2', e)); if (CLIP_ON) import('./clip.js').then(({ Clip }) => { this.clip = new Clip(this, CLIP); }).catch(e => console.warn('clip', e)); this.def = {}; this.show = 0; this.id = LOOKS[look] ? look : BASE; this.snap(); this.reset();
+    this.plateQ = quad(PLATE_F, { uRes: res, uTex: U(null) }, 'over'); this.topQ = null; this.tileQ = quad(TILE_F, { uRes: V2(TW, TH), uVid: vid, uFit: V2(), uOff: V2(), uRot: V2(1, 0), uScale: U(1), uLut: U(null), uLutB: L.uLutB, uLutK: U(1), ...E, uMute: U(0), uDim: U(1), uPulse: U(0), uVig: U(0) });
+    this.room = new RoomMap(renderer, video, this.tex); this.camq = IDLE; if (CAM2_ON) import('./cam.js').then(({ CamTune }) => { this.camq = new CamTune(video); }).catch(e => console.warn('cam2', e)); if (CLIP_ON) import('./clip.js').then(({ Clip }) => { this.clip ||= new Clip(this, CLIP); }).catch(e => console.warn('clip', e)); this.def = {}; this.show = 0; this.id = LOOKS[look] ? look : BASE; this.snap(); this.reset();
     renderer.domElement.addEventListener('webglcontextlost', () => this.stale());
   }
   // الـcontext ضاع: اللي على كارت الشاشة راح معاه، بس three بتسيب على كل texture سامع dispose من الجيل القديم. لو clear() ندهته بعد الرجوع بيمسح حاجة مش بتاعة الـcontext الجديد
   // (WebKit: INVALID_OPERATION: delete: object does not belong to this context). فبنشيله، والجديد بيتسجّل لوحده أول ما الحاجة تترسم تاني. _listeners من three 0.170 (vendor)
-  stale() { for (const o of [this.shot, this.tex, this.tileRT, this.tileRT?.texture, this.plateQ.u.uTex.value, this.F.uNoise.value, ...Object.values(this.tables)]) if (o?._listeners) delete o._listeners.dispose; }
+  stale() { for (const o of [this.shot, this.tex, this.tileRT, this.tileRT?.texture, this.plateQ.u.uTex.value, this.topQ?.u.uTex.value, this.F.uNoise.value, ...Object.values(this.tables)]) if (o?._listeners) delete o._listeners.dispose; }
   // وقت «بنجهّز السلاح»: كل الـshaders والجداول الخمسة (جدول في كل لفة، عشان الشاشة ماتقفش)، فمفيش حاجة بتتحسب وسط اللعب
   warm() { return this.warming ||= this.prep(); }
   async prep() { this.L.uLut.value = this.L.uLutB.value = this.lut(this.cur); for (const p of [this.cam2, this.cam1, this.film, this.final, this.plateQ, this.tileQ, this.room.small]) p.warm(this.r); for (const id of IDS) if (!this.tables[id]) { await new Promise(r => setTimeout(r)); this.lut(id); } return true; }
@@ -86,7 +88,7 @@ export class Cine {
   plate(c, stamp = '') { if (!c) { this.over = null; return; } const k = c.width + 'x' + c.height + stamp; if (this.over !== c || this.stamp !== k) { this.plateQ.u.uTex.value?.dispose(); const t = new THREE.CanvasTexture(c); t.flipY = false; t.premultiplyAlpha = true; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; this.plateQ.u.uTex.value = t; this.over = c; this.stamp = k; } }
 
   // نهاية الماتش والرجوع للرئيسية: مفيش أي حاجة من الكاميرا تفضل، لا أرقام ولا صور ولا نسخ على كارت الشاشة. أي قراية لسه جارية بتترمي
-  clear() { this.clip?.stop(); this.camq.reset(); this.reset(); this.room.restore(); this.room.clear(); this.show = 0; this.mode = 0; this.shot?.dispose(); this.shot = this.S.uScene.value = null; this.tex.dispose(); this.tileRT?.dispose(); this.tileRT = null; this.tiling = 0; if (this.tileBuf) { this.tileBuf.fill(0); this.tileBuf = this.tileOut = null; } }
+  clear() { this.clip?.stop(); this.top(null); this.camq.reset(); this.reset(); this.room.restore(); this.room.clear(); this.show = 0; this.mode = 0; this.shot?.dispose(); this.shot = this.S.uScene.value = null; this.tex.dispose(); this.tileRT?.dispose(); this.tileRT = null; this.tiling = 0; if (this.tileBuf) { this.tileBuf.fill(0); this.tileBuf = this.tileOut = null; } }
 
   // المؤثرات: الشكل بيكبّر الفرق بين الغامق والفاتح، فالنور المضاف (وهج، شرر) بيترسم أقل بنفس النسبة (power) ويطلع بعد التلوين زي ما اتصمم، وحد الوميض مايتكسرش.
   // المعتم (دخان، تراب، شاشة الموت) زي ما هو: لو اتغمّق هو كمان وميض القنبلة على خلفية فاتحة بيزيد، ولو شفّ الخصم بيبان من ورا الدخان. الجودة 1 و0 مابيلوّنوش المرسوم أصلًا فالقوة 1
@@ -102,6 +104,12 @@ export class Cine {
   get light() { return this.room; }                                         // level وtint زي RoomLight
   // مشهد السلاح ياخد انعكاسات المكان وأقوى نور فيه. الجودة الكاملة بس (الخريطة مابتتبنيش غير فيها)، وبيرجع لإضاءته مع clear()
   relight(scene, light, share) { if (this.mode === 2) this.room.relight(scene, light, this.at || ID, share); }
+
+  // لوحة فوق الصورة كلها بعد التلوين (شارات المصوّر وشريط البث): بتتنسخ لكارت الشاشة كل فريم طول ما هي متحطوطة، فمحطوطة بس وقت التسجيل أو الصورة. null = مفيش
+  // المقاس اتغيّر (لفّة الشاشة): texture جديدة، لأن three بيحجز مساحتها مرة واحدة وأي رفع بمقاس تاني بيكتب جزء منها بس
+  top(c) { if (!c) { this.topC = null; return; } if (!this.topQ) this.topQ = quad(PLATE_F, { uRes: this.res, uTex: U(null) }, 'over'); const u = this.topQ.u.uTex; if (u.value?.image !== c || u.value.w !== c.width || u.value.h !== c.height) { u.value?.dispose(); const t = u.value = new THREE.CanvasTexture(c); t.w = c.width; t.h = c.height; t.flipY = false; t.premultiplyAlpha = true; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; } else u.value.needsUpdate = true; this.topC = c; }
+  // «سجّل» من غير مفتاح CLIP (المصوّر): clip.js بيتحمّل مرة واحدة، «سجّل» و«صورة» بس من غير آخر 15 ثانية
+  recorder() { return this.clipGo ||= this.clip ? Promise.resolve(this.clip) : import('./clip.js').then(({ Clip }) => this.clip ||= new Clip(this, { rec: true, back: false })); }
 
   // ---------- التسجيل (main.js) ----------
   // كل قتلة في الماتش (m زي رسالة kill، me = أنا). القتلات المميزة بتاعتي بتتحفظ لوحدها. onrec(on): main.js بيبعت rec للغرفة
@@ -135,6 +143,7 @@ export class Cine {
       }
       this.stats.ms += performance.now() - t0;
     }
+    if (this.topC && this.on) this.topQ.draw(r);
     this.clip?.frame();
   }
   // سرعة اللفّة بالبكسل: تمويه خفيف للمرسوم بس، لأن كادر الكاميرا متموّه لوحده
