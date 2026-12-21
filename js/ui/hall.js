@@ -19,17 +19,17 @@ const ROOMS = {
 const mid = (x, a, b) => Math.max(a, Math.min(b, x));
 
 export function spotOf(room, W, H) {
-  const R = ROOMS[room], tall = H > W, v = tall ? R.tall : H < 345 && R.low || R.wide, s = Math.max((W + 2 * SLACK) / IMG.w, (H + 2 * SLACK) / IMG.h) * v.zoom, w = IMG.w * s, h = IMG.h * s;
+  const R = ROOMS[room], tall = H > W, v = tall ? R.tall : (H < 345 || H < 400 && W / H < 1.95) && R.low || R.wide, s = Math.max((W + 2 * SLACK) / IMG.w, (H + 2 * SLACK) / IMG.h) * v.zoom, w = IMG.w * s, h = IMG.h * s;
   const x = mid(v.to[0] * W - v.at[0] * w, W + SLACK - w, -SLACK), y = mid(v.to[1] * H - v.at[1] * h, H + SLACK - h, -SLACK), cx = x + v.at[0] * w, floor = y + R.floor * h;
   const o = { img: { x, y, w, h }, cx, floor, ring: null, pod: null };
   if (room === 'home') {
     // الدايرة واقفة على الأرض دايمًا: على الموبايل بطول الشاشة تقريبًا، وعلى التابلت على قد العرض
     const r = Math.min(floor * .505, (tall ? W * .44 : W * .25)), left = tall ? 0 : (W < 620 ? 200 : mid(W * .27, 206, 262) + 18) + 6;   // آخر زراير الأوضاع (--nav في home.css)
     const gx = tall ? cx : cx + mid((left + W - 10) / 2 - cx, -r * .16, r * .16), near = Math.min(W - gx, gx - left) * 2; o.cx = gx;   // السلاح في نص المساحة الفاضية، قريب من نص الدايرة
-    o.ring = { x: cx, y: floor - r * .992, r }; o.w = Math.min(near * .92, r * 3.05); o.h = r * 1.34; o.cy = o.ring.y + r * .06;
+    o.ring = { x: cx, y: floor - r * .992, r }; o.w = Math.min(near * .92, r * 3.05); o.h = r * 1.34; o.cy = o.ring.y + r * .14;   // أقرب للأرض: انعكاسه تحته باين أكتر ويبان واقف مش طاير
   } else if (R.pod) {
     const [px, py, pa, pb] = R.pod; o.pod = { x: x + px * w, y: y + py * h, a: pa * w, b: pb * h }; const up = tall ? Math.min(floor - 132, W * .62) : floor - 4;
-    o.w = Math.min(o.pod.a * 1.7, W * (tall ? .92 : .5)); o.h = tall ? up * .82 : floor - 42; o.cy = tall ? floor - up * .535 : 25 + o.h / 2;   // بالعرض: من تحت الحرف اللي فوق لحد فوق سطح القاعدة بشوية، فالقاعدة باينة كلها
+    o.w = Math.min(o.pod.a * 1.7, W * (tall ? .92 : .5)); o.h = tall ? up * .82 : floor - 27; o.cy = tall ? floor - up * .535 : 25 + o.h / 2;   // بالعرض: من تحت الحرف اللي فوق لحد سطح القاعدة، فالسلاح واقف عليها مش طاير فوقها. والموبايل الضيق (667×375) بيستخدم low عشان القاعدة تفضل فوق لوحة الأرقام
   }
   return o;
 }
