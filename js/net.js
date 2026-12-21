@@ -36,7 +36,7 @@ export class Room {
     this.code = String(10000 + Math.floor(Math.random() * 90000)); this.isHost = true;
     return new Promise((ok, no) => {
       const p = this.peer = new Peer(PREFIX + this.code, opts());
-      p.on('open', () => { this.id = 'host'; this.add('host', name, null, { ...this.light, mark }); this.timer = setInterval(() => this.tick(), 250); this.beats = setInterval(() => this.beat(), PULSE); ok(this.code); });
+      p.on('open', () => { this.id = 'host'; this.add('host', name, null, { ...this.light, mark, rare: 1 }); this.timer = setInterval(() => this.tick(), 250); this.beats = setInterval(() => this.beat(), PULSE); ok(this.code); });
       p.on('error', e => { if (e.type === 'unavailable-id' && !this.id) { p.destroy(); this.host(name, mark).then(ok, no); } else if (!this.id) no(e); });
       p.on('disconnected', () => setTimeout(() => { if (!this.closed) quiet(() => p.reconnect()); }, 500));   // سيرفر التعارف بس. اللي جوه الغرفة شغّالين من غيره
       p.on('connection', c => {
@@ -47,7 +47,7 @@ export class Room {
     });
   }
   async join(code, name, mark) {
-    this.code = code; this.isHost = false; this.hi = { name: nameOf(name), tag: newKey(), ...mark && { mark }, ...EYE2.beam && litOf(this.light) }; await this.dial(this.hi, 15000);   // light: { lit: الكشّاف بيفتح، calm: «وميض أقل» } من main.js قبل الدخول
+    this.code = code; this.isHost = false; this.hi = { name: nameOf(name), tag: newKey(), rare: 1, ...mark && { mark }, ...EYE2.beam && litOf(this.light) }; await this.dial(this.hi, 15000);   // light: { lit: الكشّاف بيفتح، calm: «وميض أقل» } من main.js قبل الدخول
     this.beats = setInterval(() => this.alive(), PULSE); return code;
   }
   // اتصال واحد لحد الـwelcome. hi: أول مرة { name }، والرجوع { back: { id, key } }. بعدها كل اللي ييجي بيروح لـhear
@@ -110,7 +110,7 @@ export class Room {
   // ---- الحَكَم ----
   // لاعب بالمعرّف ده، من غير ما '__proto__' أو 'constructor' يعدّوا
   pl(id) { return typeof id === 'string' && Object.hasOwn(this.players, id) ? this.players[id] : null; }
-  add(id, name, c, hi) { this.players[id] = { id, name: nameOf(name) || 'لاعب', mark: typeof hi?.mark === 'string' && /^[a-z]{1,8}$/.test(hi.mark) ? hi.mark : '', tag: isKey(hi?.tag) ? hi.tag : null, kills: 0, deaths: 0, streak: 0, sigs: {}, team: 0, rate: {}, kit: DEF_KIT, want: null, ready: false, slot: this.free(), key: newKey(), away: 0, gone: 0, rec: false, ...EYE2.beam && { ...litOf(hi || {}), lag: null } }; fresh(this.players[id], 0); const n = t => Object.values(this.players).filter(p => p.id !== id && p.team === t).length; this.players[id].team = n(1) < n(0) ? 1 : 0; if (c) { c.send({ t: 'welcome', id, v: PROTO, key: this.players[id].key }); this.plug(id, c); } this.lobby(); }
+  add(id, name, c, hi) { this.players[id] = { id, name: nameOf(name) || 'لاعب', mark: typeof hi?.mark === 'string' && /^[a-z]{1,8}$/.test(hi.mark) ? hi.mark : '', tag: isKey(hi?.tag) ? hi.tag : null, rareOk: hi?.rare === 1, kills: 0, deaths: 0, streak: 0, sigs: {}, team: 0, rate: {}, kit: DEF_KIT, want: null, ready: false, slot: this.free(), key: newKey(), away: 0, gone: 0, rec: false, ...EYE2.beam && { ...litOf(hi || {}), lag: null } }; fresh(this.players[id], 0); const n = t => Object.values(this.players).filter(p => p.id !== id && p.team === t).length; this.players[id].team = n(1) < n(0) ? 1 : 0; if (c) { c.send({ t: 'welcome', id, v: PROTO, key: this.players[id].key }); this.plug(id, c); } this.lobby(); }
   // رقم صغير 0..7 لكل لاعب: قايمة الاتجاهات بتستخدمه بدل المعرّف الطويل
   free() { const used = Object.values(this.players).map(p => p.slot); let k = 0; while (used.includes(k)) k++; return k; }
   // في الفرق لازم الناحيتين فيهم ناس
@@ -277,7 +277,7 @@ export class Room {
     if (!q.hp) this.kill(p, q, w, zone, now, { part, hd, dist, last: x.last, ads: x.ads, via: x.via });
   }
   kill(p, q, w, zone, now, x) {
-    q.alive = false; q.deaths++; p.kills++; p.streak = (p.streak || 0) + 1; p.st.best = Math.max(p.st.best, p.streak); q.streak = 0; const teams = this.mode === 'teams', wait = teams && this.rules.revive ? teamWait(Object.values(this.players)) : RESPAWN; q.back = now + wait; look(q, [], now); q.hidden = 0; q.scout = 0; q.raid = null; q.double = 0; q.rare = null; this.disarm(q);
+    q.alive = false; q.deaths++; p.kills++; p.streak = (p.streak || 0) + 1; p.st.best = Math.max(p.st.best, p.streak); q.streak = 0; const teams = this.mode === 'teams', wait = teams && this.rules.revive ? teamWait(Object.values(this.players)) : RESPAWN; q.back = now + wait; look(q, [], now); q.hidden = 0; q.scout = 0; q.raid = null; q.double = 0; q.rare = null; if (!owns(q, q.gun)) q.gun = q.kit.main; this.disarm(q);
     const revenge = this.rules.revenge && p.nemesis === q.id; if (revenge) { p.nemesis = null; p.st.revenge++; } q.nemesis = p.id;       // التار: اللي وقّعك يتعلّم
     this.cast({ t: 'kill', from: p.id, to: q.id, w, zone, part: x.part, dist: x.dist, hd: x.hd, left: p.alive ? p.hp : 0, kills: p.kills, streak: p.streak, medals: this.rules.medals ? medals({ w, zone, dist: x.dist, last: x.last, ads: x.ads }, p.streak, revenge) : [], wait, hits: hitsOf(q), ...x.via && { via: x.via } });
     this.reseen(now); this.reward(p, now);
@@ -334,7 +334,7 @@ export class Room {
   // أول واحد كمّل ثانيتين ياخده، والباقي بيتقطع عليهم
   lootTake(p, d, now) {
     d.by = p.id; p.open = null; for (const q of Object.values(this.players)) if (q.open?.id === d.id) this.lootCut(q, 'taken');
-    const hp = K.give(p, d.what, now); this.cast({ t: 'taken', id: d.id, by: p.id, what: d.what }); if (hp) this.cast({ t: 'hp', id: p.id, hp: p.hp, sh: p.sh, heal: true });
+    const what = K.fit(p, d.what), hp = K.give(p, what, now); this.cast({ t: 'taken', id: d.id, by: p.id, what }); if (hp) this.cast({ t: 'hp', id: p.id, hp: p.hp, sh: p.sh, heal: true });
   }
   begin() {
     if (!this.enough()) return; this.place = this.where(); this.phase = 'play'; this.t0 = Date.now() + 4000; this.t1 = this.t0 + LEN * 1000; this.last = {}; this.calls = []; this.goal = goalOf(this.mode, Object.keys(this.players).length); this.lootD = null; this.lootN = 0; this.lootAt = !this.rules.loot ? 0 : K ? K.after(this.t0, DROPS.first) : (lootNeed(), -1);

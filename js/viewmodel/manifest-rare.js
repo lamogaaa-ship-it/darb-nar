@@ -1,4 +1,4 @@
-// متولّد من tools/assets/build.mjs rare. الأسلحة النادرة: جاهزة ومش مربوطة في اللعبة (نفس شكل GUNS في manifest.js).
+// متولّد من tools/assets/build.mjs rare. الأسلحة النادرة من اللوت (نفس شكل GUNS في manifest.js). gun.js بيحمّله لما صندوق نادر ينزل، مش في أول فتحة.
 export const RARE = {
  sahm: {
   url: "assets/weapons/v2/sahm.glb",

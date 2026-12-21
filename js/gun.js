@@ -2,7 +2,7 @@
 // الأساس: موديلات assets/weapons/v2 بإيديها وحركاتها (js/viewmodel). لو ماوصلتش: الموديل القديم والإيدين المرسومة بالكود.
 import * as THREE from 'three';
 import { RoomEnvironment } from '../vendor/RoomEnvironment.js';
-import { WEAPONS, SIDEARM, byId } from './weapons.js';
+import { WEAPONS, LOOT_GUNS, SIDEARM, byId } from './weapons.js';
 import { makeHands, poseHands } from './hands.js';
 import { loadRig, loadNade, loadNadeLow, fetchGlb } from './viewmodel/rig.js';
 import { GUNS } from './viewmodel/manifest.js';
@@ -19,7 +19,7 @@ import { dress, mods } from './viewmodel/kit.js';
 const cache = {}, AIM_Z = -.57;
 // ---------- الاحتياطي: الموديل القديم ----------
 function loadOld(w) {
-  return cache['old-' + w.id] ||= fetchGlb(`assets/weapons/${w.id}.glb`).then(g => {
+  return cache['old-' + w.id] ||= fetchGlb(`assets/weapons/${w.old || w.id}.glb`).then(g => {
     const m = g.scene; let i = 0;
     m.traverse(o => {
       if (!o.isMesh) return;
@@ -52,8 +52,16 @@ function loadNew(w) {
     act.idle.timeScale = Math.min(1, r.clips.idle.duration / 3); act.idle.play(); mixer.update(0); root.updateMatrixWorld(true); root.userData.seat = seat(root, root.userData.joint); return dress(root.userData).then(() => root, () => root); // النفَس هادي: لفّة كل 3 ثواني
   }).catch(e => { delete cache[w.id]; throw e; });
 }
+// النادرين (weapons.js LOOT_GUNS): الـmanifest بتاعهم وموديلاتهم مش في أول فتحة ولا في preload. بيتحمّلوا لما صندوق نادر ينزل (warmRare)، أو لما حد ياخد واحد منهم (loadGun)
+let rareMan = null, warmed = null;
+const rares = () => rareMan ||= import('./viewmodel/manifest-rare.js').then(m => { for (const k in m.RARE) GUNS[k] ||= m.RARE[k]; }).catch(e => { rareMan = null; throw e; });
+// صندوق نادر نزل: الملفات تنزل في كاش المتصفح من غير ما تتفك ولا تاخد ذاكرة رسم، عشان لو طلع سلاح منهم يركب على طول
+export function warmRare() {
+  return warmed ||= rares().then(() => Promise.all(LOOT_GUNS.filter(w => GUNS[w.id]).map(w => fetch(new URL('../' + GUNS[w.id].url, import.meta.url)).then(r => r.arrayBuffer())))).then(() => true, () => { warmed = null; return false; });
+}
 const tried = {}; // السلاح اللي فشل مانجرّبوش تاني غير بعد 20 ثانية
 export async function loadGun(w) {
+  if (w.rare && !GUNS[w.id]) await rares().catch(() => { });
   if (GUNS[w.id] && !(tried[w.id] > performance.now())) try { return await loadNew(w); } catch (e) { console.warn('الموديل الجديد ماوصلش:', w.id, e); tried[w.id] = performance.now() + 20000; }
   return loadOld(w);
 }
@@ -94,6 +102,10 @@ export class GunView {
   // الموبايل سحب كارت الشاشة ورجّعه: الصور بترجع لوحدها، بس الانعكاسات مرسومة على الكارت فبتضيع والمعدن بيسودّ. بنرسمها تاني جوه نفس الـtexture،
   // فكل المشاهد اللي واخداها (held وarmor) بترجع معاها
   relight() { const P = this.r.properties, t = this.studio(), p = P.get(t.texture); P.get(this.env).__webglTexture = p.__webglTexture; p.__webglTexture = undefined; t.dispose(); } // الصورة اتنقلت، والـdispose بياخد الباقي
+  // سلاح هيطلع في الإيد كمان شوية (النادر من اللوت): الموديل يتفك وصوره تطلع على كارت الشاشة دلوقتي، عشان التبديل مايوقّعش فريم. بيرجع true لو جاهز
+  async ready(w) {
+    try { const g = await loadGun(w), maps = new Set(); g.traverse(o => { if (o.isMesh) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap']) if (o.material[k]) maps.add(o.material[k]); }); for (const m of maps) this.r.initTexture(m); return true; } catch (e) { console.warn('السلاح ماحملش:', w.id, e); return false; }
+  }
   // من التجهيز (السترة): ads مضروب في وقت رفع التصويب (1.2 = أبطأ)، وsway في قوة التمايل. 1 و1 = من غير تغيير
   kit({ ads = 1, sway = 1 } = {}) { const ok = x => Number.isFinite(x) && x > 0 ? Math.max(.25, Math.min(4, x)) : 1; this.adsK = 1 / ok(ads); this.lean.kit = ok(sway); }
   // سرعة رفع التصويب: تكبير الكاميرا بيمشي بنفس الرقم
@@ -119,7 +131,7 @@ export class GunView {
   get lens() { return !!(this.w?.scope && this.cued); }
   resize(w, h) { this.size = [w, h]; this.scope.resize(w, h); this.cam.aspect = w / h; this.cam.fov = w < h ? 62 : 46; this.cam.updateProjectionMatrix(); }
   async set(w, showcase = false) {
-    this.w = w; if (!w.side) last = w.id; const g = await loadGun(w); if (this.w !== w) return;
+    this.w = w; if (!w.side && !w.rare) last = w.id; const g = await loadGun(w); if (this.w !== w) return;
     // تبديل في وسط اللعب: القديم ينزل الأول وبعدين الجديد يطلع
     if (!showcase && !this.show && this.gun && this.gun !== g && this.gun.userData.act) { this.next = g; this.hideT = HIDE; this.play('hide', HIDE); this.relT = this.rel = this.thrT = this.thr = 0; } else this.mount(g, showcase);
   }

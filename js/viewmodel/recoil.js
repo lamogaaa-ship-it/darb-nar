@@ -20,6 +20,9 @@ export const RECOIL = {
   saqr:    { mass: 1.5,  back: 8,   up: 5.5, roll: 1,   spring: .95,  damp: .9,  clip: 1,   ads: .4,  scope: 1, heat: .14,  side: [.9],                                                cam: { x: .8, y: 5,   roll: .12, zoom: .028, ms: 260 }, buzz: [90, 30, 30] },
   gabbar:  { mass: 1.7,  back: 5,   up: 1.5, roll: 2.2, spring: 1.5,  damp: .55, clip: 1,   ads: .45, scope: 0, heat: .014, side: [-.6, .8, .2, -.9, .7, -.4],                         cam: { x: 1,  y: 1.4, roll: .1,  zoom: .006, ms: 80 },  buzz: 28 },
   ladgha:  { mass: .55,  back: 1.2, up: 4.5, roll: .7,  spring: 2.7,  damp: .66, clip: .25, ads: .35, scope: 0, heat: .03,  side: [.4, -.2, .5, -.3],                                  cam: { x: 0,  y: 1.4, roll: .05, zoom: .003, ms: 80 },  buzz: 12 },
+  // النادرين من اللوت: M4 أنضف من ACR (رفعة أقل ونمط جنب صغير)، وAK-74M أقوى (رفعة وميلة أكبر ونمط بيروح ويرجع)
+  sahm:    { mass: .95,  back: 2.4, up: 1.9, roll: .6,  spring: 2.4,  damp: .82, clip: 1,   ads: .36, scope: 0, heat: .022, side: [.1, .2, .3, .3, .2, 0, -.2, -.3, -.2, -.1],     cam: { x: 0,  y: 1.2, roll: .04, zoom: .003, ms: 80 },  buzz: 14 },
+  zelzal:  { mass: 1.15, back: 3.8, up: 3.6, roll: 1.4, spring: 1.8,  damp: .72, clip: 1,   ads: .46, scope: 0, heat: .03,  side: [.3, .6, .9, .6, -.2, -.7, -1, -.6, .1, .5],     cam: { x: .5, y: 2.4, roll: .1,  zoom: .007, ms: 110 }, buzz: 24 },
 };
 
 const ATTACK = 75, PUNCH = 2.3, GAP = .4, COOL = .2, LATE = .5;   // سرعة الخبطة، الرجوع لورا أسرع من الرفعة بكام مرة، وقفة بترجّع النمط لأوله، تبريد في الثانية، وبعد كام ثانية بيبدأ
