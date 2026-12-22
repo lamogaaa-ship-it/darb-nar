@@ -55,6 +55,8 @@ textarea{width:100%;height:210px;margin-top:10px;background:#0f0b08;color:#fff3e
   <textarea id="text" readonly aria-label="ملخص النتيجة"></textarea>
   <button id="copy">انسخ النتيجة</button>
   <button id="send" class="b">ابعت الملف</button>
+  <button id="save" class="b">نزّل الملف</button>
+  <button id="raw" class="b">انسخ الملف كنص</button>
   <p id="send-say" class="say" hidden></p>
   <p class="dim" style="margin-top:8px">الملف فيه قرايات الحساس الخام بس (تسارع ولفّ وأوقات)، مفيش صور ولا صوت ولا مكان. بيتحفظ أو بيتشارك من موبايلك، ومابيتبعتش لأي حد لوحده.</p>
 </section>
@@ -62,7 +64,7 @@ textarea{width:100%;height:210px;margin-top:10px;background:#0f0b08;color:#fff3e
 <script type="module">
 // الصفحة مستقلة عن اللعبة: بتستورد العدّادين بس. الحالي (steps.js) هو اللي في 0.9.2، والمقترح (walk.js) هو اللي اتبنى للإنزال.
 const bust = '?r=' + Date.now();   // دايمًا آخر نسخة، من غير ما الكاش يلخبط المقارنة
-const [{ Steps }, { Walk }, { VERSION }] = await Promise.all([import('./js/loot/steps.js' + bust), import('./js/loot/walk.js' + bust), import('./js/ui/version.js' + bust)]);
+const [{ Steps }, { Walk, diagnose, diagLine }, { VERSION }] = await Promise.all([import('./js/loot/steps.js' + bust), import('./js/loot/walk.js' + bust), import('./js/ui/version.js' + bust)]);
 
 const $ = id => document.getElementById(id), show = (id, on = true) => { $(id).hidden = !on; };
 const STEPS = [
@@ -74,11 +76,16 @@ const STEPS = [
 ];
 
 // ---------- الحساس ----------
-const S = { perm: '', n: 0, first: 0, last: 0, ts: [], iv: [], gyro: false, any: false, g: false };
+const S = { perm: '', n: 0, first: 0, last: 0, ts: [], iv: [], gyro: false, any: false, g: false, raw: null, prev: null, same: 0, back: 0 };
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+// أول قراية بالأرقام الخام زي ما المتصفح بعتها (الوحدات والإشارات وترتيب المحاور بتبان منها)
+const v3 = (o, k) => o ? '(' + k.map(x => Number.isFinite(o[x]) ? +o[x].toFixed(3) : String(o[x])).join(', ') + ')' : 'null';
+const rawOf = e => `a=${v3(e.accelerationIncludingGravity, ['x', 'y', 'z'])} · acceleration=${v3(e.acceleration, ['x', 'y', 'z'])} · rotationRate(α,β,γ)=${v3(e.rotationRate, ['alpha', 'beta', 'gamma'])} · interval=${e.interval} · timeStamp=${e.timeStamp}`;
 let rec = null, live = null;
 const clock = e => Number.isFinite(e.timeStamp) && e.timeStamp > 0 ? e.timeStamp : performance.now();
 function onMotion(e) {
   const t = clock(e), a = e.accelerationIncludingGravity, r = e.rotationRate, has = a && Number.isFinite(a.x) && Number.isFinite(a.y) && Number.isFinite(a.z);
+  if (!S.raw) S.raw = rawOf(e); if (S.prev !== null) { if (t === S.prev) S.same++; else if (t < S.prev) S.back++; } S.prev = t;
   S.n++; S.last = t; if (!S.first) S.first = t; S.ts.push(t); if (S.ts.length > 200) S.ts.shift(); if (S.iv.length < 50 && Number.isFinite(e.interval)) S.iv.push(e.interval);
   if (has) S.any = true; if (r && Number.isFinite(r.alpha) && Number.isFinite(r.beta) && Number.isFinite(r.gamma)) S.gyro = true;
   if (!rec || !has) return;
@@ -128,17 +135,19 @@ function stop() {
   if (!rec) return; clearTimeout(auto); clearInterval(tick); const r = rec, { s, sec, go, big, say } = live; rec = null;
   const dur = r.t.length ? r.t[r.t.length - 1] / 1000 : 0, hz = dur > 0 ? (r.t.length - 1) / dur : 0;
   if (r.t.length < 30) { say.hidden = false; say.className = 'say live no'; say.textContent = 'مفيش قرايات كفاية (' + r.t.length + '). الحساس مابيبعتش: راجع الكلام فوق وجرّب تاني.'; sec.className = ''; reset(go, sec); return; }
-  const old = done[s.id]; done[s.id] = { truth: old?.truth ?? s.truth, cur: r.cur, new: r.new, cand: live.walk.cand, taps: live.walk.taps, secs: +dur.toFixed(1), hz: +hz.toFixed(1), n: r.t.length, t: r.t, a: r.a, g: r.g, touch: r.touch };
+  const old = done[s.id]; let diag = ''; try { diag = diagLine(diagnose({ t: r.t, a: r.a, g: r.g.some(v => v !== null) ? r.g : null, touch: r.touch })); } catch (e) { diag = '   تشخيص: وقع (' + (e?.message || e) + ')'; }
+  done[s.id] = { truth: old?.truth ?? s.truth, cur: r.cur, new: r.new, cand: live.walk.cand, taps: live.walk.taps, why: { ...live.walk.why }, diag, secs: +dur.toFixed(1), hz: +hz.toFixed(1), n: r.t.length, t: r.t, a: r.a, g: r.g, touch: r.touch };
   big.querySelector('.old b').textContent = r.cur; big.querySelector('.new b').textContent = r.new; sec.className = 'done'; say.className = 'say live ok'; say.textContent = `اتسجّل: ${dur.toFixed(1)} ث · ${r.t.length} قراية (${hz.toFixed(0)} في الثانية)`; sec.querySelector('.truth').hidden = false; sec.querySelector('input').value = done[s.id].truth;
   reset(go, sec); navigator.vibrate?.([60, 40, 60]); draw();
 }
 
 // ---------- النتيجة ----------
 const f1 = (v, d = 0) => Number.isFinite(v) ? v.toFixed(d) : '؟';
-function sensorLine() { const hz = rateNow(), iv = S.iv.length ? S.iv[Math.floor(S.iv.length / 2)] : null; return `${f1(hz)} قراية في الثانية${iv != null ? ` (interval ${iv})` : ''} · جايرو: ${S.gyro ? 'أيوه' : 'لأ'} · تسارع بالجاذبية: ${S.any ? 'أيوه' : 'لأ'}`; }
+function sensorLine() { const hz = rateNow(), iv = S.iv.length ? S.iv[Math.floor(S.iv.length / 2)] : null; return `${f1(hz)} قراية في الثانية${iv != null ? ` (interval ${iv}${iv > 0 ? iv < 1 ? ' بالثواني' : ' بالمللي' : ''})` : ''} · جايرو: ${S.gyro ? 'أيوه' : 'لأ'} · تسارع بالجاذبية: ${S.any ? 'أيوه' : 'لأ'}`; }
 function text() {
-  const L = [`معمل الخطوات · ضرب نار ${VERSION}`, `الموبايل: ${me.phone || 'المتصفح مابيقولش'} · ${me.os}`, `المتصفح: ${me.browser}`, `الحساس: ${sensorLine()}`, ''];
-  for (const s of STEPS) { const d = done[s.id]; if (!d) continue; L.push(`${s.title}: الحقيقي ${d.truth} · الحالي ${d.cur} · المقترح ${d.new}${d.new !== d.truth ? ` (${d.new > d.truth ? '+' : ''}${d.new - d.truth})` : ''} · نطّات محتملة ${d.cand} · ${d.secs} ث · ${f1(d.hz)} هرتز`); }
+  const L = [`معمل الخطوات · ضرب نار ${VERSION}`, `الموبايل: ${me.phone || 'المتصفح مابيقولش'} · ${me.os}`, `المتصفح: ${me.browser}`, `الحساس: ${sensorLine()}`,
+    `أول قراية: ${S.raw || 'مفيش'}`, `الساعة: ${S.n} قراية، منهم ${S.same} بنفس وقت اللي قبلها و${S.back} أقدم منها`, ''];
+  for (const s of STEPS) { const d = done[s.id]; if (!d) continue; L.push(`${s.title}: الحقيقي ${d.truth} · الحالي ${d.cur} · المقترح ${d.new}${d.new !== d.truth ? ` (${d.new > d.truth ? '+' : ''}${d.new - d.truth})` : ''} · نطّات محتملة ${d.cand} · ${d.secs} ث · ${f1(d.hz)} هرتز`); if (d.diag) L.push(d.diag); }
   return L.join('\n');
 }
 const off = (v, t) => v === t ? 'g' : Math.abs(v - t) <= Math.max(1, Math.floor(t / 10)) ? '' : 'r';
@@ -155,19 +164,34 @@ $('copy').onclick = async () => {
 // الملف: قرايات خام مضغوطة (gzip لو المتصفح بيعرف). tools/steps-replay.mjs بيقراه ويعيد العدّ
 function fileData() {
   return { v: 1, app: 'darb-steps', build: VERSION, at: new Date().toISOString(), ua: navigator.userAgent, phone: me.phone, os: me.os, browser: me.browser, screen: [screen.width, screen.height, devicePixelRatio], sensor: { hz: +rateNow().toFixed(1), interval: S.iv.slice(0, 20), gyro: S.gyro, accG: S.any },
-    recs: STEPS.filter(s => done[s.id]).map(s => { const d = done[s.id]; return { id: s.id, truth: d.truth, cur: d.cur, new: d.new, cand: d.cand, secs: d.secs, hz: d.hz, t: d.t, a: d.a, g: d.g.some(v => v !== null) ? d.g : null, touch: d.touch }; }) };
+    raw: S.raw, clock: { n: S.n, same: S.same, back: S.back },
+    recs: STEPS.filter(s => done[s.id]).map(s => { const d = done[s.id]; return { id: s.id, truth: d.truth, cur: d.cur, new: d.new, cand: d.cand, why: d.why, secs: d.secs, hz: d.hz, t: d.t, a: d.a, g: d.g.some(v => v !== null) ? d.g : null, touch: d.touch }; }) };
 }
 window.__steps = { fileData, onMotion, done, S };   // للاختبار
-async function pack() {
+// على الآيفون: ملف نص عادي (.txt) من غير ضغط، لأن مشاركة iOS وصّلت العنوان بس مع .json.gz (وتطبيقات زي واتساب بتشيل الملف لو معاه كلام). الباقي: gzip
+async function pack(plain = false) {
   const json = JSON.stringify(fileData()), stamp = new Date().toISOString().slice(0, 16).replace(/[T:]/g, '-'), base = `steps-${stamp}`;
+  if (plain) return { blob: new Blob([json], { type: 'text/plain' }), name: base + '.txt', raw: json.length };
   if (typeof CompressionStream === 'function') { try { const blob = await new Response(new Blob([json]).stream().pipeThrough(new CompressionStream('gzip'))).blob(); return { blob, name: base + '.json.gz', raw: json.length }; } catch { } }
   return { blob: new Blob([json], { type: 'application/json' }), name: base + '.json', raw: json.length };
 }
+function save({ blob, name, raw }) {
+  const kb = Math.max(1, Math.round(blob.size / 1024)), a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 20000);
+  const say = $('send-say'); say.hidden = false; say.className = 'say ok'; say.textContent = `نزل الملف ${name} (${kb} ك.ب من ${Math.round(raw / 1024)}). ابعته من ${IOS ? 'تطبيق الملفات (Files) فولدر التنزيلات' : 'فولدر التنزيلات'}`;
+}
 $('send').onclick = async () => {
-  const say = $('send-say'); say.hidden = false; say.className = 'say'; say.textContent = 'بجهّز الملف...'; const { blob, name, raw } = await pack(), kb = Math.max(1, Math.round(blob.size / 1024)), file = new File([blob], name, { type: blob.type || 'application/octet-stream' });
-  try { if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: 'معمل الخطوات' }); say.className = 'say ok'; say.textContent = `اتبعت (${kb} ك.ب)`; return; } } catch (e) { if (e?.name === 'AbortError') { say.textContent = 'اتلغى. الملف لسه جاهز: دوس تاني'; return; } }
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 20000);
-  say.className = 'say ok'; say.textContent = `نزل الملف ${name} (${kb} ك.ب من ${Math.round(raw / 1024)}). ابعته من فولدر التنزيلات`;
+  const say = $('send-say'); say.hidden = false; say.className = 'say'; say.textContent = 'بجهّز الملف...'; const p = await pack(IOS), kb = Math.max(1, Math.round(p.blob.size / 1024)), file = new File([p.blob], p.name, { type: p.blob.type || 'application/octet-stream' });
+  // الملف لوحده من غير title ولا text: iOS بيشيل الملف لو فيه كلام معاه
+  try { if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file] }); say.className = 'say ok'; say.textContent = `اتبعت (${kb} ك.ب). لو اللي وصل اسم بس من غير ملف: دوس «نزّل الملف» أو «انسخ الملف كنص»`; return; } } catch (e) { if (e?.name === 'AbortError') { say.textContent = 'اتلغى. الملف لسه جاهز: دوس تاني'; return; } }
+  save(p);
+};
+$('save').onclick = async () => save(await pack(IOS));
+// آخر طريق: الملف كله نص في الحافظة (مضغوط وbase64 لو ينفع)، يتلزق في رسالة أو ملاحظة. tools/steps-replay.mjs بيقراه
+$('raw').onclick = async () => {
+  const json = JSON.stringify(fileData()), say = $('send-say'); let out = 'DARBSTEPS1:' + json;
+  if (typeof CompressionStream === 'function') { try { const b = new Uint8Array(await new Response(new Blob([json]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()); let bin = ''; for (let i = 0; i < b.length; i += 8192) bin += String.fromCharCode(...b.subarray(i, i + 8192)); out = 'DARBSTEPS1Z:' + btoa(bin); } catch { } }
+  let ok = false; try { await navigator.clipboard.writeText(out); ok = true; } catch { }
+  say.hidden = false; say.className = ok ? 'say ok' : 'say no'; say.textContent = ok ? `اتنسخ (${Math.round(out.length / 1024)} ك حرف). الزقه في رسالة أو في ملاحظة وابعتها` : 'النسخ مانفعش هنا: استعمل «نزّل الملف»';
 };
 
 // ---------- البداية ----------
