@@ -1,4 +1,4 @@
-// نسخة المعمل بس (s/walk-lab): js/loot/walk.js على s/walk@e1bec1f بالظبط ما عدا سطر الـimport. اللعبة على main مابتستوردهاش (js/lab/ برّه الـimportmap). اتشال لما s/walk يدخل main.
+// نسخة المعمل بس (s/walk-lab): js/loot/walk.js على s/walk@f7788a0 بالظبط ما عدا سطر الـimport وسطر DETECTOR. اللعبة على main مابتستوردهاش (js/lab/ برّه الـimportmap). اتشال لما s/walk يدخل main.
 // عدّاد الخطوات 2 للإنزال (w18/loot). نفس واجهة Steps (js/loot/steps.js)، والعدّ من «وقت المشي» مش من نطّات منفردة (نتيجة إسلام التانية، 22 ديسمبر):
 //   - gait: الإشارة الرأسية (بعد التنعيم) بتتراجع كل 40 مللي في نافذة 2.5 ثانية. «ماشي» = النافذة دورية (autocorrelation ≥ rho عند أول قمة، ومدتها خطوة 0.4 لـ1.25 ثانية،
 //     ومش أسرع: قمة قبل 0.4 = هزّ)، والسعة في حدود المشي، والأفقي÷الرأسي في حدوده (هزّة رأسية صافية من غير مشي أفقي = لأ، ولفّ في المكان = لأ)، وآخر خطوة لسه فيها نطّ.
@@ -14,7 +14,8 @@
 //     لفّة الناصية: لما كشف المشي متأكد (أو كان من أقل من نافذة) الحد spinGo. الاحتياطي fb: 3ث من غير خطوة والحركة مشي = خطوة كل 1.5ث.
 //     النطّات قبل التأكيد: أفقي÷رأسي ≤ 2.5، إيقاع منتظم، ومش في نافذة «مش دورية خالص» (perB).
 // الأرقام متظبّطة على إشارات متولّدة مطابقة لسطور تشخيص إسلام (tests/walk.mjs). ده تقريب لحد ما الملف الخام ييجي (tools/steps-replay.mjs عليه هو الحكم).
-import { Steps, STEP } from './steps2.js';   // نسخة المعمل (js/lab/steps2.js = js/loot/steps.js على s/walk@e1bec1f): اللعبة المنشورة مابتلمسهاش
+import { Steps, STEP } from './steps2.js';   // نسخة المعمل (js/lab/steps2.js = js/loot/steps.js على s/walk@f7788a0): اللعبة المنشورة مابتلمسهاش
+export const DETECTOR = 'ب (f7788a0)';   // علامة الكاشف في سطر النسخة والملف (أ = e1bec1f/c4c35a1 اللي اتنشر في معمل 3 الأول)
 
 export const WALK = {
   ...STEP,
@@ -41,6 +42,11 @@ export const WALK = {
     pre: [2, 2.5],      // قبل ما كشف المشي يتأكد (gOn): النطّات محتاجة pre[0] ورا بعض منتظمين، وأفقي÷رأسي ≤ pre[1] (زي 0.9.2). بعد التأكيد: need وhv[1]
     rotW: 48, rhoW: .6, // لو النافذة دورية بوضوح (أول قمة ≥ rhoW: مشي منتظم، والهزّ بالإيد متلخبط ~0.36) حد لفّ الرسغ بيبقى rotW: تصويب عنيف وإنت ماشي (مراجعة 16: 33..44) مش هزّ
     handS: .5,          // ث: نافذة هزّ الإيد (قصيرة: الهزّ اللي بيبدأ بعد سكون مايتخففش بالسكون)
+    keepS: 8,           // بيلف أكتر من spin[0] قبل التأكيد والنافذة دورية: تقييمات منتظمة ورا بعض (دليل أطول، ~1ث) بدل keep. null = اللفّ بيوقّف زي الأول
+    whirl: [120, 2],    // لفّ صافي أكتر من 120° في 2ث = لفّ حقيقي (مكان أو ناصية) مش تصويب رايح جاي: يفضل «spin» قبل التأكيد
+    cont: 1,            // رجوع لنفس الإيقاع في خلال ثانية: يكمّل العدّ من مكان ما وقف (null = يعدّ النافذة تاني بـlead)
+    contC: .5,          // ... والكسر اللي فاضل من قبل الوقفة بالكتير نص خطوة (عشان النطّة اللي كانت جاية ماتتعدّش مرتين)
+    contP: 1,           // ... بس لو الإيقاع منتظم أوي (gPer ≥ 1 يعني ρ ≥ rhoW): الضرب والهزّ مابياخدوش الميزة دي
     keepR: 1,           // رجوع لنفس الإيقاع (±15%) بعد وقفة لحظة (recent): تقييمات قبل العدّ
     keep: 4,            // تقييمات ورا بعض بنفس مدة الخطوة (±15%) قبل أول عدّ: الهزّ بيغيّر إيقاعه
     lead: .5,           // أول تأكيد: الخطوات = الوقت اللي فيه نطّ ÷ مدة الخطوة ناقص lead (حافّة النطّ اللي بتتحسب نشاط)
@@ -71,14 +77,15 @@ export class Walk extends Steps {
     Object.assign(this, { pend: 0, cand: this.cand || 0, moving: false, go: false, stuck: false, mv: 0, pt: null, es: 0, tt: -Infinity, taps: this.taps || 0,
       why: this.why || { weak: 0, soft: 0, tap: 0, run: 0, fast: 0, side: 0, rot: 0, spin: 0, spinW: 0, hand: 0, per: 0, gap: 0, even: 0, same: 0, back: 0, hole: 0 },
       gw: this.gw || { per: 0, quick: 0, big: 0, small: 0, flat: 0, wide: 0, twist: 0, tail: 0, run: 0, spin: 0, touch: 0, wait: 0 }, gx: F(), gv: F(), gh: F(), gr: F(),
-      gi: 0, gn: 0, gT: null, gk: 0, gOn: false, gs: 0, gL: 0, gP: 0, gOff: null, gHand: null, gHB: null, gHT: -Infinity, gPer: 0, gPr: false, gNP: false, gWhy: null, gSecs: this.gSecs || 0, gUp: this.gUp || 0, segG: 0, segC: 0, segT: 0, okT: [], tl: [], fq: 0, g1: null, pt1: null, eh1: 0, fbn: this.fbn || 0 });
+      gi: 0, gn: 0, gT: null, gk: 0, gOn: false, gs: 0, gL: 0, gP: 0, gOff: null, gHand: null, gHB: null, gHT: -Infinity, gPer: 0, gPr: false, gNP: false, gCarry: 0, gWhy: null, gSecs: this.gSecs || 0, gUp: this.gUp || 0, segG: 0, segC: 0, segT: 0, okT: [], tl: [], fq: 0, g1: null, pt1: null, eh1: 0, fbn: this.fbn || 0 });
   }
   // لمسة على الشاشة (نزلة أو رفعة صباع) في الوقت t بنفس ساعة الحساس: النطّة اللي حواليها لمسة مش خطوة
   touch(t) { this.tt = t; if (!this.o.gait) return; const L = this.tl; L.push(t); while (L.length > 1 && L[0] < t - this.o.gait.win * 1000) L.shift(); }   // tl: لمسات آخر نافذة بس (من غير gait مابتتسجّلش)
   push(t, ax, ay, az, r = null) {
     // الساعة: بنعدّ القرايات اللي بنفس الوقت أو أقدم أو بعد وقفة (للتشخيص). Steps.push بيعتبر نفس الوقت = بعد اللي قبلها بمللي (Safari)
     if (this.t !== null && Number.isFinite(t)) { const w = this.why, p = this.rt ?? this.t; if (t === p) w.same++; else if (t < p) w.back++; else if (t - p > 500) w.hole++; this.rt = t; } else this.rt = t;   // rt: آخر وقت خام
-    let n = super.push(t, ax, ay, az, r); const o = this.o; this.noR = !(r && Number.isFinite(r.alpha) && Number.isFinite(r.beta) && Number.isFinite(r.gamma));
+    let n = super.push(t, ax, ay, az, r); const o = this.o;
+    if (o.gait?.whirl && this.t !== null) { const L = this.yh || (this.yh = []); if (!L.length || this.t > L[L.length - 1][0]) L.push([this.t, this.yaw]); while (L.length > 2 && this.t - L[1][0] > o.gait.whirl[1] * 1000) L.shift(); } this.noR = !(r && Number.isFinite(r.alpha) && Number.isFinite(r.beta) && Number.isFinite(r.gamma));
     // من غير جايرو: ميل التصويب البطيء (أقل من نص هرتز) بيدخل الجاذبية في «الأفقي». eh1 = الأفقي بجاذبية سريعة (τ hvTau) فالميل البطيء بيطلع منه، والهزّ لجنب (1..3 هرتز) بيفضل فيه
     if (o.gait && this.t !== null && this.g && Number.isFinite(ax + ay + az)) { const q = this.g1 || (this.g1 = [ax, ay, az]), dt1 = this.pt1 === undefined || this.pt1 === null ? 0 : Math.min(.1, (this.t - this.pt1) / 1000), k1 = 1 - Math.exp(-dt1 / o.gait.hvTau), ke = 1 - Math.exp(-dt1 / .6); this.pt1 = this.t;
       q[0] += (ax - q[0]) * k1; q[1] += (ay - q[1]) * k1; q[2] += (az - q[2]) * k1; const g = this.g, gn = Math.hypot(g[0], g[1], g[2]) || 1, mx = ax - q[0], my = ay - q[1], mz = az - q[2], vq = (mx * g[0] + my * g[1] + mz * g[2]) / gn;
@@ -102,6 +109,8 @@ export class Walk extends Steps {
     return n;
   }
   spinLim() { const o = this.o; return o.gait && this.recent() ? o.spinGo : this.walking ? o.spinWalk : o.spin[0]; }   // أقصى لفّة جسم في ثانية ونص قبل «لفّ في المكان»
+  // لفّ التصويب (رايح جاي) مش لفّ مكان: الجسم مالفّش صافي أكتر من whirl[0]° في آخر whirl[1] ث، ونافذة المشي دورية. اللي بيلف في مكانه بيلف في اتجاه واحد فبيفضل مرفوض زي الأول
+  aimTw() { const G = this.o.gait, W = G?.whirl, L = this.yh; return !!(G?.keepS && W && this.gPr && L && L.length > 1 && Math.abs(L[L.length - 1][1] - L[0][1]) < W[0]); }
   recent() { return this.gOn || (this.gOff !== null && this.t - this.gOff < this.o.gait.win * 1000); }   // كشف المشي متأكد دلوقتي أو من أقل من نافذة (وقفة لحظة في النص مابتلغيش اللي قبلها)
   side() { return this.o.gait ? this.o.gait.hv[1] : this.o.ratio; }   // أقصى أفقي÷رأسي: مع كشف المشي 7 (المشي البطيء وإنت بتصوّب 2.65 عند إسلام، واللفّ في المكان 10.8)
   // كشف المشي: قراية كل 1/hz في حلقة، والتقييم كل every قرايات. بيرجع الخطوات الزيادة (top-up) اللي النطّات ماعدّتهاش وإنت ماشي فعلًا
@@ -127,18 +136,20 @@ export class Walk extends Steps {
       if (!full) continue;
       while (this.okT.length && this.okT[0] < this.gT - G.win * 1000) this.okT.shift();
       while (this.tl.length && this.tl[0] < this.gT - G.win * 1000) this.tl.shift();
-      let why = this.state === 'run' ? 'run' : this.state === 'spin' ? 'spin' : this.tl.length >= 2 ? 'touch' : amp < G.amp[0] ? 'small' : this.gHand || (sr > lim ? 'twist' : amp > G.amp[1] ? 'big' : hv < G.hv[0] ? 'flat' : hv > G.hv[1] ? 'wide' : null), P = null;
+      let why = this.state === 'run' ? 'run' : this.state === 'spin' && !this.aimTw() ? 'spin' : this.tl.length >= 2 ? 'touch' : amp < G.amp[0] ? 'small' : this.gHand || (sr > lim ? 'twist' : amp > G.amp[1] ? 'big' : hv < G.hv[0] ? 'flat' : hv > G.hv[1] ? 'wide' : null), P = null;
       if (!why) { if (!pr) why = 'per'; else if (pr.fast) why = 'quick'; else P = pr.L; }
       this.gNP = why === 'quick' || (why === 'per' && !(G.perB && period(x, lo, Math.round(G.perB * G.hz), G.rho)));   // مش دوري خالص (حتى بخطوة أبطأ): أول عدّ بالنطّات يستنى
       if (!why) { const k = Math.min(N, Math.round(P * 1.2)); let a = 0, b = 0; for (let j = N - k; j < N; j++) a += x[j]; a /= k; for (let j = N - k; j < N; j++) b += (x[j] - a) ** 2; if (2 * Math.SQRT2 * Math.sqrt(b / k) < G.tail * amp) why = 'tail'; }
-      if (!why && !this.gOn) { this.gs = this.gL && Math.abs(P - this.gL) <= .15 * this.gL ? this.gs + 1 : 1; this.gL = P; if (this.gs < (this.recent() && Math.abs(P / G.hz - this.gP) <= .15 * this.gP ? G.keepR : G.keep)) why = 'wait'; }   // رجوع لنفس الإيقاع بعد وقفة لحظة: من غير استنى
+      if (!why && !this.gOn) { this.gs = this.gL && Math.abs(P - this.gL) <= .15 * this.gL ? this.gs + 1 : 1; this.gL = P; if (this.gs < (this.recent() && Math.abs(P / G.hz - this.gP) <= .15 * this.gP ? G.keepR : G.keepS && this.spun() > this.o.spin[0] ? G.keepS : G.keep)) why = 'wait'; }   // رجوع لنفس الإيقاع بعد وقفة لحظة: من غير استنى
       this.gWhy = why || 'ok';
       if (this.dbg) { const q = pr || period(x, lo, hi, -1); this.dbg.push({ why: why || 'ok', sr, hr: this.gHR, lim, amp, hv, r: q?.r, L: q?.L, t: this.gT }); }   // للتشخيص بس (diagnose)
-      if (why) { if (why !== 'wait') this.gs = 0; if (this.gOn) { this.gOn = false; this.gOff = this.gT; this.segG = this.segC = this.segT = 0; } this.gw[why]++; continue; }
-      const sp = P / G.hz, dtE = G.every / G.hz; this.gP = sp;
+      if (why) { if (why !== 'wait') this.gs = 0; if (this.gOn) { this.gOn = false; this.gOff = this.gT; this.gCarry = Math.min(G.contC ?? 1, Math.max(0, this.segG - this.segC - this.segT)); this.segG = this.segC = this.segT = 0; } this.gw[why]++; continue; }
+      const sp = P / G.hz, dtE = G.every / G.hz, same = G.cont && this.recent() && this.gPer >= (G.contP || 0) && this.gT - this.gOff <= G.cont * 1000 && Math.abs(sp - this.gP) <= .15 * this.gP; this.gP = sp;
       if (!this.gOn) {   // أول ما المشي يتأكد: الوقت اللي فيه نطّ فعلًا في النافذة ÷ مدة الخطوة، ناقص اللي اتعدّ فيها (نطّات، وكشف مشي قبل كده، واحتياطي: okT)
         let act = 0; const e = s2 / N; for (let j = 0; j < N; j++) { let w = 0, c = 0; for (let q = Math.max(0, j - (P >> 1)); q <= Math.min(N - 1, j + (P >> 1)); q++) { w += (x[q] - m) ** 2; c++; } if (w / c >= .3 * e) act++; }
         this.gOn = true; this.segG = Math.max(0, act / G.hz / sp - G.lead); this.segC = this.okT.length; this.segT = 0; this.gSecs += act / G.hz;
+        // وقفة لحظة (لفّة إيد) ورجع لنفس الإيقاع: يكمّل من مكان ما وقف (الكسر اللي فاضل + مدة الوقفة) بدل ما يعدّ النافذة من الأول، ناقص النطّات اللي اتعدّت في الوقفة
+        if (same) { let b = 0; for (const q of this.okT) if (q > this.gOff) b++; this.segG = this.gCarry + (this.gT - this.gOff) / 1000 / sp; this.segC = b; }
       } else { this.segG += dtE / sp; this.gSecs += dtE; }
       const up = Math.floor(this.segG) - this.segC - this.segT; if (up > 0) { this.segT += up; this.gUp += up; n += up; for (let i = 0; i < up; i++) this.okT.push(this.gT); }
     }
@@ -152,7 +163,9 @@ export class Walk extends Steps {
     const bad = amp > o.run || fast ? 'run'
       : (dt !== null && dt < o.minDt) || wide || this.er > o.rot ? 'shake'
       : this.spun() > this.spinLim() ? 'spin' : o.gait && this.gHB ? 'hand' : o.gait && !this.gOn && !this.walking && this.gNP ? 'per' : null;
-    if (bad) { why[bad === 'shake' ? (dt !== null && dt < o.minDt ? 'fast' : wide ? 'side' : 'rot') : bad === 'spin' && (this.walking || this.gOn) ? 'spinW' : bad]++; this.state = bad === 'hand' ? 'shake' : bad; this.walking = false; this.pend = 0; this.lastDt = null; return 0; }
+    // لفّ قبل التأكيد والنافذة شكلها مشي (دورية): النطّة دي مابتتعدّش، بس الحالة مابتبقاش «لفّ مكان»، فكشف المشي يكمّل ويطلب دليل أطول (keepS). ماشي وبيلف وهو بيصوّب (مراجعة 22)
+    const soft = bad === 'spin' && this.aimTw() && (this.gWhy === 'ok' || this.gWhy === 'wait' || this.gWhy === 'spin');
+    if (bad) { why[bad === 'shake' ? (dt !== null && dt < o.minDt ? 'fast' : wide ? 'side' : 'rot') : bad === 'spin' && (this.walking || this.gOn) ? 'spinW' : bad]++; this.state = bad === 'hand' ? 'shake' : soft ? this.state : bad; this.walking = false; this.pend = 0; this.lastDt = null; return 0; }
     this.cand++; this.state = 'walk';
     // كشف المشي شغّال ومش متأكد (gOn): النطّات تكمّل بإيقاع منتظم بس (زي 0.9.2: الفرق بين مدّتين ورا بعض even بالكتير). الهزّ بالإيد متلخبط فبيقف، والمشي الحقيقي بيكمّله كشف المشي
     const cont = dt !== null && dt <= o.maxDt, even = !o.gait || this.gOn || this.lastDt === null || !cont || Math.abs(dt - this.lastDt) <= o.even * this.lastDt; this.lastDt = cont ? dt : null; let n = 0;

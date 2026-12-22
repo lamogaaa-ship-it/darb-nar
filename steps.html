@@ -67,7 +67,7 @@ textarea{width:100%;height:210px;margin-top:10px;background:#0f0b08;color:#fff3e
 <script type="module">
 // الصفحة مستقلة عن اللعبة: بتستورد العدّادين بس. «الحالي» = steps.js في النسخة دي (اللعبة المنشورة)، و«الجديد» = js/lab/walk2.js (كاشف «ماشي فعلًا»، معمل 3: نسخة المعمل من s/walk). «المقترح» في الكود والملف = الجديد.
 const bust = '?r=' + Date.now();   // دايمًا آخر نسخة، من غير ما الكاش يلخبط المقارنة
-const [{ Steps }, { Walk, diagnose, diagLine }, { VERSION }] = await Promise.all([import('./js/loot/steps.js' + bust), import('./js/lab/walk2.js' + bust), import('./js/ui/version.js' + bust)]);
+const [{ Steps }, { Walk, diagnose, diagLine, DETECTOR = 'أ' }, { VERSION }] = await Promise.all([import('./js/loot/steps.js' + bust), import('./js/lab/walk2.js' + bust), import('./js/ui/version.js' + bust)]);
 
 const $ = id => document.getElementById(id), show = (id, on = true) => { $(id).hidden = !on; };
 // العدّاد اللي اللعبة بتستعمله فعلًا في النسخة دي: من drop.js نفسه (اسم كلاس Loot.steps، لأن drop.js بيستورد walk.js من غير ?r فده موديول تاني)، فالملف ده واحد في كل الفروع. «new» = المقترح (walk.js)، «cur» = الحالي (steps.js)
@@ -118,7 +118,7 @@ const done = {};   // id → { truth, cur, new, cand, secs, hz, n, t, a, g, touc
 const box = $('steps');
 for (const [i, s] of STEPS.entries()) {
   const sec = document.createElement('section'); sec.id = 's-' + s.id;
-  sec.innerHTML = `<h2></h2><p class="say-p"></p><div class="big" hidden><div class="old"><small>الحالي (${VERSION})</small><b>0</b></div><div class="new"><small>الجديد</small><b>0</b></div></div><div class="cnt" hidden></div><button class="go"></button><p class="say live" hidden></p><div class="truth" hidden><label>مشيت فعلًا</label><input type="number" inputmode="numeric" min="0" max="99" value="${s.truth}"><span class="dim">خطوة</span></div>`;
+  sec.innerHTML = `<h2></h2><p class="say-p"></p><div class="big" hidden><div class="old"><small>الحالي (${VERSION})</small><b>0</b></div><div class="new"><small>الجديد (كاشف ${DETECTOR.split(' ')[0]})</small><b>0</b></div></div><div class="cnt" hidden></div><button class="go"></button><p class="say live" hidden></p><div class="truth" hidden><label>مشيت فعلًا</label><input type="number" inputmode="numeric" min="0" max="99" value="${s.truth}"><span class="dim">خطوة</span></div>`;
   sec.querySelector('h2').textContent = s.title; sec.querySelector('.say-p').textContent = s.say; sec.querySelector('.go').textContent = 'ابدأ'; box.append(sec);
   sec.querySelector('.go').onclick = () => rec ? stop() : begin(s, sec);
   sec.querySelector('input').oninput = e => { if (done[s.id]) { done[s.id].truth = Math.max(0, Math.round(+e.target.value) || 0); draw(); } };
@@ -153,7 +153,7 @@ function stop() {
 const f1 = (v, d = 0) => Number.isFinite(v) ? v.toFixed(d) : '؟';
 function sensorLine() { const hz = rateNow(), iv = S.iv.length ? S.iv[Math.floor(S.iv.length / 2)] : null; return `${f1(hz)} قراية في الثانية${iv != null ? ` (interval ${iv}${iv > 0 ? iv < 1 ? ' بالثواني' : ' بالمللي' : ''})` : ''} · جايرو: ${S.gyro ? 'أيوه' : 'لأ'} · تسارع بالجاذبية: ${S.any ? 'أيوه' : 'لأ'}`; }
 function text() {
-  const L = [`معمل الخطوات 3 · ضرب نار ${VERSION} · اللعبة بتستعمل «${GAME.uses === 'new' ? 'الجديد' : GAME.uses === 'cur' ? 'الحالي' : 'مش معروف'}»`, `الموبايل: ${me.phone || 'المتصفح مابيقولش'} · ${me.os}`, `المتصفح: ${me.browser}`, `الحساس: ${sensorLine()}`,
+  const L = [`معمل الخطوات 3 · ضرب نار ${VERSION} · كاشف ${DETECTOR} · اللعبة بتستعمل «${GAME.uses === 'new' ? 'الجديد' : GAME.uses === 'cur' ? 'الحالي' : 'مش معروف'}»`, `الموبايل: ${me.phone || 'المتصفح مابيقولش'} · ${me.os}`, `المتصفح: ${me.browser}`, `الحساس: ${sensorLine()}`,
     `أول قراية: ${S.raw || 'مفيش'}`, `الساعة: ${S.n} قراية، منهم ${S.same} بنفس وقت اللي قبلها و${S.back} أقدم منها`, ''];
   for (const s of STEPS) { const d = done[s.id]; if (!d) continue; L.push(`${s.title}: الحقيقي ${d.truth} | الحالي (${VERSION}) ${d.cur} | الجديد ${d.new}${d.new !== d.truth ? ` (${d.new > d.truth ? '+' : ''}${d.new - d.truth})` : ''} | نطّات محتملة ${d.cand} | ${d.secs} ث · ${f1(d.hz)} هرتز`); if (d.diag) L.push(d.diag); }
   return L.join('\n');
@@ -172,7 +172,7 @@ $('copy').onclick = async () => {
 // الملف: قرايات خام. dec=2: كل قراية تانية (30 هرتز بدل 60) عشان النص يدخل في رسالة واحدة. tools/steps-replay.mjs بيقرا الاتنين
 function fileData(dec = 1) {
   const cut = L => dec === 1 ? L : L.filter((_, i) => i % dec === 0), cut3 = L => dec === 1 || !L ? L : L.filter((_, i) => Math.floor(i / 3) % dec === 0);
-  return { v: 1, app: 'darb-steps', build: VERSION, game: GAME.uses, dec, at: new Date().toISOString(), ua: navigator.userAgent, phone: me.phone, os: me.os, browser: me.browser, screen: [screen.width, screen.height, devicePixelRatio], sensor: { hz: +rateNow().toFixed(1), interval: S.iv.slice(0, 20), gyro: S.gyro, accG: S.any },
+  return { v: 1, app: 'darb-steps', build: VERSION, det: DETECTOR, game: GAME.uses, dec, at: new Date().toISOString(), ua: navigator.userAgent, phone: me.phone, os: me.os, browser: me.browser, screen: [screen.width, screen.height, devicePixelRatio], sensor: { hz: +rateNow().toFixed(1), interval: S.iv.slice(0, 20), gyro: S.gyro, accG: S.any },
     raw: S.raw, clock: { n: S.n, same: S.same, back: S.back },
     recs: STEPS.filter(s => done[s.id]).map(s => { const d = done[s.id], g = d.g.some(v => v !== null) ? d.g : null; return { id: s.id, truth: d.truth, cur: d.cur, new: d.new, cand: d.cand, why: d.why, secs: d.secs, hz: +(d.hz / dec).toFixed(1), t: cut(d.t), a: cut3(d.a), g: cut3(g), touch: d.touch }; }) };
 }
