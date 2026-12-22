@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<title>معمل الخطوات · ضرب نار</title>
+<title>معمل 3 · الخطوات · ضرب نار</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#17120e">
 <meta name="robots" content="noindex">
@@ -36,7 +36,7 @@ textarea{width:100%;height:210px;margin-top:10px;background:#0f0b08;color:#fff3e
 </head>
 <body>
 <a id="back" class="back" href="./" hidden>رجوع للعبة</a><script>if (window.Capacitor?.isNativePlatform?.()) document.getElementById('back').hidden = false; // في التطبيق بس</script>
-<h1>معمل الخطوات</h1>
+<h1>معمل الخطوات 3</h1>
 <p>بنقيس سؤال واحد: عدّاد الخطوات بيعدّ مشيك صح على موبايلك؟ خمس خطوات قصيرة، كل واحدة بزرار. <b>مفيش كاميرا ومفيش شبكة</b>: بس حساس الحركة، والأرقام بتفضل عندك لحد ما تبعتها.</p>
 
 <section id="start" class="warn">
@@ -65,9 +65,9 @@ textarea{width:100%;height:210px;margin-top:10px;background:#0f0b08;color:#fff3e
 </section>
 
 <script type="module">
-// الصفحة مستقلة عن اللعبة: بتستورد العدّادين بس. الحالي (steps.js) هو اللي في 0.9.2، والمقترح (walk.js) هو اللي اتبنى للإنزال.
+// الصفحة مستقلة عن اللعبة: بتستورد العدّادين بس. «الحالي» = steps.js في النسخة دي (اللعبة المنشورة)، و«الجديد» = js/lab/walk2.js (كاشف «ماشي فعلًا»، معمل 3: نسخة المعمل من s/walk). «المقترح» في الكود والملف = الجديد.
 const bust = '?r=' + Date.now();   // دايمًا آخر نسخة، من غير ما الكاش يلخبط المقارنة
-const [{ Steps }, { Walk, diagnose, diagLine }, { VERSION }] = await Promise.all([import('./js/loot/steps.js' + bust), import('./js/loot/walk.js' + bust), import('./js/ui/version.js' + bust)]);
+const [{ Steps }, { Walk, diagnose, diagLine }, { VERSION }] = await Promise.all([import('./js/loot/steps.js' + bust), import('./js/lab/walk2.js' + bust), import('./js/ui/version.js' + bust)]);
 
 const $ = id => document.getElementById(id), show = (id, on = true) => { $(id).hidden = !on; };
 // العدّاد اللي اللعبة بتستعمله فعلًا في النسخة دي: من drop.js نفسه (اسم كلاس Loot.steps، لأن drop.js بيستورد walk.js من غير ?r فده موديول تاني)، فالملف ده واحد في كل الفروع. «new» = المقترح (walk.js)، «cur» = الحالي (steps.js)
@@ -118,7 +118,7 @@ const done = {};   // id → { truth, cur, new, cand, secs, hz, n, t, a, g, touc
 const box = $('steps');
 for (const [i, s] of STEPS.entries()) {
   const sec = document.createElement('section'); sec.id = 's-' + s.id;
-  sec.innerHTML = `<h2></h2><p class="say-p"></p><div class="big" hidden><div class="old"><small>الحالي</small><b>0</b></div><div class="new"><small>المقترح</small><b>0</b></div></div><div class="cnt" hidden></div><button class="go"></button><p class="say live" hidden></p><div class="truth" hidden><label>مشيت فعلًا</label><input type="number" inputmode="numeric" min="0" max="99" value="${s.truth}"><span class="dim">خطوة</span></div>`;
+  sec.innerHTML = `<h2></h2><p class="say-p"></p><div class="big" hidden><div class="old"><small>الحالي (${VERSION})</small><b>0</b></div><div class="new"><small>الجديد</small><b>0</b></div></div><div class="cnt" hidden></div><button class="go"></button><p class="say live" hidden></p><div class="truth" hidden><label>مشيت فعلًا</label><input type="number" inputmode="numeric" min="0" max="99" value="${s.truth}"><span class="dim">خطوة</span></div>`;
   sec.querySelector('h2').textContent = s.title; sec.querySelector('.say-p').textContent = s.say; sec.querySelector('.go').textContent = 'ابدأ'; box.append(sec);
   sec.querySelector('.go').onclick = () => rec ? stop() : begin(s, sec);
   sec.querySelector('input').oninput = e => { if (done[s.id]) { done[s.id].truth = Math.max(0, Math.round(+e.target.value) || 0); draw(); } };
@@ -153,16 +153,16 @@ function stop() {
 const f1 = (v, d = 0) => Number.isFinite(v) ? v.toFixed(d) : '؟';
 function sensorLine() { const hz = rateNow(), iv = S.iv.length ? S.iv[Math.floor(S.iv.length / 2)] : null; return `${f1(hz)} قراية في الثانية${iv != null ? ` (interval ${iv}${iv > 0 ? iv < 1 ? ' بالثواني' : ' بالمللي' : ''})` : ''} · جايرو: ${S.gyro ? 'أيوه' : 'لأ'} · تسارع بالجاذبية: ${S.any ? 'أيوه' : 'لأ'}`; }
 function text() {
-  const L = [`معمل الخطوات · ضرب نار ${VERSION} · اللعبة بتستعمل «${GAME.uses === 'new' ? 'المقترح' : GAME.uses === 'cur' ? 'الحالي' : 'مش معروف'}»`, `الموبايل: ${me.phone || 'المتصفح مابيقولش'} · ${me.os}`, `المتصفح: ${me.browser}`, `الحساس: ${sensorLine()}`,
+  const L = [`معمل الخطوات 3 · ضرب نار ${VERSION} · اللعبة بتستعمل «${GAME.uses === 'new' ? 'الجديد' : GAME.uses === 'cur' ? 'الحالي' : 'مش معروف'}»`, `الموبايل: ${me.phone || 'المتصفح مابيقولش'} · ${me.os}`, `المتصفح: ${me.browser}`, `الحساس: ${sensorLine()}`,
     `أول قراية: ${S.raw || 'مفيش'}`, `الساعة: ${S.n} قراية، منهم ${S.same} بنفس وقت اللي قبلها و${S.back} أقدم منها`, ''];
-  for (const s of STEPS) { const d = done[s.id]; if (!d) continue; L.push(`${s.title}: الحقيقي ${d.truth} · الحالي ${d.cur} · المقترح ${d.new}${d.new !== d.truth ? ` (${d.new > d.truth ? '+' : ''}${d.new - d.truth})` : ''} · نطّات محتملة ${d.cand} · ${d.secs} ث · ${f1(d.hz)} هرتز`); if (d.diag) L.push(d.diag); }
+  for (const s of STEPS) { const d = done[s.id]; if (!d) continue; L.push(`${s.title}: الحقيقي ${d.truth} | الحالي (${VERSION}) ${d.cur} | الجديد ${d.new}${d.new !== d.truth ? ` (${d.new > d.truth ? '+' : ''}${d.new - d.truth})` : ''} | نطّات محتملة ${d.cand} | ${d.secs} ث · ${f1(d.hz)} هرتز`); if (d.diag) L.push(d.diag); }
   return L.join('\n');
 }
 const off = (v, t) => v === t ? 'g' : Math.abs(v - t) <= Math.max(1, Math.floor(t / 10)) ? '' : 'r';
 function draw() {
   const any = Object.keys(done).length; show('res', !!any); if (!any) return; $('text').value = text();
   const t = document.createElement('table'), row = (c, tag, cls = []) => { const tr = t.insertRow(); c.forEach((v, i) => { const d = document.createElement(tag); d.textContent = v; if (cls[i]) d.className = cls[i]; tr.append(d); }); };
-  row(['الخطوة', 'حقيقي', 'حالي', 'مقترح'], 'th'); for (const s of STEPS) { const d = done[s.id]; if (d) row([s.title.replace(/^\d+\.\s*/, ''), d.truth, d.cur, d.new], 'td', ['', '', off(d.cur, d.truth), off(d.new, d.truth)]); }
+  row(['الخطوة', 'حقيقي', `حالي (${VERSION})`, 'جديد', 'نطّات محتملة'], 'th'); for (const s of STEPS) { const d = done[s.id]; if (d) row([s.title.replace(/^\d+\.\s*/, ''), d.truth, d.cur, d.new, d.cand], 'td', ['', '', off(d.cur, d.truth), off(d.new, d.truth), '']); }
   $('table').replaceChildren(t); cache = null; prep();
 }
 $('copy').onclick = async () => {
