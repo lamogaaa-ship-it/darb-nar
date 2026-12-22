@@ -31,9 +31,11 @@ button.b{background:#ffffff1c;color:#fff3e4}button.stop{background:#ff3d1c;color
 .truth{display:flex;align-items:center;gap:8px;margin-top:10px}.truth input{width:84px;min-height:44px;font:600 18px Readex,system-ui;text-align:center;background:#0f0b08;color:#fff3e4;border:1px solid #ffffff40;border-radius:10px}
 table{width:100%;border-collapse:collapse;margin-top:8px;font-size:14px}th,td{padding:6px 3px;border-top:1px solid #ffffff1f;text-align:start;font-weight:400}th{color:#cbb9a6}td.g{color:#5dff9b}td.r{color:#ff7a5c}
 textarea{width:100%;height:210px;margin-top:10px;background:#0f0b08;color:#fff3e4;border:1px solid #ffffff26;border-radius:10px;padding:8px;font:400 13px/1.5 ui-monospace,monospace;direction:rtl}
+.back{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;margin-bottom:12px;border-radius:12px;background:#ffffff1c;color:#fff3e4;font-weight:600;text-decoration:none}
 </style>
 </head>
 <body>
+<a id="back" class="back" href="./" hidden>رجوع للعبة</a><script>if (window.Capacitor?.isNativePlatform?.()) document.getElementById('back').hidden = false; // في التطبيق بس</script>
 <h1>معمل الخطوات</h1>
 <p>بنقيس سؤال واحد: عدّاد الخطوات بيعدّ مشيك صح على موبايلك؟ خمس خطوات قصيرة، كل واحدة بزرار. <b>مفيش كاميرا ومفيش شبكة</b>: بس حساس الحركة، والأرقام بتفضل عندك لحد ما تبعتها.</p>
 
@@ -68,8 +70,9 @@ const bust = '?r=' + Date.now();   // دايمًا آخر نسخة، من غير
 const [{ Steps }, { Walk, diagnose, diagLine }, { VERSION }] = await Promise.all([import('./js/loot/steps.js' + bust), import('./js/loot/walk.js' + bust), import('./js/ui/version.js' + bust)]);
 
 const $ = id => document.getElementById(id), show = (id, on = true) => { $(id).hidden = !on; };
-// العدّاد اللي اللعبة بتستعمله فعلًا في النسخة دي (drop.js): «new» = المقترح (walk.js)، «cur» = الحالي (steps.js)
-const GAME = { uses: 'cur' };
+// العدّاد اللي اللعبة بتستعمله فعلًا في النسخة دي: من drop.js نفسه (اسم كلاس Loot.steps، لأن drop.js بيستورد walk.js من غير ?r فده موديول تاني)، فالملف ده واحد في كل الفروع. «new» = المقترح (walk.js)، «cur» = الحالي (steps.js)
+const GAME = { uses: '?' };
+import('./js/loot/drop.js' + bust).then(({ Loot }) => { const L = new Loot({ send() { }, me() { }, heading() { } }); const c = L.steps?.constructor?.name; GAME.uses = c === 'Walk' ? 'new' : c === 'Steps' ? 'cur' : '?'; if (Object.keys(done).length) draw(); }).catch(() => { });
 const STEPS = [
   { id: 'walk', title: '1. امشي 10 خطوات عادية', say: 'امسك الموبايل قدامك وامشي 10 خطوات عادية في خط مستقيم. وقّف لما تخلصهم.', truth: 10, auto: 0 },
   { id: 'house', title: '2. 10 خطوات بطيئة جوه البيت', say: 'امشي 10 خطوات بطيئة ورا بعض زي ما بتمشي جوه البيت، وفي النص لفّ لفّة (ناصية أو باب).', truth: 10, auto: 0 },
@@ -150,7 +153,7 @@ function stop() {
 const f1 = (v, d = 0) => Number.isFinite(v) ? v.toFixed(d) : '؟';
 function sensorLine() { const hz = rateNow(), iv = S.iv.length ? S.iv[Math.floor(S.iv.length / 2)] : null; return `${f1(hz)} قراية في الثانية${iv != null ? ` (interval ${iv}${iv > 0 ? iv < 1 ? ' بالثواني' : ' بالمللي' : ''})` : ''} · جايرو: ${S.gyro ? 'أيوه' : 'لأ'} · تسارع بالجاذبية: ${S.any ? 'أيوه' : 'لأ'}`; }
 function text() {
-  const L = [`معمل الخطوات · ضرب نار ${VERSION} · اللعبة بتستعمل «${GAME.uses === 'new' ? 'المقترح' : 'الحالي'}»`, `الموبايل: ${me.phone || 'المتصفح مابيقولش'} · ${me.os}`, `المتصفح: ${me.browser}`, `الحساس: ${sensorLine()}`,
+  const L = [`معمل الخطوات · ضرب نار ${VERSION} · اللعبة بتستعمل «${GAME.uses === 'new' ? 'المقترح' : GAME.uses === 'cur' ? 'الحالي' : 'مش معروف'}»`, `الموبايل: ${me.phone || 'المتصفح مابيقولش'} · ${me.os}`, `المتصفح: ${me.browser}`, `الحساس: ${sensorLine()}`,
     `أول قراية: ${S.raw || 'مفيش'}`, `الساعة: ${S.n} قراية، منهم ${S.same} بنفس وقت اللي قبلها و${S.back} أقدم منها`, ''];
   for (const s of STEPS) { const d = done[s.id]; if (!d) continue; L.push(`${s.title}: الحقيقي ${d.truth} · الحالي ${d.cur} · المقترح ${d.new}${d.new !== d.truth ? ` (${d.new > d.truth ? '+' : ''}${d.new - d.truth})` : ''} · نطّات محتملة ${d.cand} · ${d.secs} ث · ${f1(d.hz)} هرتز`); if (d.diag) L.push(d.diag); }
   return L.join('\n');
