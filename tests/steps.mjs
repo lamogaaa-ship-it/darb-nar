@@ -8,10 +8,11 @@ const ok = (n, c, v = '') => { console.log(c ? 'OK  ' : 'FAIL', n, v === '' ? ''
 const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.woff2': 'font/woff2' };
 const srv = createServer(async (q, r) => { const p = new URL(q.url, 'http://x').pathname; if (!p.startsWith(BASE)) { r.writeHead(404); return r.end(); } try { const f = normalize(join(ROOT, p.slice(BASE.length))); if (!f.startsWith(ROOT)) throw 0; const b = await readFile(f); r.writeHead(200, { 'content-type': TYPE[extname(f)] || 'application/octet-stream' }); r.end(b); } catch { r.writeHead(404); r.end(); } });
 await new Promise(r => srv.listen(0, '127.0.0.1', r)); const origin = `http://127.0.0.1:${srv.address().port}`;
-const still = s => ({ kind: 'still', s });
+const still = s => ({ kind: 'still', s }); const spec = sig => ({ ...sig, samples: sig.samples.map(([t, x, y, z, r]) => [t, x, y, z, r && { alpha: r.beta, beta: r.gamma, gamma: r.alpha }]) });
 const SIG = {
   walk: signal([still(1), { kind: 'walk', f: 1.8, A: 2.2, n: 10 }, still(1)], { seed: 21, hz: 60 }),
-  house: signal([still(1), { kind: 'walk', f: 1.0, A: 1.0, n: 5 }, { kind: 'walk', f: 1.0, A: 1.0, n: 5, turn: 80 }, still(1)], { seed: 22, hz: 60 }),
+  // tests/sig.mjs على main بيبعت الجايرو بالترتيب القديم (beta حوالين x). «الجديد» (js/lab/walk2.js) بيقرا ترتيب المواصفة زي المتصفحات، فاللفّة هنا لازم تبقى بالترتيب ده (على s/walk sig.mjs نفسه اتصلّح)
+  house: spec(signal([still(1), { kind: 'walk', f: 1.0, A: 1.0, n: 5 }, { kind: 'walk', f: 1.0, A: 1.0, n: 5, turn: 80 }, still(1)], { seed: 22, hz: 60 })),
   spin: signal([still(1), { kind: 'spin', w: 90, f: 1.6, A: 1.0, s: 10 }], { seed: 23, hz: 60 }),
   shake: signal([still(1), { kind: 'shake', f: 4, S: 15, s: 5 }], { seed: 24, hz: 60 }),
   still: signal([still(8)], { seed: 25, hz: 60 }),
