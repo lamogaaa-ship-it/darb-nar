@@ -4,33 +4,7 @@ import { Steps, STEP } from '../js/loot/steps.js';
 let bad = 0; const check = (n, ok, v) => { if (!ok) bad++; console.log(ok ? 'OK  ' : 'FAIL', n, v === undefined ? '' : JSON.stringify(v)); };
 
 // ---------- الإشارات ----------
-const rnd = s => () => ((s = Math.imul(s ^ s >>> 15, 1 | s) + 0x6D2B79F5 | 0, s = Math.imul(s ^ s >>> 13, s | 61) ^ s) >>> 0) / 4294967296;
-const unit = v => { const n = Math.hypot(...v); return v.map(x => x / n); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-// اتجاه الموبايل في الإيد: الجاذبية على محور عشوائي (بالطول، بالعرض، مايل)، وقدام وجنب عمودي عليها. flip: إشارة iPhone المقلوبة
-function pose(r) { const up = unit([r() * 2 - 1, r() * 2 - 1, r() * 2 - 1]), fw = unit(cross(up, unit([r() * 2 - 1, r() * 2 - 1, r() * 2 - 1]))), sd = cross(up, fw); return { up, fw, sd, flip: r() < .5 ? -1 : 1 }; }
-const G = 9.81;
-// قطع: [{ kind:'walk', f, A, n } | { kind:'still', s } | { kind:'spin', w, f, A, s } | { kind:'shake', f, S, s, axis } | { kind:'run', f, A, n }]
-// بيرجع قرايات [t, ax, ay, az, rot] وعدد الخطوات الحقيقي
-function signal(parts, { seed = 1, hz = 60, gyro = true } = {}) {
-  const r = rnd(seed), gauss = () => Math.sqrt(-2 * Math.log(r() + 1e-12)) * Math.cos(2 * Math.PI * r()), P = pose(r), out = []; let t = 0, truth = 0, yawW = 0;
-  const emit = (av, af, al, rot) => {   // أسامي: رأسي، قدام، جنب (m/s²). rot: [حوالين الجاذبية، حوالين قدام، حوالين جنب] درجة/ثانية
-    const tremor = .15 * Math.sin(2 * Math.PI * 9.3 * t), a = [0, 1, 2].map(i => ((G + av) * P.up[i] + af * P.fw[i] + (al + tremor) * P.sd[i] + gauss() * .25) * P.flip);
-    const w = [0, 1, 2].map(i => rot[0] * P.up[i] + rot[1] * P.fw[i] + rot[2] * P.sd[i] + gauss() * 2);
-    out.push([t * 1000, a[0], a[1], a[2], gyro ? { beta: w[0], gamma: w[1], alpha: w[2] } : null]);
-    t += 1 / hz * (1 + (r() - .5) * .12);   // توقيت الحساس مش مظبوط
-  };
-  for (const p of parts) {
-    if (p.kind === 'walk' || p.kind === 'run') {
-      for (let i = 0; i < p.n; i++) {
-        const T = 1 / p.f * (1 + gauss() * .05), A = p.A * (1 + gauss() * .12), t0 = t; truth += p.kind === 'walk' ? 1 : 0;
-        while (t - t0 < T) { const x = (t - t0) / T, st = i + x; emit(A * (-Math.cos(2 * Math.PI * x) + .25 * Math.sin(4 * Math.PI * x + .6)), .6 * A * Math.sin(2 * Math.PI * x - 1.2), .35 * A * Math.sin(Math.PI * st), [(p.turn || 0) + 6 * Math.sin(Math.PI * st), 15 * Math.sin(2 * Math.PI * x), 8 * Math.cos(Math.PI * st)]); }
-      }
-    } else if (p.kind === 'still') { const t0 = t; while (t - t0 < p.s) emit(0, 0, 0, [0, 0, 0]); }
-    else if (p.kind === 'spin') { const t0 = t; while (t - t0 < p.s) { const x = (t - t0) * p.f; emit(p.A * -Math.cos(2 * Math.PI * x), .2 * p.A * Math.sin(2 * Math.PI * x), .3 * p.A * Math.sin(Math.PI * x), [p.w, 10 * Math.sin(2 * Math.PI * x), 5]); } }
-    else if (p.kind === 'shake') { const t0 = t; while (t - t0 < p.s) { const x = Math.sin(2 * Math.PI * p.f * (t - t0)), c = Math.cos(2 * Math.PI * p.f * (t - t0)); if (p.axis === 'up') emit(p.S * x, .2 * p.S * c, .1 * p.S * x, [20 * c, 60 * c, 40 * x]); else emit(.3 * p.S * x, .2 * p.S * c, p.S * x, [40 * c, p.rot ?? 400 * c, 150 * x]); } }
-  }
-  return { samples: out, truth };
-}
+import { signal } from './sig.mjs';
 const count = (sig, o) => { const s = new Steps(o); let n = 0, states = new Set(); for (const [t, ax, ay, az, rot] of sig.samples) { n += s.push(t, ax, ay, az, rot); states.add(s.state); } return { n, states, s }; };
 const still = s => ({ kind: 'still', s });
 
