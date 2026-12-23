@@ -29,6 +29,14 @@
 #cross>i:nth-child(1),#cross>i:nth-child(2){width:2.5px;height:10px;left:-1.25px}#cross>i:nth-child(1){bottom:var(--g)}#cross>i:nth-child(2){top:var(--g)}#cross>i:nth-child(3),#cross>i:nth-child(4){height:2.5px;width:10px;top:-1.25px}#cross>i:nth-child(3){right:var(--g)}#cross>i:nth-child(4){left:var(--g)}
 #cross>u{position:absolute;width:4px;height:4px;left:-2px;top:-2px;border-radius:50%;background:currentColor;box-shadow:0 0 0 1px #0006}
 #cross.enemy{color:var(--foe)}#cross.ally{color:var(--mate)}#cross.stranger{color:#d9dee2}
+/* العين السريعة (EYE2.fast، js/ui/reticle.js): الحلقات ورا html[data-ring] (بتتحط لما NEXT === true في js/ui/trialboot.js)، فالرابط الأساسي بيفضل بشكل 0.9.3 حتى لو sure اتحط. الفرق بالشكل مش باللون. شايف شخص (sure-seen) = حلقة مقطّعة رفيعة. هتتحسب (sure-count) = حلقة مصمتة أتخن ونقطة أكبر.
+   الحلقة على أطراف الخطوط الأربعة (نص قطرها = الفتحة --g، ونص قطرها مايقلش عن 8px) وفاضية من جوه: الهدف باين. اللون currentColor يعني لون المستخدم والعدو والزميل. السُمك من --rt (reticle.paint)، ومحدود بـ3.5px */
+html[data-ring] #cross.sure-seen::before,html[data-ring] #cross.sure-count::before{content:"";position:absolute;box-sizing:border-box;border-radius:50%;pointer-events:none;--rr:max(var(--g),8px);width:calc(var(--rr)*2);height:calc(var(--rr)*2);left:calc(var(--rr)*-1);top:calc(var(--rr)*-1);box-shadow:0 0 0 1px #0006}
+html[data-ring] #cross.sure-seen::before{border:clamp(1px,calc(var(--rt,2.5px)*.5),2px) dashed currentColor;opacity:.8;animation:sure-seen .08s linear}
+html[data-ring] #cross.sure-count::before{border:clamp(2px,var(--rt,2.5px),3.5px) solid currentColor;animation:sure-count .1s var(--ease)}html[data-ring] #cross.sure-count>u{width:6px;height:6px;left:-3px;top:-3px}
+@keyframes sure-seen{from{opacity:0}}@keyframes sure-count{from{opacity:0;transform:scale(1.35)}}
+html[data-ring] .calm #cross::before,html[data-ring] .scoped #cross::before{animation:none!important}html[data-ring] .scoped #cross::before{display:none}html[data-ring] .scoped #cross.sure-count>u{width:4px;height:4px;left:-2px;top:-2px}
+@media(prefers-reduced-motion:reduce){html[data-ring] #cross::before{animation:none!important}}
 #cross svg{position:absolute;width:80px;height:80px;left:-40px;top:-40px;fill:none;pointer-events:none}
 /* شايفة شخص: قوس رمادي. قافلة: القوسين بلون الخصم وأقرب */
 #lock{stroke:#d5dade;stroke-width:2.6;stroke-linecap:round;opacity:0;transform:scale(1.35);transition:transform .16s var(--ease),opacity .12s;filter:drop-shadow(0 0 1px #000a)}

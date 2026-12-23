@@ -1,6 +1,7 @@
 // اختبار «إحساس الصوت» (SHIP 3.6): اتجاه ومسافة صوت الخصم، ميزان الصوت (الإصابة فوق الباقي ومفيش clipping)، جدول الهزّة، sfx.ui، ورخص الملفات.
 // node tests/audio-feel.mjs [url] [--mod=/js/audio.js] [--mix]    (--mix: قياس الميزان بس ويطبع أرقام، للمقارنة قبل وبعد على نسخة قديمة)
 // صمت تام: كل القياسات بـOfflineAudioContext (مفيش سماعات)، وChromium بـ--mute-audio. WebKit فك وتشغيل أوفلاين بس.
+import { startServer } from './serverguard.mjs';
 import { readFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -12,8 +13,7 @@ const args = process.argv.slice(2), flag = k => args.find(a => a.startsWith('--'
 const mod = flag('mod') || '/js/audio.js', mixOnly = !!flag('mix'), port = flag('port') || '8097';
 let srv = null, url = args.find(a => /^https?:/.test(a))?.replace(/\/$/, '');
 if (!url) {
-  srv = spawn('python3', ['tools/serve.py', port], { cwd: root, stdio: 'ignore' }); url = 'http://127.0.0.1:' + port;
-  for (let i = 0; i < 40; i++) { try { if ((await fetch(url + '/tests/audio-blank.html')).ok) break; } catch { } await new Promise(r => setTimeout(r, 150)); }
+  srv = await startServer(root, port); url = srv.url;   // يقع لو البورت واخده سيرفر تاني
 }
 const man = JSON.parse(readFileSync(join(root, 'assets/audio/manifest.json'), 'utf8'));
 

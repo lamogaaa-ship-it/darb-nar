@@ -22,9 +22,9 @@ try {
   // ---- متصفح: نفس شكل GitHub Pages. النسخة على /darb-nar/v/<رقم>/ وflags.json على جذر الموقع /darb-nar/ ----
   const T = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.glb': 'model/gltf-binary', '.task': 'application/octet-stream', '.tflite': 'application/octet-stream' };
   // كاميرا الاختبار المزيّفة (tests/lib.mjs) بتحمّل ملفات الكشف من جذر الموقع (/js/eye-core.js وlook وlens وmediapipe): دي من الاختبار مش من اللعبة، فبنخدّمها من نسخة الفولدر وماتتحسبش
-  const FAKECAM = /^\/(js\/(eye-core|look|lens)\.js|vendor\/mediapipe\/)/, log = [], BASE = '/darb-nar/', srv = createServer(async (q, s) => {
+  const FAKECAM = /^\/(js\/(eye-core|eye\/frame|look|lens)\.js|vendor\/mediapipe\/)/, log = [], BASE = '/darb-nar/', srv = createServer(async (q, s) => {
     let p = decodeURIComponent(new URL(q.url, 'http://x').pathname); if (FAKECAM.test(p)) p = BASE + p.slice(1); else log.push(p); if (!p.startsWith(BASE)) { s.writeHead(404).end(); return; } p = p.slice(BASE.length); if (!p || p.endsWith('/')) p += 'index.html';
-    if (/^(js\/(eye-core|look|lens)\.js|vendor\/mediapipe\/)/.test(p)) p = `v/${V}/${p}`;
+    if (/^(js\/(eye-core|eye\/frame|look|lens)\.js|vendor\/mediapipe\/)/.test(p)) p = `v/${V}/${p}`;
     const f = p.startsWith('v/') ? join(out, p) : p === 'flags.json' ? join(ROOT, 'flags.json') : null; const b = f && await readFile(f).catch(() => null); if (!b) { s.writeHead(404).end(); return; }
     s.writeHead(200, { 'content-type': T[extname(p)] || 'application/octet-stream' }).end(b);
   });

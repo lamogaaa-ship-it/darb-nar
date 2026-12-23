@@ -3,6 +3,7 @@
 //   node tests/cuelive.mjs perf [url]    تكلفة (بـslot.py timing): ماتش بـLMG ضرب مستمر ومفيش حد تحت العلامة (أسوأ حالة)، مقفول ومفتوح بالتبادل
 //     PIXEL=1: مفتوح = الحكم بالبكسل بالموديلات التلاتة، ومقفول = مفتاح المستودع. FAR=1: شخص تحت العلامة (حكم كامل كل مرة)
 //     SLOW=4 إبطاء معالج الصفحة، WAIT=0 مللي زيادة لكل كشف (موبايل أبطأ)، RUNS=3، SHOT=0 مللي بين طلقة وطلقة (0 = رش)
+import { flagsRoute } from './flagsroute.mjs';
 import { open, lab, settled } from './lib.mjs';
 import { PeerServer } from 'peer';
 const perf = process.argv.includes('perf'), url = process.argv.find(a => a.startsWith('http')) || 'http://127.0.0.1:8080', E = (k, d) => +(process.env[k] || d), SHOTS = process.env.OUT; let bad = 0;
@@ -13,7 +14,7 @@ const scene = far => `if (location.protocol.startsWith('http')) import(location.
 
 // خصم وهمي عند الحَكَم نفسه: ماتش كامل (سلاح، مؤثرات، شبكة) من غير متصفح تاني
 const rival = async () => { const { signature } = await import('./js/look.js'), f = c => Array.from({ length: 360 }, (_, i) => c[i % 3] + i % 7), s = (a, b) => signature({ up: f(a), mid: f(a), low: f(b), light: [.2, .2, .2] }), r = __dn.room; r.add('p2', 'نور'); r.players.p2.sigs.host = s([190, 40, 40], [210, 200, 190]); r.players.host.sigs.p2 = s([40, 150, 70], [120, 80, 40]); r.lobby(); r.handle('host', { t: 'start' }); };
-const flags = cue => r => r.fulfill({ contentType: 'text/javascript', body: `export const EYE2 = { cue: ${cue}, beam: false, sense: false, place: false };` }), ON = flags(true), OFF = flags(false), PIXEL = process.env.PIXEL === '1', BIT = r => r.fulfill({ contentType: 'text/javascript', body: "export const EYE2 = { cue: 'duel', beam: false, sense: false, place: true, pixel: true };" });
+const flags = cue => flagsRoute({ cue, beam: false, sense: false, place: false, pixel: false }), ON = flags(true), OFF = flags(false), PIXEL = process.env.PIXEL === '1', BIT = flagsRoute({ cue: 'duel', beam: false, sense: false, place: true, pixel: true });   // من الملف الحقيقي + override (tests/flagsroute.mjs)
 if (!perf) {
   const { b, c } = await open('chromium'); await c.addInitScript(scene(true)); const got = []; c.on('request', r => /cue\.js/.test(r.url()) && got.push(r.url()));
   await c.route('**/js/eye/flags.js*', OFF); const p = await lab(c, url); await p.waitForFunction(() => __dn.eye.people.length); ok('مقفول: ملف القصّات مابيتحمّلش، واللمس على الصورة مابيعملش حاجة', got.length === 0 && await p.evaluate(() => __dn.eye.cue === null)); await p.touchscreen.tap(300, 120); await p.waitForTimeout(200); ok('مقفول: مفيش سطر زيادة', !/آخر طلقة/.test(await p.innerText('#labtxt'))); await p.close(); await c.unroute('**/js/eye/flags.js*');
@@ -25,7 +26,7 @@ if (!perf) {
   // الماتش: الرابط مايدّيش ميزة لحد، والمفتاح اللي في الملف هو اللي بيفتح
   const PORT = 9178, sv = PeerServer({ port: PORT, path: '/', host: '127.0.0.1' });
   const duel = async (flag, place) => { const { b, c } = await open('chromium'); await c.addInitScript(scene(true)); await c.addInitScript(`localStorage.setItem('dn-nick', 'سلمى'); localStorage.setItem('dn-gun', 'kaser');`); if (flag) await c.route('**/js/eye/flags.js*', ON); const p = await c.newPage(); p.setDefaultTimeout(60000);
-    await p.goto(`${url}/?debug&ps=127.0.0.1:${PORT}${flag ? '' : '&cue=1'}`); await p.tap('#go-duel'); await p.tap('#mk'); await p.waitForFunction(() => __dn.room?.code && __dn.room.players?.host); if (place) await p.evaluate(w => __dn.room.send({ t: 'place', place: w }), place); await p.evaluate(rival); await p.waitForFunction(() => __dn.S.live && __dn.eye.people.length && __dn.eye.cue); if (place) ok('المكان وصل للماتش: ' + place, await p.evaluate(() => __dn.room.place) === place);
+    await p.goto(`${url}/?debug&ps=127.0.0.1:${PORT}${flag ? '' : '&cue=1'}&safe=1`); await p.tap('#go-duel'); await p.tap('#mk'); await p.waitForFunction(() => __dn.room?.code && __dn.room.players?.host); if (place) await p.evaluate(w => __dn.room.send({ t: 'place', place: w }), place); await p.evaluate(rival); await p.waitForFunction(() => __dn.S.live && __dn.eye.people.length && __dn.eye.cue); if (place) ok('المكان وصل للماتش: ' + place, await p.evaluate(() => __dn.room.place) === place);
     // الحكم بالبكسل (مفتاح المستودع): نستنى الموديلات، فالطلقات بتعدّي على Sharp بجد، وهو بيرجع لـ0.8 (مفيش صندوق تحت العلامة: البعيد ماحدش شايفه) وقصّات 0.8 جوه v08
     const tier = await settled(p), mag = await p.evaluate(() => { const S = __dn.S; S.hold = true; return S.ammo[S.cur]; }); await p.waitForFunction(n => __dn.S.ammo[__dn.S.cur] < n - 4, mag);
     const n = await p.evaluate(() => { __dn.S.hold = false; const c = __dn.eye.cue; return { crops: c.v08 ? c.v08.stat.shots : c.stat.shots, px: c.v08 ? c.stat.shots : 0, back: c.stat.back, on: !!c.on }; }); n.tier = tier; await b.close(); return n; };

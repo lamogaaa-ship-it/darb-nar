@@ -26,7 +26,7 @@ const hash = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.c
 const LIN = Float32Array.from({ length: 256 }, (_, i) => Math.pow(i / 255, 2.2));
 
 export async function run(cfg) {
-  const { EYE2 } = await import('/js/eye/flags.js'); EYE2.pixel = true; EYE2.fast = false; EYE2.part = !!cfg.part;
+  const FL = await import('/js/eye/flags.js'), { EYE2 } = FL; EYE2.pixel = true; EYE2.fast = FL.eyeWant.fast = false; EYE2.part = FL.eyeWant.part = !!cfg.part;   /* eyeWant: بقايمة EYE_PRIVATE مليانة eyeRoom بيفتح fast/part في الخاص، والاختبار عايز القيم دي بالظبط */ EYE2.pair = !!cfg.pair; EYE2.zoom = !!cfg.zoom; EYE2.aim = !!cfg.aimon;
   const { score } = await import('/js/look.js'), { Detector, average } = await import('/js/detect.js'), { focalOf, CW } = await import('/js/lens.js'), X = await import('/js/eye/pixel.js'), { SHARP } = await import('/js/eye/sharp.js'), { Cue } = await import('/js/eye/cue.js'), { byId } = await import('/js/weapons.js');
   const F = focalOf(VW, VH), gun = byId.kaser, random = Math.random, rnd = mulberry(7), post = cfg.post || (l => window.__save(l));
   const canvas = (w, h, o) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d', o)]; };

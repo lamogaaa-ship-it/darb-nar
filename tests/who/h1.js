@@ -5,6 +5,6 @@ let W = null;
 export async function install(env) { env.EYE2.who = true; W = await import('/js/eye/who.js'); W.last.views = true; console.log('# who/h1 متركّب'); }
 export async function shot(o, env) { return W.grab(env.det, o); }
 export async function enroll(shots, env) { if (!shots.length) return null; return W.seal(env.average(shots.map(s => s.sig)), shots.map(s => s.x)); }
-export function before() { W.last.d = null; }
+export function before() { W.last.d = null; W.last.ol = undefined; }
 let n = 0;
-export function after(r, c, env) { if (++n % 400 === 0) console.log('# who part ' + JSON.stringify(env.cue.stat.part)); const d = W.last.d; W.last.d = null; if (!d) return {}; const { R, ...w } = d; return { w: { ...w, R: Object.fromEntries(Object.entries(R).map(([k, v]) => [k, (v.self ? 's' : '') + (v.ally ? 'a' : '') + (v.down ? 'd' : '')])) } }; }
+export function after(r, c, env) { if (++n % 400 === 0) console.log('# who part ' + JSON.stringify(env.cue.stat.part)); const d = W.last.d, ol = W.last.ol; W.last.d = null; if (!d) return ol !== undefined ? { ol } : {}; const { R, ...w } = d; return { ...ol !== undefined && { ol }, w: { ...w, R: Object.fromEntries(Object.entries(R).map(([k, v]) => [k, (v.self ? 's' : '') + (v.ally ? 'a' : '') + (v.down ? 'd' : '')])) } }; }

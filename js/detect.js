@@ -97,10 +97,10 @@ export class Detector {
     const cut = m.w < Math.min(m.vw, m.vh) - 1, e = m.w * .01, edge = b => cut && (b.x0 < m.sx + e || b.y0 < m.sy + e || b.x1 > m.sx + m.w - e || b.y1 > m.sy + m.h - e);   // القصّة الضيقة: الصندوق المقطوع بحافتها مش مقاسه الحقيقي، والواسعة هتشوفه كله
     for (const b of boxes.filter(b => !edge(b) && !this.boxOdd(b, m.vw, m.vh)).sort((p, q) => q.score - p.score)) {
       let best = null, bv = FAST.iou; for (const q of old) { if (used.has(q)) continue; const v = iou(this.ahead(q, at), b); if (v >= bv) { bv = v; best = q; } }
-      if (!best) { out.push({ ...b, at, vx: 0, vy: 0, id: ++this.bid, n: 1, top: b.score }); continue; } used.add(best);
+      if (!best) { const nb = { ...b, at, vx: 0, vy: 0, id: ++this.bid, n: 1, top: b.score }; if (EYE2.hold) { const V = this.cue?.vpath?.(null, at, (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, null, 1); if (V) { nb.h = V[0]; nb.rv = null; } } out.push(nb); continue; } used.add(best);
       const p = this.pan(best.at, at), dt = at - best.at, h = Math.max(1, b.y1 - b.y0), k = best.n > 1 ? 1 - Math.exp(-dt / 150) : 1, rx = ((b.x0 + b.x1 - best.x0 - best.x1) / 2 - p.x) / Math.max(10, dt), ry = ((b.y0 + b.y1 - best.y0 - best.y1) / 2 - p.y) / Math.max(10, dt);
       let vx = best.vx + (rx - best.vx) * k, vy = best.vy + (ry - best.vy) * k; const v = Math.hypot(vx, vy) / (h * .3) * 500; if (v > 5) { vx *= 5 / v; vy *= 5 / v; }   // نفس سقف pace: 5 أحجام جذع في نص ثانية
-      out.push({ ...b, at, vx, vy, id: best.id, n: best.n + 1, top: Math.max(best.top, b.score), sk: best.sk, T: best.T, rel: best.rel });
+      const nb = { ...b, at, vx, vy, id: best.id, n: best.n + 1, top: Math.max(best.top, b.score), sk: best.sk, T: best.T, rel: best.rel }; if (EYE2.hold) { const V = this.cue?.vpath?.(best.h, at, (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, { x: rx * Math.max(10, dt), y: ry * Math.max(10, dt) }, Math.max(1, b.y1 - b.y0) * .5); if (V) { nb.h = V[0]; nb.rv = V[1]; } } out.push(nb);   /* rx/ry معوَّضين: (فرق المركز − pan(best.at, at)) / dt */
     }
     for (const q of old) if (!used.has(q)) out.push(q); this.boxes = out;
   }
@@ -133,6 +133,7 @@ export class Detector {
   }
   // بتتنده كل فريم. بتبدأ لقطة جديدة بس لما القديمة تخلص، وبتسيب للموبايل وقت يبرد.
   async step(now) {
+    if (this.cue?.lower?.(now)) this.dimmed = now;   // EYE2.hold: «هتتحسب» بتنزل كل فريم أول ما الدليل يقدم، وmain بيرسم العلامة تاني لو dimmed === now (مقفول = ولا حاجة ولا حقل)
     if (this.busy || !(this.w || this.core) || !this.v.videoWidth || now - this.last < Math.max(50, this.ms * (this.w ? 1.2 : 1.7))) return;
     this.busy = true; this.last = now; const fast = this.fastOn, scan = fast && now - this.scanAt >= Math.max(FAST.scan, this.scanMs * 4) && now - this.at < this.fresh * FAST.stale,   // الهيكل بيعجّز: هو الأول   // الكاشف ربع وقت الـworker بالكتير على الموبايل البطيء
        m = scan ? this.wide(this.scans % 2 === 1) : fast ? this.fit() : this.crop(), shot = performance.now(), t0 = shot; let res;
@@ -171,6 +172,7 @@ export class Detector {
     this.tracks = now.map(({ o, x, y, size }, i) => {
       const { q, mx, my } = mine.get(i) || {}; let t = q;
       t = { x, y, size, at, o, ...this.pace(t, mx, my, at, size), sum: t ? t.sum : {}, w: t ? t.w : 0, bid: o.bid ?? t?.bid, tid: t?.tid ?? (this.tidN = (this.tidN || 0) + 1) };
+      if (EYE2.hold) { const V = this.cue?.vpath?.(q?.h, at, x, y, q && mx != null ? { x: mx, y: my } : null, size); if (V) { t.h = V[0]; t.rv = V[1]; } }   // السرعة المتينة والمسار (jitter.md): من sharp.js (hold.js مش في أول فتحة). mx/my معوَّضين بالجيرو: qx = q.x − f × drift(q.at, at)
       if (o.boxed) return t;   // صندوق من غير هيكل: لبسه ماتشافش، فالدرجات زي ما هي من آخر مرة الهيكل شافه
       const sum = {}; t.w = t.w * .8 + 1; for (const r of all) sum[r.id] = (t.sum[r.id]?.sig === r.sig ? t.sum[r.id].s * (1 - 1 / t.w) + score(o.sig, r.sig) / t.w : score(o.sig, r.sig)), sum[r.id] = { s: sum[r.id], sig: r.sig }; t.sum = sum; return t;
     });

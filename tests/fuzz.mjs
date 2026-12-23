@@ -232,6 +232,7 @@ const CONSUME = {
   radar: m => { for (const [id, hd] of m.l) { STR(id); FIN(hd); } }, mark: m => { STR(m.id, m.kind); FIN(m.hd); }, streak: m => { STR(m.id, m.kind); },
   toss: m => { STR(m.id, m.kind); }, boom: m => { STR(m.id, m.kind); m.ids.includes('me'); }, arm: m => { STR(m.id, m.kind); }, shot: m => { STR(m.id, m.w); },
   kit: m => STR(m.id), ready: m => STR(m.id), gun: m => STR(m.id, m.w), rec: m => STR(m.id), sig: m => STR(m.of, m.by),
+  nope: m => { STR(m.why); if (m.target != null) STR(m.target); }, guest: m => { STR(m.by); FIN(m.g); },   // PROTO 7 (e/net7)
 };
 const FROM_HOST_TYPES = () => Object.fromEntries(Object.keys(HOSTTYPES).map(k => [k, 1]));
 const SAMPLES = {
@@ -248,6 +249,7 @@ const SAMPLES = {
   mark: m => ({ t: 'mark', id: 'host', hd: 90, kind: 'help' }), streak: m => ({ t: 'streak', id: 'host', kind: 'raid', ms: 2500, target: m.ids[1] }), toss: m => ({ t: 'toss', id: 'host', kind: 'frag', hd: 10, d: 4 }),
   boom: m => ({ t: 'boom', id: 'host', kind: 'frag', hd: 1, d: 3, ids: [m.ids[1]] }), arm: m => ({ t: 'arm', id: 'host', kind: 'frag', on: true }), shot: m => ({ t: 'shot', id: 'host', w: 'kaser', hd: 3 }),
   kit: m => ({ t: 'kit', id: m.ids[1], kit: { main: 'dabbour', side: 'ladgha', kit: 'flash', vest: 'heavy', helmet: true } }), ready: m => ({ t: 'ready', id: m.ids[1], on: true }), gun: m => ({ t: 'gun', id: m.ids[1], w: 'ladgha' }),
+  nope: m => ({ t: 'nope', k: 3, target: m.ids[1], why: 'rec', lock: 'see' }), guest: m => ({ t: 'guest', by: m.ids[1], g: 0, pal: { v: 1, dev: 5, all: [[50, 1, 2, .6]], up: [], low: [], rgb: [[10, 20, 30, .6]], n: 900, k: 6 } }),   // PROTO 7 (e/net7)
   rec: m => ({ t: 'rec', id: m.ids[1], on: true }), sig: m => ({ t: 'sig', of: 'host', by: m.ids[1], sig: { up: Array(46).fill(1), mid: Array(46).fill(1) } }),
   open: m => ({ t: 'open', id: 'a1', by: 'host', on: true, ms: 2000 }), taken: m => ({ t: 'taken', id: 'a1', by: 'host', what: 'med' }), drop: m => ({ t: 'drop', id: 'a1', hd: 10, steps: 5, tier: 'rare' }),
 };

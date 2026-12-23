@@ -6,7 +6,16 @@
 // who: ألوان اللاعب (WHO_PLAN 3، هـ1، js/eye/who.js): لحد 5 ألوان من بكسلات اللبس (أصناف multiclass، أو الماسك الصغير ناقص الراس والإيدين في الخفيف) بدل بصمة الهيكل، والحكم: واضح = enemy بقفل look، ولا واحد = stranger، ساكت = في العام حكم 0.9.2 لو اللون موافق وإلا unsure، وفي الخاص أعلى لاعب. الألوان جوه البصمة نفسها (sig.pal) من غير تغيير بروتوكول. محتاجة pixel. مقفول لحد بوابة WHO 8 (صور ثابتة h1-full2: الجزء الصغير في الخاص 48.8 ← 71.3 و29.5 ← 48.3، والغريب في العام 16.5 ← 12.9 و29.9 ← 17.0، والضايع في العام أوحش 45 ← 51.5 و41 ← 55). ?who=1 للجلسة بس
 // aim: هـ7 لوحده («ضرب متسامح»، WHO 11.1) من غير ألوان اللاعب: ماسك واحد كفاية لو اللعبة عارفة إن فيه لاعب جنب العلامة. من غير who مفيش قفل ولا آخر مكان، فـ«متوقع» = دويل خاص بس (أي شخص متتبّع هو الخصم). with who = نفس هـ7 جوه who. على tune (دويل خاص، صور ثابتة): الباينين 83 ← 84.5، الجزء 45.8 ← 53.1، الغلط جنبه 3.6 ← 4.7، البعيد 2 ← 2 (ومع fast: 86.9 ← 89.9، 54.2 ← 64.4، 3.8 ← 6.4). على final مع fast: 86.2 ← 88.8، والجزء 54.2 ← 58.5، والغلط جنبه 2.4 ← 5.5، والبعيد 1.5 ← 1.5: بوابة هـ7 (90 و80) ماعدّتش، فمقفول (tests/whoout/h7-game.json). ?aim=1 للجلسة بس
 // part: هـ7ب (الجزء الصغير): لما الكاشف مالقاش صندوق عادي (0.2) على العلامة، كشف ضعيف لحد PIX.low بيتقبل صندوق للقصّة، والماسكين بيحكموا بنفس القاعدة (زي ByteTrack: الكشف الضعيف مابيترميش)
-export const EYE2 = { cue: 'duel', beam: false, sense: false, place: true, pixel: true, fast: false, who: false, aim: false, part: false, pair: false, zoom: false };
+import { NEXT, NEXT_EYE, SAFE } from '../next.js';
+export const EYE2 = { cue: 'duel', beam: false, sense: false, place: true, pixel: true, fast: false, who: false, aim: false, part: false, pair: false, zoom: false, face: false, hand: false, big: false, tri: false, tex: false, two: false, wear: false, hold: false, cover: false, alike: false, lum: false };
+// face: كاشف وش على قصّة العلامة (كشف بس، مفيش تعرّف). hand: كاشف إيد. big: كاشف أكبر (efficientdet_lite2). tri: الصوت التالت (DeepLab-v3 person) للطرق المتسامحة (المسار أ)
+// tex: خامة ونقشة اللبس (هـ10). two: الحكم من الطرفين (هـ8). wear: تصوير اللوبي من بكسلات اللبس والمربعات (مستقل عن who). hold: العلامة عقد ونافذة الطلقة (هـ9)
+// cover: ورا ساتر (مسار ب): الطرق المتسامحة محتاجة دليل بكسل على النقطة نفسها
+// alike مايتفتحش غير مع who: من غير who مفيش ألوان لاعب ولا اعتقاد، فـalike مالوش أثر غير القرعة على حكم 0.9.2 (coin.js). /next/ بيفتح الاتنين مع بعض (tests/alike.mjs)
+// alike: قرار «نفس اللبس» (مسار ج-عين): منطقة ميتة للون، مفيش قرعة، و«مش متأكد مين» بدل لاعب غلط. منفصل عن tex (الخامة)
+// lum: سماح الفاتح/الغامق لوحده في اللون (who.js explain، WHO.tolL 0.2): نور الأوضة لو اتغيّر للنص أو الضعف بعد التصوير اللون بيفضل يفرّق. مقفول = النهارده بالحرف
+// نسخة /next/ بس (NEXT): بتفتح قايمة NEXT_EYE اللي كانت false. الرابط الأساسي NEXT=false فمفيش تغيير
+if (NEXT) for (const k of NEXT_EYE) if (EYE2[k] === false) EYE2[k] = true;
 // zoom (s23، السبب التاني في خسارة «الجزء»): الماسكين ضعاف تحت العلامة (الاتنين أقل من PIX.zoomIf) والصندوق موجود = قصّة أصغر حوالين العلامة (PIX.zoom من قصّة الصندوق) والماسكين تاني عليها، والحكم بالأعلى من القصّتين. في الـworker بعد الهيكل
 // pair (s16 بند 3، أعلى سبب في خسارة «الجزء»): ماسك واحد قوي (PIX.pair[0]) والتاني مش رافض (PIX.pair[1]) = إصابة، من غير هوية ولا لاعب متوقع. الضلمة لسه بتطلب دليلين
 // تجربة على الجهاز (s16): ?eye=fast,part,aim,pair بيفتح المفاتيح دي على الجهاز ده بس، ومحفوظة في localStorage لحد ?eye=off. who مايتفتحش من هنا (محتاج تصوير اللبس والبروتوكول).
@@ -15,11 +24,17 @@ export const EYE2 = { cue: 'duel', beam: false, sense: false, place: true, pixel
 // أي خطأ (localStorage ممنوع بيرمي SecurityError من الـgetter نفسه) = مفيش تجربة، والموديول بيتحمّل عادي
 export const EYE_TRY = ['fast', 'part', 'aim', 'pair', 'zoom'], EYE_KEY = 'dn.eye', EYE_CODE = { ...EYE2 }, eyeWant = {};
 const store = q => { try { const L = globalThis.localStorage; if (q != null) { if (q === 'off' || q === '0' || q === '') L.removeItem(EYE_KEY); else L.setItem(EYE_KEY, q); } return L.getItem(EYE_KEY) || ''; } catch { return ''; } };
-export const eyeTrial = (() => { try { const g = globalThis; if (!g.document) return []; const P = new URLSearchParams(g.location?.search || '');
+let eyeOff = false; /* ?eye=off أو ?eye=0 في الرابط ده: مفاتيح EYE_PRIVATE بتفضل على قيمة الكود في الصفحة دي (التخزين بيتمسح زي النهارده). بالقايمة فاضية مالوش أثر */
+export const eyeTrial = (() => { try { const g = globalThis; if (!g.document || SAFE) return []; const P = new URLSearchParams(g.location?.search || ''); eyeOff = P.get('eye') === 'off' || P.get('eye') === '0';
   for (const k of ['fast', 'who', 'aim']) { const v = P.get(k); if (v === '0' || v === '1') eyeWant[k] = v === '1'; }
   const on = [...new Set(store(P.get('eye')).split(',').map(k => k.trim()).filter(k => EYE_TRY.includes(k)))]; for (const k of on) eyeWant[k] = true; return on; } catch { return []; } })();
-// ok: تدريب أو غرفة خاصة. بتلمس اللي جاي من الرابط بس (eyeWant)، فاللي الكود أو الاختبار فتحه بيفضل زي ما هو
-export const eyeScope = ok => { for (const k in eyeWant) EYE2[k] = ok ? eyeWant[k] : EYE_CODE[k]; };
-// ماتش: det.room() = { place } من main.js (room.place بتاع net.js: 'private' لو صاحب الغرفة اختار «خاص»). مفيش ماتش = تدريب
-export const eyeRoom = det => { if (!Object.keys(eyeWant).length) return; const r = det?.room?.(); eyeScope(!r || r.place === 'private'); };
+// الافتراضي في المكان الخاص (قرار إسلام: اللي يعدّي بوابته يتفتح افتراضي في التدريب والغرفة الخاصة من غير ?eye=). مفاتيح قيمتها في EYE2 false، ولازم تكون من EYE_TRY (بتتقلب وقت التشغيل من غير إعادة تحميل)
+// فاضية = النهارده بالحرف. فتح مفتاح = سطر واحد هنا (مثلًا ['fast']) + تحديث tests/eyeprivate.mjs (التسليم فاضي). الماتش العام = قيمة الكود دايمًا
+// fast وpart بس: aim وwho ممنوعين هنا (main.js بيعيّن eye.aimMode مرة في أول start، وui/lobby.js بيوري «ضرب متسامح» في لوبي العام)، والاختبار بيوقع لو اتحطّوا
+// 23 ديسمبر 2026 (قرار المدير، بوابة w2): fast مقفولة في الخاص في 0.9.4: الهدف القريب المالي الكادر طلع 0 من 10 إصابات (الكاشف الناقص بيكسب الهيكل في sharp/pixel)؛ التصليح (e/guestfast) لرابط التجربة بس بعد قياس. الآلية شغّالة: فتح مفتاح = سطر هنا
+export const EYE_PRIVATE = [];
+// ok: تدريب أو غرفة خاصة. بتلمس اللي جاي من الرابط (eyeWant) ومفاتيح P بس، فاللي الكود أو الاختبار فتحه بيفضل زي ما هو. الرابط بيكسب على P (?fast=0 بيقفل fast، و?eye=off بيقفل القايمة كلها). P = parameter للاختبار بس
+export const eyeScope = (ok, P = EYE_PRIVATE) => { for (const k of new Set([...Object.keys(eyeWant), ...P])) EYE2[k] = !ok ? EYE_CODE[k] : Object.hasOwn(eyeWant, k) ? eyeWant[k] : !eyeOff && P.includes(k) || EYE_CODE[k]; };
+// det.inRoom() من main.js = { place } من أول ما اللاعب يدخل غرفة (لوبي وتصوير وعدّ وماتش)، وnull = تدريب. من غيره det.room() (الماتش بس، والاختبارات القديمة). 'private' لو صاحب الغرفة اختار «خاص»
+export const eyeRoom = (det, P = EYE_PRIVATE) => { if (!Object.keys(eyeWant).length && !P.length) return; const r = det?.inRoom ? det.inRoom() : det?.room?.(); eyeScope(!r || r.place === 'private', P); };
 eyeScope(true);

@@ -2,6 +2,7 @@
 // node tests/lobby.mjs [url]   KIND=webkit: الشاشات اللي بتتختبر على WebKit   PORT=بورت الغرف   OUT=فولدر الصور   ONLY=H أو G أو V
 // الشاشتين اللي بنختبرهم: H صاحب غرفة وG ضيف، في متصفح KIND. الباقيين لاعبين على نفس js/net.js من غير شاشة (tests/bots.html) في Chromium،
 // لأن WebKit بتاع Playwright مابيوصّلش بـWebKit. «الموبايل نايم» = الصفحة واقفة تمامًا، والشبكة بتتقطع من تحت: محاكاة.
+import { startServer } from './serverguard.mjs';
 import { execSync, spawn } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -136,9 +137,8 @@ async function guest(B, b) {
 
 // ---------- V: 0.8 مع النسخة دي في نفس الغرفة ----------
 async function versions(B, X, b) {
-  const dir = mkdtempSync(join(tmpdir(), 'dn08-')); execSync(`git archive ${OLD} | tar x -C ${dir}`); const srv = spawn('python3', ['tools/serve.py', String(OLDPORT)], { cwd: dir, stdio: 'ignore' }), was = `http://127.0.0.1:${OLDPORT}/${Q}`;
+  const dir = mkdtempSync(join(tmpdir(), 'dn08-')); execSync(`git archive ${OLD} | tar x -C ${dir}`); const srv = await startServer(dir, OLDPORT), was = `http://127.0.0.1:${OLDPORT}/${Q}`;
   try {
-    for (let i = 0; i < 100; i++) if (await fetch(`http://127.0.0.1:${OLDPORT}/index.html`).then(r => r.ok, () => false)) break; else await new Promise(f => setTimeout(f, 50));
     const n = await player(B, 'جديد', 844, 390), o = await player(X, 'قديم', 844, 390); const toast = (p, w) => till(p, w => { const t = document.getElementById('toast'); return t.classList.contains('on') && t.textContent.includes(w); }, w, 30000);
     await Promise.all([go(n), o.goto(was)]); const c = await make(n, 'duel'); await o.waitForFunction(() => window.__dn); await type(o, c); const a = await toast(o, 'حدّث الصفحة أو التطبيق'); check(5, '0.8 بيدخل على غرفة جديدة: عنده رسالة «حدّث»، ومابيفضلش عالق', a && await o.evaluate(() => !__dn.room), await o.evaluate(() => document.getElementById('toast').textContent)); check(5, 'وصاحب الغرفة مابيبانش عنده لاعب وهمي، والغرفة لسه بتقبل', await n.evaluate(() => __dn.room.list.length === 1) && !(await b.evaluate(c => enter('v', c, 'سليم'), c)).err && await inLobby(n, 2)); await n.evaluate(() => __dn.home());
     await o.evaluate(() => __dn.home()); if (await o.evaluate(() => document.getElementById('play').hidden)) await o.tap('#go-duel'); await o.tap('#mk'); await o.waitForFunction(() => __dn.room?.code && document.getElementById('code').textContent); const oc = await o.evaluate(() => __dn.room.code); await type(n, oc); const z = await toast(n, 'صاحبك على نسخة قديمة'); check(5, 'النسخة دي بتدخل على غرفة 0.8: «صاحبك على نسخة قديمة»، ومفيش غرفة معلّقة', z && await n.evaluate(() => !__dn.room && __dn.S.screen === 'home'), await n.evaluate(() => document.getElementById('toast').textContent)); check(5, 'وغرفة 0.8 لسه سليمة', await o.evaluate(() => __dn.room.list.length === 1 && __dn.S.screen === 'lobby')); await n.context().close(); await o.context().close();

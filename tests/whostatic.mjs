@@ -1,6 +1,6 @@
 // بوابة «الصور الثابتة» بتاعة WHO_PLAN 8: كود اللعبة نفسه (Detector وSharp وlook.js) في المتصفح على مجموعة الـ17 شخص (tests/data/frames) وCOCO (غريب).
 //   السيرفر:  python3 tools/serve.py 8331      (من الـworktree، والرابط من غير / في الآخر)
-//   تشغيل:    node tests/whostatic.mjs run [--url=http://127.0.0.1:8331] [--who=old] [--tier=full|light|old] [--tag=اسم] [--pages=2] [--mix=0 يرجّع الهدف أول واحد في الروستر، للمقارنة بس] [--part = EYE2.part هـ7ب]
+//   تشغيل:    node tests/whostatic.mjs run [--url=http://127.0.0.1:8331] [--who=old] [--tier=full|light|old] [--tag=اسم] [--pages=2] [--mix=0 يرجّع الهدف أول واحد في الروستر، للمقارنة بس] [--part = EYE2.part هـ7ب] [--pair --zoom --aimon: EYE2.pair/zoom/aim (مكتب القياس 23 ديسمبر)]
 //               [--n=3,4] [--parts=full,head,lower,arm] [--lights=same,warm,cool,x0.5,x0.25,noise,clip] [--persons=0-17] [--frames=كام لقطة اختبار لكل شخص] [--coco=عدد]
 //   الزمن:    SLOW=4 python3 .claude/slot.py timing node tests/whostatic.mjs run ... (إبطاء معالج الصفحة 4 مرات)
 //   تلخيص:    node tests/whostatic.mjs sum --tag=اسم [--json=ملف] [--boot=2000]
@@ -64,7 +64,7 @@ async function run() {
     const { b, c } = await open('chromium', { w: 800, h: 800 }), p = await c.newPage(); p.setDefaultTimeout(0); if (+process.env.SLOW > 1) await (await c.newCDPSession(p)).send('Emulation.setCPUThrottlingRate', { rate: +process.env.SLOW }); await p.exposeFunction('__save', l => appendFileSync(raw, l + '\n')); await p.exposeFunction('__shot', (n, u) => { if (arg('shots')) { mkdirSync(arg('shots'), { recursive: true }); writeFileSync(`${arg('shots')}/${n.replace(/[^\w.-]/g, '_')}.jpg`, Buffer.from(u.split(',')[1], 'base64')); } });
     p.on('pageerror', e => console.log('ERR', e.message)); p.on('console', m => (m.type() === 'warning' && /sharp|worker|failed|stuck|lost/.test(m.text()) || /^#/.test(m.text())) && console.log(i, m.text().slice(0, 200), ((Date.now() - t0) / 1000).toFixed(0) + 's'));
     await p.goto(url + '/css/style.css');
-    try { await p.evaluate(async cfg => { const m = await import('/tests/whostatic.page.js'); return m.run(cfg); }, { persons, scenes: todo.filter((_, n) => n % pages === i), who: arg('who', 'old'), mix: arg('mix', '1') !== '0', tier: arg('tier', 'full'), part: process.argv.includes('--part'), img: '/tests/data/frames', shots: !!arg('shots') }); } finally { await b.close(); }
+    try { await p.evaluate(async cfg => { const m = await import('/tests/whostatic.page.js'); return m.run(cfg); }, { persons, scenes: todo.filter((_, n) => n % pages === i), who: arg('who', 'old'), mix: arg('mix', '1') !== '0', tier: arg('tier', 'full'), part: process.argv.includes('--part'), pair: process.argv.includes('--pair'), zoom: process.argv.includes('--zoom'), aimon: process.argv.includes('--aimon'), img: '/tests/data/frames', shots: !!arg('shots') }); } finally { await b.close(); }
   };
   await Promise.all(Array.from({ length: pages }, (_, i) => shard(i)));
   console.log('خلص', ((Date.now() - t0) / 1000).toFixed(0) + 's', raw);

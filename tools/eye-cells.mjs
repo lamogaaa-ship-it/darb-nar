@@ -1,0 +1,21 @@
+// خانات المسار (أ) (وش · إيد · رجلين · حلقة لازق حوالين الراس والإيد) بتصنيف الطلقات المسجّلة offline بأقرب نقطة COCO. مكتب القياس، محاكاة على الماك، مش موبايل.
+//   node tools/eye-cells.mjs <res.json> [--cfgs=pp:part,pair;ppz:part,pair,zoom;ppza:part,pair,zoom,aim] [--base=pp] [--json=ملف]
+// body: أقرب نقطة جسم للطلقة (من 17 نقطة COCO للشخص نفسه، المرئية بس): face = أنف/عينين/ودان، hand = معصم، legs = ركبة/كاحل، باقي = كتف/كوع/ورك.
+// phone: طلقات الموبايل في الإيد (عمود الموبايل). ring: طلقة خلفية 0.7..2° من أي جسم، أقرب نقطة (من كل الناس في الصورة): حلقة الراس (face) وحلقة الإيد (wrist) وباقي الحلقة.
+// الفرق المزدوج [95%] بالـbootstrap على الصور بين كل config والـbase. الغلط هنا = إصابة على ring.
+import { readFileSync, writeFileSync } from 'fs';
+import { ROOT, model, P0 } from './eye-core.mjs';
+const A = process.argv.slice(2), file = A.find(a => !a.startsWith('--')), arg = (k, d) => A.find(a => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
+const R = JSON.parse(readFileSync(file)), CASES = Object.fromEntries(JSON.parse(readFileSync(ROOT + '/tests/data/coco/cases.json')).map(c => [c.id, c]));   // الهيكل (k: 17 نقطة × x,y,v) من cases.json الأصلي، نفس id وn بتوع الطلقات
+const CFG = Object.fromEntries(arg('cfgs', 'pp:part,pair;ppz:part,pair,zoom;ppza:part,pair,zoom,aim').split(';').map(x => { const [n, f] = x.split(':'); return [n, f.split(',').reduce((o, k) => (o[k] = true, o), {})]; })), BASE = arg('base', 'pp');
+const PC = Object.fromEntries(JSON.parse(readFileSync(ROOT + '/tests/data/coco/pixel/cases.json')).map(c => [c.id, c])), partOf = r => (PC[r.id]?.people.find(p => p.n === r.n)?.cats || []).includes('part');   // باين منه جزء بس
+const CAT = j => j <= 4 ? 'face' : j <= 10 && j >= 9 ? 'hand' : j >= 13 ? 'legs' : 'other';
+function near(c, n, x, y, all) {   // أقرب نقطة مرئية: للشخص n، أو لأي شخص في الصورة (all)
+  let best = [1e18, null]; for (const p of c.people) { if (!all && p.n !== n) continue; for (let j = 0; j < 17; j++) { if (!(p.k[j * 3 + 2] > 0)) continue; const d = (p.k[j * 3] - x) ** 2 + (p.k[j * 3 + 1] - y) ** 2; if (d < best[0]) best = [d, j]; } } return best[1];
+}
+const cell = r => { const c = CASES[r.id]; if (!c) return null; if (r.k === 'body') { const j = near(c, r.n, r.x, r.y, false); return j === null ? null : 'body:' + CAT(j); } if (r.k === 'phone') return 'phone'; if (r.k === 'ring') { const j = near(c, r.n, r.x, r.y, true); return j === null ? null : 'ring:' + (j <= 4 ? 'راس' : j === 9 || j === 10 ? 'إيد' : 'باقي'); } return null; };
+const rows0 = R.map(r => [r, cell(r)]).filter(x => x[1]), rows = [...rows0, ...rows0.filter(([r, c]) => c.startsWith('body') && partOf(r)).map(([r, c]) => [r, c + ' (جزء باين بس)'])], names = [...new Set(rows.map(x => x[1]))].sort(), V = {}; for (const [c, on] of Object.entries(CFG)) V[c] = new Map(rows.map(([r]) => [r, model(r, on, P0, 0) === 'hit']));
+function ci(L, a, b, B = 1500) { const g = new Map(); for (const [r] of L) { const q = g.get(r.id) || [0, 0]; q[0] += (V[b].get(r) ? 1 : 0) - (V[a].get(r) ? 1 : 0); q[1]++; g.set(r.id, q); } const Z = [...g.values()]; let sd = 3; const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647, bs = []; for (let i = 0; i < B; i++) { let s = 0, n = 0; for (let k = 0; k < Z.length; k++) { const q = Z[Math.floor(rnd() * Z.length)]; s += q[0]; n += q[1]; } bs.push(s / n * 100); } bs.sort((x, y) => x - y); return [bs[Math.floor(B * .025)], bs[Math.floor(B * .975) - 1]]; }
+const out = {}; console.log(`خانات من ${file.split('/').pop()} · ${rows.length} طلقة مصنّفة · محاكاة على الماك، مش موبايل\nالخانة\tn\t${Object.keys(CFG).join('\t')}\tفرق ${Object.keys(CFG).filter(c => c !== BASE).map(c => c + '-' + BASE).join(' | ')} [95%]`);
+for (const nm of names) { const L = rows.filter(x => x[1] === nm), v = Object.keys(CFG).map(c => (L.filter(([r]) => V[c].get(r)).length / L.length * 100).toFixed(1)), d = Object.keys(CFG).filter(c => c !== BASE).map(c => { const [lo, hi] = ci(L, BASE, c), m = (L.filter(([r]) => V[c].get(r)).length - L.filter(([r]) => V[BASE].get(r)).length) / L.length * 100; return `${m > 0 ? '+' : ''}${m.toFixed(1)} [${lo.toFixed(1)}, ${hi.toFixed(1)}]`; }); out[nm] = { n: L.length, v, d }; console.log(`${nm}\t${L.length}\t${v.join('\t')}\t${d.join(' | ')}`); }
+if (arg('json')) writeFileSync(arg('json'), JSON.stringify(out, null, 1));

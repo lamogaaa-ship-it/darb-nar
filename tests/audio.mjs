@@ -2,6 +2,7 @@
 // node tests/audio.mjs [url]     (من غير url بيشغّل python3 tools/serve.py على 8094 ويقفله بالـPID في الآخر)
 // صمت تام: Chromium بـ--mute-audio (tests/lib.mjs)، وكل القياسات بـOfflineAudioContext (مفيش سماعات).
 // WebKit مابنفتحش فيه AudioContext حقيقي أبدًا، فك وتشغيل أوفلاين بس.
+import { startServer } from './serverguard.mjs';
 import { readFileSync, statSync, readdirSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -14,8 +15,7 @@ const rareIds = ids.filter(i => man.weapons[i].rare), nonRare = Object.keys(man.
 const arg = process.argv[2];
 let srv = null, url = arg && arg.replace(/\/$/, '');
 if (!url) {
-  srv = spawn('python3', ['tools/serve.py', '8094'], { cwd: root, stdio: 'ignore' }); url = 'http://127.0.0.1:8094';
-  for (let i = 0; i < 40; i++) { try { if ((await fetch(url + '/tests/audio-blank.html')).ok) break; } catch { } await new Promise(r => setTimeout(r, 150)); }
+  srv = await startServer(root, 8094); url = srv.url;   // يقع لو البورت واخده سيرفر تاني
 }
 
 // ---- 1) الحجم والبنية (من القرص) ----

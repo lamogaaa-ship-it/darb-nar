@@ -6,8 +6,8 @@
 import { readFileSync } from 'node:fs';
 const root = new URL('..', import.meta.url).pathname; let bad = 0; const ok = (n, c, v = '') => { console.log(c ? 'OK  ' : 'FAIL', n, v === '' ? '' : JSON.stringify(v)); if (!c) bad++; };
 globalThis.OffscreenCanvas ||= class { constructor(w, h) { this.width = w; this.height = h; } getContext(k) { return k === 'webgl2' ? null : { drawImage() { }, getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) }; } };
-const { EYE2 } = await import('../js/eye/flags.js');
-ok('المفاتيح الجديدة مقفولة في المستودع', !EYE2.fast && !EYE2.who && !EYE2.aim && !EYE2.part, { fast: EYE2.fast, who: EYE2.who, aim: EYE2.aim, part: EYE2.part });
+const { EYE2, EYE_CODE, EYE_PRIVATE = [] } = await import('../js/eye/flags.js'), PV = k => EYE_PRIVATE.includes(k);   /* EYE_PRIVATE: مفتوحة افتراضي برّه الماتش العام، فالقيمة الوقت ده = موجودة في القايمة */
+ok('المفاتيح الجديدة مقفولة في المستودع (قيمة الكود = الماتش العام)، وEYE_PRIVATE بس مفتوحة برّه العام', !EYE_CODE.fast && !EYE_CODE.who && !EYE_CODE.aim && !EYE_CODE.part && EYE2.fast === PV('fast') && EYE2.part === PV('part') && !EYE2.who && !EYE2.aim, { fast: EYE2.fast, who: EYE2.who, aim: EYE2.aim, part: EYE2.part });
 
 // 2) حد الكاشف وقت التركيب
 const V = await import('../vendor/mediapipe/vision_bundle.mjs'), { Models, HI, LO } = await import('../js/eye/models.js'), { PIX } = await import('../js/eye/pixel.js');
@@ -49,10 +49,10 @@ const D = readFileSync(root + 'js/detect.js', 'utf8'); ok('fastOn: pan جوه ن
 { const store = new Map(), g = globalThis, had = { document: g.document, location: g.location, localStorage: g.localStorage }; let n = 0;
   Object.defineProperty(g, 'localStorage', { value: { getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) }, configurable: true, writable: true }); g.document = {};
   const load = async search => { Object.defineProperty(g, 'location', { value: { search }, configurable: true, writable: true }); const m = await import('../js/eye/flags.js?v=' + (++n)); const E = m.EYE2; return { pair: E.pair, fast: E.fast, part: E.part, aim: E.aim, who: E.who, trial: m.eyeTrial.join() }; };
-  const a = await load(''); ok('?eye: من غير الرابط والتخزين فاضي = مقفول', !a.fast && !a.part && !a.aim && !a.who && a.trial === '', a);
+  const a = await load(''); ok('?eye: من غير الرابط والتخزين فاضي = مقفول', a.fast === PV('fast') && a.part === PV('part') && !a.aim && !a.who && a.trial === '', a);
   const b = await load('?eye=fast,part'); ok('?eye=fast,part: الاتنين مفتوحين على الجهاز ده', b.fast && b.part && !b.aim && !b.who && b.trial === 'fast,part', b);
   const c = await load('?x=1'); ok('وبيفضلوا مفتوحين في الفتحة الجاية من غير الرابط (localStorage)', c.fast && c.part && c.trial === 'fast,part', c);
-  const d = await load('?eye=who,aim,junk'); ok('who مايتفتحش من الرابط، والغريب بيتساب', d.aim && !d.who && !d.fast && d.trial === 'aim', d);
+  const d = await load('?eye=who,aim,junk'); ok('who مايتفتحش من الرابط، والغريب بيتساب', d.aim && !d.who && d.fast === PV('fast') && d.trial === 'aim', d);
   const e = await load('?eye=off'), f = await load(''); ok('?eye=off بيمسح ويرجّع المقفول', !e.fast && !e.part && !e.aim && e.trial === '' && !f.aim && store.size === 0, [e, f]);
   // العدالة (مراجعة s16): مفاتيح التجربة في التدريب (مفيش ماتش) والغرفة الخاصة بس. eyeScope(false) = ماتش عام: ترجع لقيم الكود، وترجع تاني بعده
   const m = await import('../js/eye/flags.js?v=' + (++n)), lo = await (async () => { Object.defineProperty(g, 'location', { value: { search: '?eye=pair,part&fast=1' }, configurable: true, writable: true }); return import('../js/eye/flags.js?v=' + (++n)); })();
@@ -62,7 +62,7 @@ const D = readFileSync(root + 'js/detect.js', 'utf8'); ok('fastOn: pan جوه ن
   // localStorage ممنوع (كوكيز مقفولة أو iframe معزول): الـgetter نفسه بيرمي SecurityError. تحميل flags.js مايرميش، والمفاتيح مقفولة
   Object.defineProperty(g, 'localStorage', { get() { throw new Error('SecurityError: storage blocked'); }, configurable: true });
   let threw = null, z = null; try { z = await load('?eye=pair'); } catch (e) { threw = e.message; }
-  ok('localStorage بيرمي: flags.js بيتحمّل من غير استثناء والمفاتيح مقفولة', !threw && z && !z.fast && !z.part && !z.aim && z.trial === '', threw || z);
+  ok('localStorage بيرمي: flags.js بيتحمّل من غير استثناء والمفاتيح مقفولة', !threw && z && z.fast === PV('fast') && z.part === PV('part') && !z.aim && z.trial === '', threw || z);
   for (const [k, v] of Object.entries(had)) if (v === undefined) delete g[k]; else Object.defineProperty(g, k, { value: v, configurable: true, writable: true }); }
 // pair (s16 بند 3): ماسك واحد قوي والتاني مش رافض. مقفول = نفس القاعدة، والضلمة لسه بتطلب دليلين
 { const { rule } = await import('../js/eye/pixel.js'); const E = EYE2.pair, c = [[.6, .35, false], [.35, .6, false], [.6, .25, false], [.45, .45, false]], was = c.map(a => rule(...a));

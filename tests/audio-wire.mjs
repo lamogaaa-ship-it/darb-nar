@@ -1,12 +1,13 @@
 // ربط الصوت والهزّة في اللعبة نفسها (SHIP 3.6): ضربة خصم من 90° يمين تنادي sfx.gun بالزاوية الصح وpan يمين، والمدى بيتحفظ، وكل حدث بينادي نوع الهزّة الصح. محاكاة، الصوت مكتوم.
 //   node tests/audio-wire.mjs [url]   (من غير url بيشغّل python3 tools/serve.py على 8098)
+import { startServer } from './serverguard.mjs';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { open, foe } from './lib.mjs'; import { PeerServer } from 'peer';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), PORT = +(process.env.PORT || 9851); PeerServer({ port: PORT, path: '/', host: '127.0.0.1' });
 let srv = null, base = process.argv[2]?.replace(/\/$/, ''), bad = 0;
-if (!base) { srv = spawn('python3', ['tools/serve.py', '8098'], { cwd: root, stdio: 'ignore' }); base = 'http://127.0.0.1:8098'; for (let i = 0; i < 40; i++) { try { if ((await fetch(base + '/index.html')).ok) break; } catch { } await new Promise(r => setTimeout(r, 150)); } }
+if (!base) { srv = await startServer(root, 8098); base = srv.url; }   // يقع لو البورت واخده سيرفر تاني
 const check = (n, ok, v) => { if (!ok) bad++; console.log(ok ? 'OK  ' : 'FAIL', n, v === undefined ? '' : JSON.stringify(v)); };
 const { b, c } = await open(process.env.ENGINE || 'chromium', { w: 844, h: 390, ui: 'clean' }), errs = [];
 await c.addInitScript(() => localStorage.setItem('dn-nick', 'سلمى')); const p = await c.newPage(); p.setDefaultTimeout(60000);

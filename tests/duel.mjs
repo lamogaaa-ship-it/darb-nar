@@ -11,7 +11,9 @@ try {
   const a = await mk(A, 'سلمى', { shirt: '#c22f2f', jean: '#d8d2c4' }), b = await mk(B, 'نور', { shirt: '#2f5f9e', jean: '#2b2f3a' }), q = '?debug' + (cloud ? '' : '&ps=127.0.0.1:' + PORT);
   await a.goto(`${base}/${q}`); await a.tap('#go-duel'); await a.tap('#mk'); await a.waitForFunction(() => __dn.room?.code && document.getElementById('code').textContent); const rc = await a.evaluate(() => __dn.room.code);
   await b.goto(`${base}/${q}&r=${rc}`); await b.tap('#go-duel'); await b.tap('#jf button'); await b.waitForFunction(() => __dn.room?.list?.length === 2); await a.waitForFunction(() => __dn.room.list.length === 2);
-  for (const p of [a, b]) { await p.tap('#plist button'); await p.waitForFunction(() => Object.keys(__dn.room.list.find(x => x.id !== __dn.room.id).sigs).length > 0); }
+  // EYE2.wear: التصوير بيخلص بكارت «تمام / صوّر تاني» والبصمة بتتبعت بعد «تمام». من غير wear الكارت مش موجود، فالانتظار نفسه زي الأول بالحرف
+  const got = () => Object.keys(__dn.room.list.find(x => x.id !== __dn.room.id).sigs).length > 0, card = () => { const k = document.getElementById('scok'); return !!k && !k.hidden; };
+  for (const p of [a, b]) { await p.tap('#plist button'); await p.waitForFunction(`(${got})() || (${card})()`); if (await p.evaluate(card)) { await p.tap('#scok-y'); await p.waitForFunction(got); } }
   await b.tap('#ready'); await a.waitForFunction(() => !document.getElementById('start').disabled);
   // بداية الماتش (SHIP 3.5): الضرب مقفول لحد «اضرب!» عند الاتنين، والعدّ 3-2-1 باين، والاتنين يفتحوا في نفس اللحظة تقريبًا
   for (const p of [a, b]) await p.evaluate(() => { const T = window.__gate = { seq: [], sent: 0, tries: 0, live: 0, card: '' }, r = __dn.room, send = r.send.bind(r); r.send = m => { if (!__dn.S.live && /^(shot|toss|boom)$/.test(m?.t)) T.sent++; return send(m); };

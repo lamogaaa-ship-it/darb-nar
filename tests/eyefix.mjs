@@ -44,11 +44,11 @@ for (let g = 0; g < 240; g++) {
   const dt = pick([150, 350, 900]); for (let t = 0; t < dt; t += 60) { T += 60; d.take(world.feed(), BIG, T, 50); await flush(5); } const ok2 = d.cue.fire(w, spread, h => res.push(clean(h))); await flush();   // طلقة تانية: ماسك جاهز ولا حكم جديد
   out.push({ g, kind, place, n: roster.length, ok, ok2, res, msgs: d.log.map(m => Object.keys(m).sort().join(',') + '|' + JSON.stringify([m.t, m.box && m.box.score, m.mul, m.pose, m.ask])) });
 }
-return out; }, out = await play();
+return out; }, out = await (async () => { const F0 = await im('js/eye/flags.js'), P0 = F0.EYE_PRIVATE || []; for (const k of P0) F0.eyeWant[k] = false; F0.eyeScope(true); try { return await play(); } finally { for (const k of P0) delete F0.eyeWant[k]; F0.eyeScope(true); } })();   /* المقفول بالحرف: مفاتيح EYE_PRIVATE مقفولة صريح (eyeWant) عشان الغرفة الخاصة ماتفتحهاش */
 const txt = JSON.stringify(out);
 if (make) { writeFileSync(FIX, JSON.stringify({ base: BASE, keys: EYE2, shots: out }, null, 0) + '\n'); rmSync(dir, { recursive: true, force: true }); console.log(`fixture من ${BASE}: ${out.length} طلقة، ${out.filter(o => o.res[0]?.who).length} اتحسبت على لاعب، ${out.reduce((a, o) => a + o.msgs.length, 0)} رسالة → ${FIX}`); process.exit(0); }
 const fx = JSON.parse(readFileSync(FIX, 'utf8')), A = JSON.stringify(fx.shots); let bad = 0; const ok = (n, c, v = '') => { console.log(c ? 'OK  ' : 'FAIL', n, v === '' ? '' : JSON.stringify(v)); if (!c) bad++; };
-ok('المفاتيح مقفولة (من غير ?eye)', !EYE2.fast && !EYE2.part && !EYE2.aim && !EYE2.who, { fast: EYE2.fast, part: EYE2.part, aim: EYE2.aim, who: EYE2.who });
+const PV = ((await im('js/eye/flags.js')).EYE_PRIVATE || []); ok('المفاتيح مقفولة (من غير ?eye)، وEYE_PRIVATE بس مفتوحة برّه العام', EYE2.fast === PV.includes('fast') && EYE2.part === PV.includes('part') && !EYE2.aim && !EYE2.who, { fast: EYE2.fast, part: EYE2.part, aim: EYE2.aim, who: EYE2.who });
 const diff = out.findIndex((o, i) => JSON.stringify(o) !== JSON.stringify(fx.shots[i]));
 ok(`مقفول = ${BASE} بالتشغيل: ${out.length} طلقة (الحكم والرسايل للـworker) بالحرف`, txt === A, diff < 0 ? '' : { at: diff, now: out[diff], was: fx.shots[diff] });
 ok('والعوالم بتفرق (الاختبار مش فاضي)', new Set(out.map(o => JSON.stringify(o.res))).size > 10 && out.some(o => o.res[0]?.who) && out.some(o => o.res.length && o.res[0] === null), new Set(out.map(o => JSON.stringify(o.res))).size);
@@ -78,7 +78,7 @@ ok('والعوالم بتفرق (الاختبار مش فاضي)', new Set(out.m
 // s23 بند 2: سطر تجربة الموبايل (trial): فاضي من غير مفاتيح تجربة، ومعاها أرقام بس (ضغطات، بالبكسل، احتياطي، زمن الحكم، وقعت كام مرة)
 { const F = await import('../js/eye/flags.js'), d = rig(WORLDS.stood(), { roster: [P('foe', RED)], me: { sig: BLUE }, place: 'private' }); d.check = () => { }; for (let i = 0; i < 2; i++) { T += 60; d.take(WORLDS.stood().feed(), BIG, T, 50); d.last = T; } await flush();
   const empty = d.cue.trial?.(); F.eyeWant.part = true; F.eyeRoom(d); T += 5; d.cue.fire(gun, .0005, () => { }); await flush(); await flush(); const line = d.cue.trial?.() || ''; delete F.eyeWant.part; F.eyeScope(true); EYE2.part = F.EYE_CODE.part;
-  ok('trial: فاضي من غير مفاتيح، ومعاها سطر أرقام', empty === '' && /^العين part: ضغطات 1، بالبكسل 1 \(كامل 1، خفيف 0\)، احتياطي 0\.8 0،.*زمن الحكم p50 \d+ وp95 \d+ مللي، العين وقعت 0 مرة$/.test(line), { empty, line }); }
+  ok('trial: فاضي من غير مفاتيح، ومعاها سطر أرقام', empty === '' && /^العين (fast\+)?part: ضغطات 1، بالبكسل 1 \(كامل 1، خفيف 0\)، احتياطي 0\.8 0،.*زمن الحكم p50 \d+ وp95 \d+ مللي، العين وقعت 0 مرة$/.test(line), { empty, line }); }
 // s23 بند 1 (EYE2.zoom): القصّة الصغيرة (fine) شايفة الشخص والكبيرة لأ = إصابة بالأعلى. من غير fine نفس الحكم بالحرف. وfineCut نص القصّة وحوالين العلامة
 { const box = { x0: 560, y0: 160, x1: 720, y1: 640, score: .3 }, aim = { x: C.x, y: C.y }, map = X.bodyCut(box, aim, VW, VH), m2 = X.fineCut(map, aim, VW, VH), zero = new Uint8Array(CW * CW), full = new Uint8Array(CW * CW).fill(255);
   const plate = { map, box, boxes: [box], sel: zero, mul: zero, luma: 150, vw: VW, vh: VH }, j0 = X.judge(plate, aim, [{ x: 0, y: 0 }], 4, [], () => null), j1 = X.judge({ ...plate, fine: { map: m2, sel: full, mul: full } }, aim, [{ x: 0, y: 0 }], 4, [], () => null), j2 = X.judge({ ...plate, mul: null, fine: { map: m2, sel: full } }, aim, [{ x: 0, y: 0 }], 4, [], () => null);

@@ -1,5 +1,5 @@
 {
- "_doc": "قايمة اختبارات CI. cmd/env فيها {URL} و{OUT}. known: وقع على CI بس (سببه)، بيتبلّغ ومابيوقّعش الشغلانة. الأرقام مصدرها .claude/run/gate9.sh",
+ "_doc": "قايمة اختبارات CI. cmd/env فيها {URL} و{OUT}. known: وقع على CI بس (سببه)، بيتبلّغ ومابيوقّعش الشغلانة. الأرقام مصدرها .claude/run/gate9.sh  قاعدة السيرفر: الاختبار اللي بيشغّل tools/serve.py بنفسه يستعمل startServer من tests/serverguard.mjs (بيقع لو البورت واخده سيرفر تاني). والاختبار اللي بياخد URL جاهز من برّه (node tests/x.mjs http://127.0.0.1:PORT) لازم صاحب التشغيل يكتب في التقرير سطر هوية: sha256 لملف مخدوم = sha256 نفس الملف في الـcommit.",
  "groups": {
   "node": {
    "parallel": 4,
@@ -236,6 +236,75 @@
    "timeout": 300
   },
   {
+   "name": "eyeprivate",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/eyeprivate.mjs"
+   ],
+   "timeout": 300
+  },
+  {
+   "name": "eyeprivate-web",
+   "group": "c1",
+   "cmd": [
+    "node",
+    "tests/eyeprivate-web.mjs",
+    "{URL}"
+   ],
+   "timeout": 300,
+   "env": {
+    "PORT": "9195"
+   },
+   "browser": "chromium"
+  },
+  {
+   "name": "eyeprivate-web-webkit",
+   "group": "w1",
+   "cmd": [
+    "node",
+    "tests/eyeprivate-web.mjs",
+    "{URL}"
+   ],
+   "timeout": 300,
+   "env": {
+    "PORT": "9196",
+    "B": "webkit"
+   },
+   "browser": "webkit"
+  },
+  {
+   "name": "wear-scan-webkit",
+   "group": "w1",
+   "cmd": [
+    "node",
+    "tests/wear/scan.mjs",
+    "{URL}"
+   ],
+   "timeout": 300,
+   "env": {
+    "KIND": "webkit"
+   },
+   "browser": "webkit"
+  },
+  {
+   "name": "wear-lobby-webkit",
+   "group": "w1",
+   "cmd": [
+    "node",
+    "tests/wear/lobby.mjs",
+    "{URL}"
+   ],
+   "timeout": 400,
+   "env": {
+    "PORT": "9961",
+    "WEAR": "1",
+    "HOSTB": "webkit",
+    "GUESTB": "chromium"
+   },
+   "browser": "webkit"
+  },
+  {
    "name": "invariants",
    "group": "node",
    "cmd": [
@@ -280,6 +349,29 @@
     "1500",
     "1"
    ],
+   "timeout": 300
+  },
+  {
+   "name": "fuzz-3000",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/fuzz.mjs",
+    "3000",
+    "7"
+   ],
+   "timeout": 400
+  },
+  {
+   "name": "net7",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/net7.mjs"
+   ],
+   "env": {
+    "NET7_BASE": "d6ea8c0"
+   },
    "timeout": 300
   },
   {
@@ -446,6 +538,216 @@
    ],
    "timeout": 300,
    "note": "بيجيب نسخة 0.9.2 من git (0276402): محتاج fetch-depth 0"
+  },
+  {
+   "name": "nextflag",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/nextflag.mjs"
+   ],
+   "timeout": 120
+  },
+  {
+   "name": "eyeworker",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/eyeworker.mjs"
+   ],
+   "timeout": 300
+  },
+  {
+   "name": "guard-comment",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/guard-comment.mjs"
+   ],
+   "timeout": 120
+  },
+  {
+   "name": "holdrules",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/holdrules.mjs"
+   ],
+   "timeout": 120
+  },
+  {
+   "name": "holdoff",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/holdoff.mjs"
+   ],
+   "timeout": 200
+  },
+  {
+   "name": "reticle-wire",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/reticle-wire.mjs"
+   ],
+   "timeout": 60
+  },
+  {
+   "name": "ring-gate",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/ring-gate.mjs"
+   ],
+   "env": {
+    "NODE_ONLY": "1"
+   },
+   "timeout": 60
+  },
+  {
+   "name": "parts",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/parts.mjs"
+   ],
+   "timeout": 120
+  },
+  {
+   "name": "wear-unit",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/wear/unit.mjs"
+   ],
+   "timeout": 120
+  },
+  {
+   "name": "alike",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/alike.mjs"
+   ],
+   "timeout": 120
+  },
+  {
+   "name": "tex",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/tex.mjs"
+   ],
+   "timeout": 120
+  },
+  {
+   "name": "tell",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/tell.mjs"
+   ],
+   "timeout": 120
+  },
+  {
+   "name": "camcrop",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/camcrop.mjs"
+   ],
+   "timeout": 120
+  },
+  {
+   "name": "camflat",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/camflat.mjs"
+   ],
+   "timeout": 120
+  },
+  {
+   "name": "campick",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/campick.mjs"
+   ],
+   "timeout": 120
+  },
+  {
+   "name": "camline",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/camline.mjs"
+   ],
+   "timeout": 120
+  },
+  {
+   "name": "cam2parse",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/cam2parse.mjs"
+   ],
+   "timeout": 120
+  },
+  {
+   "name": "camexpo-node",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/camexpo-node.mjs"
+   ],
+   "timeout": 120
+  },
+  {
+   "name": "camgrabline",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/camgrabline.mjs"
+   ],
+   "timeout": 120
+  },
+  {
+   "name": "reticle-why",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/reticle-why.mjs"
+   ],
+   "timeout": 120
+  },
+  {
+   "name": "report",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/report.mjs"
+   ],
+   "timeout": 120
+  },
+  {
+   "name": "guard-comment-self",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/guard-comment-self.mjs"
+   ],
+   "timeout": 120
+  },
+  {
+   "name": "sharp-old",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/sharp-old.mjs"
+   ],
+   "timeout": 60
   },
   {
    "name": "cine-a",
@@ -909,6 +1211,28 @@
    "known": "eye على SwiftShader: الشرط بيستنى خصم متشاف أو الكشف ومابيحصلش (السبب بالتفصيل في سجل الـrun الجاي)"
   },
   {
+   "name": "reticle-sure",
+   "group": "c9",
+   "cmd": [
+    "node",
+    "tests/reticle-sure.mjs",
+    "{URL}"
+   ],
+   "timeout": 150,
+   "browser": "chromium"
+  },
+  {
+   "name": "ring-gate-web",
+   "group": "c9",
+   "cmd": [
+    "node",
+    "tests/ring-gate.mjs",
+    "{URL}"
+   ],
+   "timeout": 150,
+   "browser": "chromium"
+  },
+  {
    "name": "layout",
    "group": "c12",
    "cmd": [
@@ -1128,6 +1452,18 @@
    },
    "browser": "chromium",
    "known": "eye على SwiftShader: الشرط بيستنى خصم متشاف (waitForFunction أو بكسل -1) ومابيحصلش؛ متقطع (armor عدّى مرة وفشل مرة)"
+  },
+  {
+   "name": "ctx",
+   "group": "c13",
+   "cmd": [
+    "node",
+    "tests/ctx.mjs",
+    "{URL}",
+    "chromium"
+   ],
+   "timeout": 300,
+   "browser": "chromium"
   },
   {
    "name": "wk-lobby",
@@ -1444,6 +1780,66 @@
    },
    "browser": "webkit",
    "known": "محتاج Chromium وWebKit مركّبين مع بعض (الضيف Chromium: WebKit مع WebKit مابيتوصلش في Playwright). لو CI مركّب واحد بس هيقع في التجهيز"
+  },
+  {
+   "name": "trial-text",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/trial-text.mjs"
+   ],
+   "timeout": 120
+  },
+  {
+   "name": "endsync",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/endsync.mjs"
+   ],
+   "timeout": 120
+  },
+  {
+   "name": "guard-dup",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/guard-dup.mjs"
+   ],
+   "timeout": 120
+  },
+  {
+   "name": "serverguard-self",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/serverguard-self.mjs"
+   ],
+   "timeout": 60
+  },
+  {
+   "name": "trial",
+   "group": "c13",
+   "cmd": [
+    "node",
+    "tests/trial.mjs"
+   ],
+   "timeout": 400,
+   "browser": "chromium"
+  },
+  {
+   "name": "trial-duel",
+   "group": "c13",
+   "cmd": [
+    "node",
+    "tests/trial-duel.mjs"
+   ],
+   "env": {
+    "PORT": "9951",
+    "WEB": "9952"
+   },
+   "timeout": 400,
+   "browser": "chromium"
   },
   {
    "name": "glwarm",

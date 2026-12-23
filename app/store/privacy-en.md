@@ -1,6 +1,6 @@
 # Privacy Policy: "Darb Nar" (ضرب نار)
 
-Last updated: 22 December 2026 · Game version 0.9.3
+Last updated: 22 December 2026 · Game version 0.9.4
 Developer: **[developer name: to be filled by the owner]** · Contact: **[contact email: to be filled by the owner]**
 
 > Review note (remove before publishing): every statement was checked against the code on 22 Dec 2026. Text in [ ] must be filled by the owner. Open questions are at the end of `s14-store.md`.
