@@ -1,0 +1,153 @@
+// مين ده ٢ (WHO_PLAN 4.1 لـ4.3 والقسم 5، هـ2): الاعتقاد على التتبع بدل الحكم من البكسلات اللي تحت العلامة لحظة الطلقة.
+// ورا EYE2.who (زي who.js). مقفول = محدش بيناديه، والحكم 0.9.2 بالحرف.
+// الملف ده حسابات بس، من غير متصفح ولا وقت حقيقي (now بييجي من برّه)، فبيشتغل في node (tests/who.mjs، tests/who/h2tune.mjs) زي الصفحة.
+//
+// كل تتبع (tid من detect.js follow، والصناديق من غير هيكل جوّاه) ليه درجة لكل لاعب + «مش لاعب» + «أنا» (المراية)، باللوغاريتم.
+// الأدلة (القسم 5، الأوزان مقاسة على نص الأشخاص tune، شوف BEL):
+//   اللون: واضح ×clear، ولا واحد ×none لـ«مش لاعب»، بين بين من ×1/span لـ×span حسب شبه ألوان كل لاعب (l من who.explain) قصاد مرجع «مش لاعب» وعدد البكسلات.
+//   الاستمرار (4.1): تتبع اتقفل على لاعب = ×keep للاعب ده في كل طلقة بعد كده على نفس التتبع (وش بس، إيد، قعد، قلع الجاكيت).
+//   آخر مكان (4.2): ذاكرة جوه العين (مش anchors.js): آخر اتجاه في الكادر الثابت (لفّة الجيرو) وآخر بُعد. شخص جديد في حدود deg من آخر مكان لاعب = ×near بينزل لحد ×1 في mem.
+//   مش في مكانين (4.3): لاعب مقفول على تتبع تاني شايفينه دلوقتي = ×0.
+// القرار (القسم 5): خاص كل واحد لوحده: الأعلى لو أرجح من التاني win مرة. فرق: أعلى خصم أرجح من أعلى زميل team مرة. عام: «مش لاعب» بيبدأ pub.
+//   غير كده: ضربة معلّقة (pend) لحد hang، وبعدها «مش متأكد مين» من غير ضرر. مفيش ضرر بالقرعة.
+// الحدود (WHO_PLAN 0): أرقام بس (اتجاه وبُعد ودرجات)، مفيش صورة ولا وش ولا مشية. الذاكرة بتتمسح مع wipe() آخر الماتش (detect.js) ومع التتبع لما يموت.
+
+export const BEL = {
+  clear: 20, none: 20,              // لون واضح لاعب / «ولا واحد» = مش لاعب. يحسموا لوحدهم
+  span: 4, beta: 4, ref: -2, n0: 1500,   // بين بين: كل لاعب exp(beta·min(1, n/n0)·(l − أحسن l))، محدود بـ×1/span. و«مش لاعب» بنفس الشكل قصاد ref (شبه مرجعي)، لحد ×span. مقاس على tune (h2tune grid --place=private): beta من 0.5 لـ8 وspan من 4 لـ20 قريبين من بعض، فالخطة (×4)
+  old: 2,                           // حكم 0.9.2 (look.js) على نفس الطلقة: ×old للاعب اللي قاله. دليل ضعيف
+  priv: .02, pub: .5, self: .02,    // البداية: «مش لاعب» في الخاص وفي العام، و«أنا» (مراية)
+  win: 1.5, team: 2, hang: 1200,    // القرار. hang: الضربة المعلّقة (مللي)
+  keep: 20, lock: 8, cap: 50,       // الاستمرار: تتبع مقفول ×keep. بيتقفل لما الأعلى أرجح من التاني lock مرة. والدرجة المتجمعة على التتبع محدودة بـ×cap
+  near: 4, deg: 15, mem: 3000, memMax: 6000, dist: .35,   // آخر مكان: ×near في حدود deg، بينزل خطي لـ×1 من mem لـmemMax (الخطة: 3 قصاد 6 ثواني)، والبُعد قريب (نسبة)
+  life: 1500,                       // تتبع ماتشافش من أكتر من كده: بيموت (والاعتقاد بتاعه بيروح للذاكرة)
+  expect: .8, cone: 3,              // هـ7 (WHO 11.1): لاعب «متوقع» = تتبع درجته الأعلى لاعب بـexpect أو أكتر، أو آخر مكان من أقل من mem. في حدود cone درجة من العلامة
+  public: { pend: 'old', beta: 0, old: 1, near: 1 },   // العام لوحده. near 1: آخر مكان مش دليل موجب في العام (الخطة 5: لون واضح أو استمرار قفل أو شهادة أو نور) (مقاس لوحده، h2tune grid --place=public: مفيش وزن على tune أحسن من كده). beta 0 = اللون بين بين ساكت في العام. pend: 'old' = الضربة المعلّقة في العام بتاخد حكم 0.9.2 من غير «مش معانا» (قرار المدير في هـ1: الضايع والغريب الاتنين أحسن من 0.9.2)، و'wait' = الخطة (معلّقة ثم «مش متأكد»). مقاس: wait بيوصّل الغريب لـ3 و4% بس الضايع 64% (0.9.2: 44)
+};
+export const opts = (place, o = BEL) => place === 'private' || !o.public ? o : { ...o, ...o.public };
+const LN = Math.log, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const NONE = '#none', SELF = '#self';
+export const KEYS = { NONE, SELF };
+
+// ---------- أدلة الطلقة الواحدة ----------
+// d: نفس شكل who.js shot (n, c: [{ id, e, l, own, good, self }], t). k: نتيجة who.decide ({ v, id }). old: { status, id } حكم 0.9.2
+// بيرجّع Map: مفتاح ← لوغاريتم الوزن (اللاعبين بالـid، و#none، و#self)
+export function colour(d, k, old, o = BEL) {
+  const L = new Map(); if (!d) return L; const t = d.t ?? 0, g = Math.min(1, (d.n || 0) / o.n0), cap = LN(o.span), quiet = k && k.v !== 'off' && k.v !== 'none', l = c => c.l?.[t] ?? -99;
+  const top = Math.max(-99, ...(d.c || []).map(l));   // كل لاعب قصاد الأحسن (من ×1/span لـ×1)، و«مش لاعب» قصاد الأحسن (لو الأحسن نفسه مابيفسّرش: لحد ×span)
+  for (const c of d.c || []) L.set(c.self ? SELF : c.id, quiet ? clamp(o.beta * g * (l(c) - top), -cap, 0) : 0);
+  if (quiet && d.c?.length) L.set(NONE, clamp(o.beta * g * (o.ref - top), -cap, cap));
+  if (k?.v === 'clear' && k.id != null) { const key = d.c.find(c => c.id === k.id)?.self ? SELF : k.id; L.set(key, LN(o.clear)); }
+  if (k?.v === 'none') L.set(NONE, LN(o.none));
+  const oid = old?.id ?? null; if (o.old !== 1 && oid != null && /^(enemy|ally|down)$/.test(old.status)) L.set(oid, (L.get(oid) || 0) + LN(o.old));
+  return L;
+}
+// البداية: كل لاعب بالتساوي، و«مش لاعب» priv أو pub من الكل، و«أنا» self (لو ليا بصمة). players: [{ id, self }]
+export function prior(players, place, o = BEL) {
+  const P = new Map(), n = players.filter(p => !p.self).length, s = place === 'private' ? o.priv : o.pub, me = players.some(p => p.self) ? o.self : 0, each = n ? (1 - s - me) / n : 0;
+  for (const p of players) P.set(p.self ? SELF : p.id, LN(Math.max(1e-9, p.self ? me : each))); P.set(NONE, LN(n ? s : 1)); return P;
+}
+// المجموع (لوغاريتم) ← احتمالات، من غير اللي اتشال (×0)
+export function posterior(...parts) {
+  const S = new Map(); for (const [k, v] of parts[0]) S.set(k, v); for (const L of parts.slice(1)) for (const [k, v] of L) if (S.has(k)) S.set(k, S.get(k) + v);
+  let m = -Infinity; for (const v of S.values()) m = Math.max(m, v); let z = 0; const P = new Map(); for (const [k, v] of S) { const e = v === -Infinity ? 0 : Math.exp(v - m); P.set(k, e); z += e; }
+  for (const [k, v] of P) P.set(k, v / (z || 1)); return P;
+}
+// القرار (القسم 5). P: posterior. R: { id: { ally, down, self } }. place: 'private' | 'public'
+// بيرجّع { status: 'enemy'|'ally'|'down'|'mirror'|'stranger'|'pend', id, p, why }. pend = الضربة المعلّقة (لسه مفيش دليل يفرّق)
+// none: فيه دليل قوي إنه مش لاعب («ولا واحد»). من غيره «مش لاعب» في الأول = معلّقة، مش «مش معانا» (الدليل الضعيف عمره ما يقولها)
+export function choose(P, R, place, o = BEL, none = false) {
+  const L = [...P].sort((a, b) => b[1] - a[1]); if (!L.length) return { status: 'pend', p: 0 }; const [[k, p]] = L, nxt = L[1]?.[1] ?? 0;
+  const as = (id, q) => { const r = R[id] || {}; return r.down ? { status: 'down', id, p: q } : r.ally ? { status: 'ally', id, p: q } : { status: 'enemy', id, p: q }; };
+  if (k === NONE) return none && p >= o.win * nxt ? { status: 'stranger', p } : { status: 'pend', p };
+  if (k === SELF) return p >= o.win * nxt ? { status: 'mirror', p } : { status: 'pend', p };
+  const teams = Object.values(R).some(r => r.ally);
+  if (teams) {   // فرق: أعلى خصم قصاد أعلى زميل (team مرة)، وقصاد «مش لاعب» و«أنا» وأي خصم تاني (win مرة: مفيش ضرر بالقرعة بين خصمين)
+    const foe = L.filter(([q]) => q !== NONE && q !== SELF && !R[q]?.ally), mate = L.filter(([q]) => q !== NONE && q !== SELF && R[q]?.ally), out = L.filter(([q]) => q === NONE || q === SELF);
+    const [f] = foe, [a] = mate, top = Math.max(0, ...out.map(x => x[1]));
+    if (f && f[1] >= o.team * (a?.[1] ?? 0) && f[1] >= o.win * Math.max(top, foe[1]?.[1] ?? 0)) return as(f[0], f[1]);
+    if (a && a[1] >= o.team * (f?.[1] ?? 0) && a[1] >= o.win * top) return as(a[0], a[1]);
+    return { status: 'pend', p };
+  }
+  return p >= o.win * nxt ? as(k, p) : { status: 'pend', p };
+}
+
+// القرار كله على طلقة: choose، والمعلّقة في العام زي pend. old: حكم 0.9.2 { status, id }. بيرجّع نفس شكل choose و(لو من 0.9.2) why: 'old'
+export function settle(P, R, place, old, o = BEL, none = false) {
+  const v = choose(P, R, place, o, none); if (v.status !== 'pend' || place === 'private' || o.pend !== 'old' || !old) return v;
+  return old.status === 'stranger' ? { status: 'pend', p: v.p, why: 'old' } : /^(enemy|ally|down)$/.test(old.status) && old.id != null ? { status: old.status, id: old.id, p: v.p, why: 'old' } : old.status === 'mirror' ? { status: 'mirror', p: v.p, why: 'old' } : { ...v, why: 'old' };
+}
+
+// ---------- الاعتقاد على التتبع والذاكرة ----------
+// مكان شخص: { x, y } بكسل الكادر وقت at، size (نص طول الجذع تقريبًا زي detect follow)، dist بالمتر
+// pan(a, b): لفّة الموبايل من a لـb ببكسل الكادر (detect.pan)، أو null = مانعرفش (من غير جيرو أو لفّ أكتر من 60°)
+// f: البعد البؤري ببكسل الكادر
+export class Belief {
+  constructor(o = BEL) { this.o = o; this.T = new Map(); this.mem = new Map(); }
+  wipe() { this.T.clear(); this.mem.clear(); }
+  // التتبع: درجاته المتجمّعة (لوغاريتم لكل مفتاح) وقفله
+  track(tid, now) { let b = this.T.get(tid); if (!b) this.T.set(tid, b = { L: new Map(), lock: null, at: now, seen: now, born: now }); return b; }
+  // دليل جديد على تتبع (لون الطلقة أو التسخين): بيتجمع ومحدود بـcap، والقفل لو الأعلى سبق التاني lock مرة
+  add(tid, L, now, pos = null) {
+    const b = this.track(tid, now), cap = LN(this.o.cap); for (const [k, v] of L) b.L.set(k, clamp((b.L.get(k) || 0) + v, -cap, cap)); b.at = now; if (pos) b.pos = pos;
+    const S = [...b.L].sort((a, c) => c[1] - a[1]); if (S.length && S[0][1] - (S[1]?.[1] ?? 0) >= LN(this.o.lock)) { if (b.lock !== S[0][0]) b.lockAt = now; b.lock = S[0][0]; }
+    else if (b.lock != null && (b.L.get(b.lock) || 0) < Math.max(0, ...[...b.L].filter(([k]) => k !== b.lock).map(x => x[1]))) b.lock = null;   // دليل أقوى قلب الأعلى: القفل بيروح
+    return b;
+  }
+  // قفل مباشر (القرار نفسه: لون واضح، أو حكم مؤكّد)
+  pin(tid, key, now, pos = null) { const b = this.track(tid, now); b.lock = key; b.lockAt = now; b.L.set(key, Math.max(b.L.get(key) || 0, LN(this.o.lock))); if (pos) b.pos = pos; if (key !== NONE && key !== SELF && pos) this.mem.set(key, { ...pos, at: now }); return b; }
+  // التتبعات اللي شايفينها دلوقتي (detect.js follow بعد كل لقطة): مكانها، والقديم بيموت بعد life وقفله بيروح للذاكرة
+  see(list, now) {
+    for (const q of list) { const b = this.track(q.tid, now); b.seen = now; b.pos = q; if (b.lock != null && b.lock !== NONE && b.lock !== SELF) this.mem.set(b.lock, { ...q, at: now }); }
+    for (const [tid, b] of this.T) if (now - b.seen > this.o.life) this.T.delete(tid);
+  }
+  // اللاعبين المقفولين على تتبعات تانية شايفينها دلوقتي (مش في مكانين)
+  busy(tid, now, fresh = 400) { const S = new Set(); for (const [q, b] of this.T) if (q !== tid && b.lock != null && b.lock !== NONE && b.lock !== SELF && now - b.seen <= fresh) S.add(b.lock); return S; }
+  // آخر مكان (4.2): وزن لكل لاعب لشخص في pos دلوقتي. لاعب في حدود deg وبُعده قريب = ×near، بينزل لـ×1 من mem لـmemMax
+  near(pos, now, pan, f) {
+    const L = new Map(), o = this.o; if (!pos || !f) return L;
+    for (const [id, m] of this.mem) {
+      const age = now - m.at; if (age > o.memMax) { this.mem.delete(id); continue; } const p = pan?.(m.at, now); if (!p) continue;   // من غير جيرو مانعرفش الاتجاه اتغيّر قد إيه
+      const deg = Math.atan(Math.hypot(pos.x - m.x - p.x, pos.y - m.y - p.y) / f) * 180 / Math.PI; if (deg > o.deg) continue;
+      if (pos.dist && m.dist && Math.abs(Math.log(pos.dist / m.dist)) > Math.log(1 + o.dist) + .1 * age / 1000) continue;   // البُعد: بيسمح أكتر مع الوقت (ماشي)
+      const w = age <= o.mem ? o.near : 1 + (o.near - 1) * (1 - (age - o.mem) / Math.max(1, o.memMax - o.mem)); if (w > 1) L.set(id, LN(w));
+    }
+    return L;
+  }
+  // كل الأدلة اللي على التتبع ده قبل لون الطلقة: البداية، والمتجمّع، والاستمرار، وآخر مكان، ومش في مكانين
+  // players: [{ id, self }]. بيرجّع { parts: [Map...], lock, why }
+  before(tid, players, place, now, pan, f, pos) {
+    const o = this.o, P = prior(players, place, o), b = tid != null ? this.T.get(tid) : null, parts = [P], why = [];
+    const busy = this.busy(tid, now), lock = b?.lock != null && !busy.has(b.lock) ? b.lock : null;
+    if (b?.L.size) parts.push(b.L);
+    if (lock != null) { parts.push(new Map([[lock, LN(o.keep)]])); why.push('keep'); }
+    else { const M = this.near(pos || b?.pos, now, pan, f); for (const id of busy) M.delete(id); if (M.size) { parts.push(M); why.push('mem'); } }
+    if (busy.size) { parts.push(new Map([...busy].map(id => [id, -Infinity]))); why.push('busy'); }   // مش في مكانين: ×0
+    return { parts, lock, why };
+  }
+  // الطلقة كلها (القسم 5 بالترتيب): الاستمرار (قفل التتبع) ← اللون الواضح ← «ولا واحد» ← الاعتقاد (البداية + المتجمّع + آخر مكان + مش في مكانين + اللون بين بين + حكم 0.9.2)
+  // q: { tid, d (أرقام اللون من who.js أو null), k (who.decide أو null), old: حكم 0.9.2 { status, id }, R, place, now, pan, f, pos }
+  // بيرجّع { status: enemy|ally|down|mirror|stranger|pend, id, why: keep|look|none|mem|old|bel, L: أدلة اللون (عشان المعلّقة تتعاد من غير ما تتجمّع مرتين) }
+  judge(q, o = this.o, learn = true) {
+    const O = opts(q.place, o), { tid, R, now } = q, b = tid != null ? this.T.get(tid) : null, busy = this.busy(tid, now), L = q.L || colour(q.d, q.k, q.old, O), self = Object.keys(R).find(id => R[id].self);
+    const as = (key, why) => key === NONE ? { status: 'stranger', why } : key === SELF ? { status: 'mirror', why } : R[key]?.down ? { status: 'down', id: key, why } : R[key]?.ally ? { status: 'ally', id: key, why } : { status: 'enemy', id: key, why };
+    let lock = b?.lock ?? null; if (lock != null && lock !== NONE && lock !== SELF && (busy.has(lock) || !R[lock])) lock = null;   // مقفول على لاعب شايفينه في تتبع تاني دلوقتي، أو خرج: القفل مايتحسبش
+    const clear = q.k?.v === 'clear' && q.k.id != null ? (q.k.id === self ? SELF : q.k.id) : null; let v;
+    if (lock != null && (clear == null || clear === lock)) v = as(lock, 'keep');
+    else if (clear != null) v = as(clear, 'look');
+    else if (q.k?.v === 'none') v = as(NONE, 'none');
+    else { const players = Object.keys(R).map(id => ({ id, self: !!R[id].self })), B = this.before(tid, players, q.place, now, q.pan, q.f, q.pos), P = posterior(...B.parts, L); v = settle(P, R, q.place, q.old, O, false); v.why = v.why || (B.why.includes('mem') ? 'mem' : 'bel'); }
+    if (learn && tid != null) { if (q.L == null) this.add(tid, L, now, q.pos); if (v.why === 'look' || v.why === 'none') this.pin(tid, clear ?? NONE, now, q.pos); }
+    return { ...v, L };
+  }
+  // هـ7: فيه لاعب متوقع في حدود cone درجة من النقطة (x, y بكسل الكادر وقت now)؟ L: تتبعات { tid, x0, y0, x1, y1 } متوقّعة لحد now، وplayers للبداية
+  expected(x, y, now, f, L, players, place, pan) {
+    const o = this.o, r = Math.tan(o.cone * Math.PI / 180) * f, gap = b => Math.hypot(Math.max(b.x0 - x, 0, x - b.x1), Math.max(b.y0 - y, 0, y - b.y1));
+    for (const q of L) {
+      if (gap(q) > r) continue; const B = this.before(q.tid, players, place, now, pan, f, q.pos), P = posterior(...B.parts); let k = null, p = 0; for (const [a, v] of P) if (v > p) { p = v; k = a; }
+      if (k !== NONE && k !== SELF && p >= o.expect) return { by: B.lock != null ? 'keep' : B.why.includes('mem') ? 'mem' : 'prior', id: k };
+    }
+    for (const [id, m] of this.mem) { const p = pan?.(m.at, now); if (!p || now - m.at > o.mem) continue; const h = (m.size || 0) * 1.6, w = (m.size || 0) * .8, X = m.x + p.x, Y = m.y + p.y; if (gap({ x0: X - w, x1: X + w, y0: Y - h, y1: Y + h }) <= r) return { by: 'mem', id }; }
+    return null;
+  }
+}

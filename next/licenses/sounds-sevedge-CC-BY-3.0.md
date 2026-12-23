@@ -1,0 +1,52 @@
+# أصوات الضرب: «Gunshot Sounds» (CC BY 3.0 حسب الملف نفسه، **والصاحب مش مؤكد**)
+
+- **الصفحة:** https://opengameart.org/content/gunshot-sounds
+- **اللي مكتوب جوه الملف الأصلي** (`sounds/shots/creativecommons.txt` في `sounds_source.zip`، قريته بنفسي): «Copyright (c) 2009 Vincent Sevedge. Audio and Visual content is covered under the Creative Commons Attribution 3.0 Unported License http://creativecommons.org/licenses/by/3.0/».
+- **اللي مكتوب في الصفحة (من نص الصفحة كما رجع من البحث، الصفحة 403 للقراية المباشرة):** الصاحب **Tabasco** والرخصة **CC0** (نُشرت 3 يوليو 2010)، والملف `sounds.zip` فيه CZ-52 وMosin Nagant وSKS وشوتجن، يعني نفس أربع تسجيلاتنا (cz وmosin وsks وshotty).
+- **التضارب:** الصفحة بتقول Tabasco/CC0، والملف جواه بيقول Vincent Sevedge/CC BY 3.0. مقدرتش أعرف مين صاحب التسجيل الحقيقي. بحثت عن اسم «Vincent Sevedge» ومالقيتش أي مصدر.
+- **تاريخ التأكد:** 22 ديسمبر 2026.
+- **التصرف المحافظ المتّبع:** نعامل الملفات كـCC BY 3.0 ونكتب الاسم، لأن ده يغطي الحالتين (لو الصفحة صح فالذكر زيادة مش ضرر). ده بيحل شرط الرخصة، **مش بيحل سؤال «هل Vincent Sevedge هو صاحبها فعلًا»**، فالـ40 ملف تحت «مش مؤكد» في AUDIT.md.
+- **المطلوب لو حبّينا نتأكد:** إنسان يفتح الصفحة ويشوف الصاحب والرخصة، أو (الأضمن) نبدّل أصوات الضرب بأصوات متولّدة بالكود.
+- شروط CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/legalcode): الاسم، عنوان العمل، رابط، رابط الرخصة، وإشارة إن العمل اتعدّل. كلهم في شاشة الشكر (`js/ui/credits.js` سطر «أصوات الضرب: Gunshot Sounds»: الاسم والعنوان والرابط ورابط الرخصة وعلامة «اتعدّل في اللعبة»). التعديل: قطع الطلقات، نغمة، فلاتر، طبقات، وذيل متولّد.
+
+## الملفات (40: 32 طلقة و8 ذيول، كلها معدّلة)
+- `assets/audio/weapons/dabbour_shot1.mp3` ← cz.wav طلقة #2، نغمة×1.3، فلتر وطبقات
+- `assets/audio/weapons/dabbour_shot2.mp3` ← cz.wav طلقة #3، نغمة×1.25، فلتر وطبقات
+- `assets/audio/weapons/dabbour_shot3.mp3` ← cz.wav طلقة #4، نغمة×1.36، فلتر وطبقات
+- `assets/audio/weapons/dabbour_shot4.mp3` ← cz.wav طلقة #1، نغمة×1.28، فلتر وطبقات
+- `assets/audio/weapons/dabbour_tail.mp3` ← ذيل مولّد: أول 60ms من الطلقة ملفوفة مع IR مولّد
+- `assets/audio/weapons/gabbar_shot1.mp3` ← sks.wav طلقة #6، نغمة×0.8، فلتر وطبقات
+- `assets/audio/weapons/gabbar_shot2.mp3` ← sks.wav طلقة #7، نغمة×0.78، فلتر وطبقات
+- `assets/audio/weapons/gabbar_shot3.mp3` ← sks.wav طلقة #8، نغمة×0.82، فلتر وطبقات
+- `assets/audio/weapons/gabbar_shot4.mp3` ← sks.wav طلقة #9، نغمة×0.79، فلتر وطبقات
+- `assets/audio/weapons/gabbar_tail.mp3` ← ذيل مولّد: أول 60ms من الطلقة ملفوفة مع IR مولّد
+- `assets/audio/weapons/hoga_shot1.mp3` ← shotty.wav طلقة #1، نغمة×0.9، فلتر وطبقات
+- `assets/audio/weapons/hoga_shot2.mp3` ← shotty.wav طلقة #1، نغمة×0.84، فلتر وطبقات
+- `assets/audio/weapons/hoga_shot3.mp3` ← shotty.wav طلقة #1، نغمة×0.96، فلتر وطبقات
+- `assets/audio/weapons/hoga_tail.mp3` ← ذيل مولّد: أول 60ms من الطلقة ملفوفة مع IR مولّد
+- `assets/audio/weapons/kaser_shot1.mp3` ← sks.wav طلقة #1، نغمة×1.0، فلتر وطبقات
+- `assets/audio/weapons/kaser_shot2.mp3` ← sks.wav طلقة #2، نغمة×1.02، فلتر وطبقات
+- `assets/audio/weapons/kaser_shot3.mp3` ← sks.wav طلقة #3، نغمة×0.99، فلتر وطبقات
+- `assets/audio/weapons/kaser_shot4.mp3` ← sks.wav طلقة #4، نغمة×1.01، فلتر وطبقات
+- `assets/audio/weapons/kaser_shot5.mp3` ← sks.wav طلقة #5، نغمة×1.0، فلتر وطبقات
+- `assets/audio/weapons/kaser_tail.mp3` ← ذيل مولّد: أول 60ms من الطلقة ملفوفة مع IR مولّد
+- `assets/audio/weapons/ladgha_shot1.mp3` ← cz.wav طلقة #1، نغمة×1.0، فلتر وطبقات
+- `assets/audio/weapons/ladgha_shot2.mp3` ← cz.wav طلقة #2، نغمة×0.98، فلتر وطبقات
+- `assets/audio/weapons/ladgha_shot3.mp3` ← cz.wav طلقة #3، نغمة×1.03، فلتر وطبقات
+- `assets/audio/weapons/ladgha_shot4.mp3` ← cz.wav طلقة #4، نغمة×1.0، فلتر وطبقات
+- `assets/audio/weapons/ladgha_tail.mp3` ← ذيل مولّد: أول 60ms من الطلقة ملفوفة مع IR مولّد
+- `assets/audio/weapons/sahm_shot1.mp3` ← sks.wav طلقة #6، نغمة×1.2، فلتر وطبقات
+- `assets/audio/weapons/sahm_shot2.mp3` ← sks.wav طلقة #7، نغمة×1.17، فلتر وطبقات
+- `assets/audio/weapons/sahm_shot3.mp3` ← sks.wav طلقة #8، نغمة×1.23، فلتر وطبقات
+- `assets/audio/weapons/sahm_shot4.mp3` ← sks.wav طلقة #9، نغمة×1.19، فلتر وطبقات
+- `assets/audio/weapons/sahm_tail.mp3` ← ذيل مولّد: أول 60ms من الطلقة ملفوفة مع IR مولّد
+- `assets/audio/weapons/saqr_shot1.mp3` ← mosin.wav طلقة #1، نغمة×0.8، فلتر وطبقات
+- `assets/audio/weapons/saqr_shot2.mp3` ← mosin.wav طلقة #2، نغمة×0.78، فلتر وطبقات
+- `assets/audio/weapons/saqr_shot3.mp3` ← mosin.wav طلقة #3، نغمة×0.82، فلتر وطبقات
+- `assets/audio/weapons/saqr_shot4.mp3` ← mosin.wav طلقة #4، نغمة×0.79، فلتر وطبقات
+- `assets/audio/weapons/saqr_tail.mp3` ← ذيل مولّد: أول 60ms من الطلقة ملفوفة مع IR مولّد
+- `assets/audio/weapons/zelzal_shot1.mp3` ← mosin.wav طلقة #1، نغمة×1.08، فلتر وطبقات
+- `assets/audio/weapons/zelzal_shot2.mp3` ← mosin.wav طلقة #2، نغمة×1.05، فلتر وطبقات
+- `assets/audio/weapons/zelzal_shot3.mp3` ← mosin.wav طلقة #3، نغمة×1.1، فلتر وطبقات
+- `assets/audio/weapons/zelzal_shot4.mp3` ← mosin.wav طلقة #4، نغمة×1.06، فلتر وطبقات
+- `assets/audio/weapons/zelzal_tail.mp3` ← ذيل مولّد: أول 60ms من الطلقة ملفوفة مع IR مولّد

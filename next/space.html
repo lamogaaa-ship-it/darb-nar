@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-build="0.9.3.13586384">
+<head>
+<meta charset="utf-8">
+<script>/* next: عزل التخزين عن الرابط الأساسي (tools/next.mjs) */(function(){window.dnNextIso=0;try{var Q=/[?&]safe=1\b/.test(location.search),S=/^dn-(nick|ui|ui-btn|hints|did|warned|v15|tutor|cardn|primed-cam|primed-motion)$|^dn\.next\./,P='dn.next.s.',K=function(k){k=String(k);return S.test(k)?k:P+k};
+['localStorage','sessionStorage'].forEach(function(n){var s=window[n];if(!s)return;var own=function(){var o=[];for(var i=0;i<s.length;i++){var r=s.key(i);if(r.indexOf(P)===0)o.push(r.slice(P.length));else if(S.test(r))o.push(r)}return o};
+var w={getItem:function(k){return Q&&String(k)==='dn.eye'?null:s.getItem(K(k))},setItem:function(k,v){s.setItem(K(k),v)},removeItem:function(k){s.removeItem(K(k))},clear:function(){own().forEach(function(k){s.removeItem(K(k))})},key:function(i){var o=own();return i<o.length?o[i]:null}};
+Object.defineProperty(w,'length',{get:function(){return own().length}});Object.defineProperty(window,n,{configurable:true,get:function(){return w}});if(window[n]!==w)throw new Error('iso')});
+if(window.caches&&caches.open){var o=caches.open.bind(caches);caches.open=function(n){n=String(n);return o(n.indexOf('dn.next.')===0?n:'dn.next.'+n)}}window.dnNextIso=1}catch(e){window.dnNextIso=0}})();</script>
+<title>معمل المكان · تجربة · ضرب نار</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#17120e">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23ff5a1f'/><path d='M8 8h6v6H8zM18 18h6v6h-6zM18 8h6v6h-6z' fill='%2317120e'/></svg>">
+<!-- معمل المكان (WHO_PLAN 12، م0)، للتطبيق بس. الكاميرا عند إضافة darb-space (ARCore أو ARKit)، ومفيش ولا بكسل منها بيوصل للصفحة أو للشبكة: أرقام بس.
+     connect-src: الصفحة نفسها، و0.peerjs.com سيرفر التعارف بتاع PeerJS بس (نفس اللعبة، عشان الموبايلين يلاقوا بعض)، و9391 سيرفر تعارف محلي للاختبار.
+     الأرقام نفسها بتمشي بين الموبايلين على WebRTC مباشرة. -->
+<meta http-equiv="Content-Security-Policy" content="connect-src 'self' https://0.peerjs.com wss://0.peerjs.com http://127.0.0.1:9391 ws://127.0.0.1:9391 http://10.0.2.2:9391 ws://10.0.2.2:9391; media-src 'none'; img-src 'self' data: blob:">
+<style>
+@font-face{font-family:Lalezar;src:url(assets/fonts/lalezar-arabic-400-normal.woff2) format("woff2");unicode-range:U+0600-06FF,U+200C-200E,U+FB50-FDFF,U+FE70-FEFC}
+@font-face{font-family:Readex;font-weight:400;src:url(assets/fonts/readex-pro-arabic-400-normal.woff2) format("woff2");unicode-range:U+0600-06FF,U+200C-200E,U+FB50-FDFF,U+FE70-FEFC}
+@font-face{font-family:Readex;font-weight:600;src:url(assets/fonts/readex-pro-arabic-600-normal.woff2) format("woff2");unicode-range:U+0600-06FF,U+200C-200E,U+FB50-FDFF,U+FE70-FEFC}
+@font-face{font-family:Readex;font-weight:400;src:url(assets/fonts/readex-pro-latin-400-normal.woff2) format("woff2");unicode-range:U+0000-00FF}
+@font-face{font-family:Readex;font-weight:600;src:url(assets/fonts/readex-pro-latin-600-normal.woff2) format("woff2");unicode-range:U+0000-00FF}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}
+body{background:#17120e;color:#fff3e4;font:400 16px/1.65 Readex,system-ui,sans-serif;padding:calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(32px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));max-width:720px;margin-inline:auto;-webkit-text-size-adjust:100%}
+h1,h2{font:400 34px/1.15 Lalezar,Readex,sans-serif;color:#ff8d22}h2{font-size:23px;margin-bottom:4px}
+p+p{margin-top:8px}small,.dim{color:#cbb9a6;font-size:14px}
+section{margin-top:14px;padding:14px;border:1px solid #ffffff26;border-radius:14px;background:#241b15}
+.warn{border-color:#ffc42e;background:#3a2b0c}
+button{font:600 16px/1.3 Readex,system-ui,sans-serif;color:#17120e;background:#ff8d22;border:0;border-radius:12px;min-height:52px;padding:10px 16px;width:100%;margin-top:10px;cursor:pointer;touch-action:manipulation}
+button.b{background:#ffffff1c;color:#fff3e4}button.stop{background:#ff3d1c;color:#fff}button:disabled{opacity:.4}:focus-visible{outline:3px solid #ffc42e;outline-offset:2px}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.say{margin-top:10px;padding:10px 12px;border-radius:10px;background:#ffffff12;font-weight:600}.say.ok{background:#1d4a2c}.say.no{background:#5a1c12}
+.big{display:flex;gap:10px;margin-top:10px;flex-wrap:wrap}.big div{flex:1;min-width:120px;text-align:center;padding:8px 4px;border-radius:12px;background:#ffffff12}.big b{display:block;font:400 40px/1.1 Lalezar,Readex,sans-serif;font-variant-numeric:tabular-nums;direction:ltr}.big small{display:block}
+.big .g b{color:#5dff9b}.big .y b{color:#ffc42e}.big .r b{color:#ff7a5c}
+.huge{font:400 72px/1 Lalezar,Readex,sans-serif;text-align:center;color:#5dff9b;margin-top:8px;direction:ltr;font-variant-numeric:tabular-nums}
+.num{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}
+label.in{display:flex;align-items:center;gap:8px;margin-top:10px}label.in input,select{width:96px;min-height:44px;font:600 18px Readex,system-ui;text-align:center;background:#0f0b08;color:#fff3e4;border:1px solid #ffffff40;border-radius:10px}
+table{width:100%;border-collapse:collapse;margin-top:8px;font-size:14px}th,td{padding:6px 3px;border-top:1px solid #ffffff1f;text-align:start;font-weight:400}th{color:#cbb9a6}td.g{color:#5dff9b}td.r{color:#ff7a5c}td input{width:72px;min-height:36px;font:600 15px Readex,system-ui;text-align:center;background:#0f0b08;color:#fff3e4;border:1px solid #ffffff40;border-radius:8px}
+textarea{width:100%;height:210px;margin-top:10px;background:#0f0b08;color:#fff3e4;border:1px solid #ffffff26;border-radius:10px;padding:8px;font:400 13px/1.5 ui-monospace,monospace;direction:rtl}
+#mk{display:block;width:min(260px,70vw);height:auto;margin:10px auto 0;background:#fff;border-radius:6px}
+#full{position:fixed;inset:0;background:#fff;display:flex;align-items:center;justify-content:center;z-index:9}#full canvas{width:min(96vw,96vh);height:auto}
+.code{font:400 56px/1 Lalezar,Readex,sans-serif;text-align:center;letter-spacing:6px;color:#ffc42e;direction:ltr}
+@media print{body{background:#fff;color:#000;max-width:none;padding:0}body>*:not(#print){display:none!important}#print{display:block!important}#print canvas{width:18cm;height:18cm;display:block;margin:2cm auto 0}#print p{text-align:center;font-size:12pt;margin-top:8mm}}
+#print{display:none}
+.back{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;margin-bottom:12px;border-radius:12px;background:#ffffff1c;color:#fff3e4;font-weight:600;text-decoration:none}
+</style>
+<!-- boot: tools/preload.mjs -->
+<script type="importmap">{"imports":{"./js/ui/version.js":"./js/ui/version.js?v=0.9.3.13586384","./js/lab/space-math.js":"./js/lab/space-math.js?v=0.9.3.13586384"}}</script>
+<script type="module" src="js/lab/space.js?v=0.9.3.13586384"></script>
+<!-- /boot -->
+</head>
+<body>
+<a id="back" class="back" href="./" hidden>رجوع للعبة</a><script>if (window.Capacitor?.isNativePlatform?.()) document.getElementById('back').hidden = false; // في التطبيق بس</script>
+<h1>معمل المكان</h1>
+<p>بنقيس سؤال واحد: الموبايل عارف مكانه بالسنتي؟ والموبايلين على نفس الخريطة؟ كل موبايل بيصوّر «علامة البداية» (مربع QR مطبوع أو على شاشة)، وبعدها بيحسب مكانه منها. <b>مفيش صورة بتطلع من الموبايل</b>: اللي بيتحسب وبيتبعت أرقام بس.</p>
+
+<section id="web" class="warn" hidden>
+  <h2>في التطبيق بس</h2>
+  <p>الصفحة دي محتاجة تطبيق «ضرب نار» على موبايل فيه ARCore (أندرويد) أو ARKit (آيفون). المتصفح مابيديش مكان الموبايل بالسنتي، وSafari على الآيفون مابيدعمش ده خالص.</p>
+  <p>من هنا تقدر تطبع «علامة البداية» بس (تحت).</p>
+</section>
+
+<section id="old" class="warn" hidden>
+  <h2>التطبيق محتاج تحديث</h2>
+  <p>النسخة دي من التطبيق مافيهاش إضافة المكان. سطّب أحدث APK.</p>
+</section>
+
+<section id="sup" hidden aria-live="polite">
+  <h2>الموبايل</h2>
+  <p id="sup-say" class="say"></p>
+  <button id="install" hidden>سطّب Google Play Services for AR</button>
+  <p id="legal" class="dim" style="margin-top:8px" hidden>المعمل ده بيشتغل على Google Play Services for AR (ARCore) من Google، واستخدامه خاضع لشروط Google وسياسة خصوصيتها. <span dir="ltr">This application runs on Google Play Services for AR (ARCore), which is provided by Google and governed by the Google Privacy Policy.</span></p>
+</section>
+
+<section id="mark-sec">
+  <h2>علامة البداية</h2>
+  <p>كل الموبايلات بتصوّر نفس العلامة دي. اطبعها على ورقة A4 (أحسن)، أو اعرضها كبيرة على شاشة موبايل تاني أو لابتوب. حطها على الأرض أو ترابيزة، أو الزقها على حيطة، وماتحرّكهاش لحد ما تخلص.</p>
+  <canvas id="mk" width="1024" height="1024" aria-label="علامة البداية"></canvas>
+  <label class="in">عرض المربع الأسود بالشريط <input id="mw" type="number" inputmode="decimal" min="3" max="100" step="0.1" value="18"> سم</label>
+  <p class="dim">قيس من حافة البرواز الأسود للحافة التانية. الرقم ده لازم يبقى صح، وإلا كل المسافات هتطلع غلط بنفس النسبة.</p>
+  <div class="row"><button id="show" class="b">اعرضها كبيرة</button><button id="prn" class="b">اطبعها</button></div>
+</section>
+
+<section id="run" hidden>
+  <h2>موبايل واحد</h2>
+  <p>دوس «ابدأ» وامسك الموبايل عادي. الكاميرا مش هتظهر على الشاشة. حرّك الموبايل شوية يمين وشمال لحد ما الحالة تبقى «شغّال»، وبعدها وجّهه على العلامة من نص متر لمتر.</p>
+  <button id="go">ابدأ</button>
+  <div id="live" hidden>
+    <div class="big"><div id="b-track"><small>التتبع</small><b>—</b></div><div id="b-mark"><small>العلامة</small><b>—</b></div><div id="b-fps"><small>كادر في الثانية</small><b>—</b></div></div>
+    <p id="pos" class="say num"></p>
+    <p id="extra" class="dim" style="margin-top:6px"></p>
+    <button id="lock" disabled>ثبّت العلامة (وهي قدامك)</button>
+    <p id="lock-say" class="say" hidden></p>
+    <p id="drift-say" class="say" hidden></p>
+    <button id="drift" class="b" hidden>سجّل انحراف العلامة دلوقتي</button>
+  </div>
+</section>
+
+<section id="pts" hidden>
+  <h2>نقط بالشريط</h2>
+  <p>حط الموبايل على نقطة واضحة (طرف ترابيزة أو علامة على الأرض) ودوس «سجّل نقطة». انقله لنقطة تانية، وقيس المسافة بين النقطتين بالشريط واكتبها بالسنتي. <b>الانحراف:</b> ارجع لأول نقطة بالظبط بعد ما تلف في المكان دقيقة، وسجّل، واكتب 0.</p>
+  <button id="pt">سجّل نقطة</button>
+  <div id="pt-table"></div>
+</section>
+
+<section id="pair" hidden>
+  <h2>موبايلين</h2>
+  <p>الاتنين يثبّتوا نفس العلامة الأول. بعدها موبايل يدوس «اعمل وصلة»، والتاني يكتب الرقم ويدوس «ادخل». كل موبايل بيبعت مكانه 15 مرة في الثانية (أرقام بس).</p>
+  <div class="row"><button id="host" class="b">اعمل وصلة</button><button id="join" class="b">ادخل</button></div>
+  <label class="in">رقم الوصلة <input id="code-in" type="number" inputmode="numeric" min="10000" max="99999" placeholder="12345"></label>
+  <p id="code" class="code" hidden></p>
+  <p id="link-say" class="say" hidden></p>
+  <div id="dist-box" hidden>
+    <p class="dim" style="margin-top:10px">المسافة المحسوبة بين الموبايلين:</p>
+    <p id="dist" class="huge">—</p>
+    <p id="dist-say" class="dim" style="text-align:center"></p>
+    <label class="in">بالشريط <select id="tape"><option value="2">2 م</option><option value="4">4 م</option><option value="8">8 م</option><option value="x">غير كده</option></select> <input id="tape-x" type="number" inputmode="decimal" min="0.1" max="50" step="0.01" placeholder="متر" hidden></label>
+    <button id="meas">سجّل قياس</button>
+    <div id="m-table"></div>
+    <p id="gate" class="say" hidden></p>
+  </div>
+</section>
+
+<section id="res" hidden>
+  <h2>النتيجة</h2>
+  <p class="dim">كل الأرقام من موبايلك والقياس اللي إنت كتبته. مفيش صور.</p>
+  <textarea id="text" readonly aria-label="ملخص النتيجة"></textarea>
+  <button id="copy">انسخ النتيجة</button>
+  <button id="send" class="b">ابعت الملف</button>
+  <p id="send-say" class="say" hidden></p>
+</section>
+
+<div id="full" hidden><canvas id="mk-big" width="1024" height="1024" aria-label="علامة البداية كبيرة"></canvas></div>
+<div id="print"><canvas id="mk-print" width="1024" height="1024"></canvas><p>علامة البداية · ضرب نار · المربع الأسود 18 سم (قيسه بعد الطباعة واكتب الرقم في الصفحة)</p></div>
+
+<script src="vendor/qrcode.js"></script>
+<script src="vendor/peerjs.min.js"></script>
+</body>
+</html>
