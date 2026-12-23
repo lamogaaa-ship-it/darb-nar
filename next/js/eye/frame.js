@@ -3,10 +3,14 @@
 // والاتنين من VideoFrame واحد (نفس الكادر بالظبط: من غيره lo وhi ممكن ييجوا من كادرين، و79 بكسل فرق في لفّة 90°/ث). غير كده: ImageBitmap للكادر كله زي النهارده بالحرف.
 // الإحداثيات كلها فضلت بكسل الكادر الأصلي (vw, vh). بيانات بس (مفيش دوال)، فبتتبعت للعامل بـpostMessage وtransfer.
 export const HI = .5, LO = 1280;
-export async function grab(v) {
+// تمن grab لسطر «انسخ النتيجة» (camRead): المسار (vf: VideoFrame واحد لـlo وhi، full: الكادر كله)، وعدد مرات new VideoFrame رمى (الحكم بيرجع 0.8 زي القديم)، وآخر 64 زمن بالمللي. أرقام بس، مفيش معرّف جهاز
+export const GRAB = { vf: 0, full: 0, vffail: 0, ms: [] }; try { globalThis.__camGrab = GRAB; } catch { } /* camera.js بيقراه من هنا من غير import ثابت (أول فتحة من غير frame.js) */
+const took = (t0, way) => { GRAB[way]++; GRAB.ms.push(performance.now() - t0); if (GRAB.ms.length > 64) GRAB.ms.shift(); };
+export async function grab(v) { const t0 = performance.now(), r = await grab1(v); took(t0, r?.lo ? 'vf' : 'full'); return r; }
+async function grab1(v) {
   const vw = v.videoWidth, vh = v.videoHeight; if (vw <= LO || typeof VideoFrame !== 'function') return createImageBitmap(v); // Safari قبل 16.4: الكادر كله زي النهارده
   const s = Math.round(vh * HI), hx = Math.round((vw - s) / 2), hy = Math.round((vh - s) / 2); let fr = null, lo = null, hi = null;
-  try { fr = new VideoFrame(v); lo = await createImageBitmap(fr, { resizeWidth: LO, resizeHeight: Math.round(vh * LO / vw), resizeQuality: 'medium' }); hi = await createImageBitmap(fr, hx, hy, s, s); }
+  try { try { fr = new VideoFrame(v); } catch (e) { GRAB.vffail++; throw e; } lo = await createImageBitmap(fr, { resizeWidth: LO, resizeHeight: Math.round(vh * LO / vw), resizeQuality: 'medium' }); hi = await createImageBitmap(fr, hx, hy, s, s); }
   catch (e) { lo?.close(); hi?.close(); throw e; } finally { fr?.close(); } // غلط = نفس رمية createImageBitmap العادية، ومفيش حاجة تفضل مفتوحة
   // متصفح بيتجاهل resizeWidth: lo بيرجع بالمقاس الكامل. k من المقاس الفعلي، ولو lo مش أصغر = هو الكادر كله زي النهارده (من غير hi)، عشان blit ماتاخدش منطقة غلط من غير خطأ ظاهر
   if (lo.width > LO || lo.width >= vw) { hi.close(); return lo; }

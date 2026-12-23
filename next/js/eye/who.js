@@ -112,7 +112,7 @@ const r3 = v => Math.round(v * 1000) / 1000;
 export function palette(shots, dev = DEV, o = WHO) {
   shots = shots.filter(s => s?.F?.length); if (!shots.length) return null; const at = []; for (const s of shots) for (let i = 0; i < s.F.length / 3; i++) at.push(s, i);
   const m = at.length / 2, step = Math.max(1, m / o.enroll), F = [], Z = [], RGB = [];
-  for (let q = 0; q < m / step; q++) { const g = Math.floor(q * step), s = at[g * 2], i = at[g * 2 + 1], j = s.idx[i]; F.push(s.F[i * 3], s.F[i * 3 + 1], s.F[i * 3 + 2]); Z.push(s.Z[i]); RGB.push(s.w.rgb[j * 3], s.w.rgb[j * 3 + 1], s.w.rgb[j * 3 + 2]); }
+  for (let q = 0; q < m / step; q++) { const g = Math.min(m - 1, Math.floor(q * step)), s = at[g * 2],   /* min: m/step بالـfloat ممكن يعدّي enroll بلفّة (m = 8256) */ i = at[g * 2 + 1], j = s.idx[i]; F.push(s.F[i * 3], s.F[i * 3 + 1], s.F[i * 3 + 2]); Z.push(s.Z[i]); RGB.push(s.w.rgb[j * 3], s.w.rgb[j * 3 + 1], s.w.rgb[j * 3 + 2]); }
   const K = kmeans(Float32Array.from(F), o.k, o.drop); if (!K.length) return null;
   const zone = z => { const G = []; for (let i = 0; i < Z.length; i++) if (Z[i] === z) G.push(F[i * 3], F[i * 3 + 1], F[i * 3 + 2]); return G.length / 3 >= 150 ? kmeans(Float32Array.from(G), o.kz, o.drop).map(q => [...q.c.map(r3), r3(q.w)]) : []; };
   const rgb = K.slice(0, 4).map(q => { const m = [0, 0, 0]; for (const i of q.j) for (let c = 0; c < 3; c++) m[c] += LIN[RGB[i * 3 + c]]; return [...m.map(v => Math.round(Math.pow(v / q.j.length, 1 / 2.2) * 255)), r3(q.w)]; });   // المتوسط في الخطي، من غير أي تعديل

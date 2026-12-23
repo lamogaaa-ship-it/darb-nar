@@ -200,7 +200,7 @@ function shoot(now, chain = false) {
       else if (h?.who) { const f = P(h.who.id), off = f?.alive === false ? 'down' : f?.safeUntil > performance.now() ? 'safe' : null; if (off === 'safe') reticle.why('safe'); why = off;   // الحَكَم هيرفضها: مفيش رقم (feel.fire)، والتقرير بالسبب. الـhit بتتبعت برضه والحكم عنده
         sfx.range(h.who.id, h.dist); const m = { t: 'hit', target: h.who.id, w: w.id, zone: h.zone, part: h.part, n: h.hits, dist: +h.dist.toFixed(1), hd, last, ads, ...h.lock === 'place' && { lock: 'place' } }; feel.fire(P(h.who.id), m, fx.hitAt(mid(), h.who.id)); room.send(m); }
       else if (by) why = 'near'; else if (ghostOf(eye.aim?.o)) why = 'ghost';
-      else reticle.why(why = h ? h.why || (h.status === 'none' ? 'unscanned' : h.status) : 'none');
+      else reticle.why(why = h ? h.why || h.doubt || (h.status === 'none' ? 'unscanned' : h.status) : 'none');
       report.add(h, why === 'none' && blind ? 'blind' : why, w.id, now);
     };
     // مالقاش حد والقصّات مفتوحة: الحكم بييجي بعد كشف أو اتنين على لقطة لحظة الضغط نفسها
@@ -559,6 +559,7 @@ function radar() { const t = drones.threats().slice(0, 6), el = $('radar'), rx =
 const now2 = () => performance.now();
 let helpAt = 0; // العلامة على زميل واقع: نداء كل نص ثانية، والحَكَم بيقوّمه بعد 3 ثواني
 function aimUI() { const a = eye.aim, d = S.mode === 'duel' && a && !a.who && !a.ally ? ghostOf(a.o) : null, help = d?.ally && S.alive && S.live && room?.rules.revive; if (help && now2() - helpAt > 480) { helpAt = now2(); room.send({ t: 'revive', target: d.id }); } reticle.aim(a, { live: S.mode === 'duel', note: help ? 'ثبّت عليه عشان يقوم' : d ? d.name + ' واقع' : a?.who && hidden[a.who.id] > now2() ? P(a.who.id)?.away ? 'النت قطع عنده' : 'جوه الدخان' : '' }); }
+if (EYE2.hold) eye.shown = () => reticle.shown();   // e/reticle: العلامة المعروضة فعلًا لعقد hold (hold.js بيقرا det.shown). مقفول = مفيش أثر
 
 // وضع المصوّر (CINE_PLAN 4.4، ‎?cam=1): مقفول = crew.js مابيتحمّلش ومفيش زرار. مفتوح = «ادخل مصوّر» في ورقة «العب»
 let crew = null; if (CREW) import('./cine/crew.js').then(({ Crew }) => { crew = new Crew({ fx, cine, eye, anchors, sfx, S, show, home, toast, banner, lobbyUI, forget, heading, aimCam, worldAt, room: () => room, join: c => enter((r, n) => r.join(c, n, menu.mark, 'cam')) }); }).catch(e => console.warn('crew', e));

@@ -46,7 +46,11 @@ export const tuned = t => { one = t; };   // CamTune بيسجّل نفسه هن�
 export const camExpo = () => { try { return CAM2.expo && one?.x?.ms?.() || null; } catch { return null; } };
 // الحارس نزّل الجودة = بيبان في آخر السطر (إسلام لازم يعرف إنه بيحكم على 720)
 export const camGuard = () => sdWhy && `(حارس: ${sdWhy.first ? 'ولا فريم' : 'الفريمات وقفت'} على ${sdWhy.from}، بعد ${sdWhy.after}ث من الفتح، فبقت 1280x720@30)`;
-export const camRead = () => { try { const g = camGuard() ? ' ' + camGuard() : ''; if (one) return one.read() + g; const v = document.getElementById('cam'); return `cam ${v?.videoWidth || 0}x${v?.videoHeight || 0} keys none${g}`; } catch { return 'cam ?'; } };
+// grab: تمن CAM2.crop من js/eye/frame.js عن طريق globalThis.__camGrab (من غير import ثابت: الرابط الأساسي مابيطلبش frame.js مع أول فتحة) (المسار vfN/fullN، والعيّنات، وp50/p95، ومرات VideoFrame رمى). '-' = crop مفتوح ولسه مفيش طلقة، ومن غير crop مفيش حاجة (السطر زي ما هو)
+/* __camGrab ممكن أي سكريبت من نفس الأصل يكتب فيه، والسطر بيتنسخ ويتبعت: أرقام بس (عدد صحيح ≥ 0، وزمن رقم محدود ≥ 0)، وأي حاجة تانية = 0 أو بتتشال */
+const N = x => Number.isFinite(x) && x >= 0 ? Math.floor(x) : 0, MS = a => Array.isArray(a) ? a.filter(x => typeof x === 'number' && Number.isFinite(x) && x >= 0) : [];
+const grabLine = () => { const G0 = globalThis.__camGrab, G = G0 && typeof G0 === 'object' ? { vf: N(G0.vf), full: N(G0.full), vffail: N(G0.vffail), ms: MS(G0.ms) } : null; if (!G) return CAM2.crop ? ' grab -' : ''; const n = G.vf + G.full; if (!n && !G.vffail) return CAM2.crop ? ' grab -' : ''; const m = G.ms.sort((a, b) => a - b), q = k => m.length ? +m[Math.min(m.length - 1, Math.floor(m.length * k))].toFixed(1) : '-'; return ` grab vf${G.vf}/full${G.full} n${n} p50 ${q(.5)}ms p95 ${q(.95)}ms vffail ${G.vffail}`; };
+export const camRead = () => { try { const g = camGuard() ? ' ' + camGuard() : ''; if (one) return one.read() + g + grabLine(); const v = document.getElementById('cam'); return `cam ${v?.videoWidth || 0}x${v?.videoHeight || 0} keys none${g}${grabLine()}`; } catch { return 'cam ?'; } };
 
 const ASK = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } };
 // الرفض ده مش بسبب المقاس: مفيش داعي نجرّب مقاس تاني
