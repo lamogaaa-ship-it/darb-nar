@@ -16,6 +16,17 @@ import { HOLD, vow, kept, since, vpath, pick as vowPick, rest as rearm, line as 
 const expoNow = () => EYE2.hold && CAMERA.camExpo?.() || PIX.expo;   // EYE2.hold: التعريض الفعلي لو الكاميرا بتقوله (مراجعة بند 11.5)، وإلا PIX.expo (33). مقفول = 33 بالحرف   // المسار (هـ): العلامة عقد ونافذة الطلقة والهزّة (EYE2.hold، مقفول = زي ما هو)
 import { shot as colors, seen as whoSeen, again as whoAgain, learn as whoLearn, recall, expect } from './who.js'; import * as whoM from './who.js';   // ألوان اللاعب والاعتقاد على التتبع (EYE2.who، هـ1 وهـ2): مقفول = مابيتنادهش
 
+// guestfast (مانع 0.9.4): في العين السريعة صندوق الكاشف أو الحكم ممكن يطلع ناقص (جذع من غير راس ورجلين لشخص قريب)، وpick بياخد الأصغر،
+// فالقصّة بتبقى الجذع بس والماسك الكبير بيرفض (mul تحت PIX.never) رغم إن الصغير والهيكل على النقطة. التوسيع الضيق (مراجعة المدير):
+// صندوق مقصوص من فوق ومن تحت مع بعض (الهيكل أعلى منه وأوطى منه بـWRAP.cut من الكادر) قصاد هيكل حي في نفس العمود (تداخل العرض ≥ WRAP.col من الأضيق)
+// = يتوسّع لحد ما يضمّ الهيكل. الساتر بيخبّي ناحية واحدة (الكاشف لازق في الهيكل من فوق)، فمابيتوسّعش. غير كده زي ما هو. الرقمين متظبّطين على عروسة واحدة (tests/guestfast.mjs)
+// L[0..nD) كاشف، [nD..nT) هيكل، [nT..) صناديق الحكم. بترجع كام صندوق اتوسّع. fast مقفول = مابتتنادهش (المسار القديم بالحرف)
+export const WRAP = { cut: .05, col: .8 };
+export function wrap(L, nD, nT, vh) {
+  let n = 0; const g = WRAP.cut * vh; for (let i = 0; i < L.length; i++) { if (i >= nD && i < nT) continue; const b = L[i];
+    for (let j = nD; j < nT; j++) { const k = L[j], ov = Math.min(b.x1, k.x1) - Math.max(b.x0, k.x0); if (ov >= WRAP.col * Math.min(b.x1 - b.x0, k.x1 - k.x0) && b.y0 - k.y0 >= g && k.y1 - b.y1 >= g) { L[i] = { ...b, x0: Math.min(b.x0, k.x0), y0: k.y0, x1: Math.max(b.x1, k.x1), y1: k.y1 }; n++; break; } } }
+  return n;
+}
 export const SHARP = {
   every: 120, join: 120, stale: 400,   // مللي: حكم جاهز عمره أقل من every بيتستخدم تاني، وطلقة بتلحق حكم شغّال لحد join، وأقدم حكم ينفع لما الميزانية تخلص
   box: 300, back: 300, pad: .15,       // عمر صندوق ينفع من غير كاشف، وعمر الماسك الكبير (مرة كل حكمين)، وسماح صندوق الهيكل بالجذع
@@ -52,7 +63,7 @@ export class Sharp extends Cue {
   // من أول ما الصفحة اتفتحت (كل مفتاح = رابط جديد = صفحة جديدة). «بالبكسل» = الحكم الجديد، «احتياطي 0.8» = الباقي (العين مقفولة أو واقعة أو مفيش قصّة)
   trial() {
     if (!Object.keys(FL.eyeWant || {}).length && !EYE2.hold) return '';   /* EYE2.hold (/next/): السطر بيطلع ومعاه العقد */ const s = this.stat, by = s.by, on = (FL.EYE_TRY || []).filter(k => EYE2[k]), L = [...s.late].sort((a, b) => a - b), q = p => L.length ? Math.round(L[Math.min(L.length - 1, Math.floor(L.length * p))]) : 0, px = by.full + by.light, b = s.back || {}, n = s.press || 0;
-    return `العين ${on.length ? on.join('+') : 'off'}: ضغطات ${n}، بالبكسل ${px} (كامل ${by.full}، خفيف ${by.light})، احتياطي 0.8 ${Math.max(0, n - px)}، رجوع وقت الضغط ${(b.dark || 0) + (b.move || 0) + (b.blur || 0) + (b.box || 0)} (ضلمة ${b.dark || 0}، حركة ${b.move || 0}، اهتزاز ${b.blur || 0}، مفيش صندوق ${b.box || 0})، زمن الحكم p50 ${q(.5)} وp95 ${q(.95)} مللي، العين وقعت ${s.sick || 0} مرة${this.partsLine()}` + (EYE2.hold ? holdLine(this) : '');
+    return `العين ${on.length ? on.join('+') : 'off'}: ضغطات ${n}، بالبكسل ${px} (كامل ${by.full}، خفيف ${by.light})، احتياطي 0.8 ${Math.max(0, n - px)}، رجوع وقت الضغط ${(b.dark || 0) + (b.move || 0) + (b.blur || 0) + (b.box || 0)} (ضلمة ${b.dark || 0}، حركة ${b.move || 0}، اهتزاز ${b.blur || 0}، مفيش صندوق ${b.box || 0})، زمن الحكم p50 ${q(.5)} وp95 ${q(.95)} مللي، العين وقعت ${s.sick || 0} مرة${s.wrap ? `، توسيع ${s.wrap}` : ''}${this.partsLine()}` + (EYE2.hold ? holdLine(this) : '');
   }
   // المسار (أ): حالة كاشفات الجزء لسطر التجربة: كل موديل متركّب (كارت/معالج وزمنه) ولا محظور، وكام طلقة اتحسبت بدليل وش/إيد، وكام مرة الدليل اتأخر عن الحكم. أرقام بس
   partsLine() { const lo = this.stat.lowno ? `، ضعيف من غير ماسك ${this.stat.lowno}` : '', k = Object.keys(PARTS).filter(n => EYE2[n]); if (!k.length) return lo; const p = this.stat.parts || {}; return '، الأجزاء: ' + k.map(n => `${n} ${this.have[n] ? `${this.have[n].delegate} ${Math.round(this.have[n].ms)}مللي` : this.ban.has(n) ? 'محظور' : 'لسه'}`).join(' ') + `، اتحسبت بدليل وش ${p.face || 0} وإيد ${p.hand || 0}، اتأخر ${p.late || 0}` + triLine(this.stat.tri) + lo; }
@@ -191,8 +202,11 @@ export class Sharp extends Cue {
     const d = this.det, m = d.map, L = [], c = { x: m.vw / 2, y: m.vh / 2 }, add = (b, at, v) => { const o = this.off(at), x = v.x * (t - at) - o.x, y = v.y * (t - at) - o.y; L.push({ ...b, x0: b.x0 + x, x1: b.x1 + x, y0: b.y0 + y, y1: b.y1 + y }); };
     const fast = EYE2.fast && d.fastOn, win = fast ? Math.max(age, d.fresh, SHARP.keep) : SHARP.box;   // العين السريعة: الهيكل بيتحدّث أقل (الكاشف واخد دور)، فالصندوق بيعيش قد لقطة 0.8 أو ذاكرة الصناديق (الأطول)، والصناديق نفسها متوقّعة لحد دلوقتي (ahead). ده مكان الشخص بس: الحكم من ماسك الكادر نفسه
     if (fast) for (const b of d.boxes) if (t - b.at < win && (SHARP.bare || b.sk)) { const g = d.ahead(b, t); if (!d.boxOdd(g, m.vw, m.vh)) L.push({ ...g, born: b.at }); }
+    const nD = L.length;   /* guestfast: من هنا لـnT صناديق الهيكل (wrap) */
     if (t - d.at < win) for (const q of d.tracks) { if (d.odd(q.o) || !SHARP.bare && q.o.boxed) continue; const [x0, y0, x1, y1] = q.o.box, M = q.o.m, e = q.o.torso * SHARP.pad; add({ x0: M.sx + (x0 - e) * M.k, x1: M.sx + (x1 + e) * M.k, y0: M.sy + (y0 - e) * M.k, y1: M.sy + (y1 + e) * M.k, score: 1, born: d.at, fast: !q.o.boxed }, d.at, this.glide(q)); }
-    const P = mine ? null : this.plate; if (P && t - P.at < age) for (const b of P.boxes) if (t - (b.born ?? P.at) < age) add({ ...b, born: b.born ?? P.at }, P.at, { x: 0, y: 0 }); return pick(L, c, pts, r);
+    const nT = L.length;
+    const P = mine ? null : this.plate; if (P && t - P.at < age) for (const b of P.boxes) if (t - (b.born ?? P.at) < age) add({ ...b, born: b.born ?? P.at }, P.at, { x: 0, y: 0 });
+    this.wrapped = fast && wrap(L, nD, nT, m.vh) > 0; return pick(L, c, pts, r);
   }
   // لقطة كاملة للحظة الضغط: مين فين، وحكم العين السريعة عليه، وهيكله لو القصّة مالهاش هيكل
   snap() {
@@ -212,6 +226,7 @@ export class Sharp extends Cue {
     // نفس سحبات التشتيت للحكم بالبكسل وللرجوع لـ0.8: الطلقة واحدة مهما كان مين بيحكم
     const U = Array.from({ length: 2 * (w.pellets || 1) }, () => Math.random()), again = () => { let i = 0; return () => i < U.length ? U[i++] : Math.random(); };
     const { videoWidth: vw, videoHeight: vh } = d.v, f = focalOf(vw, vh), pts = rays(w, spread, f, again()), r = radius(w, f), cheap = t - this.lastJob < SHARP.spray, box = this.gate(t, pts, r, cheap ? SHARP.far : SHARP.box);
+    if (this.wrapped && box) this.stat.wrap = (this.stat.wrap || 0) + 1;   /* guestfast: طلقات صندوقها اتوسّع (سطر التجربة) */
     let pre = null; const e = this.why = this.env(t), F = PIX.fall, fast = EYE2.fast && d.fastOn, fall = e.luma >= 0 && e.luma <= F.luma ? 'dark' : e.spd >= F.move && !(EYE2.fast && SHARP.mv && e.ang < SHARP.mvMax) ? 'move' : e.sm >= F.blur ? 'blur' : F.box && !box && (!EYE2.part || (pre = this.asked(t, f))?.none) ? 'box' : null;   /* هـ7ب (EYE2.part): مفيش صندوق تحت العلامة = الكاشف بيتسأل (والضعيف بيتقبل)، ولو مالقاش حاجة خالص الطلقة بتاخد حكم 0.8 (old) زي الرجوع */
     if (EYE2.hold && this.byHold(t, w, spread, done, pts, r, fall, again)) return true;   // الوعد، أو الهزّة: ماسك نضيف أو فريم أنضف (hold.js)
     if (EYE2.hold && (fall === 'blur' || fall === 'move') && !this.strict(box)) { this.fallen = fall; this.stat.back[fall]++; this.hs().none++; this.dimAt = t; safe(done, null); return true; }   // بند 7: الرجوع لـ0.8 في الهزّة أضيق (strict)، وإلا «مفيش حكم» = مااتحسبتش

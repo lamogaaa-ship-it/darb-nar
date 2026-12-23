@@ -31,7 +31,8 @@ export const eyeTrial = (() => { try { const g = globalThis; if (!g.document || 
 // الافتراضي في المكان الخاص (قرار إسلام: اللي يعدّي بوابته يتفتح افتراضي في التدريب والغرفة الخاصة من غير ?eye=). مفاتيح قيمتها في EYE2 false، ولازم تكون من EYE_TRY (بتتقلب وقت التشغيل من غير إعادة تحميل)
 // فاضية = النهارده بالحرف. فتح مفتاح = سطر واحد هنا (مثلًا ['fast']) + تحديث tests/eyeprivate.mjs (التسليم فاضي). الماتش العام = قيمة الكود دايمًا
 // fast وpart بس: aim وwho ممنوعين هنا (main.js بيعيّن eye.aimMode مرة في أول start، وui/lobby.js بيوري «ضرب متسامح» في لوبي العام)، والاختبار بيوقع لو اتحطّوا
-export const EYE_PRIVATE = SAFE ? [] : ['fast'];   // ?safe=1: فاضية = المنشور بالحرف
+// 23 ديسمبر 2026 (قرار المدير، بوابة w2): fast مقفولة في الخاص في 0.9.4: الهدف القريب المالي الكادر طلع 0 من 10 إصابات (الكاشف الناقص بيكسب الهيكل في sharp/pixel)؛ التصليح (e/guestfast) لرابط التجربة بس بعد قياس. الآلية شغّالة: فتح مفتاح = سطر هنا
+export const EYE_PRIVATE = [];
 // ok: تدريب أو غرفة خاصة. بتلمس اللي جاي من الرابط (eyeWant) ومفاتيح P بس، فاللي الكود أو الاختبار فتحه بيفضل زي ما هو. الرابط بيكسب على P (?fast=0 بيقفل fast، و?eye=off بيقفل القايمة كلها). P = parameter للاختبار بس
 export const eyeScope = (ok, P = EYE_PRIVATE) => { for (const k of new Set([...Object.keys(eyeWant), ...P])) EYE2[k] = !ok ? EYE_CODE[k] : Object.hasOwn(eyeWant, k) ? eyeWant[k] : !eyeOff && P.includes(k) || EYE_CODE[k]; };
 // det.inRoom() من main.js = { place } من أول ما اللاعب يدخل غرفة (لوبي وتصوير وعدّ وماتش)، وnull = تدريب. من غيره det.room() (الماتش بس، والاختبارات القديمة). 'private' لو صاحب الغرفة اختار «خاص»
