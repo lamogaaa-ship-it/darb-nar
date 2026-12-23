@@ -25,11 +25,13 @@ export function tally(q, seen) { const b = q.bt ||= { n: 0, ok: 0 }; b.n++; if (
 export const median = a => a.length ? [...a].sort((x, y) => x - y)[a.length >> 1] : null;
 
 // مين قال إن ده الخصم: النور، لبسه، قاعدة، نوع المكان (غرفة private بس)، أو استمرار التتبع. آخر اتنين مالهمش دعوة بمفتاح النور
-export const LOCKS = ['beam', 'look', 'rule', 'place', 'track'], FREE_LOCKS = ['place', 'track'];
+export const LOCKS = ['beam', 'look', 'rule', 'place', 'track'], FREE_LOCKS = ['place', 'track'], TWO_LOCKS = ['see', 'mem'];   // TWO_LOCKS: PROTO 7 (two.js بيتحمّل ورا المفتاح بس، فمش مستورد من هنا)
 // حقول الضربة المعلّقة. null = الضربة مرفوضة. glow: النور شغّال؟ مقفول: كلام النور (beam وslot وage) بيتتجاهل زي ما كان
-export function cleanLock(m, glow = true) {
-  if (m.lock != null && !oneOf(m.lock, LOCKS)) return null; if (!glow) return { lock: oneOf(m.lock, FREE_LOCKS), slot: null, age: 0 };
+// two: PROTO 7 (net7، js/rules/two.js): 'see' و'mem' مسموحين، والضربة المعلّقة بتتقبل من غير النور وعمرها في m.two.age. مقفول = زي ما كان بالحرف
+export function cleanLock(m, glow = true, two = false) {
+  if (m.lock != null && !oneOf(m.lock, two ? [...LOCKS, ...TWO_LOCKS] : LOCKS)) return null; if (!glow && !two) return { lock: oneOf(m.lock, FREE_LOCKS), slot: null, age: 0 };
   if (m.age != null && (!isNum(m.age) || m.age < 0 || m.age > MAX_AGE)) return null;
+  if (!glow) { const lock = oneOf(m.lock, [...FREE_LOCKS, ...TWO_LOCKS]), a = TWO_LOCKS.includes(lock) ? m.two?.age : null; if (a != null && (!isNum(a) || a < 0 || a > MAX_AGE)) return null; return { lock, slot: null, age: a ?? 0 }; }   // العمر من two لـ'see'/'mem' بس: ضربة place/look/track فيها two.age = age 0 زي النهارده (وضع التسجيل مابيغيّرش ضرر)
   return { lock: m.lock ?? null, slot: int(m.slot, 0, 1e9), age: m.age ?? 0 };
 }
 // نفس الطلقة مرتين: وقت ضربها الفعلي قريب من طلقة اتحسبت. fired: أوقات الطلقات المحسوبة للاعب. late: الضربة معلّقة (age > 0، at = now - age) فهي اللي بتتكرر (جت مباشرة وبعدها معلّقة، أو اتبعتت تاني). المباشرة at بتاعها لحظة الوصول: ضربتين شرعيتين في نفس النبضة at واحد، فمابتترفضش (fireGate هو حد المعدّل)، بس بتتسجّل

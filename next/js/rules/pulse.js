@@ -14,7 +14,7 @@ export class Box {
   // بتتنده كل gap من مؤقّت واحد للغرفة كلها
   beat(now = this.clock()) { if (now < this.at) this.at = -Infinity; if (now - this.at >= this.gap * .6) this.flush(now, now - this.at >= IDLE); }
   flush(now = this.clock(), idle = false) {
-    clearTimeout(this.timer); this.due = Infinity; const s = this.state(now); if (s) this.q.push(s); if (!this.q.length && !idle) return;
+    clearTimeout(this.timer); this.due = Infinity; const s = this.state(now); if (Array.isArray(s)) this.q.push(...s); else if (s) this.q.push(s); if (!this.q.length && !idle) return;   // state: حالة واحدة أو قايمة (PROTO 7: الاتجاه وشايف مين)
     const q = this.q; this.q = []; this.at = now; this.out(q.length === 1 ? q[0] : { t: this.wrap, m: q });
   }
   stop() { clearTimeout(this.timer); this.due = Infinity; this.q = []; }

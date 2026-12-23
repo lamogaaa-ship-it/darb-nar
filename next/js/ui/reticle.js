@@ -2,6 +2,7 @@
 // علامات الجسم والراس والدرع والقتل بيرسمها js/fx (fx.hit)، وهنا المكمّل بس عشان مايبقاش في علامتين فوق بعض.
 //   reticle.aim(eye.aim, { live, note })   كل نتيجة كشف. note: كلام بدل الاسم («جوه الدخان»، «واقع»)
 //   reticle.shown()                          { sure: null|'seen'|'count', at, up } اللي معروض على الشاشة فعلًا (مش اللي العين قالته)، at وقت آخر تغيير (performance.now، 0 = ماتغيّرش)، up وقت آخر إشعال (طلوع) -1e9 لو ماحصلش. بيتفضّى لوحده لو آخر aim() أقدم من 450 مللي. القياس بتاع كسر العقد بيقرا منها
+//   reticle.fired(t)                         طلقة اتضربت: count تنزل seen فورًا ومفيش طلوع لها قبل 340 مللي (680 calm) من t. من غير sure معروضة: بيحدّث up بس
 //   reticle.mark('phone' | 'near', side)    side: ناحية الخصم من العلامة، -1 شمال و1 يمين
 //   reticle.why(code)                       سبب إن الطلقة ماتحسبتش
 //   reticle.mag(0..1, reloading)
@@ -59,6 +60,10 @@ export const reticle = {
   },
   // الفتحة بالبكسل (+ الزيادة من الشكل). بتتكتب بس لما تتغيّر عُشر بكسل
   gap(px) { const c = $('cross'); if (!c) return; const v = Math.round((Math.max(0, +px || 0) + style.extra) * 10) / 10; if (v === gapV) return; gapV = v; c.style.setProperty('--g', v + 'px'); },
+  // طلقة اتضربت (main.js مع EYE2.hold): وعد «هتتحسب» لأول طلقة بس (الرشّاش مايبقاش ليزر). لو count معروضة تنزل seen فورًا (نفس نزول aim)، وup = t في كل الحالات: مفيش طلوع لـcount قبل 340 مللي من الطلقة (680 في calm)، بنفس قاعدة aim (الطلوع لما T − up ≥ المدة). من غير sure معروضة: up بس، مفيش لمس للـDOM
+  fired(t = performance.now()) {
+    const c = $('cross'); if (c && last.sure === 'sure-count') { c.classList.remove('sure-count'); c.classList.add('sure-seen'); last.sure = 'sure-seen'; last.at = t; rt(c); } last.up = t;
+  },
   shown() { return { sure: last.sure ? last.sure.slice(5) : null, at: last.at, up: last.up }; },
   getStyle() { return { ...style }; },
   setStyle(o) { style = clean({ ...style, ...o }); try { localStorage.setItem(STYLE_KEY, JSON.stringify(style)); } catch { } gapV = -1; this.paint(); },

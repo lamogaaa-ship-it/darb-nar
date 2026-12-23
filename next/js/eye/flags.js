@@ -30,9 +30,10 @@ export const eyeTrial = (() => { try { const g = globalThis; if (!g.document) re
   const on = [...new Set(store(P.get('eye')).split(',').map(k => k.trim()).filter(k => EYE_TRY.includes(k)))]; for (const k of on) eyeWant[k] = true; return on; } catch { return []; } })();
 // الافتراضي في المكان الخاص (قرار إسلام: اللي يعدّي بوابته يتفتح افتراضي في التدريب والغرفة الخاصة من غير ?eye=). مفاتيح قيمتها في EYE2 false، ولازم تكون من EYE_TRY (بتتقلب وقت التشغيل من غير إعادة تحميل)
 // فاضية = النهارده بالحرف. فتح مفتاح = سطر واحد هنا (مثلًا ['fast']) + تحديث tests/eyeprivate.mjs (التسليم فاضي). الماتش العام = قيمة الكود دايمًا
+// fast وpart بس: aim وwho ممنوعين هنا (main.js بيعيّن eye.aimMode مرة في أول start، وui/lobby.js بيوري «ضرب متسامح» في لوبي العام)، والاختبار بيوقع لو اتحطّوا
 export const EYE_PRIVATE = [];
 // ok: تدريب أو غرفة خاصة. بتلمس اللي جاي من الرابط (eyeWant) ومفاتيح P بس، فاللي الكود أو الاختبار فتحه بيفضل زي ما هو. الرابط بيكسب على P (?fast=0 بيقفل fast، و?eye=off بيقفل القايمة كلها). P = parameter للاختبار بس
 export const eyeScope = (ok, P = EYE_PRIVATE) => { for (const k of new Set([...Object.keys(eyeWant), ...P])) EYE2[k] = !ok ? EYE_CODE[k] : Object.hasOwn(eyeWant, k) ? eyeWant[k] : !eyeOff && P.includes(k) || EYE_CODE[k]; };
-// ماتش: det.room() = { place } من main.js (room.place بتاع net.js: 'private' لو صاحب الغرفة اختار «خاص»). مفيش ماتش = تدريب
-export const eyeRoom = (det, P = EYE_PRIVATE) => { if (!Object.keys(eyeWant).length && !P.length) return; const r = det?.room?.(); eyeScope(!r || r.place === 'private', P); };
+// det.inRoom() من main.js = { place } من أول ما اللاعب يدخل غرفة (لوبي وتصوير وعدّ وماتش)، وnull = تدريب. من غيره det.room() (الماتش بس، والاختبارات القديمة). 'private' لو صاحب الغرفة اختار «خاص»
+export const eyeRoom = (det, P = EYE_PRIVATE) => { if (!Object.keys(eyeWant).length && !P.length) return; const r = det?.inRoom ? det.inRoom() : det?.room?.(); eyeScope(!r || r.place === 'private', P); };
 eyeScope(true);
