@@ -43,5 +43,5 @@ if ($('hud')) {
   $('pause').addEventListener('click', e => { e.stopPropagation(); hud.pause(true); }); $('resume').addEventListener('click', () => hud.pause(false)); $('quit').addEventListener('click', () => hud.pause(false));
   $('set').addEventListener('click', () => settings.open()); $('go-set')?.addEventListener('click', () => settings.open());
   $('pill').addEventListener('click', () => { if ($('score').children.length) flash($('score'), 'open', SHOW_MS); });
-  new MutationObserver(() => { if (body.dataset.screen !== 'hud') { hud.pause(false); hud.ads(false); hp0 = null; } else { $('hud').classList.add('fresh'); clearTimeout(hud._f); hud._f = setTimeout(() => $('hud').classList.remove('fresh'), 5000); } settings.close(); }).observe(body, { attributes: true, attributeFilter: ['data-screen'] });
+  let scr = body.dataset.screen; new MutationObserver(() => { if (body.dataset.screen === scr) return; scr = body.dataset.screen; if (body.dataset.screen !== 'hud') { hud.pause(false); hud.ads(false); hp0 = null; } else { $('hud').classList.add('fresh'); clearTimeout(hud._f); hud._f = setTimeout(() => $('hud').classList.remove('fresh'), 5000); } settings.endEdit(); settings.close(); }).observe(body, { attributes: true, attributeFilter: ['data-screen'] });
 }

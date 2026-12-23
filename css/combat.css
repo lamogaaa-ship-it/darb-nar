@@ -96,3 +96,29 @@
 #fxdoll{display:none}
 /* الشاشة بيضا من الفلاش: اسم الخصم وكارته والعلامة عليه مايبانوش */
 .dazed :is(#cards,#tag,#why,#mark,#lock){opacity:0!important;transition:none!important}
+
+/* بداية الماتش (js/ui/start.js): كارت الطور والمكان، وعدّ 3-2-1 كبير، و«اضرب!». فوق الـHUD وتحت الإعدادات */
+#go-card{position:fixed;left:50%;top:44%;translate:-50% -50%;z-index:11;width:min(420px,78vw);padding:12px 22px 14px;display:grid;justify-items:center;gap:3px;text-align:center;color:#fff;border-radius:16px;background:linear-gradient(180deg,#0d1b20f2,#070d10f2);border:1px solid var(--panel-edge);box-shadow:0 0 0 1px #ffffff1a inset,0 10px 34px #000b,0 0 30px #ff5a1f40;animation:gocard .26s var(--ease);cursor:pointer;touch-action:manipulation}#go-card[hidden]{display:none}
+#go-card small{font-size:13px;font-weight:600;color:var(--soft);letter-spacing:.02em}#go-mode{font:400 clamp(34px,calc(var(--vh1)*13),56px)/1.05 Lalezar,Readex,sans-serif;color:var(--sun);text-shadow:0 2px 0 #7a2d05,0 0 22px #ff5a1f80}#go-place{font-size:clamp(16px,calc(var(--vh1)*5),20px);font-weight:600}#go-goal{font-size:clamp(16px,calc(var(--vh1)*5),20px);font-weight:600;color:#fff}
+#go-card u{display:block;width:60%;height:2px;margin:3px 0 2px;background:linear-gradient(90deg,transparent,var(--accent),transparent);text-decoration:none}
+#go-count{position:fixed;inset:0;z-index:11;display:grid;place-items:center;pointer-events:none;font:400 clamp(110px,calc(var(--vh1)*46),220px)/1 Lalezar,Readex,sans-serif;color:#fff;text-shadow:0 4px 0 #6d7c82,0 0 40px #19eee9aa,0 8px 28px #000c;animation:gonum .3s var(--ease)}#go-count[hidden]{display:none}
+#go-count.go{font-size:clamp(70px,calc(var(--vh1)*30),150px);color:var(--sun);text-shadow:0 4px 0 #7a2d05,0 0 44px #ff5a1fcc,0 8px 28px #000c;animation:gogo .3s var(--ease)}
+@keyframes gonum{from{opacity:0;transform:scale(1.6)}60%{opacity:1}to{opacity:1;transform:none}}@keyframes gogo{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}@keyframes gocard{from{opacity:0;transform:translateY(10px) scale(.97)}}
+.calm #go-card,.calm #go-count{animation:none}@media(prefers-reduced-motion:reduce){#go-card,#go-count{animation:none}}
+
+/* الكارت بيتصغّر لشريط فوق وقت العدّ (SHIP 3.7 أ.1): الطور والمكان والهدف في سطر، تحت ساعة الماتش، من غير ما يغطّي الرقم ولا العلامة */
+#go-card.tbar{top:calc(44px + var(--t,0px));translate:-50% 0;width:auto;max-width:min(92vw,560px);padding:3px 14px 4px;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:nowrap;white-space:nowrap;border-radius:12px;animation:none;pointer-events:none;box-shadow:0 0 0 1px #ffffff1a inset,0 4px 16px #000a}
+#go-card.tbar small,#go-card.tbar u{display:none}#go-card.tbar #go-mode{font-size:clamp(18px,calc(var(--vh1)*6),24px);line-height:1.2}#go-card.tbar #go-place,#go-card.tbar #go-goal{font-size:clamp(14px,calc(var(--vh1)*4.4),17px);line-height:1.2}#go-card.tbar #go-place::before,#go-card.tbar #go-goal::before{content:"·";margin-inline-end:10px;color:var(--soft)}
+
+/* تعليم أول مرة (js/ui/tutor.js): سطر واحد فوق تحت الساعة، وسهم على الزرار، وتخطّي ظاهر طول الوقت */
+#tut{position:fixed;left:50%;top:calc(44px + var(--t,0px));translate:-50% 0;z-index:12;display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"n t k" "n s k";align-items:center;column-gap:12px;row-gap:1px;padding:5px 8px 6px 14px;width:max-content;max-width:min(94vw,560px);color:#fff;border-radius:14px;background:linear-gradient(180deg,#0d1b20f2,#070d10f2);border:1px solid var(--panel-edge);box-shadow:0 0 0 1px #ffffff1a inset,0 6px 22px #000a;animation:gocard .26s var(--ease)}#tut[hidden]{display:none}
+#tut-n{grid-area:n;font-size:12px;font-weight:600;color:var(--soft)}#tut-t{grid-area:t;font:400 clamp(20px,calc(var(--vh1)*7),28px)/1.2 Lalezar,Readex,sans-serif;color:var(--sun);white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}#tut-s{grid-area:s;font-size:14px;font-weight:600;line-height:1.3;color:#fff;white-space:nowrap}#tut-s:empty{display:none}
+#tut-skip{grid-area:k;min-height:46px;min-width:56px;padding:0 14px;border-radius:12px;font-size:14px;font-weight:600;pointer-events:auto;touch-action:manipulation}
+#tut.ok #tut-t{color:#7ee081}#tut.strong{box-shadow:0 0 0 1px #ffffff1a inset,0 6px 22px #000a,0 0 0 2px #ffb04a}
+body.tutoring :is(#sub,#banner,#hint){visibility:hidden}
+#camlost{position:fixed;left:50%;top:calc(44px + var(--t,0px));translate:-50% 0;z-index:13;display:flex;align-items:center;gap:12px;padding:5px 8px 5px 16px;max-width:min(94vw,420px);color:#fff;border-radius:14px;background:linear-gradient(180deg,#2a1210f2,#14090af2);border:1px solid #ff7a5a99;box-shadow:0 6px 22px #000a;font:600 15px/1.2 Readex,Lalezar,sans-serif;animation:gocard .26s var(--ease)}
+#camlost[hidden]{display:none}#camlost button{min-height:46px;min-width:76px;padding:0 14px;font-size:14px;font-weight:600;pointer-events:auto;touch-action:manipulation}body.tutoring #camlost{top:calc(44px + var(--t,0px) + 64px)}
+#tut-arr{position:fixed;z-index:12;width:0;height:0;pointer-events:none;border:14px solid transparent;translate:-50% 0;animation:tutbob .9s ease-in-out infinite}#tut-arr[hidden]{display:none}
+#tut-arr[data-d=down]{border-top:22px solid var(--sun);border-bottom:0;translate:-50% -100%}#tut-arr[data-d=up]{border-bottom:22px solid var(--sun);border-top:0}
+#tut.strong~#tut-arr{filter:drop-shadow(0 0 8px #ffb04a)}
+@keyframes tutbob{50%{margin-top:7px}}.calm #tut,.calm #tut-arr{animation:none}@media(prefers-reduced-motion:reduce){#tut,#tut-arr{animation:none}}

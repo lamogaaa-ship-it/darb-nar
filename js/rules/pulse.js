@@ -4,16 +4,16 @@ export const PULSE = 100, HOT = 50;   // مللي بين نبضتين لنفس �
 export const IDLE = 1000;             // ساكت ثانية: نبضة فاضية، عشان الناحية التانية تعرف إن الوصلة عايشة
 export const FULL_PIPE = 32768;       // بايت مستنية في الوصلة: النت عنده بطيء، فالاتجاهات بتتشال من النبضة والأحداث بس اللي بتعدّي
 export class Box {
-  // out: الإرسال الفعلي. state(now): حالة بتركب مع النبضة (آخر قيمة بس)، أو null
-  constructor(out, state = () => null, gap = PULSE, hot = HOT, wrap = 'pulse') { Object.assign(this, { out, state, gap, hot, wrap, q: [], at: -Infinity, due: Infinity, timer: 0 }); }
+  // out: الإرسال الفعلي. state(now): حالة بتركب مع النبضة (آخر قيمة بس)، أو null. clock: ساعة الغرفة (net.js tm): نفس الساعة اللي beat(now) بيتنده بيها، وإلا قفزة ساعة الجهاز تفتح معدّل النبضات
+  constructor(out, state = () => null, gap = PULSE, hot = HOT, wrap = 'pulse', clock = () => Date.now()) { Object.assign(this, { out, state, gap, hot, wrap, clock, q: [], at: -Infinity, due: Infinity, timer: 0 }); }
   push(m, hot = false) {
-    this.q.push(m); const now = Date.now(); if (now < this.at) this.at = -Infinity;      // الساعة رجعت لورا
+    this.q.push(m); const now = this.clock(); if (now < this.at) this.at = -Infinity;      // الساعة رجعت لورا
     const due = Math.max(now, this.at + (hot ? this.hot : this.gap)); if (due >= this.due) return;
     this.due = due; clearTimeout(this.timer); this.timer = setTimeout(() => this.flush(), due - now);
   }
   // بتتنده كل gap من مؤقّت واحد للغرفة كلها
-  beat(now = Date.now()) { if (now < this.at) this.at = -Infinity; if (now - this.at >= this.gap * .6) this.flush(now, now - this.at >= IDLE); }
-  flush(now = Date.now(), idle = false) {
+  beat(now = this.clock()) { if (now < this.at) this.at = -Infinity; if (now - this.at >= this.gap * .6) this.flush(now, now - this.at >= IDLE); }
+  flush(now = this.clock(), idle = false) {
     clearTimeout(this.timer); this.due = Infinity; const s = this.state(now); if (s) this.q.push(s); if (!this.q.length && !idle) return;
     const q = this.q; this.q = []; this.at = now; this.out(q.length === 1 ? q[0] : { t: this.wrap, m: q });
   }

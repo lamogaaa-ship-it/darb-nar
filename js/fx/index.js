@@ -10,7 +10,7 @@ import { Lens } from './lens.js';
 import { Cracks } from './cracks.js';
 import { Clouds } from './smoke.js';
 import { explosion } from './blast.js';
-import { recipe, ZONES } from './recipes.js';
+import { recipe, RECIPE, ZONES } from './recipes.js';
 import { TINT, PULSE } from './nades.js';
 import { setColors, COLORS } from './colors.js';
 import { FLASH, SMOKE as GAS } from '../gear.js';
@@ -25,6 +25,8 @@ const MARK = { limb: .15, body: .15, shield: .16, head: .19, broke: .34, kill: .
 const HITC = { body: WHITE, limb: WHITE, head: [1, .74, .16], kill: [1, .22, .13], cover: [.8, .82, .85] }; // لون الرقم والعلامة: أبيض جسم، أصفر راس، أحمر قتل. الدرع من COLORS.shield
 const SHEET = { w: 1024, h: 256, cw: 72, ch: 120, font: 88 };  // ورقة الأرقام: صف سليم وصف مشروخ (الراس)، وجنبهم علامة القتل وكلمة «ساتر»
 const RANK = { limb: 0, body: 1, shield: 2, head: 3, broke: 4, kill: 5 };
+// ت7، الطلقة على الأسطح (js/fx/surf.js): مقفولة، وبتتفتح بـ‎?surf=1 بس. مقفولة = الملف مابيتحمّلش، وfx.surf = undefined، وكل نداء عليه بـ?. فمفيش أي فرق
+const SURF = (() => { try { return new URLSearchParams(globalThis.location?.search).get('surf') === '1'; } catch { return false; } })();
 // اللوت (js/fx/loot.js) مابيتحمّلش مع الصفحة: fx.lootFX() بيجيبه مع rules.loot (main.js lootLoad) أو مع فتح معرض المؤثرات.
 // لحد ما ييجي ده مكانه، وبيعمل زي LootFX من غير مصدر (مفيش صندوق ولا رسم). bind بيتحفظ، وبيتعمل على LootFX أول ما ييجي
 class NoLoot {
@@ -40,6 +42,7 @@ export class FX extends Nades {
     this.now = 0; this.w = this.vw = 1; this.h = this.vh = 1; this.visible = NONE; this.q = 2; this.calm = false; this.stats = { calls: 0, live: 0, ms: 0 }; this.numbers = true; this.lowHp = 0; this.few = 1; this.k = 1; this.tmp = [0, 0, 0]; this.hit3 = new THREE.Vector3(); this.iq = new THREE.Quaternion(); this.cv = new THREE.Vector3(); this.clouds = new Clouds(); this.overlays = new Set(); this.pid = 0;
     this.motion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)'); this.pq = new THREE.Quaternion(); this.hasQ = false; this.tq = new THREE.Quaternion(); this.tv = new THREE.Vector3(); this.yaw = 0; this.stop = 0;
     this.mark = { type: '', t: 9, c: WHITE, n: 0 }; this.seal = { t: 9, id: null, c: WHITE, x: 0, y: 0, r: 0 }; this.arcs = Array.from({ length: 4 }, () => ({ t: 9, a: 0, yaw: 0, p: 1, c: WHITE })); this.hits = new Hits(); this.ats = Array.from({ length: 8 }, () => ({ x: 0, y: 0, who: null, pos: null })); this.ai = 0; this.card = null; this.cov = { t: 9, at: -1e9, x: 0, y: 0, who: null, ax: 0, ay: 0 }; // card(id): مكان شارته على الشاشة، عشان الرقم مايركبش عليها
+    if (SURF) import('./surf.js').then(m => { this.surf = new m.Surf(this); if (this.rehearsed) this.surf.warm(); }, e => console.warn('fx surf', e));
     this.loot = new NoLoot(this); // fx.loot.bind(loot) من main.js ورا rules.loot (js/fx/loot.js، بيتحمّل بـlootFX)
     this.find = id => { if (id == null) return null; for (const v of this.visible) if ((v.id === id || v.key === id) && !v.lost && v.fade > .05) return v; return null; };
   }
@@ -59,6 +62,22 @@ export class FX extends Nades {
     this.warm(); try {
       const img = new Image(); img.src = ATLAS.url; await img.decode(); const t = new THREE.Texture(img); t.flipY = false; t.premultiplyAlpha = true; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; this.r.initTexture(t); this.tex.uAtlas.value = t; this.tex.uReady.value = 1; return true;
     } catch (e) { console.warn('fx atlas', e); return false; }      // من غير الصور: كله بيتحوّل لنور ناعم
+    finally { this.rehearse(); }
+  }
+  // بروفة صامتة لأول طلقة وقت التحميل: كل دوال الطلقة والإصابة والقتل وفريم فيه جسيمات بتشتغل مرة برّه الشاشة، فـV8 بيجهّزها (lazy compile) دلوقتي مش مع أول طلقة.
+  // tests/firejank.mjs: أول فريم بعد أول طلقة كان فيه fx.frame وfx.muzzle حوالي 8 مللي على معالج أبطأ 4 مرات. مفيش رسم (الرسم والـshaders عند warm)، ولا صوت، ولا أي حاجة بتفضل بعدها.
+  // لو فيه مؤثر شغّال (البروفة اتأخرت لحد ما الماتش بدأ) مابتتعملش، عشان المسح اللي بعدها مايمسحش حاجة حقيقية
+  rehearse() {
+    if (!this.kit || this.active || this.rehearsed) return; this.rehearsed = true; const X = -4e4, at = { x: X, y: X }, to = { x: X + 60, y: X + 40 }, now = performance.now(), wasQ = this.q;
+    try {
+      for (const q of [2, 0]) { this.q = q; for (const w in RECIPE) { this.muzzle({ x: X, y: X, w, port: at }); this.muzzle({ x: X, y: X, w, own: false, dir: 1, size: 40 }); this.tracer({ from: at, to, w }); } }
+      for (const type of ['body', 'head', 'shield', 'limb']) { this.impact(X, X, 1, type, 'kaser', true, true); this.impact(X, X, 1, type, 'hoga', false, false); } this.pop(X, X, 1, RECIPE.kaser, true); this.pop(X, X, 1, RECIPE.kaser, false);
+      this.surf?.warm(X);
+      const s = this.hits.fire('~', { hp: 100, sh: 20 }, { w: 'kaser', zone: 'body', dist: 8, n: 1 }, now); if (s) this.hits.confirm('~', { w: 'kaser', dist: 8, dmg: s.hp, sdmg: s.sh }, now);
+      this.figures(this.F, X, X, 123, 3, 40, 17, WHITE, .5, true); this.q = wasQ;
+      this.frame({ now, dt: .016, visible: NONE, w: this.w, h: this.h }); this.frame({ now: now + 16, dt: .016, visible: NONE, w: this.w, h: this.h });
+    } catch (e) { console.warn('fx rehearse', e); }
+    this.q = wasQ; this.P.clear(); this.hits.clear(); this.mark.t = this.seal.t = 9; this.cov.t = 9; this.cov.at = -1e9; this.stop = 0; this.B.begin(); this.B.end(); this.F.begin(); this.F.end(); this.was = false; this.stats.live = this.stats.ms = 0;   // مش clear(): القنابل الطايرة واللوت مالهمش دعوة
   }
   // تجهيز كل الـshaders مرة واحدة بدل ما أول ضربة تقطّع
   warm() { const all = [this.lens.over, this.B.mesh, this.F.mesh, ...this.bodies.slots.map(s => s.mesh), ...this.bodies.cuts.map(c => c.mesh)], was = all.map(m => m.visible); for (const m of all) m.visible = true; for (const s of this.scenes) this.r.compile(s, this.ortho); all.forEach((m, i) => { m.visible = was[i]; });
@@ -95,14 +114,14 @@ export class FX extends Nades {
   spot(p, out) { const v = this.cv.copy(p).applyQuaternion(this.iq); if (v.z > -.12) return false; out.set(this.w / 2 + this.k * v.x / -v.z, this.h / 2 - this.k * v.y / -v.z, -v.z); return true; }
   ray(x, y, out) { return out.set((x - this.w / 2) / this.k, (this.h / 2 - y) / this.k, -1).normalize().applyQuaternion(this.cam.quaternion); }
   side(p) { const v = this.cv.copy(p).applyQuaternion(this.iq); return Math.atan2(v.z > 0 ? Math.abs(v.z) : -v.y, v.x); }
-  clear() { super.clear(); this.late = null; this.lowHp = 0; this.stop = 0; this.mark.t = this.seal.t = 9; for (const a of this.arcs) a.t = 9; this.hits.clear(); this.cov.t = 9; this.cov.at = -1e9; this.clouds.clear(); for (const o of this.overlays) o.cancel(); this.loot.clear(); if (!this.kit) return; this.P.clear(); this.cracks.clear(); this.bodies.clear(); this.lens.low = 0; this.lens.reset(); this.B.begin(); this.B.end(); this.F.begin(); this.F.end(); this.hasQ = false; }
+  clear() { super.clear(); this.late = null; this.lowHp = 0; this.stop = 0; this.mark.t = this.seal.t = 9; for (const a of this.arcs) a.t = 9; this.hits.clear(); this.cov.t = 9; this.cov.at = -1e9; this.clouds.clear(); for (const o of this.overlays) o.cancel(); this.loot.clear(); this.surf?.clear(); if (!this.kit) return; this.P.clear(); this.cracks.clear(); this.bodies.clear(); this.lens.low = 0; this.lens.reset(); this.B.begin(); this.B.end(); this.F.begin(); this.F.end(); this.hasQ = false; }
   // الحواف والألوان الباهتة مع الدم القليل: 0 مفيش، 1 على الآخر
   set low(v) { this.lowHp = Math.max(0, Math.min(1, v || 0)); if (this.kit) this.lens.low = this.lowHp; }
   get low() { return this.lowHp; }
   // ألوان الخصم والزميل والدرع من الإعدادات: normal | redgreen | blueyellow
   set colors(name) { setColors(name); }
   get colors() { return COLORS.name; }
-  get active() { return !!this.kit && (this.P.live > 0 || this.clouds.live || this.aiming || this.bodies.live || this.cracks.live || this.lens.busy || this.mark.t < 1 || this.seal.t < SEAL || this.arms.size > 0 || this.warns || this.arcs.some(a => a.t < 2) || this.cov.t < 1 || this.hits.slots.some(s => s.on) || this.loot.live); }
+  get active() { return !!this.kit && (this.P.live > 0 || this.clouds.live || this.aiming || this.bodies.live || this.cracks.live || this.lens.busy || this.mark.t < 1 || this.seal.t < SEAL || this.arms.size > 0 || this.warns || this.arcs.some(a => a.t < 2) || this.cov.t < 1 || this.hits.slots.some(s => s.on) || this.loot.live || !!this.surf?.live); }
   get aiming() { for (const o of this.overlays) if (o.a) return true; return false; }
   // few: أقل من 1 لما النور ممنوع أو الخصم مالي الشاشة، عشان الشرر الكتير مايبقاش هو الوميض
   count(n) { return Math.max(1, Math.round(n * QK[this.q] * this.few)); }
@@ -113,10 +132,10 @@ export class FX extends Nades {
     if (!this.kit) this.load(); const t0 = performance.now(); this.now = now; this.visible = visible || NONE; this.who = this.player || playerOf; this.lens.now = now; this.w = w; this.h = h; this.res.value.set(w, h); const b = document.body, q = b.dataset.q; this.q = q === '0' ? 0 : q === '1' ? 1 : 2; this.calm = b.classList.contains('calm') || !!this.motion?.matches; this.stats.calls = 0; if (cam) this.focal(cam); if (this.late?.kill && now - this.late.t > SOON) this.late = null; if (this.late && this.lens.light(this.late)) { const l = this.late, v = this.find(l.id); this.late = null; if (v) l.run(v); } if (LOOK.shield) this.bodies.look(this.visible, this.who, w, h); this.hits.step(now); if (cam) this.loot.tick(now, dt, cam);
     let sx = 0, sy = 0; // لفّة الموبايل من الفريم اللي فات: الشرر بيفضل على الحيطة مش على الشاشة
     if (cam) { const k = this.k; if (this.hasQ) { const v = this.tv.set(0, 0, -1).applyQuaternion(this.pq).applyQuaternion(this.tq.copy(cam.quaternion).invert()); if (v.z < -.5) { sx = k * v.x / -v.z; sy = -k * v.y / -v.z; } } this.pq.copy(cam.quaternion); this.hasQ = true; const f = this.tv.set(0, 0, -1).applyQuaternion(cam.quaternion); if (Math.abs(f.x) + Math.abs(f.z) > .05) this.yaw = Math.atan2(f.x, -f.z); }
-    if (!this.active) { if (this.was) { this.B.begin(); this.B.end(); this.F.begin(); this.F.end(); this.lens.step(now, dt, w, h, this.calm, this.q); this.was = false; } this.stats.live = 0; this.stats.ms = 0; return; } this.was = true;
+    this.surf?.tick(now); if (!this.active) { if (this.was) { this.B.begin(); this.B.end(); this.F.begin(); this.F.end(); this.lens.step(now, dt, w, h, this.calm, this.q); this.was = false; } this.stats.live = 0; this.stats.ms = 0; return; } this.was = true;
     this.stop = Math.max(0, this.stop - dt); const kdt = this.stop > 0 ? dt * .12 : dt; // الوقفة بتبطّأ المؤثرات بس
     this.B.begin(); this.F.begin(); this.bodies.step(now, dt, kdt, sx, sy, this.find, this.calm, this.q); this.lens.step(now, dt, w, h, this.calm, this.q);
-    this.cracks.step(dt, this.F, this.calm ? .45 : 1); this.clouds.step(dt, this); this.P.step(kdt, sx, sy, this.B, this.F); this.drawArms(dt); this.loot.draw(this.B); this.motes(dt); this.drawWarns(); this.drawArcs(dt); for (const o of this.overlays) o.draw(this.F, now); this.drawNums(dt, sx, sy); this.drawSeal(dt, sx, sy); this.drawMark(dt); this.B.end(); this.F.end(); this.stats.live = this.P.live;
+    this.cracks.step(dt, this.F, this.calm ? .45 : 1); this.clouds.step(dt, this); this.P.step(kdt, sx, sy, this.B, this.F); this.surf?.step(now, kdt, sx, sy); this.drawArms(dt); this.loot.draw(this.B); this.motes(dt); this.drawWarns(); this.drawArcs(dt); for (const o of this.overlays) o.draw(this.F, now); this.drawNums(dt, sx, sy); this.drawSeal(dt, sx, sy); this.drawMark(dt); this.B.end(); this.F.end(); this.stats.live = this.P.live;
     this.stats.ms = performance.now() - t0;
   }
   pass(i) { this.r.render(this.scenes[i], this.ortho); this.stats.calls += this.r.info.render.calls; }
@@ -158,7 +177,7 @@ export class FX extends Nades {
   // علامة في نص الشاشة دايمًا. أثر على جسم الخصم بس لو ظاهر دلوقتي، أو لو مفيش لاعب أصلًا وat معروفة (الطيارات)
   // dmg من الدم وsdmg من الدرع (من غير sdmg وshield = كله درع). slot: خانة رقم جاهزة من hits.fire. foe: صاحب الرقم لما مفيش لاعب (طيارة)
   hit({ zone = 'body', at, key, w = 'kaser', shield = false, dmg = 0, sdmg = 0, size, slot, foe } = {}) {
-    if (!this.kit) return; const type = shield ? 'shield' : zone, v = this.find(key), c = ZONES[type] || ZONES.body; this.stamp(type, c); const p = v ? at || (zone === 'head' ? v.pts.head : v.chest) : key == null && at ? at : null;
+    if (!this.kit) return; this.surf?.hit(); const type = shield ? 'shield' : zone, v = this.find(key), c = ZONES[type] || ZONES.body; this.stamp(type, c); const p = v ? at || (zone === 'head' ? v.pts.head : v.chest) : key == null && at ? at : null;
     if (slot || dmg > 0 || sdmg > 0) { const s = slot || this.hits.add(key ?? foe ?? 'x', shield && !sdmg ? 0 : dmg, shield && !sdmg ? dmg : sdmg, zone === 'head', this.now); this.attach(s, p || at); } if (!p) return;
     const s = v ? Math.max(.45, Math.min(1.9, v.chest.r / 34)) : size || 1; let lit = true; if (v && !this.bodies.on) lit = !this.wide(v) || this.lens.light(); else if (v) { const b = this.bodies.slot(v.id), m = b.u.uHitC.value; if (b.hit >= GAP && (!this.wide(v) || this.lens.light())) { this.bodies.touch(b, v, p); b.hit = 0; m.fromArray(c); if (shield && LOOK.shield) b.brk = Math.min(b.brk, BREAK_SOFT); } else lit = !this.wide(v); } this.impact(p.x, p.y, s, type, w?.id || w, lit, !!v);
   }

@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- الكاميرا هي اللعبة نفسها. مفيش مايك ولا مكان ولا تخزين. -->
+    <!-- الكاميرا هي اللعبة نفسها. مفيش مايك ولا مكان، ومفيش قراية من الصور. -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- «احفظ في الصور» على أندرويد 8 و9 بس (بيتطلب أول ما اللاعب يدوس الزرار). أندرويد 10 وأحدث بيحفظ من غير أي إذن. -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- WebRTC بيعرف منه إن الشبكة اتغيّرت (Wi‑Fi لبيانات). مابيسألش المستخدم. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />

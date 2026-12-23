@@ -5,6 +5,9 @@ export const HOLD_LOBBY = 60000;  // وفي اللوبي اللاعب بيفضل
 export const AWAY_LOBBY = HOLD_LOBBY + MUTE + 1000;   // ومكانه محجوز عند صاحب الغرفة طول المدة دي
 export const AWAY_SUM = 60000;    // ومجموع غيابه في الماتش الواحد، عشان القطع مايبقاش مخبأ
 export const BACK_SAFE = 1500;    // حماية لحظة الرجوع، لحد ما يشوف قدامه
+export const BACK_GAP = 10000, BACK_MAX = 6;   // الحماية دي مرة كل 10 ثواني بالكتير، و6 مرات في الماتش: ماتش 3 دقايق = واحدة كل نص دقيقة، وقطع حقيقي (النت بيقع كل 20 ثانية) مغطّى، وبعدها بيرجع من غير حماية. من غير كده: بوصلة جديدة كل 1.4 ثانية = حماية 1.5 ثانية متجدّدة (AWAY_SUM مابيمسكهاش: غيابه صفر تقريبًا)
+// الحماية دي من حقه دلوقتي؟ بتسجّل المنحة (backAt وbackN، بيتصفّروا مع begin). غير كده الرجوع بيحصل عادي من غير درع
+export function backGrant(p, now) { if ((p.backAt != null && now - p.backAt < BACK_GAP) || (p.backN || 0) >= BACK_MAX) return false; p.backAt = now; p.backN = (p.backN || 0) + 1; return true; }
 export const TRY = 5000, AGAIN = 700;   // كل محاولة رجوع، والفاصل بينهم
 export const gapOf = (n, play) => play ? AGAIN : Math.min(5000, AGAIN * 2 ** n);   // في اللوبي المحاولات بتباعد: 0.7 ثم 1.4 ثم 2.8 ثم كل 5 ثواني
 // سبب القفل أو الرفض: كود من القايمة دي وبس. bye صاحب الغرفة خرج، away مابيردّش، gone المكان راح

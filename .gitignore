@@ -25,3 +25,13 @@ ARSENAL_PLAN.md
 HIT_PLAN.md
 assets-private/
 app/ios/App/CapApp-SPM/symlinks/
+
+# مفاتيح التوقيع والشهادات: ممنوع تدخل المستودع أبدًا (app/RELEASE.md)
+*.jks
+*.keystore
+keystore.properties
+*.p12
+*.mobileprovision
+AuthKey_*.p8
+
+ci-out/

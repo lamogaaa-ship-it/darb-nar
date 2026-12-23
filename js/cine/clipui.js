@@ -1,6 +1,7 @@
 // واجهة التسجيل (js/cine/clip.js): زراير «سجّل» و«احفظ اللقطة» و«صورة» جوه #hud، و«لقطاتك» على شاشة النهاية (#done).
 // بتتبني من هنا بس لما المفتاح مفتوح، والـCSS جوه الملف (مفيش ملف زيادة بيتحمّل). مكانها مؤقت لحد ما ui-engineer يحطها في ترتيب الشاشة.
 // مفيش وميض: النقطة الحمرا ثابتة، والرسايل بتظهر وتختفي في 160 مللي.
+import { platform } from '../platform.js';
 const CSS = `
 #clipbar{position:absolute;left:calc(10px + var(--l, 0px));top:calc(70px + var(--t, 0px));display:flex;flex-wrap:wrap;align-items:center;gap:6px;z-index:6;direction:ltr;max-width:150px}
 #clipbar #cl-note{flex-basis:100%}
@@ -72,6 +73,12 @@ export class ClipUI {
     const s = document.createElement('span'); s.textContent = it.label; if (it.video) { const t = document.createElement('small'); t.textContent = mmss(Math.round(it.dur)); s.append(t); }
     const can = !!navigator.canShare?.({ files: [new File([it.blob], it.name, { type: it.blob.type })] }), b = document.createElement('button'); b.className = 'glass'; b.textContent = can ? 'شارك' : 'نزّل';
     b.addEventListener('click', async () => { const r = await this.k.share(it); if (r === 'saved') b.textContent = 'اتنزّلت'; });
-    li.append(m, s, b); this.list.querySelector('.wait') ? this.list.querySelector('.wait').before(li) : this.list.append(li); this.list.parentElement.hidden = false;
+    li.append(m, s); if (can || !platform.saves) li.append(b); // جوه التطبيق «نزّل» مالوش مكان يروحله (الـWebView مابينزّلش)، فـ«احفظ في الصور» بداله
+    if (platform.saves) { // التطبيق بس: من js/platform.js، وفي المتصفح الزرار مابيتعملش
+      const k = document.createElement('button'); k.className = 'glass'; k.textContent = 'احفظ في الصور';
+      k.addEventListener('click', async () => { if (k.disabled) return; k.disabled = true; k.textContent = 'بنحفظ...'; const r = await platform.save(it.blob, it.name); k.textContent = r === 'saved' ? 'في الصور' : r === 'denied' ? 'محتاج إذن الصور' : 'ماتحفظتش، جرّب تاني'; k.disabled = r === 'saved'; });
+      li.append(k);
+    }
+    this.list.querySelector('.wait') ? this.list.querySelector('.wait').before(li) : this.list.append(li); this.list.parentElement.hidden = false;
   }
 }

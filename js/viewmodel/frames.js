@@ -35,9 +35,9 @@ export class Frames {
   // كل فريم مرة لكل لاعب ظاهر. cam: كاميرا المشهد (لفّتها لفّة الموبايل في العالم الثابت)
   step(v, cam, w, h, dt) {
     let b = this.map.get(v.id); if (!b) this.map.set(v.id, b = new Body(v.id)); b.at = this.t;
-    const P = v.pts, F = h / 2 / Math.tan(cam.fov * Math.PI / 360) * (cam.zoom || 1), cq = cam.quaternion, iq = _iq.copy(cq).invert(), up0 = _u0.set(0, 1, 0).applyQuaternion(iq), vs = Math.min(P.shL.v, P.shR.v), vh = Math.min(P.hipL.v, P.hipR.v); dt = Math.max(dt, .004);
+    const P = v.pts, F = h / 2 / Math.tan(cam.fov * Math.PI / 360) * (cam.zoom || 1), cq = cam.quaternion, iq = _iq.copy(cq).invert(), up0 = _u0.set(0, 1, 0).applyQuaternion(iq), vs = Math.min(P.shL.v, P.shR.v), vh = Math.min(P.hipL.v, P.hipR.v); dt = Math.max(+dt || 0, .004);
     // المسافة: هادية جدًا والشخص واقف، فالقطع ماتكبرش وتصغر مع كل كادر
-    const d = Math.exp(b.far.put(nums(Math.log(clamp(v.dist, .5, 60))), dt)[0]), k = F / d, sx = (P.shL.x + P.shR.x) / 2, sy = (P.shL.y + P.shR.y) / 2; b.dist = d; b.k = k;
+    const d = Math.exp(b.far.put(nums(Math.log(clamp(Number.isFinite(v.dist) ? v.dist : b.dist, .5, 60))), dt)[0]), k = F / d, sx = (P.shL.x + P.shR.x) / 2, sy = (P.shL.y + P.shR.y) / 2; b.dist = d; b.k = k;
     // محور الجذع على الشاشة: من الوسط للكتاف لو الوسط باين، وإلا فوق الحقيقي من الجيروسكوب
     const ux = sx - (P.hipL.x + P.hipR.x) / 2, uy = (P.hipL.y + P.hipR.y) / 2 - sy, ul = Math.hypot(ux, uy) || 1, g = Math.hypot(up0.x, up0.y) || 1, hw = step(.2, .55, vh) * step(.12, .3, ul / k); let ax = up0.x / g + (ux / ul - up0.x / g) * hw * .85, ay = up0.y / g + (uy / ul - up0.y / g) * hw * .85; const al = Math.hypot(ax, ay) || 1; ax /= al; ay /= al;
     // عرض الكتاف بالمتر: أعلى القيم على مدى طويل (وهو ملفوف العرض بيبان أقل)، وبيثبت مع الوقت

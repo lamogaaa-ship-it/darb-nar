@@ -33,6 +33,8 @@ export const CREDITS = [
   { what: 'مؤثرات النار والدخان والشرر: Brackeys VFX Bundle', by: 'Picster وKenney وThomas Iche وCodeManu', url: 'https://brackeysgames.itch.io/brackeys-vfx-bundle', license: 'CC0 1.0', changed: true },
   { what: 'خلفيات القوايم (الرئيسية واختيار السلاح)', by: 'صاحب اللعبة', url: 'https://github.com/lamogaaa-ship-it/darb-nar', license: 'ملك اللعبة', changed: true },
   ...(KIT ? [{ license: 'رخصة الصانع', ...KIT.credit }] : []), // ملحقات التطبيق. في الرابط مش موجودة
+  // ARCore جوه تطبيق أندرويد بس (إضافة darb-space لمعمل space.html). شروطه بتطلب الإفصاح ده للاعب، بالنص الإنجليزي كمان
+  ...(globalThis.Capacitor?.getPlatform?.() === 'android' ? [{ what: 'معمل المكان (space.html) بيشتغل على Google Play Services for AR (ARCore) من Google، واستخدامه خاضع لشروط Google (policies.google.com/terms) وسياسة خصوصيتها (policies.google.com/privacy). This application runs on Google Play Services for AR (ARCore), which is provided by Google and governed by the Google Privacy Policy.', by: 'Google (مكتبة ARCore 1.58 لأندرويد)', url: 'https://developers.google.com/ar/develop/terms', label: 'ARCore Additional Terms of Service', license: 'ARCore Additional Terms', changed: false }] : []),
 ];
 
 export const NOTE = 'الموديلات والأصوات اتعدّلت عشان تناسب اللعبة: اتقصّت واتقسّمت واتلوّنت واتجمّعت، وبعضها اتبدّلت أجزاؤه. التعديلات من عندنا، والحقوق الأصلية لأصحابها.';
@@ -40,7 +42,7 @@ export const NOTE = 'الموديلات والأصوات اتعدّلت عشان
 const LICENSE_URL = {
   'CC BY 4.0': 'https://creativecommons.org/licenses/by/4.0/', 'CC BY 3.0': 'https://creativecommons.org/licenses/by/3.0/',
   'CC0 1.0': 'https://creativecommons.org/publicdomain/zero/1.0/', 'MIT': 'https://opensource.org/license/mit',
-  'Apache 2.0': 'https://www.apache.org/licenses/LICENSE-2.0', 'OFL 1.1': 'https://openfontlicense.org',
+  'Apache 2.0': 'https://www.apache.org/licenses/LICENSE-2.0', 'OFL 1.1': 'https://openfontlicense.org', 'ARCore Additional Terms': 'https://developers.google.com/ar/develop/terms',
 };
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };

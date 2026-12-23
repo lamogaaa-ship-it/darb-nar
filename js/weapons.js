@@ -48,6 +48,17 @@ export const LOOT_GUNS = [
     cls: 'هجومية', fall: [8, 24, .5], zone: { head: 1.8, limb: .75 }, shieldK: 1.15, adsMs: 280, drawMs: 480, bloom: { add: .34, max: 2.4, back: 4 }, sway: 1.2, reserve: 120,
     snd: { body: 140, crack: 2200, len: .2, boom: .95 }, ...OLD('kaser', ['#6e3a22', '#2b2f33', '#17191c']) },
 ];
+// الـbloom: كل طلقة بتزوّده bloom.add (لحد bloom.max)، وبيقل bloom.back في الثانية. الانتشار = spread × (1 + bloom) (js/cone.js spreadOf).
+// BLOOM.holdMs = 0 (الافتراضي، زي ما هو): بيبدأ يقل على طول، وبالأرقام دي بيرجع صفر قبل الطلقة اللي بعدها في كل الأسلحة، فالرشّة دقتها زي الطلقة الواحدة.
+// أكبر من صفر (قرار توازن مقفول لحد تجربة بموبايل، SHIP 3.3): مابيبدأش يقل غير بعد المهلة دي من آخر طلقة، فبيتراكم في الرشّة ويقفل لما توقف. العلامة بتقرا من نفس الدالة
+export const BLOOM = { holdMs: 0 };   // BLOOM_HOLD_MS
+// الـbloom بعد ms مللي، وكان فات since مللي على آخر طلقة في أولها
+export const bloomAfter = (w, bloom, ms, since = Infinity) => Math.max(0, bloom - w.bloom.back * Math.max(0, ms - Math.max(0, BLOOM.holdMs - since)) / 1000);
+// الـbloom بالزمن المتصل: ms مللي من آخر طلقة (b بعد زيادتها)، والمهلة من نفس الطلقة. نفس النتيجة على أي سرعة فريم (SHIP s17)
+export const bloomReal = (w, b, ms) => Math.max(0, b - w.bloom.back * Math.max(0, ms - BLOOM.holdMs) / 1000);
+// عدّاد الضرب (SHIP s17، js/cone.js fire): acc = true يعني الطلقات بمواعيدها الاسمية (S.next += الفترة) والـbloom بالزمن الحقيقي، فالموبايل البطيء بيضرب ويتنشر زي السريع.
+// burst: أقصى طلقات في الفريم (طلقة + تعويض). gap: تأخير أو فريم أطول من كده = وقفة، والعدّاد بيبدأ من جديد من غير دفعة تعويض. acc = false = 0.9.2 بالحرف (سطر رجوع)
+export const FIRE = { acc: true, burst: 2, gap: 250 };
 export const byId = Object.fromEntries([...WEAPONS, ...LOOT_GUNS].map(w => [w.id, w]));
 export const SIDEARM = 'ladgha';
 export const RARE_NAMES = Object.fromEntries(LOOT_GUNS.map(w => [w.id, w.name]));   // M4 وAK-74M (tests/names.mjs)

@@ -148,7 +148,7 @@ async function versions(B, X, b) {
 const B = await open(KIND), X = KIND === 'chromium' ? B : await open('chromium');
 // نفس تجهيز open() (الكاميرا الوهمية) لكل لاعب في مساحة لوحده
 { const { fakeCam } = await import('./lib.mjs'); for (const o of new Set([B, X])) { await o.c.close(); o.init = [[fakeCam], [() => { try { if (!localStorage.getItem('dn-ui')) localStorage.setItem('dn-ui', '{"level":"full"}'); if (!localStorage.getItem('dn-hints')) localStorage.setItem('dn-hints', 'all'); } catch { } }]]; } }
-const xc = await X.b.newContext(), run = async (k, f) => { if (!ONLY.includes(k)) return; try { await f(await bots(xc)); } catch (e) { check(0, `${k} وقف في النص`, false, [e.message.split('\n')[0], /lobby\.mjs:\d+:\d+/.exec(e.stack)?.[0]]); } };
+const xc = await X.b.newContext(), run = async (k, f) => { if (!ONLY.includes(k)) return; try { await f(await bots(xc)); } catch (e) { check(0, `${k} وقف في النص`, false, [process.env.FULL ? e.message.slice(0, 900) : e.message.split('\n')[0], /lobby\.mjs:\d+:\d+/.exec(e.stack)?.[0]]); } };
 await Promise.all([run('H', b => host(B, b)), run('G', b => guest(B, b)), run('V', b => versions(B, X, b))]);
 await B.b.close(); if (X !== B) await X.b.close(); sv.close?.(); if (errs.length) check(0, 'أخطاء في الصفحة', false, errs.slice(0, 8));
 for (let i = 1; i < CASES.length; i++) { const L = res.filter(r => r[0] === i); if (L.length) console.log(L.every(r => r[1]) ? 'OK  ' : 'FAIL', `الحالة ${i} (${CASES[i]}): ${L.filter(r => r[1]).length}/${L.length}`); }

@@ -39,8 +39,8 @@ async function mine() {
 }
 // gun.kit: السترة بتغيّر سرعة رفع التصويب. 1 و1 = الأرقام القديمة بالظبط
 async function vest() {
-  const r = await p.evaluate(() => { const { gun } = __dn, on = [], rise = o => { gun.kit(o); gun.ads = 0; gun.adsTo = 1; let n = 0, at10 = 0; while (gun.ads < .9 && n < 999) { gun.update(1 / 120); if (++n === 10) at10 = gun.ads; } gun.adsTo = 0; gun.ads = 0; gun.update(0); return [n, at10]; }, a = rise(), l = rise({ ads: .88 }), h = rise({ ads: 1.2, sway: 1.3 }), sway = gun.lean.kit, junk = [rise({ ads: NaN, sway: 0 })[0], gun.lean.kit]; gun.kit(); return { a, l, h, sway, junk, old: 1 - (1 - 14 / 120) ** 10, back: [gun.adsRate, gun.lean.kit] }; });
-  check('السترة: من غير تجهيز زي القديم بالظبط، وبعده الخفيفة أسرع والتقيلة أبطأ', Math.abs(r.a[1] - r.old) < 1e-9 && r.l[0] < r.a[0] && r.h[0] > r.a[0] && r.sway === 1.3 && r.junk[0] === r.a[0] && r.junk[1] === 1 && r.back.join() === '14,1', r);
+  const r = await p.evaluate(() => { const { gun } = __dn, on = [], rise = o => { gun.kit(o); gun.ads = 0; gun.adsTo = 1; let n = 0, at10 = 0; while (gun.ads < .9 && n < 999) { gun.update(1 / 120); if (++n === 10) at10 = gun.ads; } gun.adsTo = 0; gun.ads = 0; gun.update(0); return [n, at10]; }, a = rise(), l = rise({ ads: .88 }), h = rise({ ads: 1.2, sway: 1.3 }), sway = gun.lean.kit, junk = [rise({ ads: NaN, sway: 0 })[0], gun.lean.kit]; gun.kit(); return { a, l, h, sway, junk, old: 1 - Math.exp(-Math.LN10 * 1000 / gun.w.adsMs / 120 * 10), base: Math.LN10 * 1000 / Math.min(gun.w.adsMs, 200), /* adsTo = 0: الخروج أسرع (SHIP 3.3) */ back: [gun.adsRate, gun.lean.kit] }; /* SHIP 3.2: سرعة التصويب من adsMs بتاع السلاح (90% فيه بالظبط) */ });
+  check('السترة: من غير تجهيز زي القديم بالظبط، وبعده الخفيفة أسرع والتقيلة أبطأ', Math.abs(r.a[1] - r.old) < 1e-9 && r.l[0] < r.a[0] && r.h[0] > r.a[0] && r.sway === 1.3 && r.junk[0] === r.a[0] && r.junk[1] === 1 && Math.abs(r.back[0] - r.base) < 1e-9 && r.back[1] === 1, r);
 }
 // مات والقنبلة في إيده: في نفس الماتش، وفي التدريب لحد شاشة النتيجة ومنها لتدريب جديد
 async function dies() {

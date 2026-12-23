@@ -32,6 +32,6 @@ export function cleanLock(m, glow = true) {
   if (m.age != null && (!isNum(m.age) || m.age < 0 || m.age > MAX_AGE)) return null;
   return { lock: m.lock ?? null, slot: int(m.slot, 0, 1e9), age: m.age ?? 0 };
 }
-// نفس الطلقة مرتين: وقت ضربها الفعلي قريب من طلقة اتحسبت. fired: أوقات الطلقات المحسوبة للاعب
-export function onceOnly(p, at, gap) { const f = p.fired ||= []; if (f.some(t => Math.abs(t - at) < gap * .5)) return false; f.push(at); if (f.length > 32) f.shift(); return true; }
+// نفس الطلقة مرتين: وقت ضربها الفعلي قريب من طلقة اتحسبت. fired: أوقات الطلقات المحسوبة للاعب. late: الضربة معلّقة (age > 0، at = now - age) فهي اللي بتتكرر (جت مباشرة وبعدها معلّقة، أو اتبعتت تاني). المباشرة at بتاعها لحظة الوصول: ضربتين شرعيتين في نفس النبضة at واحد، فمابتترفضش (fireGate هو حد المعدّل)، بس بتتسجّل
+export function onceOnly(p, at, gap, late = true) { const f = p.fired ||= []; if (late && f.some(t => Math.abs(t - at) < gap * .5)) return false; f.push(at); if (f.length > 32) f.shift(); return true; }
 export const askOf = m => heading(m.hd);

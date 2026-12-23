@@ -31,9 +31,11 @@ button.b{background:#ffffff1c;color:#fff3e4}button:disabled{opacity:.4}button.st
 progress{width:100%;height:10px;margin-top:12px;accent-color:#ff8d22}
 table{width:100%;border-collapse:collapse;margin-top:8px;font-size:14px}th,td{padding:6px 4px;border-top:1px solid #ffffff1f;text-align:start;font-weight:400}th{color:#cbb9a6}
 textarea{width:100%;height:150px;margin-top:10px;background:#0f0b08;color:#fff3e4;border:1px solid #ffffff26;border-radius:10px;padding:8px;font:400 13px/1.5 ui-monospace,monospace;direction:rtl}
+.back{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;margin-bottom:12px;border-radius:12px;background:#ffffff1c;color:#fff3e4;font-weight:600;text-decoration:none}
 </style>
 </head>
 <body>
+<a id="back" class="back" href="./" hidden>رجوع للعبة</a><script>if (window.Capacitor?.isNativePlatform?.()) document.getElementById('back').hidden = false; // في التطبيق بس</script>
 <h1>معمل الكشّاف</h1>
 <p>بنقيس سؤال واحد: لو موبايل نوّر كشّافه لحظة، الموبايل التاني يشوف النور ده من كام متر؟ محتاج موبايلين، ومفيش شبكة ولا صور: أرقام بس.</p>
 

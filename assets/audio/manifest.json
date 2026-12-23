@@ -638,6 +638,110 @@
    "rms_db": -24.68,
    "url": "https://opengameart.org/content/gunshot-sounds"
   },
+  "weapons/sahm_bolt.mp3": {
+   "by": "SpringySpringo, zer0_sol",
+   "bytes": 9749,
+   "changed": true,
+   "derived": "Rack.mp3 [0.58–1.1]ث، نغمة×1.18",
+   "dur": 0.423,
+   "kind": "mech",
+   "license": "CC0",
+   "onset_ms": 48.5,
+   "peak_db": -4.0,
+   "rms_db": -17.34,
+   "url": "https://opengameart.org/"
+  },
+  "weapons/sahm_magIn.mp3": {
+   "by": "SpringySpringo, zer0_sol",
+   "bytes": 2887,
+   "changed": true,
+   "derived": "assaultriflereload1.wav [0.94–1.12]ث، نغمة×1.08",
+   "dur": 0.167,
+   "kind": "mech",
+   "license": "CC0",
+   "onset_ms": 97.51,
+   "peak_db": -4.0,
+   "rms_db": -25.75,
+   "url": "https://opengameart.org/"
+  },
+  "weapons/sahm_magOut.mp3": {
+   "by": "SpringySpringo, zer0_sol",
+   "bytes": 4556,
+   "changed": true,
+   "derived": "assaultriflereload1.wav [0.11–0.44]ث، نغمة×1.07",
+   "dur": 0.28,
+   "kind": "mech",
+   "license": "CC0",
+   "onset_ms": 40.16,
+   "peak_db": -4.0,
+   "rms_db": -26.12,
+   "url": "https://opengameart.org/"
+  },
+  "weapons/sahm_shot1.mp3": {
+   "by": "Vincent Sevedge",
+   "bytes": 3304,
+   "changed": true,
+   "derived": "sks.wav طلقة #6، نغمة×1.2، فلتر وطبقات",
+   "dur": 0.19,
+   "kind": "shot",
+   "license": "CC BY 3.0",
+   "onset_ms": 0.36,
+   "peak_db": -2.5,
+   "rms_db": -12.33,
+   "url": "https://opengameart.org/content/gunshot-sounds"
+  },
+  "weapons/sahm_shot2.mp3": {
+   "by": "Vincent Sevedge",
+   "bytes": 3356,
+   "changed": true,
+   "derived": "sks.wav طلقة #7، نغمة×1.17، فلتر وطبقات",
+   "dur": 0.19,
+   "kind": "shot",
+   "license": "CC BY 3.0",
+   "onset_ms": 0.32,
+   "peak_db": -2.5,
+   "rms_db": -12.26,
+   "url": "https://opengameart.org/content/gunshot-sounds"
+  },
+  "weapons/sahm_shot3.mp3": {
+   "by": "Vincent Sevedge",
+   "bytes": 3304,
+   "changed": true,
+   "derived": "sks.wav طلقة #8، نغمة×1.23، فلتر وطبقات",
+   "dur": 0.19,
+   "kind": "shot",
+   "license": "CC BY 3.0",
+   "onset_ms": 0.25,
+   "peak_db": -2.5,
+   "rms_db": -12.75,
+   "url": "https://opengameart.org/content/gunshot-sounds"
+  },
+  "weapons/sahm_shot4.mp3": {
+   "by": "Vincent Sevedge",
+   "bytes": 3304,
+   "changed": true,
+   "derived": "sks.wav طلقة #9، نغمة×1.19، فلتر وطبقات",
+   "dur": 0.19,
+   "kind": "shot",
+   "license": "CC BY 3.0",
+   "onset_ms": 0.36,
+   "peak_db": -2.5,
+   "rms_db": -12.32,
+   "url": "https://opengameart.org/content/gunshot-sounds"
+  },
+  "weapons/sahm_tail.mp3": {
+   "by": "Vincent Sevedge",
+   "bytes": 10396,
+   "changed": true,
+   "derived": "ذيل مولّد: أول 60ms من الطلقة ملفوفة مع IR مولّد",
+   "dur": 0.96,
+   "kind": "tail",
+   "license": "CC BY 3.0",
+   "onset_ms": 13.61,
+   "peak_db": -5.5,
+   "rms_db": -23.87,
+   "url": "https://opengameart.org/content/gunshot-sounds"
+  },
   "weapons/saqr_bolt.mp3": {
    "by": "SpringySpringo, zer0_sol",
    "bytes": 7322,
@@ -741,6 +845,110 @@
    "peak_db": -5.5,
    "rms_db": -25.95,
    "url": "https://opengameart.org/content/gunshot-sounds"
+  },
+  "weapons/zelzal_bolt.mp3": {
+   "by": "SpringySpringo, zer0_sol",
+   "bytes": 5598,
+   "changed": true,
+   "derived": "assaultriflereload1.wav [1.14–1.5]ث، نغمة×0.86",
+   "dur": 0.387,
+   "kind": "mech",
+   "license": "CC0",
+   "onset_ms": 73.9,
+   "peak_db": -4.0,
+   "rms_db": -24.24,
+   "url": "https://opengameart.org/"
+  },
+  "weapons/zelzal_magIn.mp3": {
+   "by": "SpringySpringo, zer0_sol",
+   "bytes": 4999,
+   "changed": true,
+   "derived": "gunreload1.wav [1.26–1.58]ث، نغمة×0.86",
+   "dur": 0.342,
+   "kind": "mech",
+   "license": "CC0",
+   "onset_ms": 21.95,
+   "peak_db": -4.0,
+   "rms_db": -19.05,
+   "url": "https://opengameart.org/"
+  },
+  "weapons/zelzal_magOut.mp3": {
+   "by": "SpringySpringo, zer0_sol",
+   "bytes": 5391,
+   "changed": true,
+   "derived": "gunreload1.wav [0.05–0.46]ث، نغمة×0.9",
+   "dur": 0.325,
+   "kind": "mech",
+   "license": "CC0",
+   "onset_ms": 29.07,
+   "peak_db": -4.0,
+   "rms_db": -27.62,
+   "url": "https://opengameart.org/"
+  },
+  "weapons/zelzal_shot1.mp3": {
+   "by": "Vincent Sevedge",
+   "bytes": 5678,
+   "changed": true,
+   "derived": "mosin.wav طلقة #1، نغمة×1.08، فلتر وطبقات",
+   "dur": 0.38,
+   "kind": "shot",
+   "license": "CC BY 3.0",
+   "onset_ms": 0.45,
+   "peak_db": -2.5,
+   "rms_db": -9.89,
+   "url": "https://opengameart.org/content/gunshot-sounds"
+  },
+  "weapons/zelzal_shot2.mp3": {
+   "by": "Vincent Sevedge",
+   "bytes": 5522,
+   "changed": true,
+   "derived": "mosin.wav طلقة #2، نغمة×1.05، فلتر وطبقات",
+   "dur": 0.38,
+   "kind": "shot",
+   "license": "CC BY 3.0",
+   "onset_ms": 0.43,
+   "peak_db": -2.5,
+   "rms_db": -9.53,
+   "url": "https://opengameart.org/content/gunshot-sounds"
+  },
+  "weapons/zelzal_shot3.mp3": {
+   "by": "Vincent Sevedge",
+   "bytes": 5652,
+   "changed": true,
+   "derived": "mosin.wav طلقة #3، نغمة×1.1، فلتر وطبقات",
+   "dur": 0.38,
+   "kind": "shot",
+   "license": "CC BY 3.0",
+   "onset_ms": 0.45,
+   "peak_db": -2.5,
+   "rms_db": -10.11,
+   "url": "https://opengameart.org/content/gunshot-sounds"
+  },
+  "weapons/zelzal_shot4.mp3": {
+   "by": "Vincent Sevedge",
+   "bytes": 5496,
+   "changed": true,
+   "derived": "mosin.wav طلقة #4، نغمة×1.06، فلتر وطبقات",
+   "dur": 0.38,
+   "kind": "shot",
+   "license": "CC BY 3.0",
+   "onset_ms": 0.43,
+   "peak_db": -2.5,
+   "rms_db": -9.43,
+   "url": "https://opengameart.org/content/gunshot-sounds"
+  },
+  "weapons/zelzal_tail.mp3": {
+   "by": "Vincent Sevedge",
+   "bytes": 16987,
+   "changed": true,
+   "derived": "ذيل مولّد: أول 60ms من الطلقة ملفوفة مع IR مولّد",
+   "dur": 1.66,
+   "kind": "tail",
+   "license": "CC BY 3.0",
+   "onset_ms": 17.69,
+   "peak_db": -5.5,
+   "rms_db": -25.32,
+   "url": "https://opengameart.org/content/gunshot-sounds"
   }
  },
  "hits": {
@@ -765,7 +973,7 @@
   ]
  },
  "sr": 44100,
- "total_bytes": 343043,
+ "total_bytes": 439222,
  "weapons": {
   "dabbour": {
    "close": 0.12,
@@ -857,6 +1065,25 @@
    "tail": "weapons/ladgha_tail.mp3",
    "tailGain": 0.55
   },
+  "sahm": {
+   "close": 0.19,
+   "gain": 0.8,
+   "mech": {
+    "bolt": "weapons/sahm_bolt.mp3",
+    "magIn": "weapons/sahm_magIn.mp3",
+    "magOut": "weapons/sahm_magOut.mp3",
+    "pump": "weapons/sahm_bolt.mp3"
+   },
+   "rare": true,
+   "shot": [
+    "weapons/sahm_shot1.mp3",
+    "weapons/sahm_shot2.mp3",
+    "weapons/sahm_shot3.mp3",
+    "weapons/sahm_shot4.mp3"
+   ],
+   "tail": "weapons/sahm_tail.mp3",
+   "tailGain": 0.5
+  },
   "saqr": {
    "close": 0.6,
    "gain": 1.0,
@@ -874,6 +1101,25 @@
    ],
    "tail": "weapons/saqr_tail.mp3",
    "tailGain": 0.75
+  },
+  "zelzal": {
+   "close": 0.38,
+   "gain": 0.72,
+   "mech": {
+    "bolt": "weapons/zelzal_bolt.mp3",
+    "magIn": "weapons/zelzal_magIn.mp3",
+    "magOut": "weapons/zelzal_magOut.mp3",
+    "pump": "weapons/zelzal_bolt.mp3"
+   },
+   "rare": true,
+   "shot": [
+    "weapons/zelzal_shot1.mp3",
+    "weapons/zelzal_shot2.mp3",
+    "weapons/zelzal_shot3.mp3",
+    "weapons/zelzal_shot4.mp3"
+   ],
+   "tail": "weapons/zelzal_tail.mp3",
+   "tailGain": 0.68
   }
  }
 }

@@ -19,5 +19,8 @@
       "style": "DARK",
       "hidden": true
     }
+  },
+  "server": {
+    "errorPath": "webview-old.html"
   }
 }

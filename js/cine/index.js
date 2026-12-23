@@ -59,6 +59,8 @@ export class Cine {
   stale() { for (const o of [this.shot, this.tex, this.tileRT, this.tileRT?.texture, this.plateQ.u.uTex.value, this.topQ?.u.uTex.value, this.F.uNoise.value, ...Object.values(this.tables)]) if (o?._listeners) delete o._listeners.dispose; }
   // وقت «بنجهّز السلاح»: كل الـshaders والجداول الخمسة (جدول في كل لفة، عشان الشاشة ماتقفش)، فمفيش حاجة بتتحسب وسط اللعب
   warm() { return this.warming ||= this.prep(); }
+  // تسخين الرسم قبل «اضرب!» (js/cine/warm.js، s24): السلاحين والقنبلة على كل حالة هتتشاف، حتة حتة بين الفريمات. main.js بيندهها مع دخول اللوبي، والملف بيتحمّل ساعتها
+  prime(o) { return (this.priming ||= import('./warm.js').then(({ Prime }) => this.primer = new Prime(this), e => { this.priming = null; throw e; })).then(p => p.bind(o)).catch(e => console.warn('prime', e)); }
   async prep() { this.L.uLut.value = this.L.uLutB.value = this.lut(this.cur); for (const p of [this.cam2, this.cam1, this.film, this.final, this.plateQ, this.tileQ, this.room.small]) p.warm(this.r); for (const id of IDS) if (!this.tables[id]) { await new Promise(r => setTimeout(r)); this.lut(id); } return true; }
   reset() { this.zoom = 1; this.over = null; this.x = this.y = this.rot = this.punch = 0; this.mix = { mute: 0, dim: 1, edge: 0 }; this.goal = { mute: 0, dim: 1, edge: 0 }; this.pulsed = 9; this.beat = 0; this.has = false; this.split(0); this.warp(null); }
   resize(w, h) { this.w = w; this.h = h; this.res.value.set(w, h); }

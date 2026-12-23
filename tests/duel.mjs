@@ -12,7 +12,21 @@ try {
   await a.goto(`${base}/${q}`); await a.tap('#go-duel'); await a.tap('#mk'); await a.waitForFunction(() => __dn.room?.code && document.getElementById('code').textContent); const rc = await a.evaluate(() => __dn.room.code);
   await b.goto(`${base}/${q}&r=${rc}`); await b.tap('#go-duel'); await b.tap('#jf button'); await b.waitForFunction(() => __dn.room?.list?.length === 2); await a.waitForFunction(() => __dn.room.list.length === 2);
   for (const p of [a, b]) { await p.tap('#plist button'); await p.waitForFunction(() => Object.keys(__dn.room.list.find(x => x.id !== __dn.room.id).sigs).length > 0); }
-  await b.tap('#ready'); await a.waitForFunction(() => !document.getElementById('start').disabled); await a.tap('#start'); for (const p of [a, b]) await p.waitForFunction(() => __dn.S.live);
+  await b.tap('#ready'); await a.waitForFunction(() => !document.getElementById('start').disabled);
+  // بداية الماتش (SHIP 3.5): الضرب مقفول لحد «اضرب!» عند الاتنين، والعدّ 3-2-1 باين، والاتنين يفتحوا في نفس اللحظة تقريبًا
+  for (const p of [a, b]) await p.evaluate(() => { const T = window.__gate = { seq: [], sent: 0, tries: 0, live: 0, card: '' }, r = __dn.room, send = r.send.bind(r); r.send = m => { if (!__dn.S.live && /^(shot|toss|boom)$/.test(m?.t)) T.sent++; return send(m); };
+    const id = setInterval(() => { const c = document.getElementById('go-count'), k = document.getElementById('go-card'), v = c && !c.hidden ? c.textContent.trim() : ''; if (v && T.seq[T.seq.length - 1] !== v) T.seq.push(v); if (k && !k.hidden && !T.card) T.card = k.textContent.replace(/\s+/g, ' ').trim();
+      if (__dn.S.live) { if (!T.live) T.live = Date.now(); if (T.seq.length >= 4 || Date.now() - T.live > 1500) clearInterval(id); return; } if (__dn.S.mode === 'duel' && T.tries < 40) { T.tries++; const f = document.getElementById('fire'), q = f.getBoundingClientRect(), o = { bubbles: true, pointerId: 31, pointerType: 'touch', clientX: q.x + q.width / 2, clientY: q.y + q.height / 2 }; f.dispatchEvent(new PointerEvent('pointerdown', o)); f.dispatchEvent(new PointerEvent('pointerup', o)); } }, 40); });
+  // تكبير الـQR عند الضيف مايفضلش مغطّي الشاشة لما الماتش يبدأ
+  await b.tap('#qr'); await b.waitForFunction(() => !document.getElementById('qr-big').hidden); console.log('OK   الضيف فتح تكبير الـQR');
+  const tapAt = Date.now(); await a.tap('#start'); for (const p of [a, b]) await p.waitForFunction(() => __dn.S.live && window.__gate.live && window.__gate.seq.length >= 4);
+  { const g = await Promise.all([a, b].map(p => p.evaluate(() => window.__gate))); const ch = (c, m, v) => console.log(c ? 'OK  ' : 'FAIL', m, v === undefined ? '' : JSON.stringify(v)); if (!g.every(x => x.tries > 5 && x.sent === 0)) code = 1;
+    ch(g.every(x => x.tries > 5 && x.sent === 0), 'الضرب مقفول لحد «اضرب!» عند الاتنين (محاولات الضغط بعتت 0 طلقة)', g.map(x => [x.tries, x.sent]));
+    const seq = g.map(x => x.seq.join(',')); if (!seq.every(x => x === '3,2,1,اضرب!')) code = 1; ch(seq.every(x => x === '3,2,1,اضرب!'), 'العدّ 3 ثم 2 ثم 1 ثم «اضرب!» عند الاتنين', seq);
+    if (!g.every(x => /فرق|دويل|الكل/.test(x.card))) code = 1; ch(g.every(x => /دويل/.test(x.card)), 'كارت الطور والمكان ظهر قبل العدّ', g.map(x => x.card));
+    const d = Math.abs(g[0].live - g[1].live); if (!(d <= 300)) code = 1; ch(d <= 300, 'الاتنين فتحوا الضرب في نفس اللحظة (فرق ≤300ms، محاكاة على نفس الجهاز)', d);
+    const qrs = await Promise.all([a, b].map(p => p.evaluate(() => document.getElementById('qr-big').hidden))); if (!qrs.every(Boolean)) code = 1; ch(qrs.every(Boolean), 'الماتش بدأ: تكبير الـQR اتقفل عند الاتنين', qrs);
+    const w = g[0].live - tapAt; ch(w > 3500 && w < 5500, 'مهلة البداية حوالي 4 ثواني', w); }
   // FULL: كل hit طالعة بحالة الخصم عند الموبايل وقتها (واقع، نت قاطع، محمي، ولا شغّال)، وهل الموبايل طلّع رقم، وعند صاحب الغرفة سبب الحَكَم بالظبط (الحكم متزامن عنده)
   if (full) for (const p of [a, b]) await p.evaluate(() => { const r = __dn.room, H = __dn.fx.hits, f = H.fire.bind(H), s = r.send.bind(r), T = window.__probe = { t0: performance.now() }; let shown = null; H.fire = (...x) => { const v = f(...x); shown = !!v; return v; };
     r.send = m => { if (m?.t !== 'hit') return s(m); const q = r.list.find(x => x.id === m.target), now = performance.now(), st = r.isHost && r.players[r.id].st, b4 = st && { h: st.hits, d: { ...st.deny } };

@@ -1,7 +1,8 @@
 // عين اللعبة: بتاخد لقطات من الكاميرا، وتعرف العلامة واقفة على راس ولا جسم، وده لاعب معانا ولا حد غريب.
-import { CW, focalOf } from './lens.js';
+import { CW, focalOf, within } from './lens.js';
 import { among, score, similar, decide } from './look.js';
 import { EYE2 } from './eye/flags.js';
+import * as FL from './eye/flags.js';   // eyeRoom بالـnamespace: اختبارات بتبدّل flags.js بنسخة فيها EYE2 بس
 export { average, similar } from './look.js';
 
 const CROPS = [1, .55, .3];          // الكادر كله، ثم تقريب على النص عشان البعيد
@@ -15,7 +16,6 @@ const CUE0 = EYE2.cue;               // مفتاح القصّات زي ما هو
 // count: عمر ماسك التسخين اللي العلامة بتقول منه «هتتحسب». ASK مقاس صورة الكاشف (زي js/eye/models.js، من غير مايتحمّل هنا)
 // tight: كل كشف صناديق تاني بيبقى على قصّة أضيق حوالين العلامة (الجزء ده من الواسعة)، عشان البعيد واللي باين منه جزء تحت العلامة
 const FAST = { stale: .5, scan: 240, keep: 700, iou: .3, fit: 1.2, min: .3, trust: .3, count: 450, ask: 320, tight: .5, sure: .6 };   // sure: درجة الصندوق اللي بيبقى شخص من أول مرة
-const FQ = globalThis.location?.search ? new URLSearchParams(globalThis.location.search).get('fast') : null; if (FQ === '0' || FQ === '1') EYE2.fast = FQ === '1';   // ?fast=1 أو 0: للجلسة دي بس
 const iou = (a, b) => { const w = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), h = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0); if (w <= 0 || h <= 0) return 0; const i = w * h; return i / ((a.x1 - a.x0) * (a.y1 - a.y0) + (b.x1 - b.x0) * (b.y1 - b.y0) - i); };
 
 export class Detector {
@@ -24,7 +24,7 @@ export class Detector {
     this.busy = false; this.last = 0; this.cue = null; this.onresult = null; this.drift = null; this.info = null; this.boxes = []; this.bid = 0; this.scanAt = -1e9; this.scanMs = 0; this.scans = 0;
   }
   // العين السريعة بالصناديق شغّالة دلوقتي؟ المفتاح، والكاشف متركّب في الـworker (موديلات الحكم بالبكسل)، وجوه ماتش. غير كده العين زي 0.9 بالحرف
-  get fastOn() { return !!EYE2.fast && !!this.w && !!this.cue?.have?.det && !!this.room?.() && !this.cue.dim?.(performance.now()); }
+  get fastOn() { return !!EYE2.fast && !!this.w && !!this.cue?.have?.det && !!this.room?.() && !this.cue.dim?.(performance.now()) && !this.cue.pan?.(performance.now()); }   // pan: لفّة أو حركة أسرع من حد العين السريعة (SHARP.mvMax، واهتزاز الجيرو فوق PIX.fall.blur) = المسار القديم كله
   // q: لازم تتنده قبل اللعب. force: 'main' أو 'cpu' أو 'gpu' للتجربة من الرابط (?eye=)
   load(force) { return this.loading ||= this.open(force).catch(e => { this.loading = null; throw e; }); }
   async open(force) {
@@ -66,7 +66,7 @@ export class Detector {
     this.busy = this.checking = false;
   }
   // اللقطة بتكبر لحد ما اللي بعدها تخلص: زمن الكشف مرتين وشوية. حد ثابت 400 كان بيرفض نص طلقات موبايل كشفه 250 مللي، وكل طلقات موبايل كشفه 400. الموبايل السريع زي ما هو
-  get fresh() { return Math.min(OLDEST, Math.max(FRESH, this.ms * (this.w ? 2.4 : 2.9) + 60) + (this.boxes.length || this.scans ? this.scanMs : 0)); }   // العين السريعة: كشف الصناديق بياخد دور بين لقطتين هيكل
+  get fresh() { return Math.min(OLDEST, Math.max(FRESH, this.ms * (this.w ? 2.4 : 2.9) + 60) + (this.fastOn ? this.scanMs : 0)); }   // العين السريعة وهي شغّالة دلوقتي (مش وقت الوقفة): كشف الصناديق بياخد دور بين لقطتين هيكل
   // مكان القصّة في كادر الكاميرا
   crop() {
     const vw = this.v.videoWidth, vh = this.v.videoHeight; let ci = this.ci; const need = 1 / this.zoom; while (ci < CROPS.length - 1 && CROPS[ci] > need * 1.3) ci++;
@@ -138,7 +138,7 @@ export class Detector {
        m = scan ? this.wide(this.scans % 2 === 1) : fast ? this.fit() : this.crop(), shot = performance.now(), t0 = shot; let res;
     try {
       if (this.w) {
-        const W = scan ? FAST.ask : CW, H = scan ? FAST.ask : m.H, bmp = await createImageBitmap(this.v, m.sx, m.sy, m.w, m.h, { resizeWidth: W, resizeHeight: H }).catch(() => createImageBitmap(this.v, m.sx, m.sy, m.w, m.h));
+        const W = scan ? FAST.ask : CW, H = scan ? FAST.ask : m.H, bmp = await within(createImageBitmap(this.v, m.sx, m.sy, m.w, m.h, { resizeWidth: W, resizeHeight: H }).catch(() => createImageBitmap(this.v, m.sx, m.sy, m.w, m.h)));
         res = await this.ask(scan ? { t: 'scan', bmp, map: m } : { t: 'run', bmp, map: m }, [bmp], 4000, 'eye stuck');
       } else { this.core.fit(m.H); this.core.x.drawImage(this.v, m.sx, m.sy, m.w, m.h, 0, 0, CW, m.H); res = this.core.run(this.core.c, m); }
       this.fail = 0;
@@ -147,6 +147,7 @@ export class Detector {
     this.busy = false; if (res.lost?.includes('pose')) { console.warn('eye context lost'); this.check(true); return; } if (res.lost?.length) this.cue?.fell?.(res.lost); this.luma = res.luma ?? -1; this.take(res.people, m, shot, performance.now() - t0); this.onresult?.(performance.now()); this.cue?.pump();
   }
   take(people, m, shot, ms) {
+    FL.eyeRoom?.(this);   // مفاتيح التجربة (?eye و?fast): تدريب أو غرفة خاصة بس
     // الوسط من آخر 5، مش المتوسط: أول لقطة فيها تسخين الموديل وممكن تاخد ثانية، ومش لازم تخلّي اللعبة فاكرة الموبايل بطيء
     const T = this.times = [...(this.times || []), ms].slice(-5); this.ms = T.length < 2 ? Math.min(ms, 300) : [...T].sort((a, b) => a - b)[T.length - 1 >> 1]; this.fps = this.fps * .8 + 200 / Math.max(1, shot - this.at); this.at = shot;
     this.people = people; this.map = m; this.c.height = m.H; const fast = this.fastOn; if (fast) this.people = [...people, ...this.stands(people, m, shot)]; else this.boxes.length = 0;
@@ -169,7 +170,7 @@ export class Detector {
     pairs.sort((a, b) => (slow ? 0 : a.i - b.i) || a.e - b.e); for (const c of pairs) if (!mine.has(c.i) && !used.has(c.q)) { mine.set(c.i, c); used.add(c.q); } // بطيء: الأقرب للأقرب بين الكل، عشان اتنين جنب بعض مايتبدّلوش
     this.tracks = now.map(({ o, x, y, size }, i) => {
       const { q, mx, my } = mine.get(i) || {}; let t = q;
-      t = { x, y, size, at, o, ...this.pace(t, mx, my, at, size), sum: t ? t.sum : {}, w: t ? t.w : 0, bid: o.bid ?? t?.bid };
+      t = { x, y, size, at, o, ...this.pace(t, mx, my, at, size), sum: t ? t.sum : {}, w: t ? t.w : 0, bid: o.bid ?? t?.bid, tid: t?.tid ?? (this.tidN = (this.tidN || 0) + 1) };
       if (o.boxed) return t;   // صندوق من غير هيكل: لبسه ماتشافش، فالدرجات زي ما هي من آخر مرة الهيكل شافه
       const sum = {}; t.w = t.w * .8 + 1; for (const r of all) sum[r.id] = (t.sum[r.id]?.sig === r.sig ? t.sum[r.id].s * (1 - 1 / t.w) + score(o.sig, r.sig) / t.w : score(o.sig, r.sig)), sum[r.id] = { s: sum[r.id], sig: r.sig }; t.sum = sum; return t;
     });
@@ -223,6 +224,7 @@ export class Detector {
   }
   // كام رشّة لمست الهدف (للشوتجن)، والباقي طلقة واحدة
   shoot(w, spread, rnd = Math.random) {
+    FL.eyeRoom?.(this);
     if (!this.map || performance.now() - this.at > this.fresh) return null; const a = this.look(); if (!a) return null;
     const { x, y, f } = this.cross(), d = this.moved(a.o), h = this.pellets(a.o, x - d.x, y - d.y, f, w, spread, rnd); if (!h) return null;
     return { who: a.who, status: a.status, zone: h.zone, hits: h.hits, dist: a.dist, ...this.hitAt(h, this.map.k), ...a.lock && { lock: a.lock }, ...a.why && { why: a.why } };

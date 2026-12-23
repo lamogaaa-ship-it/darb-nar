@@ -45,7 +45,7 @@ for (const [d, s] of [['mdpi', 48], ['hdpi', 72], ['xhdpi', 96], ['xxhdpi', 144]
   await shot(join(RES, `mipmap-${d}/ic_launcher.png`), s, s, box(FIRE, INK, PALE, { round: .2, zoom: 1.45 }), true);
   await shot(join(RES, `mipmap-${d}/ic_launcher_round.png`), s, s, box(FIRE, INK, PALE, { round: .5, zoom: 1.35 }), true);
 }
-await shot(join(STORE, 'play-icon-512.png'), 512, 512, box(FIRE, INK, PALE, { zoom: 1.45 }));
+await shot(join(STORE, 'play-icon-512.png'), 512, 512, box(FIRE, INK, PALE, { zoom: 1.45 }), true);   // Play: «32-bit PNG (with alpha)» (support.google.com/googleplay/android-developer/answer/9866151). الخلفية كاملة ومعتمة، بس القناة موجودة
 
 // iOS: واحدة 1024 وXcode بيطلّع الباقي، ومعاها الغامق والملوّن بتوع iOS 18
 const IC = join(IOS, 'AppIcon.appiconset');

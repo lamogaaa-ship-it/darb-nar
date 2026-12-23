@@ -1,14 +1,38 @@
 // أدوات مشتركة: متصفح مكتوم الصوت، وكاميرا وهمية بترسم على canvas (بتشتغل في WebKit كمان).
 process.env.PLAYWRIGHT_BROWSERS_PATH = '0';
 const pw = await import('playwright');
+// خطأ الكونسول = اختبار واقع (SHIP 3.8): أي uncaught exception أو console.error أو طلب فشل (غير المتوقع) في أي صفحة من أي سياق بيفتحه open() بيوقّع التشغيلة (exit 1) لما الاختبار يخلص،
+// حتى لو الاختبار نفسه ما فحصش. CONSOLE_ERR=warn بيطبع بس (للجرد). القايمة دي للمتوقع بس، وكل سطر جنبه سببه
+export const ALLOW = [
+  [/Failed to load resource.*(404|net::ERR_ABORTED)/, 'تحميل اختياري بيتلغي (صورة أو موديل) مع إغلاق الصفحة'],
+  [/localStorage.*Access is denied.*@ about:blank/, 'سكربتات الحقن (addInitScript) في الاختبارات بتكتب localStorage من غير try، وبتشتغل في about:blank الأولي (opaque) قبل ما الصفحة تتفتح: مش من كود اللعبة'],
+  [/Failed to load resource.*(ERR_FILE_NOT_FOUND|WebKitBlobResource error 1).*blob:|(ERR_FILE_NOT_FOUND|WebKitBlobResource error 1)\.?\)? GET @ blob:/, 'tests/clip.mjs بيعمل fetch عمدًا لـblob URL اتقفل (revokeObjectURL) عشان يثبت إن الأقدم مشي: الفشل ده من الاختبار نفسه مش من اللعبة (كروم ERR_FILE_NOT_FOUND، وWebKit بيكتبها WebKitBlobResource error 1)'],
+  [/Created TensorFlow Lite XNNPACK delegate/, 'mediapipe بيطبع INFO بـconsole.error وهو سطر معلومة مش خطأ'],
+];
+const ALLOW_REQ = [
+  [/peerjs|0\.peerjs\.com|peer\.js|:\d+\/peerjs/, 'سيرفر الإشارة: الاختبارات اللي مالهاش PORT بتكمّل من غيره، وفشله في الصفحة الفردية متوقع'],
+  [/fonts\.googleapis|fonts\.gstatic|google-analytics|stun:/, 'موارد برّه الجهاز مش متاحة في المحاكاة'],
+];
+export const unexpected = [];
+// الاختبار اللي بيكسر طلب عمدًا (route.abort) بيقول كده: expectFail(c, /weapons\/v2/). الاستثناء بتاع الاختبار ده بس
+export const expectFail = (c, re) => (c.__allow ||= []).push(re);
+function watch(c, kind) {
+  const add = (what, text, url) => { if (ALLOW.some(([r]) => r.test(text + ' @ ' + url)) || (c.__allow || []).some(r => r.test(text) || r.test(url || ''))) return; unexpected.push(`${kind} ${what}: ${String(text).slice(0, 220)}${url ? ' @ ' + url : ''}`); };
+  c.on('weberror', e => add('pageerror', (e.error()?.message ?? e.error()) + ' | ' + String(e.error()?.stack || '').split('\n').slice(1, 3).map(x => x.trim()).join(' ; '), e.page()?.url()));
+  c.on('console', m => { if (m.type() === 'error') add('console.error', m.text(), m.location()?.url); });
+  c.on('requestfailed', r => { const u = r.url(), f = r.failure()?.errorText || ''; if (/ERR_ABORTED|cancelled/i.test(f) || ALLOW_REQ.some(([x]) => x.test(u))) return; add('requestfailed', `${f} ${r.method()}`, u); });
+  c.on('response', r => { if (r.status() >= 400 && !ALLOW_REQ.some(([x]) => x.test(r.url())) && !/favicon\.ico/.test(r.url())) add('http' + r.status(), r.request().method(), r.url()); });
+}
+process.on('exit', code => { if (!unexpected.length) return; const uniq = [...new Set(unexpected)]; console.log(`\n${process.env.CONSOLE_ERR === 'warn' ? 'WARN' : 'FAIL'} خطأ كونسول غير متوقع (${uniq.length}):\n  ` + uniq.slice(0, 12).join('\n  ')); if (process.env.CONSOLE_ERR !== 'warn' && !code) process.exitCode = 1; });
 // ui: مستوى الشاشة اللي الاختبار بيبدأ بيه. الاختبارات القديمة بتدوس زراير باسمها فبتشتغل على «كامل»، واللي بيختبر «نضيف» بيطلبه
 export async function open(kind = 'chromium', { w = 915, h = 412, ua, ui = 'full', hints = false, dpr } = {}) {
   const b = await (kind === 'webkit' ? pw.webkit.launch() : pw.chromium.launch({ channel: 'chromium', args: ['--mute-audio', '--disable-features=WebRtcHideLocalIpsWithMdns', '--use-angle=metal', '--enable-gpu', '--autoplay-policy=no-user-gesture-required'] }));
-  const c = await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true, userAgent: ua, deviceScaleFactor: dpr }); await c.addInitScript(fakeCam); await c.addInitScript(([ui, hints]) => { try { if (!localStorage.getItem('dn-ui')) localStorage.setItem('dn-ui', JSON.stringify({ level: ui })); if (!hints && !localStorage.getItem('dn-hints')) localStorage.setItem('dn-hints', 'all'); } catch { } }, [ui, hints]); return { b, c };
+  const c = await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true, userAgent: ua, deviceScaleFactor: dpr }); watch(c, kind); await c.addInitScript(fakeCam); await c.addInitScript(([ui, hints]) => { try { if (!localStorage.getItem('dn-ui')) localStorage.setItem('dn-ui', JSON.stringify({ level: ui })); if (!hints && !localStorage.getItem('dn-hints')) localStorage.setItem('dn-hints', 'all'); } catch { } }, [ui, hints]); return { b, c };
 }
 // window.__scene(ctx, W, H, t) بيرسم الكادر. الافتراضي العروسة المرسومة بالكود.
 export function fakeCam() {
-  try { localStorage.setItem('dn-warned', '1'); } catch { } window.__cams = 0;
+  try { localStorage.setItem('dn-warned', '1'); localStorage.setItem('dn-primed-cam', '1'); localStorage.setItem('dn-primed-motion', '1'); localStorage.setItem('dn-tutor', '1'); } catch { } window.__cams = 0;
+  if (typeof MediaDevices === 'undefined') return;   // فريم من غير سياق آمن (about:blank وiframe): مفيش كاميرا أصلًا، والسطر ده كان بيرمي pageerror في كل ماتش
   MediaDevices.prototype.getUserMedia = async () => {
     window.__cams++; const c = document.createElement('canvas'); c.width = 720; c.height = 1280; const x = c.getContext('2d'); let draw = window.__scene;
     if (!draw) { const r = await fetch('/js/eye-core.js'); const { mannequin } = r.ok && await import(location.origin + '/js/eye-core.js') || {}; draw = (x, W, H, t) => { x.save(); x.fillStyle = '#b9c4c9'; x.fillRect(0, 0, W, H); if (mannequin) mannequin(x, W, H); x.restore(); }; }

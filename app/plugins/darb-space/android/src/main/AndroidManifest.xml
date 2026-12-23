@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- «AR اختياري» (مش «AR مطلوب»): الموبايل اللي مالوش ARCore بيسطّب التطبيق ويلعب عادي، والمتجر مابيخبّيهوش.
+         إذن الكاميرا نفسه موجود في AndroidManifest بتاع التطبيق من قبل كده، وARCore بيزوّد لوحده queries وInstallActivity. -->
+    <application>
+        <meta-data android:name="com.google.ar.core" android:value="optional" />
+    </application>
+</manifest>

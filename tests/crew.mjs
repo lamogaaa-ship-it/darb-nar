@@ -36,7 +36,9 @@ if (only.includes('off')) {
   const r = await h.evaluate(() => ({ crew: __dn.crew, btn: !!document.getElementById('jf-cam'), bar: !!document.getElementById('crewbar'), top: !!document.getElementById('crew-top'), css: !!document.getElementById('crew-css'), body: document.body.classList.contains('crew'), files: performance.getEntriesByType('resource').filter(e => /cine\/(crew|clip|clipui|mux)\.js/.test(e.name)).map(e => e.name) }));
   check('مقفول: مفيش زرار ولا crew.js ولا طبقة ولا CSS', r.crew === null && !r.btn && !r.bar && !r.top && !r.css && !r.body && !r.files.length, r);
   let pre = ''; try { pre = execSync('node tools/preload.mjs --check', { cwd: fileURLToPath(new URL('..', import.meta.url)) }).toString().trim(); } catch (e) { pre = String(e.stdout || e.message); }
-  check('مقفول: أول فتحة زي 0.9.1 (87 ملف)', /87 ملف في الأول/.test(pre) && /^OK/.test(pre), pre);
+  // الرقم المثبّت (87) بقى 88 لما who.js اتضاف في main.js (import ثابت)، وبعدها كل دمج بيزوّد. اللي بيهم إن المفتاح المقفول مايزوّدش ملفات: r.files فاضية فوق، وفحص preload بيعدّي، ومفيش اسم crew في قايمة أول فتحة
+  const html = (await import('node:fs')).readFileSync(new URL('../index.html', import.meta.url), 'utf8'), first = html.slice(html.indexOf('(function boot('), html.indexOf('], [', html.indexOf('(function boot(')));
+  check('مقفول: أول فتحة من غير crew (وفحص preload عدّى)', /^OK/.test(pre) && /\d+ ملف في الأول/.test(pre) && !/crew/.test(first), pre);
   check('مقفول: من غير errors', !h.errs.length, h.errs); await b.close();
 }
 

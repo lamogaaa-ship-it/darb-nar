@@ -8,14 +8,14 @@ const K = 195 / Math.tan(23 * Math.PI / 180), bad = [], ok = (v, m) => { if (!v)
 // نقطة من السلاح على الشاشة
 function rig(w) {
   const d = GUNS[w.id], hold = new THREE.Object3D(), R = new Recoil(), S = new Sway(), muzzle = V(d.muzzle), center = new THREE.Vector3(0, .04, (d.muzzle[2] + d.back) / 2), v = new THREE.Vector3(); R.use(w.id);
-  const aim = VIEW[w.id]?.aim || 0, aimY = d.tops.reduce((m, [z, t]) => { const e = -(z + aim - .57); return e > .04 ? Math.min(m, -.031 * e - .007 - t) : m; }, 0);
+  const aim = [-d.sight[0], -d.sight[1]], sight = V(d.sight); // التصويب: الشعيرة على نص الشاشة (js/gun.js sightAim، من غير لفّة المسكة جوه الموديل)
   const px = p => { v.copy(p).applyMatrix4(hold.matrix); return [422 + v.x / -v.z * K, 195 - v.y / -v.z * K]; };
-  return { R, S, at(a = 0) { stand(hold, w.id, { a, rr: 0, hip: .108, y: (w.side ? -.225 : -.25) + .06, aimY }); jolt(hold, R, S, { a, muzzle, center, arm: w.side ? .3 : .16, ads: RECOIL[w.id].ads }); hold.updateMatrix(); return { m: px(muzzle), g: px(v.set(0, 0, 0).clone()), back: hold.position.z, tops: d.tops.map(([z, t]) => px(new THREE.Vector3(0, t, z))) }; } };
+  return { R, S, at(a = 0) { stand(hold, w.id, { a, rr: 0, land: true, aim }); jolt(hold, R, S, { a, muzzle, center, arm: w.side ? .3 : .16, ads: RECOIL[w.id].ads }); hold.updateMatrix(); return { m: px(muzzle), s: px(sight), g: px(v.set(0, 0, 0).clone()), back: hold.position.z, tops: d.tops.map(([z, t]) => px(new THREE.Vector3(0, t, z))) }; } };
 }
 // ضرب: shots طلقة بسرعة السلاح، وبيرجّع حركة الماسورة عن مكانها
 function burst(w, shots, { a = 0, fps = 60, tail = 2.5 } = {}) {
   const r = rig(w); r.S.level = 'off'; const z = r.at(a), dt = 1 / fps, gap = 60 / w.rpm, out = []; let n = 0, next = 0;
-  for (let t = 0; t < gap * (shots - 1) + tail; t += dt) { if (n < shots && t >= next - 1e-6) { r.R.fire(w.id); n++; next += gap; } r.R.step(dt); const o = r.at(a); out.push({ t, up: z.m[1] - o.m[1], side: o.m[0] - z.m[0], grip: z.g[1] - o.g[1], back: (o.back - z.back) * 100, deg: r.R.up * 57.3, tops: o.tops, heat: r.R.heat }); }
+  for (let t = 0; t < gap * (shots - 1) + tail; t += dt) { if (n < shots && t >= next - 1e-6) { r.R.fire(w.id); n++; next += gap; } r.R.step(dt); const o = r.at(a); out.push({ t, sight: Math.hypot(o.s[0] - z.s[0], o.s[1] - z.s[1]), up: z.m[1] - o.m[1], side: o.m[0] - z.m[0], grip: z.g[1] - o.g[1], back: (o.back - z.back) * 100, deg: r.R.up * 57.3, tops: o.tops, heat: r.R.heat }); }
   return { out, end: gap * (shots - 1) };
 }
 const most = (o, k) => o.reduce((m, x) => Math.abs(x[k]) > Math.abs(m) ? x[k] : m, 0), size = x => Math.hypot(x.up, x.side);
@@ -33,8 +33,8 @@ for (const w of WEAPONS) {
   Object.assign(rows[w.name], { 'لفّة 90: px': +Math.max(...a.out.map(size)).toFixed(1), 'يمين 180: px': +Math.max(...b.out.map(size)).toFixed(1), 'شمال 180: px': +Math.max(...l.out.map(size)).toFixed(1), 'يلحق ms': Math.round(catchUp * 1000), 'أقرب للعلامة': Math.round(close), 'بالتصويب px': +Math.max(...c.out.map(size)).toFixed(1), 'ميلة °': +lean.toFixed(1), 'رعشة px': +shake.toFixed(2) });
   const R = RECOIL[w.id], n = w.name; ok(R && R.side.length && R.cam && R.buzz, n + ': ناقص في الجدول'); ok(close >= 10, `${n}: اللفّة بتقرّب السلاح من العلامة لحد ${close.toFixed(1)}px (أقل حاجة 10)`); ok(shake < .5, `${n}: رعشة الحساس بتهز السلاح ${shake.toFixed(2)}px`); ok(Math.max(...c.out.map(size)) < Math.max(...b.out.map(size)) * .3, n + ': التمايل مع التصويب كبير');
   ok(Math.abs(all.out.at(-1).up) < .5 && Math.abs(all.out.at(-1).side) < .5, n + ': مارجعش مكانه'); ok(settle(all) < 1200, `${n}: بيرجع متأخر ${settle(all) | 0}ms`);
-  // مع التصويب: ولا نقطة من ضهر السلاح تعدّي العلامة في خزنة كاملة. وهو واقف: الماسورة بعيد عنها
-  if (!w.scope) ok(ads.out.every(x => x.tops.every(([X, Y]) => Y > 195 + 6 || Math.abs(X - 422) > 60)), n + ': الارتداد بيغطي العلامة في التصويب');
+    // مع التصويب: الشعيرة على العلامة (SHIP 3.2، البطاقة F9)، والارتداد بيرجّعها مكانها بعد الخزنة (أقل من 1% من الارتفاع)
+  if (!w.scope) ok(ads.out.at(-1).sight < 3.9, `${n}: الشعيرة مارجعتش مكانها بعد الرش في التصويب ${ads.out.at(-1).sight.toFixed(1)}px`);
   // نفس الشكل على 30 و120 فريم
   const m30 = Math.max(...burst(w, w.mag, { fps: 30 }).out.map(size)), m120 = Math.max(...burst(w, w.mag, { fps: 120 }).out.map(size)); ok(Math.abs(m30 - m120) < m120 * .25, `${n}: الشكل بيتغيّر مع الفريمات ${m30.toFixed(1)}/${m120.toFixed(1)}`);
 }

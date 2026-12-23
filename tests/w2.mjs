@@ -50,18 +50,18 @@ let SV; async function duel(url, { gunA = 'kaser', gunB = 'hoga', third = false,
 async function match() {
   const r = res.match = { seq: [] }, M = await duel(base, { gunA: 'kaser', gunB: 'hoga' }), { a, b, ids } = M;
   try {
-    await a.waitForFunction(() => __dn.eye.aim?.who); await b.waitForFunction(() => __dn.eye.aim?.who); await sleep(900);
+    await a.waitForFunction(() => __dn.eye.aim?.who); await b.waitForFunction(() => __dn.eye.aim?.who); await sleep(900); for (let k = 0; k < 40 && !(await vis(a)).length; k++) await sleep(250);   // الكارت بيستنى الكشف يلاقي الخصم: على الماك المزحوم ممكن ياخد ثواني
     r.cardFull = await vis(a); ok(r.cardFull.length === 1, 'match: كارت الخصم مش ظاهر عند صاحب الغرفة ' + JSON.stringify(r.cardFull)); ok(r.cardFull[0]?.name === 'نور', 'match: اسم الكارت ' + r.cardFull[0]?.name);
     r.cardFullB = await vis(b); ok(r.cardFullB.length === 1, 'match: كارت الخصم مش ظاهر عند الضيف'); await shot(a, 'm01_card_full_a'); await shot(b, 'm01_card_full_b');
     const hp = await pl(a, ids.b); ok(hp.hp === 100 && hp.sh === 50, 'match: الدم والدرع مش كاملين في البداية ' + JSON.stringify(hp));
     // ضرب بالطلقة الواحدة وتسجيل الكارت بعد كل ضربة
     let seenShield = false, seenBreak = false, seenLow = false, lastSh = 50;
     for (let i = 0; i < 40; i++) {
-      await tap(a); await sleep(260); const s = await pl(a, ids.b); if (!s.alive) break; const tot = s.hp + s.sh; const c = (await vis(a))[0];
+      await tap(a); await sleep(260); const s = await pl(a, ids.b); if (!s.alive) break; const tot = s.hp + s.sh; let c = (await vis(a))[0]; for (let k = 0; k < 10 && !c && s.hp > 0; k++) { await sleep(200); c = (await vis(a))[0]; }   // الكشف بيفقد الخصم لحظة والماك مزحوم: نستنى الكارت يرجع بدل ما نحكم على undefined
       r.seq.push([s.sh, s.hp, c?.shb, c?.f, c?.cls?.includes('lo') ? 'lo' : '']);
       if (!seenShield && s.sh < 50 && s.sh > 0) { seenShield = true; await shot(a, 'm02_shield_hit_a'); await shot(b, 'm02_shield_hit_b'); }
       if (!seenBreak && s.sh === 0 && lastSh > 0) { seenBreak = true; await shot(a, 'm03_shield_break_a'); await shot(b, 'm03_shield_break_b'); }
-      if (!seenLow && s.hp < 30 && s.hp > 0) { seenLow = true; await shot(a, 'm04_low_a'); await shot(b, 'm04_low_b'); r.low = c?.cls; ok(c?.cls?.includes('lo'), 'match: الكارت ماعلّمش دم قليل ' + c?.cls); }
+      if (!seenLow && s.hp < 30 && s.hp > 0) { seenLow = true; await shot(a, 'm04_low_a'); await shot(b, 'm04_low_b'); for (let k = 0; k < 10 && !c?.cls?.includes('lo'); k++) { await sleep(200); c = (await vis(a))[0] ?? c; } r.low = c?.cls; ok(c?.cls?.includes('lo'), 'match: الكارت ماعلّمش دم قليل ' + c?.cls); }
       lastSh = s.sh; if (tot <= 0) break;
     }
     ok(seenShield && seenBreak, 'match: ماشفتش كسر الدرع على الكارت: ' + JSON.stringify({ seenShield, seenBreak }));

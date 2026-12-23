@@ -17,3 +17,9 @@ project(':capacitor-screen-orientation').projectDir = new File('../node_modules/
 
 include ':capacitor-share'
 project(':capacitor-share').projectDir = new File('../node_modules/@capacitor/share/android')
+
+include ':darb-native'
+project(':darb-native').projectDir = new File('../plugins/darb-native/android')
+
+include ':darb-space'
+project(':darb-space').projectDir = new File('../plugins/darb-space/android')

@@ -60,6 +60,14 @@
 | weapons/ladgha_shot3.mp3 | shot | CC BY 3.0 | cz.wav طلقة #3، نغمة×1.03، فلتر وطبقات | 0.26s | 4268B |
 | weapons/ladgha_shot4.mp3 | shot | CC BY 3.0 | cz.wav طلقة #4، نغمة×1.0، فلتر وطبقات | 0.26s | 4295B |
 | weapons/ladgha_tail.mp3 | tail | CC BY 3.0 | ذيل مولّد: أول 60ms من الطلقة ملفوفة مع IR مولّد | 1.06s | 11304B |
+| weapons/sahm_bolt.mp3 | mech | CC0 | Rack.mp3 [0.58–1.1]ث، نغمة×1.18 | 0.423s | 9749B |
+| weapons/sahm_magIn.mp3 | mech | CC0 | assaultriflereload1.wav [0.94–1.12]ث، نغمة×1.08 | 0.167s | 2887B |
+| weapons/sahm_magOut.mp3 | mech | CC0 | assaultriflereload1.wav [0.11–0.44]ث، نغمة×1.07 | 0.28s | 4556B |
+| weapons/sahm_shot1.mp3 | shot | CC BY 3.0 | sks.wav طلقة #6، نغمة×1.2، فلتر وطبقات | 0.19s | 3304B |
+| weapons/sahm_shot2.mp3 | shot | CC BY 3.0 | sks.wav طلقة #7، نغمة×1.17، فلتر وطبقات | 0.19s | 3356B |
+| weapons/sahm_shot3.mp3 | shot | CC BY 3.0 | sks.wav طلقة #8، نغمة×1.23، فلتر وطبقات | 0.19s | 3304B |
+| weapons/sahm_shot4.mp3 | shot | CC BY 3.0 | sks.wav طلقة #9، نغمة×1.19، فلتر وطبقات | 0.19s | 3304B |
+| weapons/sahm_tail.mp3 | tail | CC BY 3.0 | ذيل مولّد: أول 60ms من الطلقة ملفوفة مع IR مولّد | 0.96s | 10396B |
 | weapons/saqr_bolt.mp3 | mech | CC0 | shotguncock.wav [0.02–0.47]ث، نغمة×0.92 | 0.464s | 7322B |
 | weapons/saqr_magIn.mp3 | mech | CC0 | assaultriflereload1.wav [0.94–1.12]ث، نغمة×0.85 | 0.212s | 3382B |
 | weapons/saqr_magOut.mp3 | mech | CC0 | assaultriflereload1.wav [0.11–0.44]ث، نغمة×0.88 | 0.338s | 4739B |
@@ -68,3 +76,11 @@
 | weapons/saqr_shot3.mp3 | shot | CC BY 3.0 | mosin.wav طلقة #3، نغمة×0.82، فلتر وطبقات | 0.6s | 8077B |
 | weapons/saqr_shot4.mp3 | shot | CC BY 3.0 | mosin.wav طلقة #4، نغمة×0.79، فلتر وطبقات | 0.6s | 8363B |
 | weapons/saqr_tail.mp3 | tail | CC BY 3.0 | ذيل مولّد: أول 60ms من الطلقة ملفوفة مع IR مولّد | 1.96s | 18994B |
+| weapons/zelzal_bolt.mp3 | mech | CC0 | assaultriflereload1.wav [1.14–1.5]ث، نغمة×0.86 | 0.387s | 5598B |
+| weapons/zelzal_magIn.mp3 | mech | CC0 | gunreload1.wav [1.26–1.58]ث، نغمة×0.86 | 0.342s | 4999B |
+| weapons/zelzal_magOut.mp3 | mech | CC0 | gunreload1.wav [0.05–0.46]ث، نغمة×0.9 | 0.325s | 5391B |
+| weapons/zelzal_shot1.mp3 | shot | CC BY 3.0 | mosin.wav طلقة #1، نغمة×1.08، فلتر وطبقات | 0.38s | 5678B |
+| weapons/zelzal_shot2.mp3 | shot | CC BY 3.0 | mosin.wav طلقة #2، نغمة×1.05، فلتر وطبقات | 0.38s | 5522B |
+| weapons/zelzal_shot3.mp3 | shot | CC BY 3.0 | mosin.wav طلقة #3، نغمة×1.1، فلتر وطبقات | 0.38s | 5652B |
+| weapons/zelzal_shot4.mp3 | shot | CC BY 3.0 | mosin.wav طلقة #4، نغمة×1.06، فلتر وطبقات | 0.38s | 5496B |
+| weapons/zelzal_tail.mp3 | tail | CC BY 3.0 | ذيل مولّد: أول 60ms من الطلقة ملفوفة مع IR مولّد | 1.66s | 16987B |

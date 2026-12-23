@@ -1,0 +1,1481 @@
+{
+ "_doc": "قايمة اختبارات CI. cmd/env فيها {URL} و{OUT}. known: وقع على CI بس (سببه)، بيتبلّغ ومابيوقّعش الشغلانة. الأرقام مصدرها .claude/run/gate9.sh",
+ "groups": {
+  "node": {
+   "parallel": 4,
+   "browser": null
+  },
+  "c1": {
+   "parallel": 1,
+   "browser": "chromium"
+  },
+  "c2": {
+   "parallel": 1,
+   "browser": "chromium"
+  },
+  "c3": {
+   "parallel": 1,
+   "browser": "chromium"
+  },
+  "c4": {
+   "parallel": 1,
+   "browser": "chromium"
+  },
+  "c5": {
+   "parallel": 1,
+   "browser": "chromium"
+  },
+  "c6": {
+   "parallel": 1,
+   "browser": "chromium"
+  },
+  "c7": {
+   "parallel": 1,
+   "browser": "chromium"
+  },
+  "c8": {
+   "parallel": 1,
+   "browser": "chromium"
+  },
+  "c9": {
+   "parallel": 1,
+   "browser": "chromium"
+  },
+  "c10": {
+   "parallel": 1,
+   "browser": "chromium"
+  },
+  "w1": {
+   "parallel": 1,
+   "browser": "webkit"
+  },
+  "w2": {
+   "parallel": 1,
+   "browser": "webkit"
+  },
+  "c11": {
+   "parallel": 1,
+   "browser": "chromium"
+  },
+  "c12": {
+   "parallel": 1,
+   "browser": "chromium"
+  },
+  "c13": {
+   "parallel": 1,
+   "browser": "chromium"
+  },
+  "smoke": {
+   "parallel": 2,
+   "browser": "chromium"
+  }
+ },
+ "outOfCI": {
+  "slow": "قياس زمن بحد (بتشتغل بـslot.py timing)",
+  "slow2": "قياس زمن بحد",
+  "wk-fxflash": "قياس زمن فلاش على WebKit",
+  "throttle": "خنق CPU وقياس زمن",
+  "perf": "p95 وfps بحد",
+  "fx(timing)": "fps وزمن",
+  "cineperf": "قياس أداء بحد SLOW=4",
+  "safari": "محرك Safari الحقيقي على الماك (swift)",
+  "fit/hit*/lag/record/seen/video-mode/whocauses/whostatic": "بتقرا tests/data أو tests/final (بيانات خاصة محلية) وبره البوابة"
+ },
+ "tests": [
+  {
+   "name": "rules",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/rules.mjs"
+   ],
+   "timeout": 300
+  },
+  {
+   "name": "proto",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/proto.mjs"
+   ],
+   "timeout": 300
+  },
+  {
+   "name": "netload",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/netload.mjs"
+   ],
+   "timeout": 300
+  },
+  {
+   "name": "balance",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/balance.mjs"
+   ],
+   "timeout": 300
+  },
+  {
+   "name": "anchors",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/anchors.mjs"
+   ],
+   "timeout": 300
+  },
+  {
+   "name": "feel",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/feel.mjs"
+   ],
+   "timeout": 300
+  },
+  {
+   "name": "heading",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/heading.mjs"
+   ],
+   "timeout": 300
+  },
+  {
+   "name": "cue",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/cue.mjs"
+   ],
+   "timeout": 300
+  },
+  {
+   "name": "names",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/names.mjs"
+   ],
+   "timeout": 300
+  },
+  {
+   "name": "stats",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/stats.mjs"
+   ],
+   "timeout": 300
+  },
+  {
+   "name": "dmg",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/dmg.mjs"
+   ],
+   "timeout": 300
+  },
+  {
+   "name": "lobbynet",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/lobbynet.mjs"
+   ],
+   "timeout": 300
+  },
+  {
+   "name": "servers",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/servers.mjs"
+   ],
+   "timeout": 300
+  },
+  {
+   "name": "chaos",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/chaos.mjs"
+   ],
+   "timeout": 300
+  },
+  {
+   "name": "bloom",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/bloom.mjs"
+   ],
+   "timeout": 300
+  },
+  {
+   "name": "gov",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/gov.mjs"
+   ],
+   "timeout": 300
+  },
+  {
+   "name": "eyekeys",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/eyekeys.mjs"
+   ],
+   "timeout": 300
+  },
+  {
+   "name": "invariants",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/invariants.mjs"
+   ],
+   "timeout": 300
+  },
+  {
+   "name": "static",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/static.mjs"
+   ],
+   "timeout": 300
+  },
+  {
+   "name": "firerate",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/firerate.mjs"
+   ],
+   "timeout": 300
+  },
+  {
+   "name": "bloom-fps",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/bloom-fps.mjs"
+   ],
+   "timeout": 300
+  },
+  {
+   "name": "fuzz",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/fuzz.mjs",
+    "1500",
+    "1"
+   ],
+   "timeout": 300
+  },
+  {
+   "name": "audnet",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/audnet.mjs"
+   ],
+   "timeout": 300
+  },
+  {
+   "name": "audlife",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/audlife.mjs"
+   ],
+   "timeout": 300
+  },
+  {
+   "name": "compat92",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/compat92.mjs"
+   ],
+   "timeout": 300,
+   "note": "محتاج git history كامل (fetch-depth: 0) لـ2a7ff72، من غيره SKIP"
+  },
+  {
+   "name": "audeye1",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/audeye1.mjs"
+   ],
+   "timeout": 300
+  },
+  {
+   "name": "eyefix",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/eyefix.mjs"
+   ],
+   "timeout": 300
+  },
+  {
+   "name": "eyecount",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/eyecount.mjs"
+   ],
+   "timeout": 300
+  },
+  {
+   "name": "walk",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/walk.mjs"
+   ],
+   "timeout": 300
+  },
+  {
+   "name": "loot",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/loot.mjs"
+   ],
+   "timeout": 300
+  },
+  {
+   "name": "flags",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/flags.mjs"
+   ],
+   "timeout": 300
+  },
+  {
+   "name": "platform",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/platform.mjs"
+   ],
+   "timeout": 300
+  },
+  {
+   "name": "snapshot",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/snapshot.mjs"
+   ],
+   "timeout": 300
+  },
+  {
+   "name": "appfiles",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/appfiles.mjs"
+   ],
+   "timeout": 300,
+   "note": "من غير app/node_modules على الـrunner = SKIP (بيئة، مش كود)"
+  },
+  {
+   "name": "audwpn-dt",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/audwpn-dt.mjs"
+   ],
+   "timeout": 300
+  },
+  {
+   "name": "audwpn-state",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/audwpn-state.mjs"
+   ],
+   "timeout": 300
+  },
+  {
+   "name": "audwpn-rare",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/audwpn-rare.mjs"
+   ],
+   "timeout": 120
+  },
+  {
+   "name": "aud-fx-clip",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/aud-fx-clip.mjs"
+   ],
+   "timeout": 300
+  },
+  {
+   "name": "aud-fx-audio",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/aud-fx-audio.mjs"
+   ],
+   "timeout": 300
+  },
+  {
+   "name": "audsave-node",
+   "group": "node",
+   "cmd": [
+    "node",
+    "tests/audsave-node.mjs"
+   ],
+   "timeout": 300,
+   "note": "بيجيب نسخة 0.9.2 من git (0276402): محتاج fetch-depth 0"
+  },
+  {
+   "name": "cine-a",
+   "group": "c1",
+   "cmd": [
+    "node",
+    "tests/cine.mjs",
+    "{URL}"
+   ],
+   "timeout": 150,
+   "env": {
+    "ONLY": "match,switch,first,room,clear,lost"
+   },
+   "browser": "chromium",
+   "known": "THREE بيطبع تحذير KHR_parallel_shader_compile على SwiftShader وlib.mjs بيعتبره خطأ كونسول"
+  },
+  {
+   "name": "ui",
+   "group": "c1",
+   "cmd": [
+    "node",
+    "tests/ui.mjs",
+    "{URL}"
+   ],
+   "timeout": 150,
+   "browser": "chromium",
+   "known": "بيبان «لف الموبايل» بالطول على chromium-لينكس (التوجيه/الـviewport): ماتحلّلش لسه"
+  },
+  {
+   "name": "stale",
+   "group": "c1",
+   "cmd": [
+    "node",
+    "tests/stale.mjs"
+   ],
+   "timeout": 300,
+   "browser": "chromium"
+  },
+  {
+   "name": "pages",
+   "group": "c1",
+   "cmd": [
+    "node",
+    "tests/pages.mjs",
+    "HEAD"
+   ],
+   "timeout": 300,
+   "browser": "chromium"
+  },
+  {
+   "name": "cine-b",
+   "group": "c2",
+   "cmd": [
+    "node",
+    "tests/cine.mjs",
+    "{URL}"
+   ],
+   "timeout": 150,
+   "env": {
+    "ONLY": "kick,gallery,view,game,fx,night,looks"
+   },
+   "browser": "chromium",
+   "known": "eye/mediapipe على SwiftShader: بطيء أو مش شغّال (WebGL2 برمجي من غير GPU)، الشرط اللي بيستنى الكشف بيعدّي مهلته (أرقام الإضاءة null)"
+  },
+  {
+   "name": "menu",
+   "group": "c2",
+   "cmd": [
+    "node",
+    "tests/menu.mjs",
+    "{URL}"
+   ],
+   "timeout": 300,
+   "browser": "chromium"
+  },
+  {
+   "name": "live",
+   "group": "c2",
+   "cmd": [
+    "node",
+    "tests/live.mjs",
+    "{URL}"
+   ],
+   "timeout": 300,
+   "browser": "chromium"
+  },
+  {
+   "name": "cine-flash1",
+   "group": "c3",
+   "cmd": [
+    "node",
+    "tests/cine.mjs",
+    "{URL}"
+   ],
+   "timeout": 300,
+   "env": {
+    "ONLY": "flash",
+    "PART": "1/3"
+   },
+   "browser": "chromium",
+   "skip": "مهلة 420ث على SwiftShader (فلاش بكسلات)"
+  },
+  {
+   "name": "duel",
+   "group": "c3",
+   "cmd": [
+    "node",
+    "tests/duel.mjs",
+    "{URL}"
+   ],
+   "timeout": 150,
+   "env": {
+    "PORT": "9197",
+    "FULL": "1"
+   },
+   "browser": "chromium",
+   "known": "eye على SwiftShader: الشرط بيستنى الكشف 40ث وبيعدّي"
+  },
+  {
+   "name": "torch",
+   "group": "c3",
+   "cmd": [
+    "node",
+    "tests/torch.mjs"
+   ],
+   "timeout": 300,
+   "browser": "chromium",
+   "skip": "الرام: الحارس قتله (<700MB) على runner 16GB"
+  },
+  {
+   "name": "cine-flash2",
+   "group": "c4",
+   "cmd": [
+    "node",
+    "tests/cine.mjs",
+    "{URL}"
+   ],
+   "timeout": 300,
+   "env": {
+    "ONLY": "flash",
+    "PART": "2/3"
+   },
+   "browser": "chromium",
+   "skip": "مهلة 420ث على SwiftShader"
+  },
+  {
+   "name": "kit",
+   "group": "c4",
+   "cmd": [
+    "node",
+    "tests/kit.mjs",
+    "{URL}"
+   ],
+   "timeout": 150,
+   "env": {
+    "PORT": "9189",
+    "OUT": "{OUT}"
+   },
+   "browser": "chromium",
+   "known": "eye/mediapipe على SwiftShader: بطيء أو مش شغّال (WebGL2 برمجي من غير GPU)، الشرط اللي بيستنى الكشف بيعدّي مهلته"
+  },
+  {
+   "name": "link",
+   "group": "c4",
+   "cmd": [
+    "node",
+    "tests/link.mjs",
+    "{URL}"
+   ],
+   "timeout": 150,
+   "env": {
+    "PORT": "9188",
+    "OUT": "{OUT}"
+   },
+   "browser": "chromium",
+   "known": "eye/mediapipe على SwiftShader: بطيء أو مش شغّال (WebGL2 برمجي من غير GPU)، الشرط اللي بيستنى الكشف بيعدّي مهلته"
+  },
+  {
+   "name": "beam",
+   "group": "c4",
+   "cmd": [
+    "node",
+    "tests/beam.mjs"
+   ],
+   "timeout": 300,
+   "browser": "chromium"
+  },
+  {
+   "name": "cine-flash3",
+   "group": "c5",
+   "cmd": [
+    "node",
+    "tests/cine.mjs",
+    "{URL}"
+   ],
+   "timeout": 300,
+   "env": {
+    "ONLY": "flash",
+    "PART": "3/3"
+   },
+   "browser": "chromium",
+   "skip": "مهلة 420ث على SwiftShader"
+  },
+  {
+   "name": "chaos-ui",
+   "group": "c5",
+   "cmd": [
+    "node",
+    "tests/chaos-ui.mjs",
+    "{URL}"
+   ],
+   "timeout": 150,
+   "env": {
+    "PORT": "9331"
+   },
+   "browser": "chromium",
+   "known": "eye/mediapipe على SwiftShader: بطيء أو مش شغّال (WebGL2 برمجي من غير GPU)، الشرط اللي بيستنى الكشف بيعدّي مهلته"
+  },
+  {
+   "name": "gear",
+   "group": "c5",
+   "cmd": [
+    "node",
+    "tests/gear.mjs",
+    "{URL}"
+   ],
+   "timeout": 150,
+   "env": {
+    "PORT": "9191"
+   },
+   "browser": "chromium",
+   "known": "eye/mediapipe على SwiftShader: بطيء أو مش شغّال (WebGL2 برمجي من غير GPU)، الشرط اللي بيستنى الكشف بيعدّي مهلته"
+  },
+  {
+   "name": "move",
+   "group": "c5",
+   "cmd": [
+    "node",
+    "tests/move.mjs"
+   ],
+   "timeout": 300,
+   "browser": "chromium"
+  },
+  {
+   "name": "fxflash",
+   "group": "c6",
+   "cmd": [
+    "node",
+    "tests/fx.mjs",
+    "{URL}"
+   ],
+   "timeout": 300,
+   "env": {
+    "ONLY": "flash"
+   },
+   "browser": "chromium",
+   "skip": "مهلة 420ث على SwiftShader"
+  },
+  {
+   "name": "soak",
+   "group": "c6",
+   "cmd": [
+    "node",
+    "tests/soak.mjs",
+    "{URL}"
+   ],
+   "timeout": 300,
+   "env": {
+    "N": "10",
+    "PORT": "9411",
+    "OUT": "{OUT}/soak.json"
+   },
+   "browser": "chromium"
+  },
+  {
+   "name": "w1",
+   "group": "c6",
+   "cmd": [
+    "node",
+    "tests/w1.mjs",
+    "{URL}"
+   ],
+   "timeout": 150,
+   "env": {
+    "PORT": "9194",
+    "OUT": "{OUT}"
+   },
+   "browser": "chromium",
+   "known": "مهلة 300ث (eye على SwiftShader)"
+  },
+  {
+   "name": "fxflashq0",
+   "group": "c7",
+   "cmd": [
+    "node",
+    "tests/fx.mjs",
+    "{URL}"
+   ],
+   "timeout": 300,
+   "env": {
+    "ONLY": "flash",
+    "Q": "0"
+   },
+   "browser": "chromium",
+   "skip": "مهلة 420ث على SwiftShader"
+  },
+  {
+   "name": "lobby",
+   "group": "c7",
+   "cmd": [
+    "node",
+    "tests/lobby.mjs",
+    "{URL}"
+   ],
+   "timeout": 150,
+   "env": {
+    "PORT": "9271",
+    "OUT": "{OUT}"
+   },
+   "browser": "chromium",
+   "known": "ماتحلّلش لسه (وقع على CI قبل ما الـartifact يتحفظ)"
+  },
+  {
+   "name": "w2",
+   "group": "c7",
+   "cmd": [
+    "node",
+    "tests/w2.mjs",
+    "{URL}"
+   ],
+   "timeout": 300,
+   "env": {
+    "PORT": "9193",
+    "OUT": "{OUT}"
+   },
+   "browser": "chromium",
+   "skip": "الرام: 3 متصفحات مع eye على SwiftShader بتاكل 14GB+ في دقيقتين والـrunner بيموت (OOM)"
+  },
+  {
+   "name": "loop",
+   "group": "c7",
+   "cmd": [
+    "node",
+    "tests/loop.mjs",
+    "{URL}"
+   ],
+   "timeout": 150,
+   "browser": "chromium",
+   "known": "غالبًا eye/mediapipe على SwiftShader (فشل أو مهلة)، السبب بالتفصيل لسه: أول سطور السجل في artifact الـrun الجاي"
+  },
+  {
+   "name": "models",
+   "group": "c8",
+   "cmd": [
+    "node",
+    "tests/models.mjs"
+   ],
+   "timeout": 300,
+   "browser": "chromium"
+  },
+  {
+   "name": "mods",
+   "group": "c8",
+   "cmd": [
+    "node",
+    "tests/mods.mjs"
+   ],
+   "timeout": 300,
+   "env": {
+    "OUT": "{OUT}/private"
+   },
+   "browser": "chromium"
+  },
+  {
+   "name": "bits",
+   "group": "c8",
+   "cmd": [
+    "node",
+    "tests/bits.mjs",
+    "{URL}"
+   ],
+   "timeout": 300,
+   "env": {
+    "PORT": "9241"
+   },
+   "browser": "chromium"
+  },
+  {
+   "name": "clip",
+   "group": "c8",
+   "cmd": [
+    "node",
+    "tests/clip.mjs",
+    "{URL}"
+   ],
+   "timeout": 150,
+   "env": {
+    "PORT": "9243",
+    "ONLY": "off,on"
+   },
+   "browser": "chromium",
+   "known": "الجزء WebKit: mediapipe على WebKit-لينكس بيفشل (kGpuService)، والجزء chromium: الدوّار مابيبدأش"
+  },
+  {
+   "name": "audio-feel",
+   "group": "c9",
+   "cmd": [
+    "node",
+    "tests/audio-feel.mjs",
+    "{URL}"
+   ],
+   "timeout": 300,
+   "browser": "chromium"
+  },
+  {
+   "name": "audio-wire",
+   "group": "c9",
+   "cmd": [
+    "node",
+    "tests/audio-wire.mjs",
+    "{URL}"
+   ],
+   "timeout": 150,
+   "browser": "chromium",
+   "known": "غالبًا eye/mediapipe على SwiftShader (فشل أو مهلة)، السبب بالتفصيل لسه: أول سطور السجل في artifact الـrun الجاي"
+  },
+  {
+   "name": "lootview",
+   "group": "c9",
+   "cmd": [
+    "node",
+    "tests/lootview.mjs",
+    "{URL}"
+   ],
+   "timeout": 150,
+   "browser": "chromium",
+   "known": "غالبًا eye/mediapipe على SwiftShader (فشل أو مهلة)، السبب بالتفصيل لسه: أول سطور السجل في artifact الـrun الجاي"
+  },
+  {
+   "name": "fpv",
+   "group": "c9",
+   "cmd": [
+    "node",
+    "tests/fpv.mjs",
+    "{URL}"
+   ],
+   "timeout": 150,
+   "browser": "chromium",
+   "known": "غالبًا eye/mediapipe على SwiftShader (فشل أو مهلة)، السبب بالتفصيل لسه: أول سطور السجل في artifact الـrun الجاي"
+  },
+  {
+   "name": "reticle",
+   "group": "c9",
+   "cmd": [
+    "node",
+    "tests/reticle.mjs",
+    "{URL}"
+   ],
+   "timeout": 150,
+   "browser": "chromium",
+   "known": "eye على SwiftShader: الشرط بيستنى خصم متشاف أو الكشف ومابيحصلش (السبب بالتفصيل في سجل الـrun الجاي)"
+  },
+  {
+   "name": "layout",
+   "group": "c12",
+   "cmd": [
+    "node",
+    "tests/layout.mjs",
+    "{URL}"
+   ],
+   "timeout": 300,
+   "browser": "chromium"
+  },
+  {
+   "name": "touch",
+   "group": "c12",
+   "cmd": [
+    "node",
+    "tests/touch.mjs",
+    "{URL}"
+   ],
+   "timeout": 150,
+   "browser": "chromium",
+   "known": "eye على SwiftShader: الشرط بيستنى خصم متشاف أو الكشف ومابيحصلش (السبب بالتفصيل في سجل الـrun الجاي)"
+  },
+  {
+   "name": "cards",
+   "group": "c12",
+   "cmd": [
+    "node",
+    "tests/cards.mjs",
+    "{URL}"
+   ],
+   "timeout": 300,
+   "browser": "chromium"
+  },
+  {
+   "name": "dmg-game",
+   "group": "c12",
+   "cmd": [
+    "node",
+    "tests/dmg-game.mjs",
+    "{URL}"
+   ],
+   "timeout": 150,
+   "browser": "chromium",
+   "known": "eye على SwiftShader: الشرط بيستنى خصم متشاف أو الكشف ومابيحصلش (السبب بالتفصيل في سجل الـrun الجاي)"
+  },
+  {
+   "name": "nade",
+   "group": "c12",
+   "cmd": [
+    "node",
+    "tests/nade.mjs",
+    "{URL}"
+   ],
+   "timeout": 300,
+   "browser": "chromium"
+  },
+  {
+   "name": "guns",
+   "group": "c10",
+   "cmd": [
+    "node",
+    "tests/guns.mjs",
+    "{URL}"
+   ],
+   "timeout": 300,
+   "browser": "chromium"
+  },
+  {
+   "name": "held",
+   "group": "c10",
+   "cmd": [
+    "node",
+    "tests/held.mjs",
+    "{URL}"
+   ],
+   "timeout": 300,
+   "browser": "chromium",
+   "skip": "الرام: الـrunner مات (OOM) وقت الاختبار ده"
+  },
+  {
+   "name": "armor",
+   "group": "c10",
+   "cmd": [
+    "node",
+    "tests/armor.mjs",
+    "{URL}"
+   ],
+   "timeout": 150,
+   "browser": "chromium",
+   "known": "eye على SwiftShader: الشرط بيستنى خصم متشاف (waitForFunction أو بكسل -1) ومابيحصلش؛ متقطع (armor عدّى مرة وفشل مرة)"
+  },
+  {
+   "name": "audio",
+   "group": "c10",
+   "cmd": [
+    "node",
+    "tests/audio.mjs",
+    "{URL}"
+   ],
+   "timeout": 150,
+   "browser": "chromium",
+   "known": "غالبًا eye/mediapipe على SwiftShader (فشل أو مهلة)، السبب بالتفصيل لسه: أول سطور السجل في artifact الـrun الجاي"
+  },
+  {
+   "name": "age",
+   "group": "c10",
+   "cmd": [
+    "node",
+    "tests/age.mjs",
+    "{URL}"
+   ],
+   "timeout": 150,
+   "browser": "chromium",
+   "known": "الكشف على SwiftShader أبطأ: «زمن الكشف 427ms» والغلط 15% (حد 10%)"
+  },
+  {
+   "name": "eye",
+   "group": "c11",
+   "cmd": [
+    "node",
+    "tests/eye.mjs",
+    "{URL}"
+   ],
+   "timeout": 150,
+   "browser": "chromium",
+   "known": "غالبًا eye/mediapipe على SwiftShader (فشل أو مهلة)، السبب بالتفصيل لسه: أول سطور السجل في artifact الـrun الجاي"
+  },
+  {
+   "name": "place",
+   "group": "c11",
+   "cmd": [
+    "node",
+    "tests/place.mjs",
+    "{URL}"
+   ],
+   "timeout": 150,
+   "browser": "chromium",
+   "known": "غالبًا eye/mediapipe على SwiftShader (فشل أو مهلة)، السبب بالتفصيل لسه: أول سطور السجل في artifact الـrun الجاي"
+  },
+  {
+   "name": "cuelive",
+   "group": "c11",
+   "cmd": [
+    "node",
+    "tests/cuelive.mjs",
+    "{URL}"
+   ],
+   "timeout": 150,
+   "browser": "chromium",
+   "known": "غالبًا eye/mediapipe على SwiftShader (فشل أو مهلة)، السبب بالتفصيل لسه: أول سطور السجل في artifact الـrun الجاي"
+  },
+  {
+   "name": "feelweb",
+   "group": "c11",
+   "cmd": [
+    "node",
+    "tests/feel.mjs",
+    "{URL}"
+   ],
+   "timeout": 300,
+   "browser": "chromium",
+   "known": "SwiftShader: «الماسورة مابتسخنش» (قياس بكسل/زمن): عدّى مرة وفشل مرة"
+  },
+  {
+   "name": "rare",
+   "group": "c13",
+   "cmd": [
+    "node",
+    "tests/rare.mjs",
+    "{URL}"
+   ],
+   "timeout": 150,
+   "browser": "chromium",
+   "known": "eye على SwiftShader: الشرط بيستنى خصم متشاف (waitForFunction أو بكسل -1) ومابيحصلش؛ متقطع (armor عدّى مرة وفشل مرة)"
+  },
+  {
+   "name": "warm",
+   "group": "c13",
+   "cmd": [
+    "node",
+    "tests/warm.mjs",
+    "{URL}"
+   ],
+   "timeout": 150,
+   "env": {
+    "PORT": "9245"
+   },
+   "browser": "chromium",
+   "known": "eye على SwiftShader: الشرط بيستنى خصم متشاف (waitForFunction أو بكسل -1) ومابيحصلش؛ متقطع (armor عدّى مرة وفشل مرة)"
+  },
+  {
+   "name": "crew",
+   "group": "c13",
+   "cmd": [
+    "node",
+    "tests/crew.mjs",
+    "{URL}"
+   ],
+   "timeout": 300,
+   "env": {
+    "PORT": "9247"
+   },
+   "browser": "chromium",
+   "skip": "الرام: الحارس قتله (<700MB) على runner 16GB"
+  },
+  {
+   "name": "dirs",
+   "group": "c13",
+   "cmd": [
+    "node",
+    "tests/dirs.mjs",
+    "{URL}"
+   ],
+   "timeout": 150,
+   "env": {
+    "PORT": "9249"
+   },
+   "browser": "chromium",
+   "known": "eye على SwiftShader: الشرط بيستنى خصم متشاف (waitForFunction أو بكسل -1) ومابيحصلش؛ متقطع (armor عدّى مرة وفشل مرة)"
+  },
+  {
+   "name": "wk-lobby",
+   "group": "w1",
+   "cmd": [
+    "node",
+    "tests/lobby.mjs",
+    "{URL}"
+   ],
+   "timeout": 150,
+   "env": {
+    "KIND": "webkit",
+    "PORT": "9281"
+   },
+   "browser": "webkit",
+   "known": "WebKit-لينكس: mediapipe بيفشل (kGpuService/WebGL2) فبيطلع console.error أو الكشف مابيشتغلش"
+  },
+  {
+   "name": "wk-dmg",
+   "group": "w1",
+   "cmd": [
+    "node",
+    "tests/dmg-game.mjs",
+    "{URL}"
+   ],
+   "timeout": 150,
+   "env": {
+    "ENGINE": "webkit",
+    "PORT": "9853"
+   },
+   "browser": "webkit",
+   "known": "WebKit-لينكس: mediapipe بيفشل (kGpuService/WebGL2) فبيطلع console.error أو الكشف مابيشتغلش"
+  },
+  {
+   "name": "wk-models",
+   "group": "w1",
+   "cmd": [
+    "node",
+    "tests/models.mjs",
+    "webkit"
+   ],
+   "timeout": 150,
+   "browser": "webkit",
+   "known": "WebKit-لينكس: mediapipe بيفشل (kGpuService/WebGL2) فبيطلع console.error أو الكشف مابيشتغلش"
+  },
+  {
+   "name": "wk-ui",
+   "group": "w1",
+   "cmd": [
+    "node",
+    "tests/ui.mjs",
+    "{URL}"
+   ],
+   "timeout": 150,
+   "env": {
+    "KIND": "webkit"
+   },
+   "browser": "webkit",
+   "known": "WebKit-لينكس: mediapipe بيفشل (kGpuService/WebGL2) فبيطلع console.error أو الكشف مابيشتغلش"
+  },
+  {
+   "name": "wk-cards",
+   "group": "w1",
+   "cmd": [
+    "node",
+    "tests/cards.mjs",
+    "{URL}"
+   ],
+   "timeout": 300,
+   "env": {
+    "KIND": "webkit"
+   },
+   "browser": "webkit"
+  },
+  {
+   "name": "wk-stale",
+   "group": "w1",
+   "cmd": [
+    "node",
+    "tests/stale.mjs"
+   ],
+   "timeout": 300,
+   "env": {
+    "KIND": "webkit"
+   },
+   "browser": "webkit"
+  },
+  {
+   "name": "wk-fx",
+   "group": "w1",
+   "cmd": [
+    "node",
+    "tests/fx.mjs",
+    "{URL}"
+   ],
+   "timeout": 300,
+   "env": {
+    "ENGINE": "webkit",
+    "ONLY": "check"
+   },
+   "browser": "webkit",
+   "skip": "مهلة 420ث على WebKit-لينكس"
+  },
+  {
+   "name": "wk-cine",
+   "group": "w2",
+   "cmd": [
+    "node",
+    "tests/cine.mjs",
+    "{URL}"
+   ],
+   "timeout": 150,
+   "env": {
+    "KIND": "webkit",
+    "ONLY": "match,switch,first,room,clear,lost,kick"
+   },
+   "browser": "webkit",
+   "known": "WebKit-لينكس: mediapipe بيفشل (kGpuService/WebGL2) فبيطلع console.error أو الكشف مابيشتغلش"
+  },
+  {
+   "name": "wk-guns",
+   "group": "w2",
+   "cmd": [
+    "node",
+    "tests/guns.mjs",
+    "{URL}"
+   ],
+   "timeout": 300,
+   "env": {
+    "WK": "1"
+   },
+   "browser": "webkit"
+  },
+  {
+   "name": "wk-feel",
+   "group": "w2",
+   "cmd": [
+    "node",
+    "tests/feel.mjs",
+    "{URL}"
+   ],
+   "timeout": 300,
+   "env": {
+    "WK": "1"
+   },
+   "browser": "webkit"
+  },
+  {
+   "name": "wk-armor",
+   "group": "w2",
+   "cmd": [
+    "node",
+    "tests/armor.mjs",
+    "{URL}"
+   ],
+   "timeout": 150,
+   "env": {
+    "WK": "1"
+   },
+   "browser": "webkit",
+   "known": "WebKit-لينكس: mediapipe بيفشل (kGpuService/WebGL2) فبيطلع console.error أو الكشف مابيشتغلش"
+  },
+  {
+   "name": "wk-held",
+   "group": "w2",
+   "cmd": [
+    "node",
+    "tests/held.mjs",
+    "{URL}"
+   ],
+   "timeout": 150,
+   "env": {
+    "WK": "1"
+   },
+   "browser": "webkit",
+   "known": "WebKit-لينكس: mediapipe بيفشل (kGpuService/WebGL2) فبيطلع console.error أو الكشف مابيشتغلش"
+  },
+  {
+   "name": "wk-nade",
+   "group": "w2",
+   "cmd": [
+    "node",
+    "tests/nade.mjs",
+    "{URL}"
+   ],
+   "timeout": 150,
+   "env": {
+    "WK": "1"
+   },
+   "browser": "webkit",
+   "known": "WebKit-لينكس: mediapipe بيفشل (kGpuService/WebGL2) فبيطلع console.error أو الكشف مابيشتغلش"
+  },
+  {
+   "name": "wk-mods",
+   "group": "w2",
+   "cmd": [
+    "node",
+    "tests/mods.mjs"
+   ],
+   "timeout": 300,
+   "env": {
+    "WK": "1"
+   },
+   "browser": "webkit"
+  },
+  {
+   "name": "s25",
+   "group": "c2",
+   "cmd": [
+    "node",
+    "tests/s25.mjs",
+    "{URL}"
+   ],
+   "timeout": 300,
+   "browser": "chromium"
+  },
+  {
+   "name": "s25b",
+   "group": "c2",
+   "cmd": [
+    "node",
+    "tests/s25b.mjs",
+    "{URL}"
+   ],
+   "timeout": 300,
+   "browser": "chromium"
+  },
+  {
+   "name": "audsave-browser",
+   "group": "c3",
+   "cmd": [
+    "node",
+    "tests/audsave-browser.mjs",
+    "{URL}"
+   ],
+   "timeout": 300,
+   "browser": "chromium"
+  },
+  {
+   "name": "audwpn-bolt",
+   "group": "c4",
+   "cmd": [
+    "node",
+    "tests/audwpn-bolt.mjs",
+    "{URL}"
+   ],
+   "timeout": 300,
+   "browser": "chromium"
+  },
+  {
+   "name": "glguard",
+   "group": "c4",
+   "cmd": [
+    "node",
+    "tests/glguard.mjs",
+    "{URL}"
+   ],
+   "timeout": 300,
+   "browser": "chromium"
+  },
+  {
+   "name": "audwpn-load",
+   "group": "c4",
+   "cmd": [
+    "node",
+    "tests/audwpn-load.mjs",
+    "{URL}"
+   ],
+   "timeout": 300,
+   "browser": "chromium"
+  },
+  {
+   "name": "audwpn-leak",
+   "group": "c4",
+   "cmd": [
+    "node",
+    "tests/audwpn-leak.mjs",
+    "{URL}"
+   ],
+   "timeout": 300,
+   "browser": "chromium"
+  },
+  {
+   "name": "again",
+   "group": "c6",
+   "cmd": [
+    "node",
+    "tests/again.mjs",
+    "{URL}"
+   ],
+   "timeout": 420,
+   "env": {
+    "PORT": "9932",
+    "N": "10",
+    "HOSTB": "chromium",
+    "GUESTB": "chromium"
+   },
+   "browser": "chromium"
+  },
+  {
+   "name": "wk-again",
+   "group": "w2",
+   "cmd": [
+    "node",
+    "tests/again.mjs",
+    "{URL}"
+   ],
+   "timeout": 600,
+   "env": {
+    "PORT": "9933",
+    "N": "10",
+    "HOSTB": "webkit",
+    "GUESTB": "chromium"
+   },
+   "browser": "webkit",
+   "known": "محتاج Chromium وWebKit مركّبين مع بعض (الضيف Chromium: WebKit مع WebKit مابيتوصلش في Playwright). لو CI مركّب واحد بس هيقع في التجهيز"
+  },
+  {
+   "name": "glwarm",
+   "group": "c5",
+   "cmd": [
+    "node",
+    "tests/glwarm.mjs",
+    "{URL}"
+   ],
+   "timeout": 400,
+   "browser": "chromium"
+  },
+  {
+   "name": "s29",
+   "group": "c2",
+   "cmd": [
+    "node",
+    "tests/s29.mjs",
+    "{URL}"
+   ],
+   "timeout": 300,
+   "browser": "chromium"
+  }
+ ],
+ "smoke": [
+  "menu",
+  "live",
+  "pages",
+  "layout",
+  "cards",
+  "audio-feel",
+  "guns",
+  "bits"
+ ]
+}

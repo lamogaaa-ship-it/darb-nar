@@ -10,6 +10,8 @@ const ref = process.argv[2] || 'HEAD', git = (...a) => execFileSync('git', a, { 
 const root = git('rev-parse', '--show-toplevel').toString().trim(), files = new Set(git('-C', root, 'ls-tree', '-r', '--name-only', '-z', ref).toString().split('\0'));
 // GitHub Pages بيضغط المستودع كله وبيمشي ورا اللينكات: لينك بيشاور على حاجة مش في git بيوقّع النشر كله (حصل في 0.7)
 const links = git('-C', root, 'ls-tree', '-r', ref).toString().split('\n').filter(l => /^(120000|160000)/.test(l)).map(l => l.split('\t')[1]);
+// flags.json لازم يكون متتبّع في جذر الموقع: اللعبة (حتى من /v/<رقم>/) بتطلبه من نفس الأصل، ومن غيره كل فتحة بتعمل 404 في الكونسول
+if (!files.has('flags.json')) { console.log('FAIL flags.json مش متتبّع في git (جذر الموقع)'); process.exit(1); }
 if (links.length) { console.log('FAIL لينكات في git بتوقّع نشر GitHub Pages:', links.join('، ')); process.exit(1); }
 // رقم النسخة أو قايمة الملفات في الصفحة قديمة = كود قديم مع صفحة جديدة
 if ((await import('../tools/preload.mjs')).stale()) { console.log('FAIL بداية الصفحة في index.html قديمة: node tools/preload.mjs'); process.exit(1); }
@@ -35,7 +37,10 @@ try {
   const c = await b.newContext({ viewport: { width: 915, height: 412 }, hasTouch: true, isMobile: true, permissions: ['camera'] }), p = await c.newPage(); p.setDefaultTimeout(90000);
   p.on('pageerror', e => bad.push('page: ' + e.message)); p.on('console', m => m.type() === 'error' && !/^INFO:/.test(m.text()) && bad.push('console: ' + m.text().slice(0, 160)));
   await p.goto(url + '?debug'); await p.waitForFunction(() => window.__dn?.gun.gun); await p.waitForLoadState('networkidle');
-  stage = 'أول لعب'; await p.tap('#go-solo'); await p.tap('#okwarn'); await p.waitForFunction(() => __dn.S.live && __dn.drones.list.length > 0); await p.waitForLoadState('networkidle');
+  stage = 'أول لعب'; await p.tap('#go-solo'); await p.tap('#okwarn');
+  // لاعب جديد: شاشات «ليه» (الحركة والكاميرا) بتظهر قبل التدريب وليها زرار «تمام» (js/ui/prime.js، s15). بندوس عليها زي اللاعب
+  for (let i = 0; i < 4; i++) { await p.waitForFunction(() => __dn.S.live || document.body.dataset.screen === 'prime'); if (await p.evaluate(() => document.body.dataset.screen !== 'prime')) break; await p.tap('#pr-go'); await p.waitForTimeout(250); }
+  await p.waitForFunction(() => __dn.S.live && __dn.drones.list.length > 0); await p.waitForLoadState('networkidle');
   if (await p.locator('#pause').isVisible().catch(() => false)) await p.tap('#pause'); await p.tap('#quit'); stage = 'اختبار الكشف'; await p.tap('#go-set'); await p.tap('#go-lab'); await p.waitForFunction(() => __dn.S.mode === 'lab' && __dn.eye.map && __dn.eye.ms > 0); await p.waitForLoadState('networkidle');
   // الرئيسية واللعب واختبار الكشف مايحمّلوش موديلات القياس الجديدة. وصفحة القياس نفسها بتتفتح من غير ما تنزّلها (بتنزّلها لما حد يدوس «ابدأ القياس»)
   const gameModels = [...sent.keys()].filter(f => /efficientdet|selfie_/.test(f)); if (gameModels.length) bad.push('اللعبة حمّلت موديل قياس: ' + gameModels.join('، '));

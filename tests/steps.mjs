@@ -2,17 +2,16 @@
 // بيقيس: الإذن (iOS بيسأل)، إن الصفحة مابتطلبش كاميرا ولا شبكة، والعدّ جنب بعض، والنسخ والملف (gzip) بيتقروا ويتعدّوا تاني بنفس الأرقام، والشكل نضيف على 390×844 بالطول.
 // قرايات الحساس الحقيقية (معدّلها وجايروها ومشي الناس) مابتتقاسش هنا: دي شغل steps.html على موبايل حقيقي.
 import { createServer } from 'node:http'; import { readFile } from 'node:fs/promises'; import { extname, join, normalize } from 'node:path'; import { fileURLToPath } from 'node:url'; import { gunzipSync } from 'node:zlib';
-import { open } from './lib.mjs'; import { signal } from './sig.mjs'; import { phys } from './walk-sig.mjs'; import { Steps } from '../js/loot/steps.js'; import { Walk } from '../js/lab/walk2.js';   // معمل 3 (s/walk-lab): «الجديد» نسخة المعمل
+import { open } from './lib.mjs'; import { signal } from './sig.mjs'; import { phys } from './walk-sig.mjs'; import { Steps } from '../js/loot/steps.js'; import { Walk } from '../js/loot/walk.js';
 const kind = process.argv[2]?.startsWith('--') ? 'chromium' : process.argv[2] || 'chromium', shots = process.argv.find(a => a.startsWith('--shots='))?.slice(8), ROOT = fileURLToPath(new URL('..', import.meta.url)), BASE = '/darb-nar/'; let bad = 0;
 const ok = (n, c, v = '') => { console.log(c ? 'OK  ' : 'FAIL', n, v === '' ? '' : JSON.stringify(v)); if (!c) bad++; };
 const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.woff2': 'font/woff2' };
 const srv = createServer(async (q, r) => { const p = new URL(q.url, 'http://x').pathname; if (!p.startsWith(BASE)) { r.writeHead(404); return r.end(); } try { const f = normalize(join(ROOT, p.slice(BASE.length))); if (!f.startsWith(ROOT)) throw 0; const b = await readFile(f); r.writeHead(200, { 'content-type': TYPE[extname(f)] || 'application/octet-stream' }); r.end(b); } catch { r.writeHead(404); r.end(); } });
 await new Promise(r => srv.listen(0, '127.0.0.1', r)); const origin = `http://127.0.0.1:${srv.address().port}`;
-const still = s => ({ kind: 'still', s }); const spec = sig => ({ ...sig, samples: sig.samples.map(([t, x, y, z, r]) => [t, x, y, z, r && { alpha: r.beta, beta: r.gamma, gamma: r.alpha }]) });
+const still = s => ({ kind: 'still', s });
 const SIG = {
   walk: signal([still(1), { kind: 'walk', f: 1.8, A: 2.2, n: 10 }, still(1)], { seed: 21, hz: 60 }),
-  // tests/sig.mjs على main بيبعت الجايرو بالترتيب القديم (beta حوالين x). «الجديد» (js/lab/walk2.js) بيقرا ترتيب المواصفة زي المتصفحات، فاللفّة هنا لازم تبقى بالترتيب ده (على s/walk sig.mjs نفسه اتصلّح)
-  house: spec(signal([still(1), { kind: 'walk', f: 1.0, A: 1.0, n: 5 }, { kind: 'walk', f: 1.0, A: 1.0, n: 5, turn: 80 }, still(1)], { seed: 22, hz: 60 })),
+  house: signal([still(1), { kind: 'walk', f: 1.0, A: 1.0, n: 5 }, { kind: 'walk', f: 1.0, A: 1.0, n: 5, turn: 80 }, still(1)], { seed: 22, hz: 60 }),
   spin: signal([still(1), { kind: 'spin', w: 90, f: 1.6, A: 1.0, s: 10 }], { seed: 23, hz: 60 }),
   shake: signal([still(1), { kind: 'shake', f: 4, S: 15, s: 5 }], { seed: 24, hz: 60 }),
   still: signal([still(8)], { seed: 25, hz: 60 }),
@@ -54,11 +53,11 @@ const jobs = {
     const w = await nums(p, 'walk'), h = await nums(p, 'house'); ok('مشي عادي: المقترح 10 (±1)، ومشي البيت بلفّة: المقترح أقرب من الحالي', Math.abs(w.new - 10) <= 1 && Math.abs(h.new - 10) <= Math.abs(h.cur - 10) && Math.abs(h.new - 10) <= 2, { w, h });
     const z = ['spin', 'shake', 'still']; ok('لفّ وهزّ ووقوف: ولا خطوة من الاتنين', (await Promise.all(z.map(id => nums(p, id)))).every(x => x.cur === 0 && x.new === 0));
     await p.fill('#s-walk input', '9'); ok('«مشيت فعلًا» بيتغيّر في الجدول والملخص', (await p.inputValue('#text')).includes('الحقيقي 9') && /9/.test(await p.textContent('#table'))); await p.fill('#s-walk input', '10');
-    const text = await p.inputValue('#text'); ok('الملخص: الموبايل والمعدّل والجايرو وكل الخطوات الخمسة، والعدّاد اللي اللعبة بتستعمله', /^معمل الخطوات 3 · .* · كاشف ب \(f7788a0\) · /.test(text.split('\n')[0]) && /اللعبة بتستعمل «(الجديد|الحالي)»/.test(text) && /\| الحالي \([\d.]+\) \d+ \| الجديد \d+.* \| نطّات محتملة \d+ \|/.test(text) && /الكاشف: لفّ الرسغ وهو ماشي \d+°\/ث/.test(text) && /المتصفح: /.test(text) && /60 قراية/.test(text) && /جايرو: أيوه/.test(text) && text.split('\n').filter(l => /^\d\./.test(l)).length === 5, text.split('\n').length);
+    const text = await p.inputValue('#text'); ok('الملخص: الموبايل والمعدّل والجايرو وكل الخطوات الخمسة، والعدّاد اللي اللعبة بتستعمله', /^معمل الخطوات 3 · /.test(text) && /اللعبة بتستعمل «(الجديد|الحالي)»/.test(text) && /\| الحالي \([\d.]+\) \d+ \| الجديد \d+.* \| نطّات محتملة \d+ \|/.test(text) && /الكاشف: لفّ الرسغ وهو ماشي \d+°\/ث/.test(text) && /المتصفح: /.test(text) && /60 قراية/.test(text) && /جايرو: أيوه/.test(text) && text.split('\n').filter(l => /^\d\./.test(l)).length === 5, text.split('\n').length);
     await p.evaluate(() => { window.__copied = null; Object.defineProperty(navigator, 'clipboard', { value: { writeText: async t => { window.__copied = t; } }, configurable: true }); }); await p.tap('#copy'); await p.waitForFunction(() => window.__copied); ok('انسخ النتيجة: النص اتنسخ، والزرار قال', (await p.evaluate(() => window.__copied)) === text && /اتنسخت/.test(await p.textContent('#copy')));
     const [dl] = await Promise.all([p.waitForEvent('download'), (await ready(p), p.tap('#send'))]); const buf = await readFile(await dl.path()), name = dl.suggestedFilename(), json = JSON.parse((name.endsWith('.gz') ? gunzipSync(buf) : buf).toString());
     ok('ابعت الملف (من غير مشاركة): نزل ملف gzip صغير', /^steps-.*\.json\.gz$/.test(name) && buf.length < 400e3, [name, buf.length]);
-    ok('الملف: 5 تسجيلات بقرايات خام وجايرو وأوقات، من غير أي حاجة تانية', json.app === 'darb-steps' && /^ب /.test(json.det) && json.recs.length === 5 && json.recs.every(r => r.t.length * 3 === r.a.length && r.g && r.g.length === r.a.length) && !JSON.stringify(json).match(/image|video|audio|geo/i), json.recs.map(r => r.t.length));
+    ok('الملف: 5 تسجيلات بقرايات خام وجايرو وأوقات، من غير أي حاجة تانية', json.app === 'darb-steps' && json.recs.length === 5 && json.recs.every(r => r.t.length * 3 === r.a.length && r.g && r.g.length === r.a.length) && !JSON.stringify(json).match(/image|video|audio|geo/i), json.recs.map(r => r.t.length));
     ok('الملف: معدّل الحساس والجايرو والشاشة', json.sensor.hz > 50 && json.sensor.gyro === true && json.screen[0] > 0, json.sensor);
     // إعادة العدّ من الملف لازم تدّي نفس أرقام الصفحة
     const replay = (C, r) => { const s = new C(); let n = 0, ti = 0; for (let i = 0; i < r.t.length; i++) { while (ti < r.touch.length && r.touch[ti] <= r.t[i]) { const tt = 1e4 + r.touch[ti++]; s.touch?.(tt); } const g = r.g[i * 3] === null ? null : { alpha: r.g[i * 3] / 10, beta: r.g[i * 3 + 1] / 10, gamma: r.g[i * 3 + 2] / 10 }; n += s.push(1e4 + r.t[i], r.a[i * 3] / 100, r.a[i * 3 + 1] / 100, r.a[i * 3 + 2] / 100, g); } return n; };

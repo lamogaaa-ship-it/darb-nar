@@ -172,6 +172,13 @@ RECIPES = {
     'saqr': dict(src='mosin', pick=[0, 1, 2, 3], r=[.80, .78, .82, .79], af='highpass=f=45,equalizer=f=2200:t=q:w=1:g=2',
                  sub=dict(f0=80, f1=34, len=.28, amp=.5), click=dict(len=.005, hp=4500, amp=.3), close=.6, gain=1.0,
                  tail=dict(len=1.9, lp0=5000, lp1=320, decay=2.1, slap=[(.18, .35), (.31, .2)]), tailg=.75, mech='bolt'),
+    # النادرين (صندوق اللوت): بيتحمّلوا مع الموديل النادر بس (rare=True في manifest). M4: أنضف وأحدّ وأقصر من ACR. AK-74M: أخشن (drive) وأتقل وأطول شوية
+    'sahm': dict(src='sks', pick=[5, 6, 7, 8], r=[1.20, 1.17, 1.23, 1.19], af='highpass=f=170,equalizer=f=3400:t=q:w=1:g=3,treble=g=3:f=6000', sub=None,
+                 click=dict(len=.005, hp=7000, amp=.3), close=.19, gain=.8, tail=dict(len=.9, lp0=8000, lp1=800, decay=5, slap=[(.08, .22)]),
+                 tailg=.5, mech='rifle_hi', rare=True),
+    'zelzal': dict(src='mosin', pick=[0, 1, 2, 3], r=[1.08, 1.05, 1.10, 1.06], af='highpass=f=60,lowpass=f=6800,equalizer=f=900:t=q:w=1:g=3,equalizer=f=160:t=q:w=1:g=2',
+                   sub=dict(f0=105, f1=46, len=.2, amp=.42), click=None, drive=1.8, close=.38, gain=.72,
+                   tail=dict(len=1.6, lp0=4800, lp1=400, decay=2.6, slap=[(.15, .32), (.26, .18)]), tailg=.68, mech='rifle_heavy', rare=True),
     'hoga': dict(src='shotty', pick=[0, 0, 0], r=[.90, .84, .96], af='highpass=f=55,equalizer=f=700:t=q:w=1:g=-2',
                  sub=dict(f0=85, f1=36, len=.3, amp=.55), click=None, close=.5, gain=1.0,
                  tail=dict(len=1.4, lp0=4200, lp1=300, decay=3, slap=[(.1, .3)]), tailg=.7, mech='pump'),
@@ -191,6 +198,8 @@ MECH = {  # سلاح: {cue: (مصدر، نغمة، فلتر، تغيير تحج�
     'kaser': {'magOut': ('ar_out', 1.0, 'highpass=f=150', 1), 'magIn': ('ar_in', 1.0, 'highpass=f=150', 1), 'bolt': ('ar_bolt', 1.0, 'highpass=f=150', 1)},
     'gabbar': {'magOut': ('gun_out', .78, 'lowpass=f=6000,equalizer=f=250:t=q:w=1:g=3', 1), 'magIn': ('gun_in', .72, 'lowpass=f=6500,equalizer=f=200:t=q:w=1:g=4', 1), 'bolt': ('rack', .8, 'lowpass=f=7000,equalizer=f=250:t=q:w=1:g=3', 1)},
     'saqr': {'magOut': ('ar_out', .88, 'highpass=f=120', 1), 'magIn': ('ar_in', .85, 'highpass=f=120', 1), 'bolt': ('cock', .92, 'highpass=f=100', 1)},
+    'sahm': {'magOut': ('ar_out', 1.07, 'highpass=f=220,equalizer=f=3500:t=q:w=1:g=2', 1), 'magIn': ('ar_in', 1.08, 'highpass=f=220', 1), 'bolt': ('rack', 1.18, 'highpass=f=300', 1)},
+    'zelzal': {'magOut': ('gun_out', .9, 'highpass=f=100,lowpass=f=7000,equalizer=f=220:t=q:w=1:g=3', 1), 'magIn': ('gun_in', .86, 'highpass=f=100,lowpass=f=7000,equalizer=f=200:t=q:w=1:g=3', 1), 'bolt': ('ar_bolt', .86, 'highpass=f=90,lowpass=f=7500,equalizer=f=250:t=q:w=1:g=3', 1)},
     'hoga': {'magOut': ('shell_fumble', 1.0, 'highpass=f=150', 1), 'magIn': ('shell_in', 1.0, 'highpass=f=150', 1), 'pump': ('cock', 1.0, 'highpass=f=80', 1)},
 }
 
@@ -285,6 +294,7 @@ def main():
             x = pool[pi]['x']
             if r != 1: x = pitch(x, r)
             x = ff(x, rc['af'])
+            if rc.get('drive'): x = np.tanh(x * rc['drive'] / max(peak(x), 1e-9)) / np.tanh(rc['drive']) * peak(x)   # خشونة: تشبّع ناعم
             x = x[:int(SR * rc['close'])] if len(x) > SR * rc['close'] else x
             parts = [(x, 1.0, 0)]
             if rc['sub']:
@@ -329,7 +339,7 @@ def main():
         m = files['mech']
         if 'pump' not in m and 'bolt' in m: m['pump'] = m['bolt']
         if 'bolt' not in m and 'pump' in m: m['bolt'] = m['pump']
-        man['weapons'][wid] = dict(files, gain=rc['gain'], tailGain=rc['tailg'], close=rc['close'])
+        man['weapons'][wid] = dict(files, gain=rc['gain'], tailGain=rc['tailg'], close=rc['close'], **({'rare': True} if rc.get('rare') else {}))
     build_hits(snd, out, man, a.keep_wav and work); finish(out, man)
     # جدول التقرير
     print('\n%-8s %-8s %6s %7s %7s %7s %8s' % ('weapon', 'file', 'sec', 'KB', 'pk dB', 'rms dB', 'centroid'))

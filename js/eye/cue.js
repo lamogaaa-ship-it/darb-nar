@@ -1,7 +1,7 @@
 // القصّات الكسولة (خ3): الكشف العادي مالقاش حد تحت العلامة لحظة الضغط؟ ناخد من نفس اللحظة قصّة صغيرة حوالين العلامة (كأن الشخص على 12 متر)،
 // ولو لسه مفيش حد قصّة أوسع (3 متر)، ونعيد الحكم على نفس الطلقة بنفس التشتيت.
 // الملف ده بيتحمّل لما EYE2.cue يبقى true بس. القصّات بتعدّي على نفس الـworker بالدور، ومحسوبة من ميزانية وقت فالكشف العادي مايقعش.
-import { CW, focalOf } from '../lens.js';
+import { CW, focalOf, within } from '../lens.js';
 import { score, decide } from '../look.js';
 
 export const CUE = {
@@ -9,6 +9,7 @@ export const CUE = {
   close: -1, min: 2.5, gap: .8, own: 2, teams: false, // هوية اللي القصّة بس لقته: أشد من RULE. own: أقل درجة للقصّة نفسها لو كان متتبّع. close: أقل شبه بالخصم في مكان خاص لاتنين، للي القصّة بس لقته (القصّة الضيقة بتتخيّل ناس). teams: ينفع يتحسب في الفرق من غير تتبّع؟
   keep: 700, fresh: 400, join: 160,  // مللي: ذاكرة التتبّع، وعمر نتيجة القصّة، والطلقة اللي بتلحق قصّة شغالة
   share: .06, burst: 2, stuck: 900,   // جزء من الوقت للقصّات، ورصيد البداية (عدد قصّات)، وأقصى انتظار للطلقة
+  retry: 10000, retryMax: 60000,      // بعد رميتين worker ورا بعض: 0.8 لمدة retry، وبعدها محاولة (طلقة أو تسخين). فشلت = الضعف لحد retryMax، نجحت = رجوع
 };
 // قصّة مربعة على نص الكادر (العلامة دايمًا في النص) تكفّي شخص على بُعد d
 export const cut = (d, vw, vh) => { const s = Math.min(vw, vh, focalOf(vw, vh) * CUE.fit / d); return { sx: (vw - s) / 2, sy: (vh - s) / 2, w: s, h: s, k: s / CW, H: CW, vw, vh }; };
@@ -16,6 +17,8 @@ export const cut = (d, vw, vh) => { const s = Math.min(vw, vh, focalOf(vw, vh) *
 export const place = o => ({ x: o.m.sx + (o.sh.x + o.hip.x) / 2 * o.m.k, y: o.m.sy + (o.sh.y + o.hip.y) / 2 * o.m.k, size: o.torso * o.m.k });
 export const twin = (a, b) => { const r = a.size / b.size; return r > .5 && r < 2 && Math.hypot(a.x - b.x, a.y - b.y) < Math.max(a.size, b.size) * .5; };
 const now = () => performance.now();
+// حكم الطلقة بيروح لـmain: لو رمى ماياخدش معاه باقي الطلقات اللي على نفس القصّة/الماسك، ولا يتحسب رمية worker (aud-eye 3)
+export const safe = (f, h) => { try { f(h); } catch (e) { (globalThis.reportError || console.warn)(e); } };
 
 export class Cue {
   constructor(det, rule = CUE) { this.det = det; this.rule = rule; this.past = []; this.jobs = []; this.tank = null; this.t = 0; this.ms = 0; this.bad = 0; this.stat = { shots: 0, jobs: 0, crops: 0, full: 0, reuse: 0, late: [] }; }
@@ -56,9 +59,11 @@ export class Cue {
   }
 
   // الطلقة اللي الكشف العادي مالقاش ليها حد. true = استنى النتيجة في done(نتيجة أو null)، وfalse = مفيش قصّة والحكم العادي ماشي
+  // العين دي واقعة دلوقتي؟ (رميتين ورا بعض، ولسه مافاتش وقت المحاولة الجاية)
+  sick(t = now()) { return this.bad > 1 && t - (this.badAt ?? -1e9) < Math.min(CUE.retryMax, CUE.retry * 2 ** (this.bad - 2)); }
   fire(w, spread, done) {
-    const d = this.det, t = now(); if (!d.w || !d.map || this.bad > 1 || t - d.at > CUE.fresh || d.look()) return false; this.stat.shots++;
-    const shot = { w, spread, snap: this.snap(), t, done: h => { this.stat.late.push(now() - t); if (this.stat.late.length > 200) this.stat.late.shift(); done(h?.miss ? null : h); } };
+    const d = this.det, t = now(); if (!d.w || !d.map || this.sick(t) || t - d.at > CUE.fresh || d.look()) return false; this.stat.shots++;
+    const shot = { w, spread, snap: this.snap(), t, done: h => { this.stat.late.push(now() - t); if (this.stat.late.length > 200) this.stat.late.shift(); safe(done, h?.miss ? null : h); } };
     this.jobs = this.jobs.filter(j => !j.end || t - j.at < CUE.fresh);
     for (const j of [...this.jobs].reverse()) if (j.end) { const h = this.judge(j.people, shot.snap, w, spread, this.off(j.at)); if (h) { this.stat.reuse++; shot.done(h); return true; } }
     const live = this.jobs.find(j => !j.end && t - j.at < CUE.join); if (live) { live.shots.push({ ...shot, o: this.off(live.at) }); return true; }
@@ -73,12 +78,13 @@ export class Cue {
     const d = this.det, j = this.jobs.find(j => !j.end); if (!j || d.busy || d.checking) return; d.busy = true;
     try {
       for (let i = 0; i < j.maps.length && j.shots.length && now() - j.at < CUE.stuck; i++) {
-        const bmp = await j.pics[i].catch(() => null); if (!bmp) break; // الفيديو مش جاهز (راجع من الخلفية): مش غلطة worker
+        const bmp = await within(j.pics[i]).catch(() => null); if (!bmp) break; // الفيديو مش جاهز (راجع من الخلفية): مش غلطة worker
         const t = now(), res = await d.ask({ t: 'run', bmp, map: j.maps[i] }, [bmp], 4000, 'cue stuck'), ms = now() - t; j.pics[i] = null;
         this.ms = this.ms ? this.ms * .8 + ms * .2 : ms; this.tank -= ms; this.stat.crops++; j.people.push(...res.people);
         j.shots = j.shots.filter(s => { const h = this.judge(j.people, s.snap, s.w, s.spread, s.o); if (h) s.done(h); return !h; });
       }
-    } catch (e) { console.warn(e); this.bad++; setTimeout(() => d.check()); } // الـworker علّق: نفس كشف السلامة بتاع الكشف العادي
+      this.bad = 0;   // رميات ورا بعض بس (aud-eye 1)
+    } catch (e) { console.warn(e); this.bad++; this.badAt = now(); setTimeout(() => d.check()); } // الـworker علّق: نفس كشف السلامة بتاع الكشف العادي
     d.busy = false; j.end = true; for (const p of j.pics) p?.then(b => b.close(), () => { }); for (const s of j.shots.splice(0)) s.done(null);
   }
 }

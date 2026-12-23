@@ -2,24 +2,29 @@
 // بيتحمّل لما EYE2.pixel يبقى true بس، مع اللوبي أو أول ماتش (Detector.pix). old: الـCue اللي كان شغّال قبله، بيبقى v08 بطلقاته. مبني على Cue: نفس الطابور والميزانية والهوية، من غير القصّتين العميانيتين. لحد ما الموديلات توصل (on = false) هو Cue بالظبط.
 // الاستخدام (main.js):  on ? fire(w, spread, done) لكل طلقة : shoot() زي 0.8. done بتتنده مرة واحدة، وساعات جوه fire نفسها، بنفس شكل shoot() وعليه at وby وwhy:'cover'
 // مفيش صورة ولا ماسك بيطلع من الجهاز، وكله بيتمسح بعد آخر حكم بثانية.
-import { focalOf } from '../lens.js';
+import { focalOf, within } from '../lens.js';
 import { EYE2 } from './flags.js';
+import * as FL from './flags.js';
 import { decide } from '../look.js';
-import { Cue, CUE, place, twin } from './cue.js';
+import { Cue, CUE, place, twin, safe } from './cue.js';
 import { PIX, rays, radius, pick, disc, judge, stand, level, rule, darkOf } from './pixel.js';
+import { shot as colors, seen as whoSeen, again as whoAgain, learn as whoLearn, recall, expect } from './who.js';   // ألوان اللاعب والاعتقاد على التتبع (EYE2.who، هـ1 وهـ2): مقفول = مابيتنادهش
 
-const FAST_KEEP = 700;   // detect.js FAST.keep
 export const SHARP = {
   every: 120, join: 120, stale: 400,   // مللي: حكم جاهز عمره أقل من every بيتستخدم تاني، وطلقة بتلحق حكم شغّال لحد join، وأقدم حكم ينفع لما الميزانية تخلص
   box: 300, back: 300, pad: .15,       // عمر صندوق ينفع من غير كاشف، وعمر الماسك الكبير (مرة كل حكمين)، وسماح صندوق الهيكل بالجذع
+  preMax: 150,                        // والشغلانة نفسها لازم تبقى أسرع من كده (متوسط): على الموبايل البطيء (eyesoak SLOW=4) الطلقة كانت بتستنى سؤال مقدّم شغّال، فالـp95 بقى أسوأ (457 لـ888 قصاد 332 من غيره، عيّنة 100 طلقة)، وcreateImageBitmap بياخد لحد 220 مللي من الخيط الرئيسي ساعات. ملحوظة: على SLOW=4 الـworker مش متبطّأ فالحد ده مابيمسكش هناك (s16)
+  preDuty: 3,                         // السؤال المقدّم مايشغلش الـworker أكتر من تلت الوقت (المسافة ≥ 3 × متوسط زمن الشغلانة): على الموبايل البطيء كان بيسدّ الطابور قدّام الطلقة (eyesoak SLOW=4: late p95 457)
+  pre: 250, preAge: 400, preDwell: 80, // هـ7ب (EYE2.part، s16): العلامة ثابتة على حتة مفيهاش صندوق preDwell أو أكتر = الكاشف بيتسأل مقدّمًا كل pre مللي (0 = مقفول)، والضغطة لحد preAge بعدها بتاخد إجابته: مالقاش حد = 0.8 على طول، لقى = القصّة على صندوقه من غير سؤال تاني، لسه شغّال = الطلقة بتلحقه
   dwell: 200, warm: 200, near: 1.5,    // التسخين: العلامة على صندوق أو جنبه (near درجة) المدة دي، ثم حكم هادي كل warm
   share: .6, burst: 3, stuck: 900,     // الميزانية، زي CUE
   spray: 600, far: 700, scan: 500,    // الرشّة: حكم بعد حكم بأقل من spray = رخيص (الصغير بس، والكبير من حكم عمره لحد far، ومن غير هيكل لو الصندوق من العين السريعة، والكاشف سؤال واحد بالدور كل scan)
   quiet: 1500, hold: 15000, falls: 3, idle: 300,            // الموديل بيتركّب في الـworker لما اللاعب يهدى quiet، أو بعد hold على أي حال: التركيب بيوقّف الكشف لحظة
-  ready: 400, count: 450, blind: 250, dim: 3000,              // العين السريعة (EYE2.fast): حكم عليه صندوق عمره لحد ready بيتستخدم على طول (التسخين بيجدده كل warm، فالضغطة بتلاقيه جاهز)، وده نفس سقف لقطة 0.8 (detect FRESH) ونفس stale. count: عمر ماسك «هتتحسب» على العلامة. blind: من غير جيرو، أطول وقت من غير دليل من العين السريعة (steady)
+  ready: 400, count: 450, blind: 250, dim: 3000, now: 60, keep: 700, bare: 1, still: .06, win: 0, mv: 1, mvMax: 1,   /* mvMax: العين السريعة بتحكم الهدف المتحرك بالبكسل لحد السرعة الزاوية دي بس (عرض كادر في الثانية، 1 = 65°/ث)، وفوقها الرجوع لـ0.8 زي المقفول. tune (fastqa): حركة 28 (0.66) اللازق 9.8 ← 8.7 فمكسب، وحركة 56 (1.33) اللازق 5.4 ← 12.7 فبيرجع */   /* bare: صندوق كاشف عمره ماتربط بهيكل بيتحسب مكان شخص */              // win: نافذة الطلقة ± مللي حوالين لحظة الضغط (WHO_PLAN 11.3): العلامة على مسارها (لفّة الموبايل) والشخص على مساره (سرعة التتبّع)، زي تعويض التأخير. مقفولة (0): على الحركة 28 الـ40 زوّدت الباينين 1.4 نقطة بس، والغلط جنبه من 10 لـ25%. mv: الهدف المتحرك بيتحكم بالبكسل بدل الرجوع لـ0.8 (العين السريعة بس). now: في العين السريعة، ماسك من غير دليل أحدث منه بيتقبل لحد العمر ده بس (قد الكادر اللي اللاعب شايفه). still: أقصى حركة للشخص من الماسك لحد الطلقة × مقاسه. keep: ذاكرة الصناديق مكان للشخص في الحكم (detect.js FAST.keep). العين السريعة (EYE2.fast): حكم عليه صندوق عمره لحد ready بيتستخدم على طول (التسخين بيجدده كل warm، فالضغطة بتلاقيه جاهز)، وده نفس سقف لقطة 0.8 (detect FRESH) ونفس stale. count: عمر ماسك «هتتحسب» على العلامة. blind: أطول وقت من آخر دليل من العين السريعة لحد الطلقة (steady)
 };
 // [الملف، حجمه]: الحجم بيمسك أي تنزيل ناقص. الترتيب: الخفيف الأول، والكبير في الآخر
 export const FILES = { sel: ['selfie_segmenter.tflite', 249537], det: ['efficientdet_lite0.tflite', 7254339], mul: ['selfie_multiclass_256x256.tflite', 16371837] }, HOME = new URL('../../assets/models/', import.meta.url), V = new URL(import.meta.url).search;
+const ZERO = Object.freeze({ x: 0, y: 0 }), KB = ['k', 'b'], in4 = (x0, y0, x1, y1, x, y, r) => x >= x0 - r && x <= x1 + r && y >= y0 - r && y <= y1 + r, put = (o, x, y, size, at, vx, vy, id) => { o.x = x; o.y = y; o.size = size; o.at = at; o.vx = vx; o.vy = vy; o.id = id; return o; };
 const now = () => performance.now(), rest = (ms, stop) => new Promise(r => { const T = setTimeout(r, ms); stop?.addEventListener('abort', () => { clearTimeout(T); r(); }, { once: true }); }), mid = L => [...L].sort((a, b) => a - b)[L.length >> 1];
 
 // التخزين في Cache Storage عشان مايتنزّلوش تاني. جوه التطبيق أو متصفح من غيره: fetch عادي
@@ -31,14 +36,22 @@ async function file(name, stop) {
 export class Sharp extends Cue {
   constructor(det, old) { super(det, { ...CUE, close: -Infinity, share: SHARP.share, burst: SHARP.burst }); this.have = {}; this.ban = new Set(); this.got = {}; this.times = { full: [], light: [] }; this.plate = null; this.src = null; this.lastShot = -1e9; this.stat = { ...this.stat, by: { full: 0, light: 0, old: 0 }, cover: 0, none: 0, joined: 0, warm: 0, refused: 0, cheap: 0, skip: 0, part: {} }; this.lastJob = this.scanAt = -1e9; this.scanN = 0; this.v08 = old instanceof Cue ? old : new Cue(det); this.stat.back = { dark: 0, move: 0, blur: 0, box: 0 }; this.stat.fit = {}; this.why = null; this.loading = new Map(); }
   // المستوى دلوقتي. الموبايل اللي الكامل تقيل عليه بيفضل خفيف لآخر الجلسة
-  get tier() { const { have: h, times: t } = this, sum = (...k) => k.reduce((s, n) => s + (h[n]?.ms || 0), this.det.info?.ms || 0), T = (L, first) => L.length > 4 ? mid(L) : first; return !this.det.w || this.det.w !== this.src || this.bad > 1 ? 'old' : level({ det: h.det, sel: h.sel, mul: h.mul, full: T(t.full, sum('sel', 'mul')), light: T(t.light, sum('sel')) }); }
+  get tier() { const { have: h, times: t } = this, sum = (...k) => k.reduce((s, n) => s + (h[n]?.ms || 0), this.det.info?.ms || 0), T = (L, first) => L.length > 4 ? mid(L) : first; return !this.det.w || this.det.w !== this.src || this.sick() ? 'old' : level({ det: h.det, sel: h.sel, mul: h.mul, full: T(t.full, sum('sel', 'mul')), light: T(t.light, sum('sel')) }); }
   get on() { return this.tier !== 'old'; }
+  // العين هديت (لمنظّم الجودة gov.js لو احتاج): مفيش موديل نازل ولا مستني تركيب ولا بيتركّب. التركيب في الـworker، بس الملفات والنقل على الخيط الرئيسي
+  // تجربة الموبايل (s23، eye-phone-trial.md): سطر نصّي يتنسخ من تقرير آخر الماتش، أرقام بس من غير أي بكسل. فاضي لو مفيش مفتاح تجربة من الرابط (?eye= أو ?fast/?aim)
+  // من أول ما الصفحة اتفتحت (كل مفتاح = رابط جديد = صفحة جديدة). «بالبكسل» = الحكم الجديد، «احتياطي 0.8» = الباقي (العين مقفولة أو واقعة أو مفيش قصّة)
+  trial() {
+    if (!Object.keys(FL.eyeWant || {}).length) return ''; const s = this.stat, by = s.by, on = (FL.EYE_TRY || []).filter(k => EYE2[k]), L = [...s.late].sort((a, b) => a - b), q = p => L.length ? Math.round(L[Math.min(L.length - 1, Math.floor(L.length * p))]) : 0, px = by.full + by.light, b = s.back || {}, n = s.press || 0;
+    return `العين ${on.length ? on.join('+') : 'off'}: ضغطات ${n}، بالبكسل ${px} (كامل ${by.full}، خفيف ${by.light})، احتياطي 0.8 ${Math.max(0, n - px)}، رجوع وقت الضغط ${(b.dark || 0) + (b.move || 0) + (b.blur || 0) + (b.box || 0)} (ضلمة ${b.dark || 0}، حركة ${b.move || 0}، اهتزاز ${b.blur || 0}، مفيش صندوق ${b.box || 0})، زمن الحكم p50 ${q(.5)} وp95 ${q(.95)} مللي، العين وقعت ${s.sick || 0} مرة`;
+  }
+  get calm() { return !this.fitting && !this.loading.size && !Object.keys(this.got).length; }
 
   // ---------- التحميل ----------
   // بعد ما الماتش يبدأ (room() بترجع حاجة). start() من برّه لـ«اختبار الكشف» والقياس
   // بيتنده أكتر من مرة عادي: worker جديد = من الأول، وغير كده بينزّل اللي ناقص بس (مش متركّب ولا نازل ولا بينزل دلوقتي)
   start() {
-    if (this.src !== this.det.w) { this.src = this.det.w; this.have = {}; this.got = {}; this.plate = null; this.since = now(); } this.dropped = false;
+    if (this.src !== this.det.w) { this.src = this.det.w; this.have = {}; this.got = {}; this.plate = null; this.since = now(); this.bad = 0; if (this.v08) this.v08.bad = 0; } this.dropped = false;   // worker جديد = صفحة جديدة للرميات (aud-eye 1)
     if (this.src) this.fetch(Object.keys(FILES).filter(n => !this.have[n] && !this.got[n] && !this.loading.has(n)));
   }
   // اللوبي (main.js بعد ما اللاعب يدخل الغرفة): التنزيل والتركيب من دلوقتي، عشان التركيب مايوقّفش العين في الماتش. التركيب بس لما العين مش شغّالة (التصوير في اللوبي بياخد دوره الأول)
@@ -67,13 +80,14 @@ export class Sharp extends Cue {
   // برّه الماتش (اللوبي): بس لما العين مش شغّالة (آخر كشف من أكتر من idle)، فالتصوير مايقفش
   async feed() {
     const d = this.det, n = Object.keys(this.got)[0], src = d.w; if (!this.due() || this.fitting || d.checking || !src || !d.room?.() && now() - d.last < SHARP.idle) return; const buf = this.got[n]; delete this.got[n]; this.fitting = true; const t = now();
-    try { const { r } = await d.ask({ t: 'model', name: n, buf, v: V }, [buf], 12000, 'sharp stuck'); if (d.w === src) { this.stat.fit[n] = Math.round(now() - t); if (r.ok) this.have[n] = r; else { this.ban.add(n); console.warn(n, r.why); } if (r.lost?.length) this.fell(r.lost); } } catch (e) { console.warn(e); if (d.w === src) { this.ban.add(n); setTimeout(() => d.check()); } }
+    try { const { r } = await d.ask({ t: 'model', name: n, buf, v: V, ...EYE2.part && { low: PIX.low } }, [buf], 12000, 'sharp stuck'); if (d.w === src) { this.stat.fit[n] = Math.round(now() - t); if (r.ok) this.have[n] = r; else { this.ban.add(n); console.warn(n, r.why); } if (r.lost?.length) this.fell(r.lost); } } catch (e) { console.warn(e); if (d.w === src) { this.ban.add(n); setTimeout(() => d.check()); } }
     this.fitting = false; this.since = now(); if (this.on) this.jobs = this.jobs.filter(j => j.pic);
   }
 
   // ---------- اللي العين السريعة عارفاه ----------
   seen() {
     super.seen(); this.v08.seen(); const d = this.det, t = now(); if (this.src !== d.w && (this.src || d.room?.()) || this.dropped && d.room?.()) this.start();   // worker جديد، أو أول ماتش، أو ماتش بعد ما خرج من غرفة والتنزيل اتلغى
+    if (EYE2.who) { whoSeen(d); this.drain(); }   // هـ2: التتبعات وآخر مكان، والضربات المعلّقة تتعاد
     this.warmUp();
   }
   // التسخين: بعد كل كشف هيكل، ومع العين السريعة بعد كشف الصناديق كمان (detect.js step)، عشان الماسك اللي جاهز للضغطة يفضل أحدث
@@ -83,39 +97,72 @@ export class Sharp extends Cue {
     // الميزانية بتتعبّى بالوقت قبل السؤال (EYE2.fast): من غيرها لو نزلت تحت الصفر (التركيب مثلًا) التسخين كان بيقف لحد أول طلقة
     if (this.due()) return;   // التركيب قبل التسخين: واحد بينشّن على شخص طول الوقت كان بيمنع الموديل يتركّب
     if (close && t - this.dwell >= SHARP.dwell && !this.jobs.length && t - (this.plate?.at ?? -1e9) >= SHARP.warm && (EYE2.fast && d.fastOn ? this.pay(t) : (this.tank ?? 1) > 0)) { this.stat.warm++; this.pay(t); this.push(t, [{ x: 0, y: 0 }], SHARP.near * Math.PI / 180 * f, true); }
+    this.bareAt = close ? null : this.bareAt ?? t;   // هـ7ب: سؤال الكاشف مقدّمًا (SHARP.pre) لما مفيش صندوق جنب العلامة، من غير ضلمة ولا لفّة، وبنفس الميزانية
+    if (EYE2.part && SHARP.pre && !close && t - this.bareAt >= SHARP.preDwell && t - (this.preAt ?? -1e9) >= Math.max(SHARP.pre, SHARP.preDuty * (this.ms || 0)) && (this.ms || 0) < SHARP.preMax && !this.jobs.length && this.pay(t)) { const e = this.env(t, this.hW ||= {}), F = PIX.fall; if (e.sm < F.blur && !(e.luma >= 0 && e.luma <= F.luma) && this.push(t, [{ x: 0, y: 0 }], SHARP.near * Math.PI / 180 * f, true, null, false, null)) { this.preAt = t; this.stat.pre = (this.stat.pre || 0) + 1; this.jobs.at(-1).pre = true; this.pump(); } }
   }
-  // ماسك أقدم من every ينفع للضغطة؟ الجيرو بيقول العلامة اتحركت قد إيه (off). من غيره: العين السريعة لازم تكون شافت الشخص بعد الماسك في نفس المكان والمقاس تقريبًا، وإلا اللاعب ممكن يكون لفّ والماسك بيحكم على مكان قديم
+  // ماسك ينفع للضغطة؟ في العين السريعة، حتى الطازة (أقل من every) وبجيرو أو من غيره (الجيرو مابيعرفش الشخص اتحرك): العين السريعة لازم تكون شافت الشخص بعد الماسك في نفس المكان والمقاس تقريبًا، وإلا الشخص ممكن يكون اتحرك أو اللاعب لفّ
   // المقارنة على نفس التتبّع (ref: الشخص الأقرب للعلامة وقت الماسك، من الهيكل k ومن صناديق الكاشف b كل واحد لوحده عشان مقاس جذع قصاد مقاس صندوق مايتلخبطوش)
-  // أي دليل أحدث من الماسك لازم يقول نفس المكان والمقاس، وآخر دليل (أو الماسك نفسه لو مفيش أحدث) عمره blind بالكتير وقت الضغطة
-  steady(P, t, r) {
-    if (this.det.drift?.(P.at)) return true; const A = P.ref, B = this.ref(t); if (!A || !B) return false; let last = P.at, any = false;
-    for (const w of ['k', 'b']) {
-      const a = A[w], b = B[w]; if (!a || !b || b.id !== a.id) continue; any = true; if (b.at <= P.at) continue; const k = b.size / a.size;
-      if (!(k > .8 && k < 1.25 && Math.hypot(b.x - a.x, b.y - a.y) <= Math.max(2 * r, .06 * b.size))) return false; last = Math.max(last, b.at);
+  // لازم دليل واحد على الأقل أحدث من الماسك، وكل دليل أحدث لازم يقول نفس المكان والمقاس، وآخر دليل عمره blind بالكتير وقت الضغطة
+  steady(P, t, r, soft, scratch = null) {   // scratch: hot() بيدّي مكان يتكتب فيه ref بدل ما يتخصّص كل مرة
+    const d = this.det, g = !!d.drift?.(P.at), A = P.ref, B = this.ref(t, scratch), bare = !!soft && t - P.at <= SHARP.now; if (!A || !B) return bare; let last = P.at, any = false, calm = false;   // الجيرو بيقول الموبايل لفّ قد إيه، مش الشخص اتحرك ولا لأ: لازم دليل في كل الأحوال، والجيرو بيشيل لفّة الموبايل من الحركة بس
+    // soft (الماسك الطازة، أقل من every): من غير دليل أحدث منه بيعدّي بس لو عمره لسه قد الكادر اللي اللاعب شايفه (now)
+    for (const w of KB) {
+      const a = A[w], b = B[w]; if (b && Math.hypot(b.vx, b.vy) * (t - P.at) > SHARP.still * b.size) return false;   // التتبّع شايف الشخص ماشي دلوقتي: سرعته × عمر الماسك أكتر من still، يبقى حكم جديد
+      if (!a || !b || b.id !== a.id) continue; if (b.at <= P.at) { calm ||= !!soft; continue; }   // مفيش دليل أحدث: الطازة بتعدّي لو التتبّع شايف الشخص واقف
+      any = true; const k = b.size / a.size;   // دليل أحدث من الماسك بس: من غيره الشخص ممكن يكون اتحرك والماسك مايعرفش
+      const p = g ? d.pan(a.at, b.at) : ZERO; const s = Math.min(2, (t - a.at) / Math.max(1, b.at - a.at));   // الحركة ماشية: اللي اتحركه بين الدليلين بيكمّل لحد الطلقة (لحد الضعف)
+      if (!(k > .8 && k < 1.25 && s * Math.hypot(b.x - a.x - p.x, b.y - a.y - p.y) <= SHARP.still * b.size)) return false; last = Math.max(last, b.at);
     }
-    return any && t - last <= SHARP.blind;
+    return any ? t - last <= SHARP.blind : calm || bare;
   }
-  ref(t) {
-    const d = this.det, m = d.map; if (!m) return null; const c = { x: m.vw / 2, y: m.vh / 2 }, near = (L, f) => { let q = null, e = 1.5; for (const o of L) { const g = f(o), v = Math.hypot(g.x - c.x, g.y - c.y) / g.size; if (v < e) { e = v; q = g; } } return q; };
-    const k = t - d.at > d.fresh ? null : near(d.tracks, q => ({ x: q.x, y: q.y, size: q.size, at: q.at, id: q.bid ?? q.o })), b = near((d.boxes || []).filter(q => t - q.at <= SHARP.ready), q => ({ x: (q.x0 + q.x1) / 2, y: (q.y0 + q.y1) / 2, size: Math.max(1, q.y1 - q.y0) * .5, at: q.at, id: q.id }));
-    return k || b ? { k, b } : null;
+  // من غير مصفوفات ولا دوال جوّه (بيتنده مع كل كشف من hot): الأقرب لنص الكادر من التتبعات (k) ومن صناديق الكاشف (b)، بنفس قاعدة «أقل من 1.5 مقاس» والأول في الترتيب لو متساويين
+  // out: مكان يتكتب فيه (hot)، وغير كده objects جديدة (اللي بيتخزّن في الحكم: P.ref)
+  ref(t, out = null) {
+    const d = this.det, m = d.map; if (!m) return null; const cx = m.vw / 2, cy = m.vh / 2; let k = null, ek = 1.5, b = null, eb = 1.5, bs = 0;
+    if (!(t - d.at > d.fresh)) for (const q of d.tracks) { const v = Math.hypot(q.x - cx, q.y - cy) / q.size; if (v < ek) { ek = v; k = q; } }   /* tid: نفس التتبّع بين اللقطات (detect.js follow) */
+    for (const q of d.boxes || []) { if (t - q.at > SHARP.ready) continue; const size = Math.max(1, q.y1 - q.y0) * .5, v = Math.hypot((q.x0 + q.x1) / 2 - cx, (q.y0 + q.y1) / 2 - cy) / size; if (v < eb) { eb = v; b = q; bs = size; } }
+    if (!k && !b) return null; const R = out || {};
+    R.k = k ? put(out ? R.kk ||= {} : {}, k.x, k.y, k.size, k.at, k.vx || 0, k.vy || 0, k.bid ?? k.tid ?? k.o) : null;
+    R.b = b ? put(out ? R.bb ||= {} : {}, (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, bs, b.at, b.vx || 0, b.vy || 0, b.id) : null; return R;
   }
   // الضلمة والضباب والحركة (الرجوع لـ0.8 بيحكم بالهيكل بس): العين السريعة بتقف dim بعد آخر طلقة رجعت لـ0.8 بسببهم عشان الهيكل ياخد كل الكشف بسلّم القصّات القديم (البوابة المزدوجة: الليل كان بيخسر 6 نقط)
-  dim(t) { return t - (this.dimAt ?? -1e9) < SHARP.dim; }   // من الرجوع الحقيقي وقت الضغط بس: ضلمة الكادر بتتقاس على قصّة الهيكل، وقصّة الصندوق على لبس غامق كانت بتقفل العين السريعة في النور العادي
+  dim(t) { return t - (this.dimAt ?? -1e9) < SHARP.dim; }
+  // هـ7ب (s16): إجابة سؤال الكاشف المقدّم لو العلامة مااتحركتش أكتر من near من ساعتها: { job } لسه شغّال، أو { none } مالقاش حد، أو { box } صندوقه في الكادر دلوقتي، أو null
+  asked(t, f) {
+    if (!SHARP.pre) return null; const R = SHARP.near * Math.PI / 180 * f, near = at => { const o = this.off(at); return Math.hypot(o.x, o.y) <= R ? o : null; };
+    const j = this.jobs.find(q => q.pre && !q.end && t - q.at <= SHARP.preAge); if (j && near(j.at)) return { job: j };
+    const q = this.pre, o = q && t - q.at <= SHARP.preAge ? near(q.at) : null; if (!o) return null; this.stat.early = (this.stat.early || 0) + 1;
+    return q.box ? { box: { ...q.box, x0: q.box.x0 - o.x, x1: q.box.x1 - o.x, y0: q.box.y0 - o.y, y1: q.box.y1 - o.y } } : { none: true };
+  }
+  // العين السريعة بحد السرعة الزاوية (s10): فوق الحد (الهدف + لفّة الموبايل، SHARP.mvMax) أو اهتزاز يرجّع الطلقة لـ0.8 على أي حال (PIX.fall.blur)، detect.fastOn بيقفل فالمسار القديم بالحرف (من غير تسخين ولا scan ولا صناديق). محسوبة كل 30 مللي بالكتير
+  pan(t) { if (t - (this.panAt ?? -1e9) < 30 && t >= this.panAt) return this.panV; const e = this.env(t, this.hP ||= {}); this.panAt = t; return this.panV = e.sm >= PIX.fall.blur || e.ang >= SHARP.mvMax; }   // من الرجوع الحقيقي وقت الضغط بس: ضلمة الكادر بتتقاس على قصّة الهيكل، وقصّة الصندوق على لبس غامق كانت بتقفل العين السريعة في النور العادي
   // «هتتحسب» (العلامة، EYE2.fast): آخر ماسك عليه صندوق عمره أقل من count، والعلامة دلوقتي (بعد لفّة الموبايل) على بكسلات شخص بنفس قاعدة الحكم من غير الهيكل. مش وعد: الحكم وقت الضغط هو اللي بيقرر
+  // من غير تخصيص في كل مناداة (المراجعة): off وenv وref بيتكتبوا في أماكن ثابتة، و«فيه صندوق؟» من غير قايمة (anyBox)، وstand مرة لكل ماسك
   hot() {
-    const P = this.plate, d = this.det, t = now(); if (!P?.box || !P.sel || t - P.at > SHARP.count || !this.on) return false; const o = this.off(P.at), x = P.vw / 2 + o.x, y = P.vh / 2 + o.y, m = P.map; if (x < m.sx || x > m.sx + m.w || y < m.sy || y > m.sy + m.h) return false;
-    const r = radius(null, focalOf(P.vw, P.vh)), b = P.back, mul = P.mul ? disc(P.mul, m, x, y, r) : b?.plate.mul ? disc(b.plate.mul, b.plate.map, x + b.x, y + b.y, r) : null, u = P.u || 0;
-    return rule(disc(P.sel, m, x, y, r), mul, false, false, u, darkOf(P.luma, u, (P.box.y1 - P.box.y0) / P.vh)) === 'hit' && !d.odd?.(stand(P.box, m));
+    const P = this.plate, d = this.det, t = now(); if (!P?.box || !P.sel || t - P.at > SHARP.count || !this.on) return false; const o = this.offInto(P.at, this.hO ||= { x: 0, y: 0 }), x = P.vw / 2 + o.x, y = P.vh / 2 + o.y, m = P.map; if (x < m.sx || x > m.sx + m.w || y < m.sy || y > m.sy + m.h) return false;
+    const r = radius(null, focalOf(P.vw, P.vh)), b = P.back, e = this.env(t, this.hE ||= {}), F = PIX.fall; if (e.luma >= 0 && e.luma <= F.luma || e.spd >= F.move && !(EYE2.fast && SHARP.mv && e.ang < SHARP.mvMax) || e.sm >= F.blur || F.box && !this.anyBox(t, r, SHARP.box)) return false;   // الطلقة هترجع لـ0.8 (نفس شروط fire): العلامة ماتوعدش
+    if (EYE2.fast && d.fastOn && !(t - P.at <= SHARP.every ? this.steady(P, t, r, true, this.hR ||= {}) : t - P.at <= SHARP.ready && this.steady(P, t, r, false, this.hR ||= {}))) return false;   // عقد العلامة (WHO_PLAN 11.3): بتوعد بس بالماسك اللي الطلقة هتاخده بنفس شروط fire
+    const mul = P.mul ? disc(P.mul, m, x, y, r) : b?.plate.mul ? disc(b.plate.mul, b.plate.map, x + b.x, y + b.y, r) : null, u = P.u || 0;
+    return rule(disc(P.sel, m, x, y, r), mul, false, false, u, darkOf(P.luma, u, (P.box.y1 - P.box.y0) / P.vh)) === 'hit' && !d.odd?.(P.stood ||= stand(P.box, m));
+  }
+  // Cue.off في مكان ثابت
+  offInto(t, out) { const m = this.det.map, f = focalOf(m.vw, m.vh), d = this.det.drift?.(t); if (d && d.z < -.5) { out.x = f * d.x / -d.z; out.y = -f * d.y / -d.z; } else { out.x = 0; out.y = 0; } return out; }
+  // نفس gate(t, [نص الكادر], r, age) !== null، من غير قايمة ولا objects
+  anyBox(t, r, age) {
+    const d = this.det, m = d.map, cx = m.vw / 2, cy = m.vh / 2, fast = EYE2.fast && d.fastOn, win = fast ? Math.max(age, d.fresh, SHARP.keep) : SHARP.box, g = this.hG ||= { x0: 0, y0: 0, x1: 0, y1: 0, score: 0 }, o = this.hQ ||= { x: 0, y: 0 };
+    if (fast) for (const b of d.boxes) if (t - b.at < win && (SHARP.bare || b.sk)) { const p = d.pan(b.at, t), dt = Math.max(0, Math.min(300, t - b.at)), X = p.x + (b.vx || 0) * dt, Y = p.y + (b.vy || 0) * dt; g.x0 = b.x0 + X; g.y0 = b.y0 + Y; g.x1 = b.x1 + X; g.y1 = b.y1 + Y; g.score = b.score; if (!d.boxOdd(g, m.vw, m.vh) && in4(g.x0, g.y0, g.x1, g.y1, cx, cy, r)) return true; }   // detect.ahead
+    if (t - d.at < win) { this.offInto(d.at, o); for (const q of d.tracks) { if (d.odd(q.o) || !SHARP.bare && q.o.boxed) continue; const B = q.o.box, M = q.o.m, e = q.o.torso * SHARP.pad, v = Math.hypot(q.vx, q.vy) / q.size * 500, k = Math.max(0, Math.min(1, (v - .2) / .2)), X = q.vx * k * (t - d.at) - o.x, Y = q.vy * k * (t - d.at) - o.y; if (in4(M.sx + (B[0] - e) * M.k + X, M.sy + (B[1] - e) * M.k + Y, M.sx + (B[2] + e) * M.k + X, M.sy + (B[3] + e) * M.k + Y, cx, cy, r)) return true; } }   // glide
+    const P = this.plate; if (P && t - P.at < age) { this.offInto(P.at, o); for (const b of P.boxes) if (t - (b.born ?? P.at) < age && in4(b.x0 - o.x, b.y0 - o.y, b.x1 - o.x, b.y1 - o.y, cx, cy, r)) return true; }
+    return false;
   }
   // سرعة الشخص اللي تحت العلامة (بكسل كادر في المللي)، بنفس سماح الرعشة بتاع detect.moved
   glide(t) { if (!t) return { x: 0, y: 0 }; const v = Math.hypot(t.vx, t.vy) / t.size * 500, k = Math.max(0, Math.min(1, (v - .2) / .2)); return { x: t.vx * k, y: t.vy * k }; }
   // صندوق شخص تحت العلامة عمره قليل، في كادر دلوقتي: من هيكل العين السريعة أو من كاشف حكم قريب. born: وقت ما اتشاف فعلًا
   gate(t, pts, r, age = SHARP.box, mine = false) {   // mine: من العين السريعة بس، من غير صناديق الحكم
     const d = this.det, m = d.map, L = [], c = { x: m.vw / 2, y: m.vh / 2 }, add = (b, at, v) => { const o = this.off(at), x = v.x * (t - at) - o.x, y = v.y * (t - at) - o.y; L.push({ ...b, x0: b.x0 + x, x1: b.x1 + x, y0: b.y0 + y, y1: b.y1 + y }); };
-    const fast = EYE2.fast && d.fastOn, win = fast ? Math.max(age, d.fresh, FAST_KEEP) : SHARP.box;   // العين السريعة: الهيكل بيتحدّث أقل (الكاشف واخد دور)، فالصندوق بيعيش قد لقطة 0.8 أو ذاكرة الصناديق (الأطول)، والصناديق نفسها متوقّعة لحد دلوقتي (ahead). ده مكان الشخص بس: الحكم من ماسك الكادر نفسه
-    if (fast) for (const b of d.boxes) if (t - b.at < win) { const g = d.ahead(b, t); if (!d.boxOdd(g, m.vw, m.vh)) L.push({ ...g, born: b.at }); }
-    if (t - d.at < win) for (const q of d.tracks) { if (d.odd(q.o)) continue; const [x0, y0, x1, y1] = q.o.box, M = q.o.m, e = q.o.torso * SHARP.pad; add({ x0: M.sx + (x0 - e) * M.k, x1: M.sx + (x1 + e) * M.k, y0: M.sy + (y0 - e) * M.k, y1: M.sy + (y1 + e) * M.k, score: 1, born: d.at, fast: !q.o.boxed }, d.at, this.glide(q)); }
+    const fast = EYE2.fast && d.fastOn, win = fast ? Math.max(age, d.fresh, SHARP.keep) : SHARP.box;   // العين السريعة: الهيكل بيتحدّث أقل (الكاشف واخد دور)، فالصندوق بيعيش قد لقطة 0.8 أو ذاكرة الصناديق (الأطول)، والصناديق نفسها متوقّعة لحد دلوقتي (ahead). ده مكان الشخص بس: الحكم من ماسك الكادر نفسه
+    if (fast) for (const b of d.boxes) if (t - b.at < win && (SHARP.bare || b.sk)) { const g = d.ahead(b, t); if (!d.boxOdd(g, m.vw, m.vh)) L.push({ ...g, born: b.at }); }
+    if (t - d.at < win) for (const q of d.tracks) { if (d.odd(q.o) || !SHARP.bare && q.o.boxed) continue; const [x0, y0, x1, y1] = q.o.box, M = q.o.m, e = q.o.torso * SHARP.pad; add({ x0: M.sx + (x0 - e) * M.k, x1: M.sx + (x1 + e) * M.k, y0: M.sy + (y0 - e) * M.k, y1: M.sy + (y1 + e) * M.k, score: 1, born: d.at, fast: !q.o.boxed }, d.at, this.glide(q)); }
     const P = mine ? null : this.plate; if (P && t - P.at < age) for (const b of P.boxes) if (t - (b.born ?? P.at) < age) add({ ...b, born: b.born ?? P.at }, P.at, { x: 0, y: 0 }); return pick(L, c, pts, r);
   }
   // لقطة كاملة للحظة الضغط: مين فين، وحكم العين السريعة عليه، وهيكله لو القصّة مالهاش هيكل
@@ -127,24 +174,25 @@ export class Sharp extends Cue {
 
   // ---------- الطلقة ----------
   fire(w, spread, done) {
-    const d = this.det, t = this.lastShot = now(); if (!this.on || !d.map) return super.fire(w, spread, done);
+    FL.eyeRoom?.(this.det); const d = this.det, t = this.lastShot = now(); this.stat.press = (this.stat.press || 0) + 1; if (!this.on || !d.map) return super.fire(w, spread, done);
     // الرجوع لـ0.8 بالظبط (نفس main.js لما الحكم بالبكسل مقفول): الكشف العادي، ولو مالقاش حد قصّتين Cue لو det.crops() (زي cueOn)
     // ومفيش صندوق تحت العلامة من العين السريعة أو الكاشف (نفس نافذة push) = الحكم هيسأل الكاشف على كادر قديم: برضه 0.8
     // نفس سحبات التشتيت للحكم بالبكسل وللرجوع لـ0.8: الطلقة واحدة مهما كان مين بيحكم
     const U = Array.from({ length: 2 * (w.pellets || 1) }, () => Math.random()), again = () => { let i = 0; return () => i < U.length ? U[i++] : Math.random(); };
     const { videoWidth: vw, videoHeight: vh } = d.v, f = focalOf(vw, vh), pts = rays(w, spread, f, again()), r = radius(w, f), cheap = t - this.lastJob < SHARP.spray, box = this.gate(t, pts, r, cheap ? SHARP.far : SHARP.box);
-    const e = this.why = this.env(t), F = PIX.fall, fall = e.luma >= 0 && e.luma <= F.luma ? 'dark' : e.spd >= F.move ? 'move' : e.sm >= F.blur ? 'blur' : F.box && !box ? 'box' : null;
-    if (fall) { this.stat.back[fall]++; if (fall !== 'box') this.dimAt = t; const h = d.shoot(w, spread, again()); if (h) { done(h); return true; } return !!d.crops?.() && this.v08.fire(w, spread, done); }   // القصّات بنفس شرط main.js وهو مقفول (مكان public: لأ)
+    let pre = null; const e = this.why = this.env(t), F = PIX.fall, fast = EYE2.fast && d.fastOn, fall = e.luma >= 0 && e.luma <= F.luma ? 'dark' : e.spd >= F.move && !(EYE2.fast && SHARP.mv && e.ang < SHARP.mvMax) ? 'move' : e.sm >= F.blur ? 'blur' : F.box && !box && (!EYE2.part || (pre = this.asked(t, f))?.none) ? 'box' : null;   /* هـ7ب (EYE2.part): مفيش صندوق تحت العلامة = الكاشف بيتسأل (والضعيف بيتقبل)، ولو مالقاش حاجة خالص الطلقة بتاخد حكم 0.8 (old) زي الرجوع */
+    this.fallen = fall; if (fall) { this.stat.back[fall]++; if (fall !== 'box') this.dimAt = t; const h = d.shoot(w, spread, again()); if (h) { done(EYE2.who ? recall(h, d.look()?.o, d) : h); return true; } /* هـ2: الهوية من الاعتقاد المخزّن على التتبع لما الحكم بالبكسل يرجع لـ0.8 */ return !!d.crops?.() && this.v08.fire(w, spread, done); }   // القصّات بنفس شرط main.js وهو مقفول (مكان public: لأ)
     const snap = this.snap(); this.stat.shots++;
-    const shot = { t, pts, r, snap, old: d.shoot(w, spread, again()), done: h => { this.stat.late.push(now() - t); if (this.stat.late.length > 200) this.stat.late.shift(); done(h); } };
+    const shot = { t, pts, r, snap, old: d.shoot(w, spread, again()), ...EYE2.part && !box && { bare: true }, done: h => { this.stat.late.push(now() - t); if (this.stat.late.length > 200) this.stat.late.shift(); safe(done, h); } };
     const on = at => { const o = this.off(at), dt = t - at; return { ...shot, o: { x: o.x - snap.v.x * dt, y: o.y - snap.v.y * dt } }; }, P = this.plate;   // العلامة فين في كادر أقدم: لفّة الموبايل ناقص حركة الهدف
     const use = age => P && t - P.at <= age && (P.box || !P.warm) && this.holds(P, on(P.at));
+    if (pre?.job) { this.stat.early = (this.stat.early || 0) + 1; pre.job.shots.push(on(pre.job.at)); return true; }   // هـ7ب: سؤال الكاشف المقدّم لسه شغّال على نفس الحتة: الطلقة بتلحقه
     // العين السريعة: الضغطة بتلاقي حكم التسخين جاهز (ready)، أو بتلحق تسخين شغّال دلوقتي بدل ما تستنى حكم جديد ورا الكشف العادي
-    const fast = EYE2.fast && d.fastOn; if (use(SHARP.every) || fast && P?.box && this.steady(P, t, r) && use(SHARP.ready)) { this.stat.reuse++; if (P.warm) this.stat.ready = (this.stat.ready || 0) + 1; this.settle(on(P.at), P); return true; }
-    const L = this.jobs.filter(j => !j.end && !j.warm), hot = fast && this.jobs.find(j => j.warm && j.run && !j.end && t - j.at <= SHARP.ready), live = L.find(j => t - j.at <= SHARP.join) || (L.length > 1 && t - L.at(-1).at <= SHARP.stale ? L.at(-1) : null) || hot; if (live) { this.stat.joined++; const s = on(live.at); live.shots.push(s); live.pts.push(...pts.map(p => ({ x: p.x + s.o.x, y: p.y + s.o.y }))); return true; }
+    if (use(SHARP.every) && (!fast || this.steady(P, t, r, true)) || fast && P?.box && this.steady(P, t, r) && use(SHARP.ready)) { this.stat.reuse++; if (P.warm) this.stat.ready = (this.stat.ready || 0) + 1; this.settle(on(P.at), P); return true; }
+    const L = this.jobs.filter(j => !j.end && !j.warm), hot = fast && this.jobs.find(j => j.warm && j.run && !j.end && t - j.at <= SHARP.ready && this.steady(j, t, r, t - j.at <= SHARP.every)) /* تسخين شغّال على كادر أقدم من every: نفس شرط الماسك الجاهز */, live = L.find(j => t - j.at <= SHARP.join) || (L.length > 1 && t - L.at(-1).at <= SHARP.stale ? L.at(-1) : null) || hot; if (live) { this.stat.joined++; const s = on(live.at); live.shots.push(s); live.pts.push(...pts.map(p => ({ x: p.x + s.o.x, y: p.y + s.o.y }))); return true; }
     if (!this.pay(t)) { this.stat.refused++; if (use(SHARP.stale)) this.settle(on(P.at), P); else this.give(shot, shot.old, 'old'); return true; }
-    if (!this.push(t, pts, r, false, { ...shot, o: { x: 0, y: 0 } }, cheap, box)) { this.stat.skip++; if (use(SHARP.stale)) this.settle(on(P.at), P); else this.give(shot, shot.old, 'old'); return true; }
-    this.jobs = this.jobs.filter(j => !j.warm || j.run || j.at === t); this.lastJob = t; if (cheap) this.stat.cheap++; this.pump(); return true;
+    if (!this.push(t, pts, r, false, { ...shot, o: { x: 0, y: 0 } }, cheap, pre?.box ?? box)) { this.stat.skip++; if (use(SHARP.stale)) this.settle(on(P.at), P); else this.give(shot, shot.old, 'old'); return true; }
+    this.jobs = this.jobs.filter(j => !j.warm || j.run || j.at === t || void j.pic?.then(b => b?.close(), () => { })); this.lastJob = t; if (cheap) this.stat.cheap++; this.pump(); return true;   // التسخين اللي اتشال من غير تشغيل: الـbitmap بتاعه يتقفل (كان بيستنى الـGC، مرشّح لطلوع الذاكرة البطيء)
   }
   // false = مفيش حكم: رشّة مفيهاش صندوق تحت العلامة، والكاشف لسه سائل من أقل من scan
   push(t, pts, r, warm, shot, cheap = false, had) {
@@ -155,12 +203,14 @@ export class Sharp extends Cue {
     if (last && t - last.at < (cheap ? SHARP.far : SHARP.back)) back = { job: last, ...shift(last.at) };
     // رشّة على صندوق من الكاشف: هيكل الحكم اللي فات بنفس التزحيق بدل هيكل جديد
     const src = Q?.people?.length ? { people: Q.people, at: Q.at, x: 0, y: 0 } : Q?.mates, q = Q && shift(Q.at), mates = cheap && box && !box.fast && src && t - src.at < SHARP.far ? { people: src.people, at: src.at, x: q.x + src.x, y: q.y + src.y } : null;   // وهيكل متورّث من حكم رخيص قبله: التزحيقين على بعض
-    this.jobs.push({ at: t, pic, pts: [...pts], r, warm, vw: v.videoWidth, vh: v.videoHeight, zoom: this.det.zoom, box, ask, cheap, mates, smear: this.smear(t), back, big: !back, ref, shots: shot ? [shot] : [], end: false }); return true;
+    this.jobs.push({ at: t, pic, pts: [...pts], r, warm, vw: v.videoWidth, vh: v.videoHeight, zoom: this.det.zoom, box, ask, cheap, mates, smear: Math.max(this.smear(t), EYE2.fast && SHARP.mv ? Math.hypot(g.x, g.y) * PIX.expo : 0), back,   /* الهدف المتحرك: مسحته على الكادر (سرعة التتبّع × زمن التعريض) بتتعامل زي مسحة الجيرو */ big: !back, ref, shots: shot ? [shot] : [], end: false }); return true;
   }
   // اللي بيقرر الرجوع لـ0.8: ضلمة الكادر من الكشف العادي، وسرعة الهدف تحت العلامة من التتبع (عرض كادر في الثانية، بعد ما لفّة الموبايل اتشالت)، ومسحة الجيرو
-  env(t) {
-    const d = this.det, vw = d.v.videoWidth, vh = d.v.videoHeight, c = { x: vw / 2, y: vh / 2 }, at = q => Math.hypot(q.x - c.x, q.y - c.y) / q.size, on = q => { if (!q.o?.box || !q.o.m || d.odd(q.o)) return false; const [x0, y0, x1, y1] = q.o.box, M = q.o.m, e = q.o.torso * SHARP.pad; return c.x > M.sx + (x0 - e) * M.k && c.x < M.sx + (x1 + e) * M.k && c.y > M.sy + (y0 - e) * M.k && c.y < M.sy + (y1 + e) * M.k; }, T = t - d.at < SHARP.stale ? [...d.tracks].filter(on).sort((a, b) => at(a) - at(b))[0] : null;   // الشخص اللي العلامة جوه صندوقه
-    return { luma: d.luma ?? -1, spd: T ? Math.hypot(T.vx || 0, T.vy || 0) * 1000 / vw : 0, sm: this.smear(t) };
+  // out: مكان ثابت (hot)، وغير كده object جديد (fire بيخزّنه في this.why). من غير مصفوفات: الأقرب لنص الكادر من اللي العلامة جوه صندوقه، والأول لو متساويين (زي sort الثابت)
+  env(t, out = {}) {
+    const d = this.det, vw = d.v.videoWidth, vh = d.v.videoHeight, cx = vw / 2, cy = vh / 2; let T = null, best = Infinity;
+    if (t - d.at < SHARP.stale) for (const q of d.tracks) { if (!q.o?.box || !q.o.m || d.odd(q.o)) continue; const B = q.o.box, M = q.o.m, e = q.o.torso * SHARP.pad; if (!(cx > M.sx + (B[0] - e) * M.k && cx < M.sx + (B[2] + e) * M.k && cy > M.sy + (B[1] - e) * M.k && cy < M.sy + (B[3] + e) * M.k)) continue; const a = Math.hypot(q.x - cx, q.y - cy) / q.size; if (a < best) { best = a; T = q; } }   // الشخص اللي العلامة جوه صندوقه
+    out.luma = d.luma ?? -1; out.spd = T ? Math.hypot(T.vx || 0, T.vy || 0) * 1000 / vw : 0; out.sm = this.smear(t); out.ang = out.spd + out.sm * 1000 / (PIX.expo * vw); return out;   /* ang: السرعة الزاوية كلها (الهدف + لفّة الموبايل) بعرض كادر في الثانية، لحد mvMax في العين السريعة */
   }
   // المسحة على الكادر (بكسل) لحظة t: لفّة الموبايل في زمن التعريض، من الجيرو. من غير جيرو: صفر
   smear(t) { const d = this.det.drift?.(t - PIX.expo, t), v = this.det.v; return d && d.z < -.5 && v?.videoWidth ? focalOf(v.videoWidth, v.videoHeight) * Math.hypot(d.x, d.y) / -d.z : 0; }
@@ -168,13 +218,14 @@ export class Sharp extends Cue {
   async pump() {
     const j = this.jobs.find(j => !j.end && j.pic), d = this.det; if (this.v08.jobs.some(q => !q.end) && !d.busy && !d.checking) return this.v08.pump(); if (now() - this.since >= SHARP.hold && this.due()) return this.feed(); if (!j) { if (this.jobs.some(j => !j.end)) return super.pump(); return this.feed(); } if (d.busy || d.checking) return; d.busy = j.run = true; let P = null;
     try {
-      const bmp = await j.pic.catch(() => null), t = now(); if (bmp && this.on && t - j.at < SHARP.stuck) {
-        const B = j.back?.job.plate, ok = B?.mul && B.box, mul = this.tier === 'full' && !ok, res = await d.ask({ t: 'sharp', bmp, vw: j.vw, vh: j.vh, zoom: j.zoom, pts: j.pts, r: j.r, box: j.box, mul, pose: !j.warm && !(j.cheap && (j.box?.fast || j.mates)), ask: j.ask, max: PIX.max, smear: j.smear, v: V }, [bmp], 4000, 'sharp stuck'), ms = now() - t;
-        const { t: _, lost, ...r } = res; if (lost?.length) this.fell(lost); else { P = { ...r, at: j.at, warm: j.warm, vw: j.vw, vh: j.vh, tier: r.mul || ok && this.tier === 'full' ? 'full' : 'light', back: !r.mul && ok && this.tier === 'full' ? { plate: B, x: j.back.x, y: j.back.y } : null, mates: r.people ? null : j.mates, ref: j.ref }; if (P.box) P.boxes = P.boxes?.length ? P.boxes : [P.box];
+      const bmp = await within(j.pic).catch(() => null), t = now(); if (bmp && this.on && t - j.at < SHARP.stuck) {
+        const B = j.back?.job.plate, ok = B?.mul && B.box, mul = this.tier === 'full' && !ok, res = await d.ask({ t: 'sharp', bmp, vw: j.vw, vh: j.vh, zoom: j.zoom, pts: j.pts, r: j.r, box: j.box, mul, pose: !j.warm && !(j.cheap && (j.box?.fast || j.mates)), ask: j.ask, max: PIX.max, smear: j.smear, v: V, ...EYE2.part && { low: PIX.low, ...PIX.tight && { tight: true } }, ...EYE2.zoom && { fine: [PIX.zoom, PIX.zoomIf] }, ...EYE2.who && { who: true } }, [bmp], 4000, 'sharp stuck'), ms = now() - t;
+        const { t: _, lost, ...r } = res; if (lost?.length) this.fell(lost); else { P = { ...r, at: j.at, warm: j.warm, vw: j.vw, vh: j.vh, tier: r.mul || ok && this.tier === 'full' ? 'full' : 'light', back: !r.mul && ok && this.tier === 'full' ? { plate: B, x: j.back.x, y: j.back.y } : null, mates: r.people ? null : j.mates, ref: j.ref }; if (P.box) P.boxes = P.boxes?.length ? P.boxes : P.box.low ? [] : [P.box];   /* الصندوق الضعيف (هـ7ب) للقصّة بس، مش مكان شخص للعين السريعة */
         // stat.part: الوقت بيروح فين، مجموع وعدد لكل مرحلة من الـworker
-        this.ms = this.ms ? this.ms * .8 + ms * .2 : ms; this.tank -= ms; this.stat.jobs++; for (const [k, v] of Object.entries({ ...r.ms, all: ms, ...j.warm && { warm: ms } })) { const q = this.stat.part[k] ||= [0, 0]; q[0] += v; q[1]++; } if (P.box && !j.warm) { const L = this.times[r.mul ? 'full' : 'light']; L.push(ms); if (L.length > 9) L.shift(); } j.plate = P; j.back = null; if (r.mul) this.lastBig = j; if (!this.plate || this.plate.at < P.at) this.plate = P; }
+        this.ms = this.ms ? this.ms * .8 + ms * .2 : ms; this.tank -= ms; this.stat.jobs++; for (const [k, v] of Object.entries({ ...r.ms, all: ms, ...j.warm && { warm: ms } })) { const q = this.stat.part[k] ||= [0, 0]; q[0] += v; q[1]++; } if (P.box && !j.warm) { const L = this.times[r.mul ? 'full' : 'light']; L.push(ms); if (L.length > 9) L.shift(); } j.plate = P; j.back = null; if (r.mul) this.lastBig = j; if (!this.plate || this.plate.at < P.at) this.plate = P; if (EYE2.who && j.warm) whoLearn(P, d); if (j.pre) this.pre = { at: j.at, box: P.box ? { ...P.box } : null }; }
       } else bmp?.close();
-    } catch (e) { console.warn(e); this.bad++; setTimeout(() => d.check()); }
+    } catch (e) { console.warn(e); const was = this.sick(); if (!j.warm) this.bad++; if (this.bad > 1) this.badAt = now(); if (!was && this.sick()) this.stat.sick = (this.stat.sick || 0) + 1; setTimeout(() => d.check()); }   // bad: رميات طلقات ورا بعض (التسخين مايتحسبش، وحكم ناجح بيصفّره). اتنين = 0.8 لحد المحاولة الجاية (sick في cue.js) أو worker جديد
+    if (P) this.bad = 0;
     d.busy = false; j.end = true; this.jobs = this.jobs.filter(q => q !== j); for (const s of j.shots.splice(0)) P ? this.settle(s, P) : this.give(s, s.old, 'old'); clearTimeout(this.sweep); this.sweep = setTimeout(() => this.wipe(), 1000);
     if (this.jobs.length && now() - d.last < 250) this.pump();   // اللي مستني يكمّل على طول، إلا لو العين السريعة ليها دور
   }
@@ -185,12 +236,25 @@ export class Sharp extends Cue {
   // العلامة لسه جوه اللي الحكم ده شافه؟ لفّة سريعة بين الاتنين: مانعرفش
   holds(P, s) { const m = P.map, x = P.vw / 2 + s.o.x, y = P.vh / 2 + s.o.y; return P.box ? x >= m.sx && x <= m.sx + m.w && y >= m.sy && y <= m.sy + m.h : Math.hypot(s.o.x, s.o.y) <= s.r * 2; }
   settle(s, P) {
-    if (!this.holds(P, s)) return this.give(s, s.old, 'old'); if (!P.box) return this.none(s, P); const d = this.det, aim = { x: P.vw / 2 + s.o.x, y: P.vh / 2 + s.o.y };
-    const L = (P.people ? P.people.map(o => ({ o, x: 0, y: 0 })) : P.mates ? P.mates.people.map(o => ({ o, x: P.mates.x, y: P.mates.y })) : s.snap.fast.map(q => ({ o: q.o, x: q.X - aim.x, y: q.Y - aim.y }))).filter(q => !d.odd(q.o)), h = judge(P, aim, s.pts, s.r, L, d.zoneAt); if (!h) return this.none(s, P);
+    if (!this.holds(P, s)) return this.give(s, s.old, 'old'); if (!P.box) return s.bare ? this.give(s, s.old, 'old') : this.none(s, P); const d = this.det, aim = { x: P.vw / 2 + s.o.x, y: P.vh / 2 + s.o.y };
+    const L = (P.people ? P.people.map(o => ({ o, x: 0, y: 0 })) : P.mates ? P.mates.people.map(o => ({ o, x: P.mates.x, y: P.mates.y })) : s.snap.fast.map(q => ({ o: q.o, x: q.X - aim.x, y: q.Y - aim.y }))).filter(q => !d.odd(q.o)); let h = judge(P, aim, s.pts, s.r, L, d.zoneAt, (EYE2.who || EYE2.aim || d.aimMode === 'loose') && !P.box.low ? expect(P, d) : null);   /* det.aimMode = 'loose': إعداد «ضرب متسامح» من صاحب الغرفة (هـ3)، من غير المفتاح. undefined = زي p8/int */   /* هـ7: who أو aim لوحده (دويل خاص) */
+    if (!h && SHARP.win && EYE2.fast && d.fastOn) for (const k of [.5, -.5, 1, -1]) {   // نافذة الطلقة: العلامة كانت على الشخص في حدود win قبل أو بعد الضغط؟ الأقرب للحظة الضغط الأول
+      const dl = k * SHARP.win, a = this.off(s.t), b = this.off(s.t + dl), v = s.snap.v, w = { x: a.x - b.x - v.x * dl, y: a.y - b.y - v.y * dl }; if (Math.hypot(w.x, w.y) < s.r * .5) continue;
+      if ((h = judge(P, { x: aim.x + w.x, y: aim.y + w.y }, s.pts, s.r, L, d.zoneAt))) { this.stat.win = (this.stat.win || 0) + 1; break; }
+    }
+    if (!h) return this.none(s, P);
     const body = h.o || this.body(h, P, s), spot = place(body), shift = h.o && !P.people ? L.find(q => q.o === h.o) : { x: 0, y: 0 }, here = { ...spot, x: spot.x - shift.x - s.o.x, y: spot.y - shift.y - s.o.y };
     if (d.odd(body)) { this.stat.none++; return s.done(null); }   // رجلي أنا، أو مقاس مش معقول
     const at = this.at(h.p, s.t), base = { zone: h.zone, hits: h.hits, dist: body.dist, at, cue: true, by: P.tier }; if (h.cover) { this.stat.cover++; return s.done({ who: undefined, status: 'none', ...base, why: 'cover' }); }
-    const v = this.whose(body, here, s.snap); this.give(s, { who: v.who, ally: v.ally, status: v.status, ...base, ...v.lock && { lock: v.lock }, ...v.why && { why: v.why } }, P.tier);
+    const v0 = this.whose(body, here, s.snap), v = EYE2.who ? colors(v0, P, h, body, d) : v0;
+    if (v.pend) { (this.held ||= []).push({ s, base, p: v.pend, by: P.tier }); clearTimeout(this.hangT); this.hangT = setTimeout(() => this.drain(), Math.max(0, v.pend.until - now()) + 5); return; }   // هـ2: الضربة المعلّقة (WHO 5)، لحد BEL.hang
+    this.give(s, { who: v.who, ally: v.ally, status: v.status, ...base, ...v.lock && { lock: v.lock }, ...v.why && { why: v.why } }, P.tier);
+  }
+  // الضربات المعلّقة: الاعتقاد اتحسم (قفل أو لون التسخين) = تتحسب، والوقت خلص = «مش متأكد مين» من غير ضرر
+  drain() {
+    if (!this.held?.length) return; const L = this.held; this.held = [];
+    for (const q of L) { const v = whoAgain(q.p, this.det); if (!v) { this.held.push(q); continue; } this.stat.pend = (this.stat.pend || 0) + 1; this.give(q.s, { who: v.who, ally: v.ally, status: v.status, ...q.base, ...v.lock && { lock: v.lock } }, q.by); }
+    if (this.held.length) { clearTimeout(this.hangT); this.hangT = setTimeout(() => this.drain(), Math.max(5, Math.min(...this.held.map(q => q.p.until)) - now() + 5)); }
   }
   // البكسل قال مفيش. لو العين السريعة شايفة جسم عند النقطة نفسها (من غير سماح) يبقى فيه حاجة قدامه: «ورا ساتر»، حتى لو الكاشف مالقاش صندوق. الماسك الصغير شايف شخص هناك: مانقولش ساتر. غير كده: في الهوا
   none(s, P) {

@@ -26,8 +26,8 @@ const KIT = { smoke: SMOKE, flash: FLASH }, sec = ms => +(ms / 1000).toFixed(1) 
 export const killShots = (w, zone = 'body', sh = 50) => kill(w, zone, 0, sh).shots;
 export const shotsWord = n => n === 1 ? 'طلقة' : n === 2 ? 'طلقتين' : `${n} ${n > 10 ? 'طلقة' : 'طلقات'}`;
 
-const wear = (() => { try { return JSON.parse(store.get('wear')) || {}; } catch { return {}; } })(), g0 = store.get('gun');
-const v = { main: byId[g0] && !byId[g0].side ? g0 : 'kaser', side: SIDEARM, kit: settings.v.kit, vest: Object.hasOwn(VESTS, wear.vest) ? wear.vest : 'mid', helmet: wear.helmet !== false };
+const wear = (() => { try { const o = JSON.parse(store.get('wear')); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch { return {}; } })(), g0 = store.get('gun');
+const v = { main: g0 && Object.hasOwn(byId, g0) && !byId[g0].side ? g0 : 'kaser', side: SIDEARM, kit: settings.v.kit, vest: Object.hasOwn(VESTS, wear.vest) ? wear.vest : 'mid', helmet: wear.helmet !== false };
 const OK = { main: x => MAINS.some(w => w.id === x), side: x => SIDES.some(w => w.id === x), kit: x => KITS.includes(x), vest: x => Object.hasOwn(VESTS, x), helmet: x => typeof x === 'boolean' };
 const fns = new Set(), el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }, html = (e, s) => { e.insertAdjacentHTML('afterbegin', s); return e; };
 let slot = 'main', from = 'home', want = '', have = '', glide = -1, guns = null;

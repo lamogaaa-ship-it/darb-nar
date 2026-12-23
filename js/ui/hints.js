@@ -7,7 +7,7 @@ const STEPS = [
   ['fire', 'المس واضرب', 'fire'], ['aim', 'استمر هنا وصوّب', 'aim'], ['reload', 'اسحب لتحت: تعمير', 'fire'], ['swap', 'اسحب على الجنب: تبديل', 'fire'], ['wheel', 'استمر هنا: كل المعدّات', 'gear'],
 ];
 const WAIT = 900, SHOW = 7000, MAX = 3, $ = id => document.getElementById(id);
-const load = () => { try { const s = localStorage.getItem('dn-hints'); return s === 'all' ? { all: 1 } : JSON.parse(s) || {}; } catch { return {}; } };
+const load = () => { try { const s = localStorage.getItem('dn-hints'); if (s === 'all') return { all: 1 }; const o = JSON.parse(s); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch { return {}; } };
 let done = load(), on = false, cur = null, t = 0, tried = new Set();
 const save = () => { try { localStorage.setItem('dn-hints', done.all ? 'all' : JSON.stringify(done)); } catch { } };
 const left = () => done.all ? [] : STEPS.filter(([k]) => done[k] !== true && (done[k] || 0) < MAX && !tried.has(k));

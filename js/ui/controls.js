@@ -1,11 +1,13 @@
 // اللمس في اللعب. في «نضيف» و«سينمائي»: نص الشاشة ضرب والنص التاني تصويب، وفي «كامل» نفس العناصر زراير عادية.
 // كل عنصر بصباعه، فالصباعين مع بعض مايعطّلوش بعض.
 //   bindControls({ fire:{down,up}, aim(on), reload, swap, frag, smoke, med, look })
+//   بترجّع { release, off, trigger(down) }. trigger: زرار برّه الشاشة (زراير الصوت في التطبيق) بيضرب كأنه صباع زيادة على زرار الضرب.
 //   aim(on): true/false في «باستمرار»، ومن غير قيمة = بدّل. الشكل القديم {down,up} لسه شغّال.
 //   look(): بترجّع true لو مفيش إذن حركة. ساعتها ناحية التصويب: السحب بيلف، واللمسة السريعة تصويب.
 // قاعدة الضرب: الطلقة بتطلع مع أول لمسة ومابتستناش تشوف إذا كانت سحبة. السحبة الواضحة بس (سريعة وطويلة ومستقيمة) هي اللي تعمّر أو تبدّل.
 import { settings } from './settings.js';
 import { icon } from './icons.js';
+import { platform } from '../platform.js';
 
 export const SWIPE = { d: 52, ms: 260, k: 1.6 };   // بكسل (حوالي 8 مللي على الموبايل)، ومللي من أول اللمسة، وقد إيه الاتجاه لازم يبقى واضح
 const TAP = { d: 14, ms: 250 }, BURST = 400;       // لمسة على العدّاد في وسط الضرب (أقل من كده من آخر طلقة) = ضرب مش تعمير
@@ -16,6 +18,10 @@ export function swipeOf(dx, dy, ms) {
 }
 // الإيماءات اللي اتعملت: التلميحات بتسمعها
 export const did = (what, x, y) => document.dispatchEvent(new CustomEvent('dn-did', { detail: { what, x, y } }));
+
+// هزّة التصويب والتعمير (SHIP 3.4): قصيرة، ونفس المعنى كل مرة. المتكرر مايهزّش كل لمسة (نفس النوع مرة كل 400ms بالكتير). مقفولة بنفس مفتاح الاهتزاز في الإعدادات (body[data-buzz=0]). الضرب والتبديل والقنبلة ليها هزّتها في main.js
+export const HAPTIC = { aim: 12, reload: [14, 30, 14], gap: 400 };
+const hapAt = {}; export const haptic = k => { try { const t = performance.now(); if (t - (hapAt[k] ?? -1e9) < HAPTIC.gap || document.body?.dataset.buzz === '0') return false; hapAt[k] = t; return platform.buzz(HAPTIC[k]); } catch { return false; } };
 
 const $ = id => document.getElementById(id), run = (f, ...a) => { try { f?.(...a); } catch (e) { console.error(e); } };
 
@@ -48,25 +54,29 @@ export function bindControls(h = {}) {
   const shootAt = s => { s.on = true; fingers++; lastFire = performance.now(); run(h.fire?.down ?? h.fire); if (zones()) ringF.at(s.x, s.y); };
   const swipe = (s, e) => {
     if (s.done || !zones() || s.old) return; const g = swipeOf(e.clientX - s.x, e.clientY - s.y, e.timeStamp - s.t); if (!g) return;
-    s.done = true; lift(s); run(g === 'reload' ? h.reload : h.swap, 'swipe'); ringF.say(g); did(g);
+    s.done = true; lift(s); run(g === 'reload' ? h.reload : h.swap, 'swipe'); if (g === 'reload') haptic('reload'); ringF.say(g); did(g);
   };
   track('fire', { start: shootAt, move: swipe, stop(s, e, lost) { if (e && !lost) swipe(s, e); ringF.off(); lift(s); if (!s.done && !lost) did('fire'); } });
 
   // ---------- التصويب ----------
   track('aim', {
-    start(s) { s.look = zones() && !!h.look?.(); s.hold = !s.look && (zones() && settings.v.aim === 'hold') && typeof h.aim === 'function'; if (!s.look) aim(s.hold ? true : undefined); if (zones()) ringA.at(s.x, s.y); },
+    start(s) { s.look = zones() && !!h.look?.(); s.hold = !s.look && (zones() && settings.v.aim === 'hold') && typeof h.aim === 'function'; if (!s.look) { aim(s.hold ? true : undefined); haptic('aim'); } if (zones()) ringA.at(s.x, s.y); },
     move(s, e) { if (s.look) ringA.at(e.clientX, e.clientY); },
-    stop(s, e, lost) { ringA.off(); if (s.hold) aim(false); else if (s.look && e && !lost && e.timeStamp - s.t < TAP.ms && Math.hypot(e.clientX - s.x, e.clientY - s.y) < TAP.d) aim(undefined); if (!lost) did('aim'); },
+    stop(s, e, lost) { ringA.off(); if (s.hold) aim(false); else if (s.look && e && !lost && e.timeStamp - s.t < TAP.ms && Math.hypot(e.clientX - s.x, e.clientY - s.y) < TAP.d) { aim(undefined); haptic('aim'); } if (!lost) did('aim'); },
   });
 
   // ---------- العدّاد: لمسة عليه تعمّر. بس لو إنت بتضرب دلوقتي، اللمسة دي ضرب ----------
   track('rel', {
-    start(s) { s.fire = zones() && performance.now() - lastFire < BURST; if (s.fire) { s.old = true; shootAt(s); } else { run(h.reload); did('reload'); } },
+    start(s) { s.fire = zones() && performance.now() - lastFire < BURST; if (s.fire) { s.old = true; shootAt(s); } else { run(h.reload); haptic('reload'); did('reload'); } },
     stop(s) { if (s.fire) { ringF.off(); lift(s); } },
   });
   for (const [id, key] of [['swp', 'swap'], ['frag', 'frag'], ['smk', 'smoke'], ['med', 'med']]) if (h[key]) track(id, { start: () => { run(h[key]); } });
 
+  // ---------- زرار برّه الشاشة: نفس shootAt وlift، فلو صباع على الشاشة كمان الضرب مابيقفش غير لما الاتنين يترفعوا ----------
+  const key = { on: false }, keyUp = () => { held.delete(key); lift(key); };
+  const trigger = down => { if (!down) return keyUp(); if (key.on) return; key.on = true; fingers++; lastFire = performance.now(); run(h.fire?.down ?? h.fire); held.set(key, keyUp); };
+
   const release = () => { for (const f of [...held.values()]) f(); };
   on(document, 'visibilitychange', () => document.hidden && release()); on(window, 'blur', release);
-  return { release, off: () => { release(); offs.forEach(f => f()); } };
+  return { release, trigger, off: () => { release(); offs.forEach(f => f()); } };
 }

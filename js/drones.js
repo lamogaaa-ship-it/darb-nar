@@ -2,9 +2,11 @@
 import * as THREE from 'three';
 import { sfx, buzz } from './audio.js';
 import { damage } from './weapons.js';
+import { SOLO } from './cone.js';   // سماح الطلقة حوالين الدرون: نفس الرقم اللي العلامة بتترسم بيه (SHIP 3.3)
 const R = Math.random, rnd = (a, b) => a + R() * (b - a);
 const KINDS = { scout: { hp: 60, size: .34, speed: .55, dmg: 9, pts: 100, body: '#d7c3a0', wing: '#b3261a' }, heavy: { hp: 170, size: .52, speed: .32, dmg: 16, pts: 250, body: '#4b5a3c', wing: '#e2b21b' }, boss: { hp: 900, size: 1.15, speed: .22, dmg: 22, pts: 1500, body: '#26201c', wing: '#ff4b1f' } };
 function wing(side) { const s = new THREE.Shape(); s.moveTo(0, .16); s.lineTo(side * .62, .34); s.lineTo(side * 1.15, .02); s.lineTo(side * .72, .04); s.lineTo(side * .5, -.2); s.lineTo(0, -.16); return new THREE.ExtrudeGeometry(s, { depth: .05, bevelEnabled: true, bevelSize: .015, bevelThickness: .015, bevelSegments: 1 }).rotateX(-Math.PI / 2); }
+const BOLT = [new THREE.IcosahedronGeometry(.17, 1), new THREE.IcosahedronGeometry(.27, 1)], BOLT_M = [new THREE.MeshBasicMaterial({ color: '#ff3a12' }), new THREE.MeshBasicMaterial({ color: '#ffb03a', transparent: true, opacity: .4, blending: THREE.AdditiveBlending })]; // طلقة الدرون: geometry ومواد مشتركة (كل طلقة كانت بتعمل 2+2 جداد ومابيتعملهمش dispose)
 const WL = wing(-1), WR = wing(1), BODY = new THREE.IcosahedronGeometry(.34, 1).scale(.9, .62, 1.35), TAIL = new THREE.ConeGeometry(.2, .6, 3).rotateX(-Math.PI / 2), EYE = new THREE.SphereGeometry(.13, 14, 10), RING = new THREE.TorusGeometry(.17, .035, 6, 18);
 function build(k) {
   const g = new THREE.Group(), mat = c => new THREE.MeshStandardMaterial({ color: c, roughness: .5, metalness: .35, flatShading: true });
@@ -53,13 +55,13 @@ export class Drones {
   }
   // اتجاه نقطة حواليك بزاوية الشاشة: -π/2 قدامك، 0 يمين، π/2 وراك
   bearing(p) { const a = Math.atan2(p.x, -p.z) - this.yaw(); return Math.atan2(-Math.cos(a), Math.sin(a)); }
-  bolt(d) { const g = new THREE.Mesh(new THREE.IcosahedronGeometry(.17, 1), new THREE.MeshBasicMaterial({ color: '#ff3a12' })); g.add(new THREE.Mesh(new THREE.IcosahedronGeometry(.27, 1), new THREE.MeshBasicMaterial({ color: '#ffb03a', transparent: true, opacity: .4, blending: THREE.AdditiveBlending }))); const dur = 1.1 + d.r * .11; this.shots.push({ g, from: d.g.position.clone(), life: dur, dur, dmg: d.k.dmg }); g.position.copy(d.g.position); this.scene.add(g); sfx.bolt2(this.pan(g.position)); }
+  bolt(d) { const g = new THREE.Mesh(BOLT[0], BOLT_M[0]); g.add(new THREE.Mesh(BOLT[1], BOLT_M[1])); const dur = 1.1 + d.r * .11; this.shots.push({ g, from: d.g.position.clone(), life: dur, dur, dmg: d.k.dmg }); g.position.copy(d.g.position); this.scene.add(g); sfx.bolt2(this.pan(g.position)); }
   burst(p, n, size = 1) { for (let i = 0; i < n; i++) { const b = this.bits[this.bi++ % this.bits.length]; b.visible = true; b.position.copy(p); b.scale.setScalar(size * rnd(.6, 1.7)); b.material.color.set(['#ff8a2a', '#ffd36b', '#ff3a12', '#3a3330'][i % 4]); b.userData.v.set(rnd(-1, 1), rnd(-.4, 1.2), rnd(-1, 1)).multiplyScalar(2.6 * size); b.userData.life = rnd(.5, 1); } }
   shoot(w, spread) {
     const ray = new THREE.Ray(), best = new Map(), n = w.pellets || 1; let killed = 0, hit = null;
     for (let i = 0; i < n; i++) {
       const a = R() * 6.283, s = Math.sqrt(R()) * spread; ray.direction.set(Math.cos(a) * s, Math.sin(a) * s, -1).normalize().applyQuaternion(this.cam.quaternion); let near = null, nd = 1e9, eye = false;
-      for (const o of [...this.shots, ...this.list]) { const p = o.g.position, l = p.length(), off = ray.distanceToPoint(p), rad = o.k ? o.k.size * .78 + l * .012 : .42; if (off < rad && l < nd && ray.direction.dot(p) > 0) { near = o; nd = l; eye = !!o.k && off < o.k.size * .24; } }
+      for (const o of [...this.shots, ...this.list]) { const p = o.g.position, l = p.length(), off = ray.distanceToPoint(p), rad = o.k ? o.k.size * .78 + l * SOLO : .42; if (off < rad && l < nd && ray.direction.dot(p) > 0) { near = o; nd = l; eye = !!o.k && off < o.k.size * .24; } }
       if (near) { const b = best.get(near) || { n: 0, eye: false, d: nd }; b.n++; b.eye ||= eye; best.set(near, b); }
     }
     for (const [o, b] of best) {

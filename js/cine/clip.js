@@ -60,7 +60,9 @@ export class Clip {
   seg(o) { return { blob: new Blob(o.parts, { type: this.type }), t0: o.t0, t1: o.t1, size: o.size }; }
 
   // ---------- كل فريم (آخر حاجة في cine.end، بعد ما الصورة كلها اترسمت) ----------
-  frame() {
+  // أي استثناء هنا (MediaRecorder أو captureStream بيرموا وقت القطع) كان بيطلع من cine.end لحلقة الفريم في main.js ويوقّف اللعبة كلها. 3 فريمات ورا بعض بيفشلوا = التسجيل بيقف لوحده واللعبة تكمّل
+  frame() { try { this.tick(); this.bad = 0; } catch (e) { if (!this.bad++) console.warn('clip frame', e?.message || e); if (this.bad >= 3) this.ok = false; } }
+  tick() {
     const c = this.c, now = performance.now(), live = !!(this.ok && c.on && c.mode > 0); this.pace(now, live);
     if (live && this.old) this.drop(); // ماتش جديد: لقطات اللي فات بتتمسح
     if (live) this.toss = false;

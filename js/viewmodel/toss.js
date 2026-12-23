@@ -34,14 +34,14 @@ export class Toss {
   say(e) { this.onevent?.(e, this.kind); }
   // رفع الصباع: القنبلة خرجت خلاص. لو الحلقة لسه ماتشدّتش بتتشدّ دلوقتي
   go(sec, kind = this.kind, busy = false) {
-    const had = this.has && this.kind === kind; if (!KINDS.includes(kind)) return; this.kind = kind; if (!this.pulled) this.say('pin'); this.say('throw'); this.say('lever'); if (busy) { this.has = false; this.start('back'); return; }
+    const had = this.has && this.kind === kind; if (!KINDS.includes(kind)) return; if (!(sec >= 0 && sec < Infinity)) sec = .5; /* NaN/سالب كانت بتسمّم الحالة */ this.kind = kind; if (!this.pulled) this.say('pin'); this.say('throw'); this.say('lever'); if (busy) { this.has = false; this.start('back'); return; }
     if (this.k < .3) { this.cur.n.copy(POSE.front.n); this.cur.q.copy(POSE.front.q); this.cur.open = 1; } this.start('throw', sec); if (had) { if (!this.pulled) this.launch('ring'); this.launch('lever'); this.late = false; } else this.late = true; this.has = false; this.pulled = true; this.thumb = 0;
   }
   // قطعة بتطير من مكانها على القنبلة وتقع
   launch(name) { const f = this.fly.find(f => f.name === name); if (!this.parts || !this.small) return; this.g.updateMatrix(); f.o.position.copy(f.home).applyMatrix4(this.g.matrix); f.o.quaternion.setFromRotationMatrix(this.g.matrix); f.life = .75; f.o.visible = true; if (name === 'ring') { f.v.set(-.35 - Math.random() * .2, .75 + Math.random() * .2, .25); f.w.set(9, 4, 14); } else { f.v.set(-.5 - Math.random() * .3, 1.15 + Math.random() * .3, -.5); f.w.set(-19, 3, 6); } }
   // want: نوع القنبلة اللي الصباع ساحبها دلوقتي أو null. busy: الإيد مشغولة (تعمير) أو العين في المنظار
   update(dt, want = null, busy = false, small = true) {
-    this.small = small; if (want && !busy && KINDS.includes(want)) { if (this.state === '' || this.state === 'back' || this.state === 'throw' && this.t > this.len * FLING.stay) { this.kind = want; this.has = this.pulled = false; this.start('ready'); } else if (this.state === 'ready' && this.kind !== want) { this.kind = want; this.pulled = false; this.t = Math.min(this.t, TIME.reach); } } else if (this.state === 'ready') this.start('back');
+    this.small = small; if (!(dt >= 0)) dt = 0; if (dt > 1) dt = 1; if (want && !busy && KINDS.includes(want)) { if (this.state === '' || this.state === 'back' || this.state === 'throw' && this.t > this.len * FLING.stay) { this.kind = want; this.has = this.pulled = false; this.start('ready'); } else if (this.state === 'ready' && this.kind !== want) { this.kind = want; this.pulled = false; this.t = Math.min(this.t, TIME.reach); } } else if (this.state === 'ready') this.start('back');
     for (const f of this.fly) if (f.life > 0) { f.life -= dt; f.v.y -= 5.5 * dt; f.o.position.addScaledVector(f.v, dt); f.o.rotation.x += f.w.x * dt; f.o.rotation.y += f.w.y * dt; f.o.rotation.z += f.w.z * dt; if (f.life <= 0) f.o.visible = false; }
     if (!this.state) return; this.t += dt; const t = this.t, c = this.cur, mix = (a, b, x) => { c.n.lerpVectors(a.n, b.n, x); c.q.copy(a.q).slerp(b.q, x); c.open = a.open + (b.open - a.open) * x; };
     if (this.state === 'ready') {

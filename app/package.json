@@ -15,7 +15,9 @@
     "@capacitor/haptics": "9.0.0",
     "@capacitor/ios": "9.2.0",
     "@capacitor/screen-orientation": "9.0.2",
-    "@capacitor/share": "9.0.2"
+    "@capacitor/share": "9.0.2",
+    "darb-native": "file:plugins/darb-native",
+    "darb-space": "file:plugins/darb-space"
   },
   "devDependencies": {
     "@capacitor/cli": "9.2.0"

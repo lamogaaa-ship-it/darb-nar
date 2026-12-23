@@ -42,7 +42,9 @@ async function rare(port) {
     await p.evaluate(() => { const r = __dn.room, h = r.hurt; window.__hits = []; r.hurt = function (p, q, dmg, w, zone, now, x = {}) { if (p.id === 'host') __hits.push({ w, zone, dist: x.dist, n: x.n, dmg, gun: p.gun }); return h.apply(this, arguments); }; });
     const take = async (id, n) => {
       // صندوق أسطوري ينزل (العشوائي ثابت للحظة دي بس)، واللي جواه id
-      const d = await p.evaluate(async () => { const r = __dn.room, R = Math.random; Math.random = () => .95; r.lootAt = Date.now(); r.tick(); Math.random = R; return { id: r.lootD.id, tier: r.lootD.tier, need: r.lootD.need[0] }; });
+      const d = await p.evaluate(async () => { const r = __dn.room, R = Math.random; await (await import(new URL('js/net.js', location.href).href)).lootKit(); while (Date.now() < r.t0) await new Promise(f => setTimeout(f, 50));   // ملف اللوت بيوصل async والعدّ 3-2-1 قبل الضرب: tick قبلهم مابيولّدش صندوق (lootTick بيرجع)
+        Math.random = () => .95; r.lootAt = Date.now() - 1000; r.tick();   // ساعة الحَكَم (MONO) ممكن تتأخر ميلّي ثانية عن Date.now: lootAt=الآن بالظبط كان بيخلّي الصندوق مايتولّدش أحيانًا
+         Math.random = R; return { id: r.lootD.id, tier: r.lootD.tier, need: r.lootD.need[0] }; });
       ok(d.tier === 'epic', `${n}: الصندوق مش أسطوري ${d.tier}`); await p.evaluate(id => { __dn.room.lootD.what = id; }, id);
       if (n === 1) { await p.waitForFunction(() => performance.getEntriesByType('resource').filter(e => /v2\/(sahm|zelzal)\.glb/.test(e.name) && e.responseEnd > 0).length >= 2, { timeout: 20000 }).catch(() => null); ok(['manifest-rare.js', 'sahm.glb', 'zelzal.glb'].every(f => p.files.includes(f)) && !p.files.some(f => f.includes('-low')), 'صندوق نادر نزل: ملفات النادرين مانزلتش من قبل الفتح ' + p.files); info.warm = [...p.files]; }
       await shot(p, `${id}_before`); const before = await p.evaluate(() => __dn.S.cur); await p.waitForTimeout(d.need / 3 * 1000 + 400);

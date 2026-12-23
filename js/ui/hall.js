@@ -26,7 +26,7 @@ export function spotOf(room, W, H) {
     // الدايرة واقفة على الأرض دايمًا: على الموبايل بطول الشاشة تقريبًا، وعلى التابلت على قد العرض
     const r = Math.min(floor * .505, (tall ? W * .44 : W * .25)), left = tall ? 0 : (W < 620 ? 200 : mid(W * .27, 206, 262) + 18) + 6;   // آخر زراير الأوضاع (--nav في home.css)
     const gx = tall ? cx : cx + mid((left + W - 10) / 2 - cx, -r * .16, r * .16), near = Math.min(W - gx, gx - left) * 2; o.cx = gx;   // السلاح في نص المساحة الفاضية، قريب من نص الدايرة
-    o.ring = { x: cx, y: floor - r * .992, r }; o.w = Math.min(near * .92, r * 3.05); o.h = r * 1.34; o.cy = o.ring.y + r * .14;   // أقرب للأرض: انعكاسه تحته باين أكتر ويبان واقف مش طاير
+    o.ring = { x: cx, y: floor - r * .992, r }; o.w = Math.min(near * .96, r * 3.3); o.h = r * 1.7; o.cy = o.ring.y + r * .14;   // أقرب للأرض: انعكاسه تحته باين أكتر ويبان واقف مش طاير
   } else if (R.pod) {
     const [px, py, pa, pb] = R.pod; o.pod = { x: x + px * w, y: y + py * h, a: pa * w, b: pb * h }; const up = tall ? Math.min(floor - 132, W * .62) : floor - 4;
     o.w = Math.min(o.pod.a * 1.7, W * (tall ? .92 : .5)); o.h = tall ? up * .82 : floor - 27; o.cy = tall ? floor - up * .535 : 25 + o.h / 2;   // بالعرض: من تحت الحرف اللي فوق لحد سطح القاعدة، فالسلاح واقف عليها مش طاير فوقها. والموبايل الضيق (667×375) بيستخدم low عشان القاعدة تفضل فوق لوحة الأرقام

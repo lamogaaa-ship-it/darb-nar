@@ -22,9 +22,9 @@ export const stepWord = n => n === 1 ? 'خطوة' : n === 2 ? 'خطوتين' : n
 export const WHY = { hit: 'اتضربت، وقف', shot: 'ضربت، وقف', away: 'النت قطع', stop: 'سبته', far: 'لسه ماوصلتش', fast: 'استنى ثانية', taken: 'حد سبقك', gone: 'الصندوق راح' };   // قصيرة: جنب «وصلت» على 568
 const MSG_MS = 1800, END_MS = 2600, FIRST_MS = 3200;
 
-let L = null, io = null, box = null, ar = null, nEl = null, tEl = null, kEl = null, bar = null, go = null, css = null;
+let L = null, io = null, box = null, ar = null, nEl = null, tEl = null, kEl = null, bar = null, go = null, css = null, tag = null, tagN = null, tagW = null;
 // اللي اتكتب آخر مرة، عشان الـDOM يتلمس لما حاجة تتغيّر بس
-const WAS = { s: '', n: -2, t: null, k: null, deg: 1e9, open: -1, on: false, duck: false, tier: '', off: undefined, go: false }, was = { ...WAS };
+const WAS = { s: '', n: -2, t: null, k: null, deg: 1e9, open: -1, on: false, duck: false, tier: '', off: undefined, go: false, tag: false, tagN: -1, tagX: -1e9, tagY: -1e9, tagL: false, tagT: '' }, was = { ...WAS };
 const st = { msg: '', msgUntil: 0, end: '', endUntil: 0, other: '', power: null, powerAt: 0, powerMs: 0, duckUntil: 0, first: 0, holding: false };
 
 function mount() {
@@ -37,7 +37,9 @@ function mount() {
   const up = e => { if (!st.holding) return; st.holding = false; L?.hold(false); go.classList.remove('down'); };
   go.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (!L || !io?.can()) return; st.holding = true; go.classList.add('down'); L.hold(true); try { go.setPointerCapture(e.pointerId); } catch { } });
   for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) go.addEventListener(k, up);
-  box.append(ar, nEl, tEl, kEl, bar, go); top.append(box); return true;
+  box.append(ar, nEl, tEl, kEl, bar, go); top.append(box);
+  // العدّاد اللي جنب الصندوق: رقم كبير بيتحرك مع مكانه المترسوم على الشاشة (transform بس). الكبسولة فوق بتفضل زي ما هي
+  tag = el('div'); tag.id = 'lt-tag'; tag.setAttribute('aria-hidden', 'true'); tagN = el('b'); tagW = el('span'); tag.append(tagN, tagW); ($('hud') || top).append(tag); return true;
 }
 const T = (e, s) => { if (e.textContent !== s) e.textContent = s; };
 function say(n, t, k) { if (n !== was.n) { was.n = n; T(nEl, n < 0 ? '' : String(n)); nEl.hidden = n < 0; } if (t !== was.t) { was.t = t; T(tEl, t); } if (k !== was.k) { was.k = k; T(kEl, k); kEl.hidden = !k; } }
@@ -60,7 +62,7 @@ export const lootUI = {
   },
   duck(ms) { st.duckUntil = ms ? performance.now() + ms : 0; },
   clear() {
-    st.msg = st.end = st.other = ''; st.power = null; st.first = st.duckUntil = 0; st.holding = false; if (!box) return; box.classList.remove('show', 'duck', 'first', 'lost', 'nodir', 'btn'); go.hidden = true; go.classList.remove('down'); box.removeAttribute('data-s'); Object.assign(was, WAS);
+    st.msg = st.end = st.other = ''; st.power = null; st.first = st.duckUntil = 0; st.holding = false; if (!box) return; box.classList.remove('show', 'duck', 'first', 'lost', 'nodir', 'btn'); tag?.classList.remove('on'); go.hidden = true; go.classList.remove('down'); box.removeAttribute('data-s'); Object.assign(was, WAS);
   },
   frame(now) {
     if (!box || !L) return; const d = L.d, alive = io.can(), pw = st.power && now - st.powerAt < st.powerMs;
@@ -78,18 +80,30 @@ export const lootUI = {
     const h = d && (s === 'walk' || s === 'here' || s === 'open') ? L.heading?.() : null, dir = h?.ok ? Math.round(turn(d.hd, h.deg)) : null;
     const msg = now < st.msgUntil ? st.msg : '', tier = d ? TIER[d.tier] || TIER.common : '';
     if (dir !== null && dir !== was.deg) { was.deg = dir; ar.style.transform = `rotate(${dir}deg)`; }
-    const off = dir === null ? null : Math.abs(dir) > io.cone; if (off !== was.off) { was.off = off; box.classList.toggle('lost', off === true); box.classList.toggle('nodir', off === null); }
+    // الخطوات بتتعد في أي اتجاه (مفيش «لف مع السهم» وإنت ماشي)، والسهم بس لو البوصلة معروفة. «lost» اتشالت
+    const off = dir === null ? null : false; if (off !== was.off) { was.off = off; box.classList.toggle('lost', false); box.classList.toggle('nodir', off === null); }
     let goOn = false, fill = -1;
-    if (s === 'walk') { const left = d.steps - d.walked; say(left, stepWord(left), L.running ? 'ماتجريش' : msg || (off === null ? 'أي اتجاه' : off ? 'لف مع السهم' : tier)); }
+    // العلامة على الصندوق: من مكانه على الشاشة (fx.loot.onMark) مش من البوصلة. مجهول (مفيش رسم) والبوصلة كمان مجهولة = الزرار
+    const mk = L.mark?.(), blind = mk == null && dir === null, onIt = alive && L.facing();
+    if (s === 'walk') { const left = d.steps - d.walked; say(left, stepWord(left), L.running ? 'ماتجريش' : msg || (L.steps.stuck ? 'كبّر خطوتك' : tier)); }
     else if (s === 'here') {
-      // التثبيت: العلامة على الصندوق (في حدود aim) = بيبدأ يفتح لوحده. من غير بوصلة: الزرار
-      if (dir !== null) { L.hold(Math.abs(dir) <= io.aim && alive); say(-1, 'وصلت', msg || (st.other ? 'حد بيفتحه!' : Math.abs(dir) <= io.aim ? 'ثبّت عليه' : 'لف مع السهم')); }
+      // التثبيت: العلامة على الصندوق = بيبدأ يفتح لوحده. الزرار بس لو مفيش طريقة نعرف بيها
+      if (!blind) { L.hold(onIt); say(-1, 'وصلت', msg || (st.other ? 'حد بيفتحه!' : onIt ? 'ثبّت عليه' : dir !== null ? 'لف مع السهم' : 'دوّر عليه')); }
       else { goOn = true; say(-1, '', ''); }
       fill = 0;
     }
-    else if (s === 'open') { if (dir !== null) L.hold(Math.abs(dir) <= io.aim && alive); say(-1, 'بيتفتح', msg || 'ماتضربش'); fill = Math.max(0, Math.min(1, (now - d.at) / (d.ms || 2000))); goOn = dir === null && st.holding; }
+    else if (s === 'open') { if (!blind) L.hold(onIt); say(-1, 'بيتفتح', msg || 'ماتضربش'); fill = Math.max(0, Math.min(1, (now - d.at) / (d.ms || 2000))); goOn = blind && st.holding; }
     else if (s === 'end') say(-1, st.end, '');
     else if (s === 'pw') { say(-1, st.power, Math.ceil((st.powerMs - (now - st.powerAt)) / 1000) + ' ث'); fill = 1 - (now - st.powerAt) / st.powerMs; }
+    // العدّاد جنب الصندوق: بس وإنت ماشي ولسه ماوصلتش، والصندوق ظاهر
+    const sp = s === 'walk' && !duck ? io.spot?.() : null, tOn = !!sp?.on && sp.a > .4 && d.steps - d.walked > 0;
+    if (tOn !== was.tag) { was.tag = tOn; tag.classList.toggle('on', tOn); }
+    if (tOn) {
+      const left = d.steps - d.walked; if (left !== was.tagN) { was.tagN = left; T(tagN, String(left)); T(tagW, stepWord(left)); tag.classList.remove('pop'); void tag.offsetWidth; tag.classList.add('pop'); }
+      if (d.tier !== was.tagT) { was.tagT = d.tier; tag.dataset.t = d.tier; }
+      const right = sp.x + sp.s * .62 + 78 < innerWidth, x = Math.round(right ? sp.x + sp.s * .62 + 8 : sp.x - sp.s * .62 - 8), y = Math.round(sp.y - 4);
+      if (x !== was.tagX || y !== was.tagY || right !== was.tagL) { was.tagL = right; was.tagX = x; was.tagY = y; tag.style.transform = `translate(${x}px,${y}px)${right ? '' : ' translateX(-100%)'}`; }
+    }
     if (goOn !== was.go) { was.go = goOn; go.hidden = !goOn; box.classList.toggle('btn', goOn); }
     // شريط الفتح والقوة: transform بس، بخطوة 1%
     const f = fill < 0 ? -1 : Math.round(fill * 100); if (f !== was.open) { was.open = f; bar.hidden = f < 0; if (f >= 0) bar.firstChild.style.transform = `scaleX(${f / 100})`; }

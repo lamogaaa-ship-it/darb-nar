@@ -43,6 +43,8 @@
 	<string>اللعبة بتتلعب بالكاميرا: هي اللي بتوريك صحابك عشان تصوّب عليهم. الصور بتفضل على موبايلك ومابتتبعتش.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>عشان الموبايلات اللي على نفس الـWi‑Fi تتوصّل ببعض مباشرة في الماتش من غير تأخير.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>عشان «احفظ في الصور» يحط كليباتك وصورك من اللعبة في الصور. اللعبة بتضيف بس، ومابتشوفش صورك.</string>
 	<key>NSMotionUsageDescription</key>
 	<string>حركة الموبايل هي اللي بتوجّه سلاحك، وبتعرّف اللعبة إنت باصص فين.</string>
 	<key>UIApplicationSceneManifest</key>

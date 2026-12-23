@@ -71,6 +71,9 @@
 | three.js 0.170 | three.js authors | MIT |
 | Capacitor 9 وإضافاته: app وhaptics وshare وscreen-orientation (في التطبيق بس) | Ionic | MIT |
 | keep-awake 9.0.0 (في التطبيق بس) | Capacitor Community | MIT |
+| إضافة `darb-native` 1.0.0 (في التطبيق بس، `app/plugins/darb-native`): «احفظ في الصور» وزراير الصوت على أندرويد. مكتوبة للعبة بـKotlin وSwift، من غير أي مكتبة برّه Capacitor. اتراجع `@capacitor-community/media` 9.1.0 و`@capacitor-community/volume-buttons` 8.0.1 (الاتنين MIT) ومااتاخدوش (الأسباب في APP.md القسم 9) | معمولة للعبة | بتاعنا |
+| إضافة `darb-space` 0.1.0 (في التطبيق بس، `app/plugins/darb-space`): معمل المكان `space.html`. مكتوبة للعبة بـKotlin وSwift. على آيفون بتستخدم ARKit اللي جوه iOS نفسه | معمولة للعبة | بتاعنا |
+| ARCore SDK لأندرويد 1.58.0 (`com.google.ar:core`، في تطبيق أندرويد بس، ومعمل المكان `space.html` بس اللي بيستخدمه، واللعبة مابتندهوش). This application runs on Google Play Services for AR (ARCore), which is provided by Google and governed by the Google Privacy Policy. واستخدامه خاضع لـ[شروط Google](https://policies.google.com/terms) و[سياسة خصوصيتها](https://policies.google.com/privacy) | Google | [ARCore Additional Terms of Service](https://developers.google.com/ar/develop/terms)، مجاني وتجاري. مش Apache 2.0: Apache لكود الـSDK والأمثلة بس، والـ`.aar` تحت الشروط دي (`licenses/arcore.txt`) |
 | PeerJS 1.5.4 | PeerJS | MIT |
 | qrcode-generator 1.4.4 | Kazuhiko Arase | MIT |
 | MediaPipe Tasks Vision 0.10.21 وموديل Pose Landmarker Lite | Google | Apache 2.0 |

@@ -7,6 +7,12 @@ const codeIn = u => /(?:^darbnar:\/\/r\/|[?&]r=)(\d{5})\b/.exec(u || '')?.[1]; /
 const quiet = async fn => { try { return (await fn()) ?? true; } catch { return false; } };
 
 let lock = null, awake = false;
+// إضافتنا الصغيرة جوه التطبيق (app/plugins/darb-native): الحفظ في الصور، وزراير الصوت على أندرويد. في المتصفح null
+const nat = plug('DarbNative'), PART = 3 << 19; // 1.5MB في كل نداء (2MB بعد base64)، عشان كليب الدقيقة مايتحطّش في رسالة واحدة
+const b64 = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => { const s = String(r.result); ok(s.slice(s.indexOf(',') + 1)); }; r.onerror = () => no(r.error); r.readAsDataURL(blob); });
+// زراير الصوت كزناد: أندرويد بس. على iPhone مفيش طريقة عامة من غير ما الصوت يتغيّر أو من غير كاميرا أصلية (APP.md)
+const KEYS = !!nat && cap.getPlatform() === 'android';
+if (KEYS) quiet(() => nat.keys({ on: false })); // الصفحة اتحمّلت من جديد: الزراير ترجع للصوت لحد ما الماتش يطلبها
 
 async function hold() {
   if (!awake || lock || document.visibilityState !== 'visible') return;
@@ -61,6 +67,33 @@ export const platform = {
       t += d;
     });
     return true;
+  },
+
+  // «احفظ في الصور»: جوه التطبيق بس. في المتصفح saves = false والزرار مابيتعملش أصلًا
+  saves: !!nat,
+  // بترجّع 'saved' أو 'denied' (اللاعب رفض إذن الصور) أو 'failed'
+  async save(blob, name) {
+    if (!nat || !blob?.size) return 'failed';
+    const mime = (blob.type || '').split(';')[0].trim() || 'application/octet-stream'; let id = null;
+    try {
+      ({ id } = await nat.open({ ext: String(name).split('.').pop() }));
+      for (let i = 0; i < blob.size; i += PART) await nat.write({ id, data: await b64(blob.slice(i, i + PART)) });
+      const r = await nat.save({ id, name, mime, kind: mime.startsWith('image/') ? 'photo' : 'video' }); id = null; return r ? 'saved' : 'failed';
+    } catch (e) { if (id) quiet(() => nat.drop({ id })); return e?.code === 'DENIED' ? 'denied' : 'failed'; }
+  },
+
+  // زراير الصوت كزناد (إعداد «زراير الصوت تضرب»). keys = false في المتصفح وعلى iPhone، وساعتها الإعداد مابيظهرش
+  keys: KEYS,
+  // fn(true) مع الضغط وfn(false) مع الرفع، لزرار الصوت اللي فوق أو اللي تحت
+  onKey(fn) { if (KEYS) quiet(() => nat.addListener('key', e => fn(!!e?.down))); },
+  // true: الزراير للعبة والصوت مابيتغيّرش. false: ترجع للصوت عادي
+  holdKeys(on) { if (KEYS) return quiet(() => nat.keys({ on: !!on })); },
+
+  // زرار الرجوع في أندرويد: fn() بتقفل أعلى طبقة / ترجع شاشة / تسأل عن الخروج من الماتش، وبترجّع false لو مفيش حاجة تتقفل (الرئيسية).
+  // ساعتها بنصغّر التطبيق (minimizeApp) ومانقفلوش (exitApp). من غير fn الزرار بيصغّر التطبيق على طول. بيرجّع true لو اتسجّل
+  onBack(fn) {
+    const a = plug('App'); if (!a?.addListener || cap.getPlatform() !== 'android') return false;
+    quiet(() => a.addListener('backButton', () => { let r; try { r = typeof fn === 'function' ? fn() : false; } catch { r = true; } if (r === false) quiet(() => a.minimizeApp()); })); return true;
   },
 
   keepAwake(on) {

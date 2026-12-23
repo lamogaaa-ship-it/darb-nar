@@ -1,6 +1,7 @@
 // شاشة الانتظار: عنوان، شريط، ونسبة حقيقية لملفات عين اللعبة. ولو النت قطع: رسالة و«جرّب تاني».
 //   loading.show(title) / title(t) / hide()
 //   loading.leave(fn)                         «رجوع» على الشاشة نفسها وهي مستنية (الغرفة مابتردّش)
+//   await loading.hang(promise, { skip })      كاميرا (أو أي وعد) مابترجعش لا قبول ولا رفض: بعد 8 ثواني «رجوع» (و«كمّل من غير كاميرا» لو skip). → قيمة الوعد، أو 'back' أو 'skip'
 //   await loading.run(title, fn)               → true، أو false لو اللاعب رجع بعد ما فشلت
 //   await loading.eye({ camera, load })        → 'ok' | 'camera' (مرفوضة) | 'back' | 'broken' (المتصفح مش بيعرف)
 import { eyeFiles } from './eyefiles.js';
@@ -28,9 +29,16 @@ const choice = () => new Promise(ok => {
 
 export const loading = {
   get on() { return $('load').classList.contains('on'); },
-  show(t) { stop(); back = null; const l = $('load'); l.classList.add('on'); l.classList.remove('bad'); $('lo-again').hidden = $('lo-back').hidden = true; $('lo-note').textContent = ''; bar(null); if (t) this.title(t); },
+  show(t) { stop(); back = null; const l = $('load'); l.classList.add('on'); l.classList.remove('bad'); $('lo-again').hidden = $('lo-back').hidden = true; if ($('lo-skip')) $('lo-skip').hidden = true; $('lo-note').textContent = ''; bar(null); if (t) this.title(t); },
   title(t) { $('lo-t').textContent = t; },
   leave(fn) { $('lo-back').hidden = false; back = () => { this.hide(); fn(); }; },
+  hang(p, { skip = false, ms = 8000 } = {}) {
+    return new Promise(res => {
+      let done = false; const fin = v => { if (done) return; done = true; clearTimeout(t); $('lo-back').hidden = true; if ($('lo-skip')) $('lo-skip').hidden = true; back = null; res(v); };
+      const t = setTimeout(() => { $('lo-note').textContent = 'الكاميرا مابتردّش. ممكن تكون مفتوحة في تطبيق تاني'; $('lo-back').hidden = false; back = () => fin('back'); if (skip && $('lo-skip')) { $('lo-skip').hidden = false; $('lo-skip').onclick = () => fin('skip'); } }, ms);
+      p.then(fin, () => fin(false));
+    });
+  },
   hide() { stop(); back = null; $('load').classList.remove('on', 'bad'); },
   // النت قطع. بيكمّل لوحده لو النت رجع
   async fail(note) { stop(); $('load').classList.add('on', 'bad'); this.title('النت قطع'); $('lo-note').textContent = note || 'شوف النت ودوس «جرّب تاني»'; $('lo-again').hidden = $('lo-back').hidden = false; return choice(); },
@@ -39,7 +47,7 @@ export const loading = {
   },
   async eye({ camera, load }) {
     const TITLE = 'بننزّل عين اللعبة', get = () => { if (eyeFiles.done) return Promise.resolve(); this.show(TITLE); follow(); const p = eyeFiles.need(); p.catch(() => { }); return p; };
-    this.show('بنشغّل عين اللعبة'); let files = get(); if (!await camera()) { this.hide(); return 'camera'; }
+    this.show('بنشغّل عين اللعبة'); let files = get(); { const c = await this.hang(camera()); if (c === 'back') { this.hide(); return 'back'; } if (!c) { this.hide(); return 'camera'; } }
     for (let again = false; ;) {
       let gone = false; const leave = new Promise(ok => { back = () => { gone = true; ok(); }; }); if (!eyeFiles.done) $('lo-back').hidden = false;
       try {

@@ -12,7 +12,7 @@ export function signal(parts, { seed = 1, hz = 60, gyro = true } = {}) {
   const emit = (av, af, al, rot) => {   // أسامي: رأسي، قدام، جنب (m/s²). rot: [حوالين الجاذبية، حوالين قدام، حوالين جنب] درجة/ثانية
     const tremor = .15 * Math.sin(2 * Math.PI * 9.3 * t), a = [0, 1, 2].map(i => ((G + av) * P.up[i] + af * P.fw[i] + (al + tremor) * P.sd[i] + gauss() * .25) * P.flip);
     const w = [0, 1, 2].map(i => rot[0] * P.up[i] + rot[1] * P.fw[i] + rot[2] * P.sd[i] + gauss() * 2);
-    out.push([t * 1000, a[0], a[1], a[2], gyro ? { beta: w[0], gamma: w[1], alpha: w[2] } : null]);
+    out.push([t * 1000, a[0], a[1], a[2], gyro ? { alpha: w[0], beta: w[1], gamma: w[2] } : null]);   // ترتيب المواصفة والمتصفحات: alpha حوالين x
     t += 1 / hz * (1 + (r() - .5) * .12);   // توقيت الحساس مش مظبوط
   };
   for (const p of parts) {

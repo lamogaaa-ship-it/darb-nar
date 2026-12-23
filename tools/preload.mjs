@@ -9,7 +9,7 @@
 // لازم رقم النسخة يتغيّر مع كل نشر، وإلا مفيش حاجة من ده هتشتغل
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs'; import { dirname, join, normalize, relative } from 'node:path'; import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), page = join(root, 'index.html'), read = p => readFileSync(join(root, p), 'utf8');
-const A = '<!-- boot: tools/preload.mjs -->', B = '<!-- /boot -->', MAIN = ['js/ui/settings.js', 'js/ui/screen.js', 'js/ui/credits.js', 'js/main.js'];
+const A = '<!-- boot: tools/preload.mjs -->', B = '<!-- /boot -->', MAIN = ['js/errlog.js', 'js/flags.js', 'js/flagbind.js', 'js/ui/settings.js', 'js/ui/screen.js', 'js/ui/credits.js', 'js/main.js'];
 
 function boot(FIRST, WORKER, MAIN) {
   const h = document.documentElement, build = h.dataset.build, ready = () => h.classList.contains('ready'), v = f => f.startsWith('js/') ? f + '?v=' + build : f;
@@ -20,7 +20,10 @@ function boot(FIRST, WORKER, MAIN) {
   const heal = window.dnHeal = auto => { if (healing) return true; if (auto) { if (mem('sessionStorage', 'dn-heal') === build) return false; mem('sessionStorage', 'dn-heal', build); if (mem('sessionStorage', 'dn-heal') !== build) return false; } healing = true; pull([...FIRST, ...MAIN].map(v).concat(WORKER), 'reload').then(() => location.reload(), () => { healing = false; show(); }); return true; };
   const fail = () => { if (!ready() && !heal(true)) show(); };
   // error من ملفاتنا بس (اسم الملف فاضي في أخطاء الـimport على Safari)، مش من إضافة في المتصفح
-  addEventListener('error', e => { if (e.message && !ready() && (!e.filename || e.filename.startsWith(location.origin))) setTimeout(fail, 1500); });
+  // + السجل (js/errlog.js): أي خطأ قبل ما errlog يتحمّل بيستنى في dnQ (50 بالكتير) وهو بيسحبه. مفيش حاجة بتتبعت
+  const q = (k, m) => { const a = window.dnQ ||= []; if (!Array.isArray(a) || a.length < 50) a.push([k, String(m).slice(0, 160)]); };
+  addEventListener('error', e => { if (e.message && (!e.filename || e.filename.startsWith(location.origin))) q('error', e.message); if (e.message && !ready() && (!e.filename || e.filename.startsWith(location.origin))) setTimeout(fail, 1500); });
+  addEventListener('unhandledrejection', e => q('reject', e.reason?.message ?? e.reason));
   // النت اتعلّق: 15 ثانية ولا ملف وصل. لو وصل بعدها، ready بتشيل الرسالة
   let seen = -1; const dog = setInterval(() => { if (ready()) return clearInterval(dog); const n = performance.getEntriesByType('resource').length; if (n === seen) show(); seen = n; }, 15000);
   if (mem('localStorage', 'dn-build') !== build) { const f = window.fetch; window.fetch = (u, o) => f.call(window, u, { cache: 'no-cache', ...o }); addEventListener('load', () => pull(WORKER, 'no-cache').catch(() => { })); }
@@ -41,7 +44,7 @@ export function build(html = read('index.html')) {
   const i = html.indexOf(A), j = html.indexOf(B); if (i < 0 || j < i) throw new Error('علامات boot مش موجودة في index.html'); return { html: html.slice(0, i) + block + html.slice(j + B.length), n: first.length, js: js.length, v };
 }
 // صفحات القياس (js/lab/): مش في الرئيسية ولا في اللعب. كل صفحة بتاخد رقم النسخة على ملف كودها وملف الرقم، عشان نفس مشكلة الكاش مايحصلش فيها
-const LAB = { 'models.html': { main: 'js/lab/models.js', imports: ['js/ui/version.js'] } };
+const LAB = { 'models.html': { main: 'js/lab/models.js', imports: ['js/ui/version.js'] }, 'space.html': { main: 'js/lab/space.js', imports: ['js/ui/version.js', 'js/lab/space-math.js'] } };
 export function buildLab(file, html = read(file)) {
   const v = read('js/ui/version.js').match(/VERSION = '([^']+)'/)[1], { main, imports } = LAB[file]; html = html.replace(/<html([^>]*?)(?: data-build="[^"]*")?>/, `<html$1 data-build="${v}">`);
   const i = html.indexOf(A), j = html.indexOf(B); if (i < 0 || j < i) throw new Error(`علامات boot مش موجودة في ${file}`);

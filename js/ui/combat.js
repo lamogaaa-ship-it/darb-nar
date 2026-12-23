@@ -56,7 +56,7 @@ export const combat = {
     const row = el('div', 'kb-main glass strong round'); row.insertAdjacentHTML('beforeend', weaponSVG(w));
     row.append(el('b', 'kb-t', 'وقّعت ' + (name || 'خصمك')), el('small', 'kb-d', Number.isFinite(dist) ? Math.round(dist) + ' م' : '')); kb.append(row);
     const list = (Array.isArray(medals) ? medals : []).slice(0, 4); if (!list.length && zone === 'head') list.push('head');
-    if (list.length) { const m = el('div', 'kb-m'); list.forEach((k, i) => { const t = k === 'streak' && streak ? 'سلسلة ' + streak : MEDALS[k] || String(k); const s = el('span', 'md md-' + k, t); s.style.animationDelay = i * 90 + 'ms'; m.append(s); }); kb.append(m); }
+    if (list.length) { const m = el('div', 'kb-m'); list.forEach((k, i) => { const t = k === 'streak' && streak ? 'سلسلة ' + streak : (Object.hasOwn(MEDALS, k) ? MEDALS[k] : "") || String(k); const s = el('span', 'md md-' + k, t); s.style.animationDelay = i * 90 + 'ms'; m.append(s); }); kb.append(m); }
     kbAnim?.cancel(); kbAnim = kb.animate?.([{ opacity: 0, transform: 'translateY(8px) scale(1.25)' }, { opacity: 1, transform: 'none', offset: .1 }, { opacity: 1, transform: 'none', offset: .8 }, { opacity: 0, transform: 'none' }], { duration: 2400, easing: 'ease-out', fill: 'backwards' }); kb.classList.add('on');
     clearTimeout(this._kt); this._kt = setTimeout(() => kb.classList.remove('on'), 2400);
   },
