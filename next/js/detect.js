@@ -141,7 +141,8 @@ export class Detector {
        m = scan ? this.wide(this.scans % 2 === 1) : fast ? this.fit() : this.crop(), shot = performance.now(), t0 = shot; let res;
     try {
       if (this.w) {
-        const W = scan ? FAST.ask : CW, H = scan ? FAST.ask : m.H, bmp = await within(createImageBitmap(this.v, m.sx, m.sy, m.w, m.h, { resizeWidth: W, resizeHeight: H }).catch(() => createImageBitmap(this.v, m.sx, m.sy, m.w, m.h)));
+        const W = scan ? FAST.ask : CW, H = scan ? FAST.ask : m.H, g0 = performance.now(), bmp = await within(createImageBitmap(this.v, m.sx, m.sy, m.w, m.h, { resizeWidth: W, resizeHeight: H }).catch(() => createImageBitmap(this.v, m.sx, m.sy, m.w, m.h)));
+        const G = this.grabs ||= []; G.push(performance.now() - g0); if (G.length > 60) G.shift();   // e/speed 6: زمن قصّة الكشف (createImageBitmap على الخيط الرئيسي) لسطر التجربة
         res = await this.ask(scan ? { t: 'scan', bmp, map: m } : { t: 'run', bmp, map: m }, [bmp], 4000, 'eye stuck');
       } else { this.core.fit(m.H); this.core.x.drawImage(this.v, m.sx, m.sy, m.w, m.h, 0, 0, CW, m.H); res = this.core.run(this.core.c, m); }
       this.fail = 0;

@@ -193,7 +193,7 @@ const heading = () => { const h = eye.heading?.(); return h?.ok ? +h.deg.toFixed
 function shoot(now, chain = false) {
   const w = W(); if (!S.live || !S.alive || S.reloading || now < S.next || S.overheated) return false;
   if (S.ammo[w.id] <= 0) { sfx.dry(); haptic('dry'); S.next = now + 250; S.hold = false; reload(); return false; }
-  const spread = fire(S, w, now, chain, S.ads); if (EYE2.hold) reticle.fired(now); S.ammo[w.id]--; ammoUI(); gun.fire(); cine.kick(w.id); if (!body.classList.contains('scoped')) { const a = muzzleAt(); fx.muzzle({ ...a, w, size: innerHeight * (S.ads ? .17 : .32), port: gun.point('port') }); fx.tracer({ from: a, to: mid(), w }); } fx.surf?.shot({ w: w.id, sound: sfx.surf }); sfx.gun(w.id); haptic(S.ammo[w.id] === 0 ? 'empty' : 'shot', w.id);
+  const spread = fire(S, w, now, chain, S.ads); if (EYE2.hold) eye.pressShown = reticle.shown(); if (EYE2.hold) reticle.fired(now);   /* اللي كان معروض وقت الضغطة، قبل ما fired تنزّل count (عدّاد العقد في sharp.js) */ S.ammo[w.id]--; ammoUI(); gun.fire(); cine.kick(w.id); if (!body.classList.contains('scoped')) { const a = muzzleAt(); fx.muzzle({ ...a, w, size: innerHeight * (S.ads ? .17 : .32), port: gun.point('port') }); fx.tracer({ from: a, to: mid(), w }); } fx.surf?.shot({ w: w.id, sound: sfx.surf }); sfx.gun(w.id); haptic(S.ammo[w.id] === 0 ? 'empty' : 'shot', w.id);
   if (S.smoke > now) { unhide(); if (S.mode === 'duel') room.send({ t: 'unsmoke' }); }
   if (w.heat) { S.heat += w.heat; if (S.heat >= 1) { S.overheated = true; toast(w.name + ' سخن، استنى يبرد'); setTimeout(() => { S.overheated = false; S.heat = 0; }, 2200); } }
   if (S.mode === 'solo') { const h = drones.shoot(w, spread); drones.nShots = (drones.nShots || 0) + 1; if (h) { drones.hitN = (drones.hitN || 0) + 1; const at = fx.hitAt(null, h.who); feel.land({ zone: h.zone, at, w, dmg: h.dmg, size: h.size, foe: h.who }); if (h.down) felled({ weapon: w.id, at, foe: h.who }); } }
@@ -212,6 +212,7 @@ function shoot(now, chain = false) {
     };
     // مالقاش حد والقصّات مفتوحة: الحكم بييجي بعد كشف أو اتنين على لقطة لحظة الضغط نفسها
     if (first || !(sharp || eye.crops()) || !eye.cue?.fire(w, spread, h => { if (S.live && S.alive && room && S.mode === 'duel') verdict(h); })) verdict(first);
+    if (EYE2.hold) eye.pressShown = null;   // ماتفضلش لضغطة جاية
   }
   if (!S.ammo[w.id]) setTimeout(reload, 220);
   return true;
