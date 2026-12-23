@@ -13,7 +13,7 @@ import { gearMark, icon, installIcons, setMark } from './icons.js';
 
 export const SIZE = { open: [92, 24], big: [140, 36], mini: [40, 10], far: [18, 18], ring: [26, 26] };   // مقاس التصميم قبل المقياس. big: نفس الشكل المفتوح بس لما العلامة عليه أو لسه متصاب: التجهيز بيتقري هنا (مفيش حاجة على الجسم)
 const KEEP = ['pill', 'pts', 'gear', 'rel', 'med', 'life', 'feed', 'score', 'streak', 'fire', 'aim', 'swp', 'frag', 'smk', 'ping', 'recs', 'banner'];
-const S_MIN = .94, S_MAX = 1.2, FAR_IN = 15, FAR_OUT = 13, NEAR_DEG = 6, HIT_MS = 1600, MAX_OPEN = 3, LOST_MS = 2000, GHOST_MS = 620, GHOST_HOLD = 400;   // الدم الشبح: الجزء اللي راح بيفضل أبيض 400 وبعدين يختفي
+const S_MIN = .94, S_MAX = 1.2, FAR_IN = 15, FAR_OUT = 13, NEAR_DEG = 6, HIT_MS = 1600, MAX_OPEN = 3, LOST_MS = 2000, LOST_FULL = 700, LOST_FADE = 1300, GHOST_MS = 620, GHOST_HOLD = 400;   // الدم الشبح: الجزء اللي راح بيفضل أبيض 400 وبعدين يختفي
 const BIG_HOLD = 350;                                // الكبيرة بتفضل شوية بعد ما العلامة تعدّي، عشان ماترجّش على حافة الجسم
 const LATE = 1500, BLIND = 8000;                     // «وقع» بعد ما وقته يخلص من غير رسالة رجوع: نستنى كده وبعدها الشارة تختفي
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -140,21 +140,25 @@ export class Cards {
     if (on !== c.lv) { c.lv = on; c.line.style.display = on ? '' : 'none'; } if (!on) return; const right = c.x + c.w / 2 > hd.x, ax = hd.x + (right ? r : -r) * .55, ay = hd.y - r * .95, below = c.y + c.h / 2 < ay, bx = below ? clamp(hd.x + (right ? r : -r) * 1.1, c.x + 8, c.x + c.w - 8) : right ? c.x : c.x + c.w, by = below ? c.y + c.h : c.y + c.h / 2, l = Math.hypot(bx - ax, by - ay);
     c.line.style.transform = `translate3d(${ax.toFixed(1)}px,${ay.toFixed(1)}px,0) rotate(${Math.atan2(by - ay, bx - ax).toFixed(3)}rad) scaleX(${l.toFixed(1)})`;
   }
+  covered(hd, e) { const V = this.vis; if (V) for (let i = 0; i < V.length; i++) { const v = V[i], b = v.box; if (v !== e && !v.lost && num(v.fade, 1) >= .4 && b && hd.x > b.x && hd.x < b.x + b.w && hd.y > b.y && hd.y < b.y + b.h) return true; } return false; }
   lost(c, e, now) {
     if (!c.pm) { const m = document.createElement('div'); m.className = 'pm glass round' + (c.ally ? ' ally' : ''); m.innerHTML = icon('pin', 'pm-i') + '<span>آخر مكان</span>'; m.style.display = 'none'; this.root.append(m); c.pm = m; }
-    const hd = e.pts.head, a = clamp((LOST_MS - num(e.age, 0)) / 800, 0, 1) * .85, on = a > .02 && hd.x > this.pl && hd.x < this.W - this.pr && hd.y > this.pt && hd.y < this.H - this.pb;
+    const ring = document.documentElement.dataset.ring === '1';   // نسخة /next/ (js/ui/trialboot.js): كاملة لحد 700 مللي وتبهت لحد 1300، فوق الراس وبعيدة عن العلامة، ومرة لكل ضياع، وتختفي تحت شخص متكشف. المقفول = الأصلي بالحرف
+    const hd = e.pts.head, a = ring ? clamp((LOST_FADE - num(e.age, 0)) / (LOST_FADE - LOST_FULL), 0, 1) * .85 : clamp((LOST_MS - num(e.age, 0)) / 800, 0, 1) * .85, cov = ring && a > .02 && this.covered(hd, e); if (cov) c.pmDone = true;
+    let px = hd.x, py = hd.y; if (ring) { py -= Math.max(num(hd.r, 12) * 1.5, 18); const dx = px - this.W / 2, dy = py - this.H / 2, d = Math.hypot(dx, dy); if (d < 44) { const k = d > 1 ? 44 / d : 0; px = this.W / 2 + (d > 1 ? dx * k : 0); py = this.H / 2 + (d > 1 ? dy * k : -44); } }   // فوق الراس، وبعيدة 44px عن دايرة العلامة
+    const on = !(ring && c.pmDone) && a > .02 && px > this.pl && px < this.W - this.pr && py > this.pt && py < this.H - this.pb;   // مكان الشارة الفعلي (بعد النقل فوق الراس) هو اللي بيتفحص
     if (on !== c.pmShown) { c.pmShown = on; c.pm.style.display = on ? '' : 'none'; } if (!on) return;
-    const x = Math.round(hd.x), y = Math.round(hd.y), ar = Math.round(a * 50) / 50;
+    const x = Math.round(px), y = Math.round(py), ar = Math.round(a * 50) / 50;
     if (x !== c.pmx || y !== c.pmy) { c.pmx = x; c.pmy = y; c.pm.style.transform = `translate3d(${x}px,${y}px,0)`; } if (ar !== c.pa) { c.pa = ar; c.pm.style.opacity = ar; }
   }
 
   update(visible, playerOf, now, opt) {
     if (!this.root) this.mount(); const dt = clamp((now - this.last) / 1000, .001, .1); this.last = now;
     if (now - this.mt > 700 || this.W !== innerWidth || this.H !== innerHeight || this.kb && this.kb.classList.contains('on') !== this.kbOn) this.measure(now);
-    const aim = opt?.aim, near = NEAR_DEG * num(opt?.ppd, this.H / 40), L = this.list ||= [], V = visible || []; let n = 0;
+    const aim = opt?.aim, near = NEAR_DEG * num(opt?.ppd, this.H / 40), L = this.list ||= [], V = visible || []; let n = 0; this.vis = V;
     for (let i = 0; i < V.length; i++) {
       const e = V[i], p = playerOf ? playerOf(e.id) : null; if (!p) continue; const c = this.get(e.id); c.seenAt = now; c.e = e; this.fill(c, p, now);
-      if (e.lost && !c.late) { this.show(c, false); this.lost(c, e, now); continue; } if (c.pmShown) { c.pmShown = false; c.pm.style.display = 'none'; }
+      if (e.lost && !c.late) { this.show(c, false); this.lost(c, e, now); continue; } c.pmDone = false; if (c.pmShown) { c.pmShown = false; c.pm.style.display = 'none'; }
       const a = clamp(num(e.fade, 1), 0, 1); if (a < .02 || !e.pts?.head || c.late) { this.show(c, false); continue; } c.a = a; const hd = e.pts.head, d = num(e.dist, 8), r = Math.max(4, num(hd.r, 12)); c.hx = hd.x; c.hy = hd.y; c.hr = r;
       c.far = d > (c.far ? FAR_OUT : FAR_IN); const dx = Math.max(0, Math.abs(hd.x - this.W / 2) - r * 2.2), dy = Math.max(hd.y - r - this.H / 2, this.H / 2 - hd.y - r * 8, 0), off = Math.hypot(dx, dy);
       c.pr = e.id === aim && aim != null ? 1e4 : now - c.hitAt < HIT_MS ? 5e3 - off : off < near ? 2e3 - off : 0; c.open = false; c.big = false; L[n++] = c;

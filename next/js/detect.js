@@ -3,6 +3,7 @@ import { CW, focalOf, within } from './lens.js';
 import { among, score, similar, decide } from './look.js';
 import { EYE2 } from './eye/flags.js';
 import * as FL from './eye/flags.js';   // eyeRoom بالـnamespace: اختبارات بتبدّل flags.js بنسخة فيها EYE2 بس
+import { noteWhere } from './eye/where.js';   // تقرير الضرب: المكان وعدد الخصوم (step بيحدّثهم)
 export { average, similar } from './look.js';
 
 const CROPS = [1, .55, .3];          // الكادر كله، ثم تقريب على النص عشان البعيد
@@ -135,6 +136,7 @@ export class Detector {
   async step(now) {
     if (this.cue?.lower?.(now)) this.dimmed = now;   // EYE2.hold: «هتتحسب» بتنزل كل فريم أول ما الدليل يقدم، وmain بيرسم العلامة تاني لو dimmed === now (مقفول = ولا حاجة ولا حقل)
     if (this.busy || !(this.w || this.core) || !this.v.videoWidth || now - this.last < Math.max(50, this.ms * (this.w ? 1.2 : 1.7))) return;
+    noteWhere(this);   // تقرير الضرب: المكان وعدد الخصوم (js/eye/where.js)، بنفس معدّل الكشف
     this.busy = true; this.last = now; const fast = this.fastOn, scan = fast && now - this.scanAt >= Math.max(FAST.scan, this.scanMs * 4) && now - this.at < this.fresh * FAST.stale,   // الهيكل بيعجّز: هو الأول   // الكاشف ربع وقت الـworker بالكتير على الموبايل البطيء
        m = scan ? this.wide(this.scans % 2 === 1) : fast ? this.fit() : this.crop(), shot = performance.now(), t0 = shot; let res;
     try {

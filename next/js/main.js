@@ -57,6 +57,7 @@ import { prime, CANCEL } from './ui/prime.js';
 import { back, initBack } from './ui/back.js';
 import { tutor, seenAll as tutorDone, reset as tutorReset, legacy as oldPlayer } from './ui/tutor.js';
 import { nameOf as cleanName } from './rules/limits.js';
+import { missWhy, cantOf } from './ui/shotwhy.js';
 import { trialBoot } from './ui/trialboot.js';   // لوحة التجربة (نسخة /next/ بس): من غير NEXT مابتتحمّلش
 
 const $ = id => document.getElementById(id), body = document.body, video = $('cam'), Q = new URLSearchParams(location.search);
@@ -199,14 +200,13 @@ function shoot(now, chain = false) {
   else if (S.mode === 'duel') {
     const sharp = eye.cue?.on; // الحكم بالبكسل (EYE2.pixel) جاهز: كل الطلقات عليه، في أي وضع
     const first = sharp ? null : shootGate(eye.shoot(w, spread), eye), hd = heading(), last = S.ammo[w.id] === 0, ads = S.ads, blind = !first && (!eye.map || now - eye.at > eye.fresh); room.send({ t: 'shot', w: w.id, hd });
-    const pass = first ? null : passedBy(), verdict = h => {
+    const gh = ghostOf(eye.aim?.o), pass = first ? null : passedBy(), verdict = h => {
       const by = h ? null : pass; if (by) { room.send({ t: 'near', target: by.id, miss: by.miss, hd, side: by.side }); reticle.mark('near', by.side); }
       let why = null; // تقرير الضرب (js/eye/report.js): نفس سبب العلامة، و'near' و'ghost' و'blind' للتقرير بس
       if (h?.who && hidden[h.who.id] > now) reticle.why(why = P(h.who.id)?.away ? 'away' : 'smoke');
-      else if (h?.who) { const f = P(h.who.id), off = f?.alive === false ? 'down' : f?.safeUntil > performance.now() ? 'safe' : null; if (off === 'safe') reticle.why('safe'); why = off;   // الحَكَم هيرفضها: مفيش رقم (feel.fire)، والتقرير بالسبب. الـhit بتتبعت برضه والحكم عنده
+      else if (h?.who) { const f = P(h.who.id), off = f?.alive === false ? 'down' : f?.safeUntil > performance.now() ? 'safe' : null; if (off === 'safe') reticle.why('safe'); if (off) reticle.cant(off); else reticle.landed(); why = off;   // الحَكَم هيرفضها: مفيش رقم (feel.fire)، والتقرير بالسبب. الـhit بتتبعت برضه والحكم عنده
         sfx.range(h.who.id, h.dist); const m = { t: 'hit', target: h.who.id, w: w.id, zone: h.zone, part: h.part, n: h.hits, dist: +h.dist.toFixed(1), hd, last, ads, ...h.lock === 'place' && { lock: 'place' } }; feel.fire(P(h.who.id), m, fx.hitAt(mid(), h.who.id)); room.send(m); }
-      else if (by) why = 'near'; else if (ghostOf(eye.aim?.o)) why = 'ghost';
-      else reticle.why(why = h ? h.why || h.doubt || (h.status === 'none' ? 'unscanned' : h.status) : 'none');
+      else { const m = missWhy(h, by, gh); why = m.why; if (m.show) reticle.why(why); else if (why === 'ghost') reticle.cant(why); }   // gh = الشبح وقت الضغط (js/ui/shotwhy.js)
       report.add(h, why === 'none' && blind ? 'blind' : why, w.id, now);
       trialCtx.shot?.(h, why === 'none' && blind ? 'blind' : why, w.id, now);
     };
@@ -566,7 +566,7 @@ const onEye = eye.onresult; eye.onresult = now => { onEye(now); if (S.screen ===
 function radar() { const t = drones.threats().slice(0, 6), el = $('radar'), rx = innerWidth * .34, ry = innerHeight * .33; while (el.children.length < t.length) el.append(document.createElement('i')); [...el.children].forEach((n, i) => { const x = t[i]; n.style.display = x ? '' : 'none'; if (x) { n.className = x.hot ? 'hot' : ''; n.style.transform = `translate(${Math.sin(x.a) * rx}px,${-Math.cos(x.a) * ry}px) rotate(${x.a}rad)`; } }); }
 const now2 = () => performance.now();
 let helpAt = 0; // العلامة على زميل واقع: نداء كل نص ثانية، والحَكَم بيقوّمه بعد 3 ثواني
-function aimUI() { const a = eye.aim, d = S.mode === 'duel' && a && !a.who && !a.ally ? ghostOf(a.o) : null, help = d?.ally && S.alive && S.live && room?.rules.revive; if (help && now2() - helpAt > 480) { helpAt = now2(); room.send({ t: 'revive', target: d.id }); } reticle.aim(a, { live: S.mode === 'duel', note: help ? 'ثبّت عليه عشان يقوم' : d ? d.name + ' واقع' : a?.who && hidden[a.who.id] > now2() ? P(a.who.id)?.away ? 'النت قطع عنده' : 'جوه الدخان' : '' }); }
+function aimUI() { const a = eye.aim, d = S.mode === 'duel' && a && !a.who && !a.ally ? ghostOf(a.o) : null, help = d?.ally && S.alive && S.live && room?.rules.revive; if (help && now2() - helpAt > 480) { helpAt = now2(); room.send({ t: 'revive', target: d.id }); } reticle.aim(a, { live: S.mode === 'duel', cant: cantOf(d, a, help, P, now2()), note: help ? 'ثبّت عليه عشان يقوم' : d ? d.name + ' واقع' : a?.who && hidden[a.who.id] > now2() ? P(a.who.id)?.away ? 'النت قطع عنده' : 'جوه الدخان' : '' }); }
 if (EYE2.hold) eye.shown = () => reticle.shown();   // e/reticle: العلامة المعروضة فعلًا لعقد hold (hold.js بيقرا det.shown). مقفول = مفيش أثر
 
 // وضع المصوّر (CINE_PLAN 4.4، ‎?cam=1): مقفول = crew.js مابيتحمّلش ومفيش زرار. مفتوح = «ادخل مصوّر» في ورقة «العب»

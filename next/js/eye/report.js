@@ -7,6 +7,7 @@
 //   report.button(el)           ?debug بس: زرار «نزّل الأرقام» جوه el، بينزّل كل طلقة JSON على الموبايل نفسه (EYE_PLAN 7.5)
 // why فيها مفاتيح WHY اللي في js/ui/shotreport.js بس. أي سبب تاني بيتعدّ في other ومابيترسمش، لحد ما الواجهة يبقى ليها كلام ليه.
 import { judged } from '../rules/extras.js';
+import { WHERE } from './where.js';   // المكان وعدد الخصوم وقت كل طلقة (detect.js بيحدّثه)، للتقرير بس
 // أسباب رفض الحَكَم (DENY في js/rules/extras.js) بالكلام اللي بيطلع في سطر «رفض:»
 export const DENIED = { down: 'واقع', safe: 'محمي', fast: 'سريع', smoke: 'دخان', away: 'النت قاطع', gun: 'سلاح تاني', shape: 'مسافة أو شكل', lock: 'القفل', mate: 'زميل', dead: 'إنت واقع', who: 'مش موجود', off: 'برّه الماتش', flood: 'رسايل كتير' };
 export const denyLine = d => { const L = Object.entries(d || {}).filter(([k, v]) => DENIED[k] && v > 0).sort((a, b) => b[1] - a[1]); return L.length ? 'رفض: ' + L.map(([k, v]) => `${DENIED[k]} ${v}`).join('، ') : ''; };
@@ -18,9 +19,10 @@ const bump = (o, k) => { o[k] = (o[k] || 0) + 1; };
 
 export class Report {
   constructor({ debug = DEBUG } = {}) { this.debug = debug; this.clear(); }
-  clear(t0 = now()) { this.s = { shots: 0, hits: 0, head: 0, body: 0, limb: 0, phone: 0, near: 0, why: {}, other: {}, lock: {}, ref: null }; this.log = this.debug ? [] : null; this.t0 = t0; }
+  clear(t0 = now()) { this.s = { shots: 0, hits: 0, head: 0, body: 0, limb: 0, phone: 0, near: 0, why: {}, other: {}, lock: {}, ref: null, where: null }; this.log = this.debug ? [] : null; this.t0 = t0; }
   add(h, why, w, at, seen) {
     const s = this.s, ok = !why && !!h?.who; s.shots++;
+    if (WHERE.place) { const w = { place: WHERE.place, pick: WHERE.pick !== WHERE.place ? WHERE.pick : null, foes: WHERE.foes }, o = s.where; s.where = { ...w, moved: !!o && (o.moved || o.place !== w.place || o.pick !== w.pick || o.foes !== w.foes) }; }   // آخر حالة، وmoved لو اتغيّرت في الماتش
     if (ok) { s.hits++; if (ZONES.includes(h.zone)) s[h.zone]++; if (h.part === 'phone') s.phone++; if (h.lock) bump(s.lock, h.lock); }
     else if (why === 'near') s.near++;
     else { const k = why || 'none'; bump(KNOWN.includes(k) ? s.why : s.other, k); }
@@ -41,7 +43,7 @@ export class Report {
       if (s.ref) { text.push(`الحَكَم قبل ${s.ref.hits} من ${s.shots}`); const d = denyLine(s.ref.deny); if (d) text.push(d); }
       if (s.near) text.push(`قريبة من الخصم: ${s.near}`);
     }
-    return { ...s, why: { ...s.why }, other: { ...s.other }, lock: { ...s.lock }, ref: s.ref && { ...s.ref, deny: { ...s.ref.deny } }, text };
+    return { ...s, where: s.where && { ...s.where }, why: { ...s.why }, other: { ...s.other }, lock: { ...s.lock }, ref: s.ref && { ...s.ref, deny: { ...s.ref.deny } }, text };
   }
   // نسخة ثابتة من الأرقام وقت الزرار ما اتعمل: الماتش اللي بعده بيبدأ من الصفر ومايغيّرهاش
   dump(extra = {}) { return { kind: 'darb-nar-shots', v: 1, ...extra, summary: this.summary(), shots: this.log ? this.log.slice() : [] }; }

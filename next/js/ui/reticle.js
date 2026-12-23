@@ -17,6 +17,10 @@ export const WHY = { away: 'النت قطع عنده', none: 'مش شايف حد
 if (EYE2.who) WHY.stranger = 'مش لاعب';
 const $ = id => globalThis.document?.getElementById(id), num = v => typeof v === 'number' && isFinite(v);
 const STATES = ['none', 'person', 'locked'], RANK = { '': 0, 'sure-seen': 1, 'sure-count': 2 }, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+// نسخة /next/ بس (html[data-ring]، js/ui/trialboot.js): خانة رسالة واحدة (السبب يخبّي الاسم)، وحالة «مش هتتحسب لمدة» (void) على العلامة نفسها. المقفول = الكود القديم بالحرف
+const ring = () => globalThis.document?.documentElement?.dataset?.ring === '1';
+const WK = { none: 'gone', lost: 'gone', far: 'gone', dark: 'gone', unscanned: 'gone', blind: 'gone', stranger: 'who', unsure: 'who', mirror: 'who', ally: 'who', alike: 'who', coin: 'who', busy: 'who', down: 'cant', safe: 'cant', smoke: 'cant', away: 'cant', cover: 'cant' }, WP = { near: 1, gone: 1, who: 2, cant: 3 };
+let whyPr = 0, cantMax = 0, cantKind = '', landAt = -1e9;
 export const STYLE_KEY = 'dn-reticle', STYLE0 = Object.freeze({ color: '#ffffff', thick: 2.5, extra: 0, dot: true });
 const clean = v => { const o = { ...STYLE0 }; if (!v || typeof v !== 'object') return o; if (typeof v.color === 'string' && /^#[0-9a-f]{6}$/i.test(v.color)) o.color = v.color.toLowerCase(); if (num(v.thick)) o.thick = clamp(v.thick, 1.5, 5); if (num(v.extra)) o.extra = clamp(v.extra, 0, 20); if (typeof v.dot === 'boolean') o.dot = v.dot; return o; };
 let style = { ...STYLE0 }, gapV = -1, tint = ''; let last = { state: '', cls: '', text: '', sure: '', at: 0, up: -1e9 }, whyT = 0, whyAt = -1e9, whyCode = '', markT = 0, magV = -1, magR = null;
@@ -36,7 +40,7 @@ export function labelOf(a) {
   if (a.ally?.name) return a.ally.name + ' معاك'; return a.who?.name ? a.who.name + d : '';
 }
 export const reticle = {
-  aim(a, { live = true, note, now } = {}) {
+  aim(a, { live = true, note, now, cant } = {}) {
     const c = $('cross'); if (!c) return; const s = stateOf(a), cls = s === 'locked' ? (a.ally && !a.who || a.status === 'ally' ? 'ally' : 'enemy') : s === 'person' ? 'person' : ''; if (cls !== last.cls) { if (last.cls) c.classList.remove(last.cls); if (cls) c.classList.add(cls); last.cls = cls; this.paint(); }
     if (s !== last.state) { c.dataset.state = s; last.state = s; }
     // العين السريعة (EYE2.fast): «شايف شخص» (sure-seen) و«هتتحسب» (sure-count): الشكل في css/hud.css (حلقة مقطّعة ثم مصمتة).
@@ -45,13 +49,29 @@ export const reticle = {
     const u = a?.sure === 'seen' || a?.sure === 'count' ? 'sure-' + a.sure : '', T = now ?? performance.now();
     if (u !== last.sure) { const up = RANK[u] > RANK[last.sure]; if (!up || T - last.up >= (globalThis.document?.body?.classList.contains('calm') ? 680 : 340)) { if (last.sure) c.classList.remove(last.sure); if (u) c.classList.add(u); last.sure = u; last.at = T; if (up) last.up = T; rt(c); } }
     fresh = performance.now(); if (last.sure) arm();
-    const t = live ? note || labelOf(a) : ''; if (t !== last.text) { last.text = t; $('tag').textContent = t; }
+    let t = live ? note || labelOf(a) : '';
+    if (ring()) {   // «مش هتتحسب لمدة» (واقع/محمي): العلامة رمادي مفرّغ وقوس عدّاد، والثواني في السطر. cant = { kind: 'down'|'safe', until } من main.js
+      const v = live && cant && num(cant.until) ? cant : null, on = !!v; if (on !== !!last.cant) { last.cant = on; c.classList.toggle('void', on); if (!on) { c.style.removeProperty('--vp'); last.vp = ''; cantMax = 0; } }
+      if (v) { const rem = Math.max(0, v.until - performance.now()); if (v.kind !== cantKind || rem > cantMax) { cantKind = v.kind; cantMax = rem; } const vp = (cantMax ? Math.min(1, rem / cantMax) : 0).toFixed(2); if (vp !== last.vp) { last.vp = vp; c.style.setProperty('--vp', vp); } t = (t || labelOf(a)) + (v.kind === 'safe' ? ' محمي' : '') + ' ' + Math.ceil(rem / 1000); }
+    }
+    if (t !== last.text) { last.text = t; $('tag').textContent = t; }
   },
   mark(kind, side = 0) {
     const m = $('mark'); if (!m) return; m.className = ''; m.dataset.side = side < 0 ? 'l' : side > 0 ? 'r' : ''; void m.offsetWidth; m.className = kind; clearTimeout(markT); markT = setTimeout(() => { m.className = ''; }, 520); if (kind === 'near') this.why('near');
   },
+  // قفل الرسالة على الشاشة (نسخة /next/ بس): سبب واحد، كل 600 مللي أقصى، والأقوى مايتغطّاش، والاسم متخبّي وهو ظاهر (#cross.msg في css)، ومدّته 1600 (الضياع) أو 2500 (واقع/محمي/مش معانا)
+  why2(code, t) {
+    const el = $('why'), c = $('cross'); if (!el) return; const now = performance.now(), k = code === 'near' ? 'near' : WK[code] || 'gone', pr = WP[k], live = el.classList.contains('on');
+    if (pr === 2 && now - landAt < 700) return;   // رقم الضرر ظاهر: مفيش «مش معانا» جنبه
+    if (live && code !== whyCode && pr <= whyPr && now - whyAt < 600) return;
+    if (!(live && code === whyCode)) { whyCode = code; whyAt = now; whyPr = pr; el.textContent = t; el.className = 'on w-' + k; c?.classList.add('msg'); }
+    clearTimeout(whyT); whyT = setTimeout(() => { el.classList.remove('on'); $('cross')?.classList.remove('msg'); whyPr = 0; }, k === 'gone' || k === 'near' ? 1600 : 2500);
+  },
+  // الطلقة على واقع أو محمي (main.js): السبب + × قصيرة على العلامة. مقفول = مفيش حاجة (التقرير بس)
+  landed() { if (ring()) landAt = performance.now(); },   // طلقة اتحسبت (main.js): رقم الضرر على الشاشة
+  cant(code) { if (!ring()) return; this.why(code === 'ghost' ? 'down' : code); this.mark('void'); },
   why(code) {
-    const t = code === 'near' ? 'قريبة' : WHY[code]; if (!t) return; const now = performance.now(), el = $('why'); if (!el || code === whyCode && now - whyAt < 900) { clearTimeout(whyT); whyT = setTimeout(() => el?.classList.remove('on'), 1100); return; }
+    const t = code === 'near' ? 'قريبة' : WHY[code]; if (!t) return; if (ring()) return this.why2(code, t); const now = performance.now(), el = $('why'); if (!el || code === whyCode && now - whyAt < 900) { clearTimeout(whyT); whyT = setTimeout(() => el?.classList.remove('on'), 1100); return; }
     whyCode = code; whyAt = now; el.textContent = t; el.className = code === 'near' ? 'near on' : 'on'; clearTimeout(whyT); whyT = setTimeout(() => el.classList.remove('on'), 1100);
   },
   // قوس حوالين العلامة: بيبان بس لما الخزنة تقل عن الربع أو وإنت بتعمّر
@@ -74,7 +94,7 @@ export const reticle = {
     for (const e of [a, b]) if (e) { e.style.width = t + 'px'; e.style.left = -t / 2 + 'px'; } for (const e of [h1, h2]) if (e) { e.style.height = t + 'px'; e.style.top = -t / 2 + 'px'; }
     if (u) u.style.display = style.dot ? '' : 'none'; const k = last.cls || style.color === STYLE0.color ? '' : style.color; if (k !== tint) { tint = k; c.style.color = k; }
   },
-  clear() { this.aim(null); clearTimeout(whyT); clearTimeout(markT); $('why')?.classList.remove('on'); if ($('mark')) $('mark').className = ''; },
+  clear() { this.aim(null); clearTimeout(whyT); clearTimeout(markT); $('why')?.classList.remove('on'); if (ring()) { $('cross')?.classList.remove('msg'); whyPr = 0; } if ($('mark')) $('mark').className = ''; },
 };
 
 reticle.load();

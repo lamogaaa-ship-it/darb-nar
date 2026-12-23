@@ -1,0 +1,5 @@
+// سبب الطلقة اللي ماتحسبتش من غير مصاب (main.js، verdict). gh = الشبح (اللاعب الواقع) اللي كان تحت العلامة **وقت الضغط**: الحكم بيرد بعد كشف أو اتنين والعلامة ممكن تكون اتحركت،
+// فلو الشبح اتحسب وقت الرد كانت الطلقة بتتسجّل «حد مش معانا» أو «مفيش حد قدام العلامة» بدل «وقع قبلها». show = السبب يترسم على العلامة (ghost وnear للتقرير بس).
+export const missWhy = (h, by, gh) => by ? { why: 'near' } : gh ? { why: 'ghost' } : { why: h ? h.why || h.doubt || (h.status === 'none' ? 'unscanned' : h.status) : 'none', show: true };
+// حالة «مش هتتحسب لمدة» للعلامة (aimUI في main.js، نسخة /next/ بس): d = الشبح (ghostOf: { id, name, ally, conf } من غير وقت)، فوقت الرجوع من P(id).backAt (kill/spawn/start) ووقت الحماية من P(a.who.id).safeUntil. help (زميل واقع بيتنعش) = مفيش void
+export const cantOf = (d, a, help, P, t) => { if (help) return null; const b = d ? P(d.id)?.backAt : 0, s = a?.who ? P(a.who.id)?.safeUntil : 0; return b > t ? { kind: 'down', until: b } : s > t ? { kind: 'safe', until: s } : null; };
