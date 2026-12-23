@@ -83,7 +83,8 @@ export function judgeRow(shot, row) {
 export const witnesses = (shot, rows) => rows.map(r => ({ id: r.id, ...judgeRow(shot, r) })).sort((x, y) => y.w - x.w);
 // مين اتضرب؟ الأعلى لازم يعدّي التاني ×1.5 (×2 لو التاني زميل الضارب). غير كده «مش متأكد مين» (twin). مفيش ضرر بالقرعة
 // strict: أي شاهد تاني عدّى = twin (الأوزان للاعتقاد عند العين بس)
-export function pick(list, isMate = () => false, strict = SEE.strict) {
+/** @param {any[]} list @param {(id: string) => boolean} [isMate] @param {boolean} [strict] */
+export function pick(list, isMate = _id => false, strict = SEE.strict) {
   const ok = list.filter(x => x.w > 0); if (!ok.length) return { why: list[0]?.why || 'nosee' };
   const [a, b] = ok; if (!b) return { id: a.id, w: a.w }; if (strict) return { why: 'twin' };
   return a.w >= b.w * (isMate(b.id) ? SEE.mate : SEE.win2) ? { id: a.id, w: a.w } : { why: 'twin' };

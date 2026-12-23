@@ -344,7 +344,7 @@ export async function grab(det, o, opt = {}) {   // opt.mul: لقطة بالكب
   // n وluma لرفض اللقطة (wear.js judge): بكسلات اللبس في القصّة، ونور القصّة قبل التفتيح
   const q = pick(r.wear, r.map, B.box, B, 0, 0, WHO.cap, WHO.need); let up = 0, low = 0; if (q && B.hip != null) for (const z of q.Z) { if (z === 1) up++; else if (z === 2) low++; }
   // quad: رباعي الجذع ونص الفخد العلوي (wear.js torsoQuad) بكسل الكادر: بكسلات العرض لما الماسك مش الكبير (الدراعات والرقبة برّه من غير فلتر جلد باللون)
-  const Wm = EYE2.wear ? await import('./wear.js') : null, quad = Wm ? Wm.torsoQuad(o.p, m) : null, foot = Wm ? Wm.footOf(o.p, m) : null;
+  const Wm = EYE2.wear ? await import('./wear.js') : null, quad = Wm ? Wm.torsoQuad(o.p, m) : null, foot = Wm ? Wm.footOf(o.p, m, { y0: m.sy + o.box[1] * m.k, y1: m.sy + o.box[3] * m.k }) : null;
   return { w: r.wear, map: r.map, B, n: q?.n || 0, up, low, quad, foot, luma: r.luma ?? -1 };
 }
 // آخر التصوير: البصمة القديمة (للمراية والاحتياطي) ومعاها الألوان. G: نتايج grab
@@ -357,8 +357,8 @@ export async function seal(sig, grabs, disp = []) {   // disp: لقطات بال
     const D = (await Promise.all(disp)).filter(g => g?.w?.kind === 'mul'), S = D.length ? D : G.filter(g => g.w.kind === 'mul' || g.quad);   // الخفيف من غير رباعي (الهيكل مش واثق) = الدراعات والرقبة جوه: ماتدخلش
     const q = W.swatches(S.map(g => ({ v: pick(g.w, g.map, g.B.box, g.B, 0, 0, WHO.cap, WHO.need), map: g.map, quad: g.w.kind === 'mul' ? null : g.quad, foot: g.foot }))); pal.rgb = q?.length ? q : [];   // مفيش لقطة تنفع = من غير مربعات (الكارت «مبدئي») بدل ألوان الهوية اللي فيها الجلد
   }
-  else if (W && G.some(g => g.w.kind !== 'mul')) {   // 'pal' على light: palette على بكسلات الرباعي فوق الكعبين بس (الدراعات والرقبة والجزمة برّه)، ومن غير رباعي اللقطة ماتدخلش. mul = palette.rgb بالحرف
-    const q = palette(G.map(g => { const v = pick(g.w, g.map, g.B.box, g.B, 0, 0, WHO.cap, WHO.need); return g.w.kind === 'mul' ? v : W.clip(v, g.map, g.quad, g.foot); }).filter(Boolean))?.rgb; pal.rgb = q?.length ? q : [];
+  else if (W && G.some(g => g.w.kind !== 'mul' || g.foot != null)) {   // 'pal' على light: palette على بكسلات الرباعي فوق الكعبين بس (الدراعات والرقبة والجزمة برّه)، ومن غير رباعي اللقطة ماتدخلش. mul: فوق الكعبين بس لو باينين (WebKit «بيج قريب من الجلد»: الجزمة كانت أول مربع)، ومن غير كعبين palette.rgb بالحرف
+    const q = palette(G.map(g => { const v = pick(g.w, g.map, g.B.box, g.B, 0, 0, WHO.cap, WHO.need); return g.w.kind === 'mul' ? W.above(v, g.map, g.foot) : W.clip(v, g.map, g.quad, g.foot); }).filter(Boolean))?.rgb; pal.rgb = q?.length ? q : [];
   }
   return last.views ? { ...sig, pal, palv: WHO.views.map(of) } : { ...sig, pal };   // palv: القياس بس، مابيتبعتش
 }

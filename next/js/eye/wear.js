@@ -12,6 +12,7 @@ export const WEAR = {
   few: 1500,                 // أقل بكسلات لبس في القصّة (256×256) للقطة (WHO_PLAN 3.4 lots)
   dark: 30,                  // luma القصّة قبل التفتيح (eye-core lift): تحتها النور ضعيف (WHO.dark). سطر النور الواحد مع (و) لسه بيتفق عليه
   wide: .8, lowMin: .05,     // قريب قوي: أعرض من wide من الكادر، أو «تحت» أقل من lowMin من اللبس (الصدر بس). الراس والرجلين برّه الكادر مقبول (من 1.5م الصدر للركبة كفاية)
+  edge: .97,                 // الصندوق تحته ≥ كده من الكادر = لامس تحت
   lowWarn: .2,               // «تحت» أقل من كده = لقطة نص فوقاني (تنبيه على الكارت لو أغلب اللقطات كده، مش رفض)
   far: .3,                   // بعيد: الشخص أقصر من كده من الكادر
   crowd: .1,                 // حد تاني صندوقه بياخد أكتر من كده من صندوق الشخص
@@ -31,8 +32,12 @@ export const SAY = { dark: 'المكان ضلمة، ولّع نور', back: 'ا�
 const area = b => Math.max(0, b.x1 - b.x0) * Math.max(0, b.y1 - b.y0), cut = (a, b) => area({ x0: Math.max(a.x0, b.x0), y0: Math.max(a.y0, b.y0), x1: Math.min(a.x1, b.x1), y1: Math.min(a.y1, b.y1) });
 export function judge(s, o = WEAR) {
   const b = s?.box, crowd = !!b && (s.others || []).some(q => cut(q, b) > o.crowd * area(b)), tot = (s?.up || 0) + (s?.low || 0);
-  const close = !!b && s.vw && (b.x1 - b.x0) > o.wide * s.vw || tot > 0 && s.low / tot < o.lowMin;
-  const why = !s ? 'none' : s.light && SAY[s.light] ? s.light : s.luma >= 0 && s.luma < o.dark ? 'dark' : crowd ? 'crowd' : close ? 'close' : b && s.vh && (b.y1 - b.y0) < o.far * s.vh ? 'far' : s.spin > o.spin ? 'shake' : s.jump > o.jump ? 'still' : !(s.n >= o.few) ? 'few' : '';
+  // «تحت» قليل = قريب بس لما الصندوق لامس تحت الكادر (الرجلين برّه فعلًا). غير كده البنطلون ممكن يكون مااتشافش لبس (فاتح، أو لون الخلفية): مش رفض (duel@d5d79b0)
+  // «خلّي لبسه كله باين» بس لما الصندوق مقطوع عند حافة الكادر (هندسة). لبس قليل والجسم كله جوه = الماسك مش شايف اللبس (فاتح، أصفر، شبه الخلفية): مش ذنب اللاعب، مش رفض
+  // feet: الكعبين باينين في الهيكل (who.js grab foot) = الجسم كله جوه، حتى لو صندوق الكاشف لامس الحافة
+  const cutOff = !s?.feet && (!b || !s.vw || !s.vh || b.x0 <= (1 - o.edge) * s.vw || b.x1 >= o.edge * s.vw || b.y0 <= (1 - o.edge) * s.vh || b.y1 >= o.edge * s.vh);
+  const close = !!b && s.vw && (b.x1 - b.x0) > o.wide * s.vw || tot > 0 && s.low / tot < o.lowMin && !s?.feet && !!b && s.vh && b.y1 >= o.edge * s.vh;
+  const why = !s ? 'none' : s.light && SAY[s.light] ? s.light : s.luma >= 0 && s.luma < o.dark ? 'dark' : crowd ? 'crowd' : close ? 'close' : b && s.vh && (b.y1 - b.y0) < o.far * s.vh ? 'far' : s.spin > o.spin ? 'shake' : s.jump > o.jump ? 'still' : !(s.n >= o.few) && cutOff ? 'few' : '';
   return { ok: !why, why, say: why ? SAY[why] : '' };
 }
 
@@ -67,8 +72,19 @@ export function clip(v, map, quad, foot = null) {
   if (!K.length) return null; const F = new Float32Array(K.length * 3); K.forEach((i, q) => { F[q * 3] = v.F[i * 3]; F[q * 3 + 1] = v.F[i * 3 + 1]; F[q * 3 + 2] = v.F[i * 3 + 2]; });
   return { ...v, F, Z: Uint8Array.from(K, i => v.Z[i]), idx: Uint32Array.from(K, i => v.idx[i]) };
 }
+// above: بكسلات pick فوق خط الكعبين بس (الجزمة برّه)، للكبير (mul) اللي مالوش رباعي. foot = null = نفس اللقطة. لو مافضلش حاجة = null
+export function above(v, map, foot) {
+  if (foot == null || !v?.idx?.length || !map) return v; const w = v.w, K = [];
+  for (let i = 0; i < v.idx.length; i++) if (map.sy + (w.xy[v.idx[i] * 2 + 1] + .5) * map.k <= foot) K.push(i);
+  if (!K.length) return null; const F = new Float32Array(K.length * 3); K.forEach((i, q) => { F[q * 3] = v.F[i * 3]; F[q * 3 + 1] = v.F[i * 3 + 1]; F[q * 3 + 2] = v.F[i * 3 + 2]; });
+  return { ...v, F, Z: Uint8Array.from(K, i => v.Z[i]), idx: Uint32Array.from(K, i => v.idx[i]) };
+}
 // footOf: خط الكعبين (أعلى كعب من 27 و28، ثقته > 0.4) بكسل الكادر، أو null
-export const footOf = (P, m) => [27, 28].every(i => P?.[i]?.s > .4) ? m.sy + Math.min(P[27].y, P[28].y) * m.k : null;
+// حارس (مراجعة 1ce6d44): كعب أعلى من 60% من صندوق الشخص b (بكسل الكادر)، أو مش تحت ركبة واثقة = نقطة غلط: null (مانقصّش البنطلون)
+export function footOf(P, m, b = null) {
+  if (![27, 28].every(i => P?.[i]?.s > .4)) return null; const y = m.sy + Math.min(P[27].y, P[28].y) * m.k, K = [25, 26].filter(i => P[i]?.s > .4).map(i => m.sy + P[i].y * m.k);
+  if (K.length && y <= Math.max(...K) || b && y < b.y0 + .6 * (b.y1 - b.y0)) return null; return y;
+}
 export function torsoQuad(P, m, f = .4) {
   const ok = i => P?.[i]?.s > .4; if (![11, 12, 23, 24, 25, 26].every(ok)) return null;
   const at = (i, k = i, t = 0) => [m.sx + (P[i].x + (P[k].x - P[i].x) * t) * m.k, m.sy + (P[i].y + (P[k].y - P[i].y) * t) * m.k];

@@ -54,12 +54,15 @@ export const wearScan = {
     const jump = w.prev ? Math.hypot((box.x0 + box.x1 - w.prev.x0 - w.prev.x1) / 2, (box.y0 + box.y1 - w.prev.y0 - w.prev.y1) / 2) / Math.max(1, h) / Math.max(1, (now - w.prev.at) / 130) : 0;
     w.prev = { ...box, at: now }; s.last = now;
     // «كمّل كده» (w.loose): من غير حكم، بس الـgrab شغّال (الألوان من اللي الكاميرا شافته، حتى لو قليل)
-    const pre = w.loose ? { ok: true } : judge({ n: Infinity, luma: -1, box, vw, vh, spin: spinOf(eye, now), jump, others, light: lightNow(eye) }); if (!pre.ok) { no(w, pre.say, now); return true; }
+    const pre = w.loose ? { ok: true } : judge({ n: Infinity, luma: -1, box, vw, vh, spin: spinOf(eye, now), jump, others, light: lightNow(eye) }); if (globalThis.__wj && globalThis.__wj.length < 40) globalThis.__wj.push({ pre: pre.why, x0: box.x0 / vw, x1: box.x1 / vw, y0: box.y0 / vh, y1: box.y1 / vh, vw, vh, np: eye.people.length });   // قياس بس (tests/wear/scan.mjs DBG=1)
+    if (!pre.ok) { no(w, pre.say, now); return true; }
     w.pend = true;
     Promise.resolve(env.grab(eye, o)).catch(() => null).then(async r => {
       if (s.w !== w || w.sealing) return;
+      if (globalThis.__wj && !r) globalThis.__wj.push({ grab: null });   // قياس بس
       // الموديلات لسه ماتركّبتش (r = null): اللقطة بتتقبل بالبصمة القديمة لوحدها زي 0.9.2، والكارت هيقول «مبدئي». مع lightOf: النور اتحكم عليه قبل اللقطة
-      const j = r && !w.loose ? judge({ n: r.n, luma: lightFn ? -1 : r.luma ?? -1, box, vw, vh, up: r.up, low: r.low }) : { ok: true };
+      const j = r && !w.loose ? judge({ n: r.n, luma: lightFn ? -1 : r.luma ?? -1, box, vw, vh, up: r.up, low: r.low, feet: r.foot != null }) : { ok: true };
+      if (globalThis.__wj && r) { let my = 0; for (let i = 0; i < r.w.n; i++) my = Math.max(my, r.map.sy + (r.w.xy[i * 2 + 1] + .5) * r.map.k); globalThis.__wj.push({ x0: box.x0 / vw, x1: box.x1 / vw, y0: box.y0 / vh, y1: box.y1 / vh, wd: (box.x1 - box.x0) / vw, mask: my / vh, foot: r.foot == null ? null : r.foot / vh, n: r.n, up: r.up, low: r.low, kind: r.w.kind, why: j.why }); }   // قياس بس (tests/wear/scan.mjs DBG=1)
       if (!j.ok) return no(w, j.say, performance.now());
       // بند 2: الدرجة light والكبير موجود = لقطة بالكبير للعرض بس كل تالت لقطة مقبولة (الجلد برّه المربعات)
       if (WEAR.card === 'wear' && r && r.w.kind !== 'mul' && eye.cue?.have?.mul && w.got.length % 3 === 0) w.disp.push(await Promise.resolve(env.grab(eye, o, { mul: true })).catch(() => null));
