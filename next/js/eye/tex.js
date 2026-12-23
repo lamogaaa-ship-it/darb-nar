@@ -79,9 +79,10 @@ export function texDist(v, pal) {
 
 // ---------- اللوبي (مسار د): «لبسكم شبه بعض» ----------
 // A وB: ألوان لاعبين (pal، ولو فيهم tx الخامة بتتحسب). mutual: أقل الاتنين من «A بتتفسّر بـB» و«B بتتفسّر بـA» (pal.js alike)
-// alike: true = اقتراح «لبسكم شبه بعض» (WHO 3.6). الخامة بتشيل الاقتراح لو مختلفة بوضوح (apart)
+// alike: true = اقتراح «لبسكم شبه بعض» (WHO 3.6)، بنفس حكم twinsOf في who.js بالظبط (mutual ≥ BEL.alike.mutual، لون بس). tex بيتقال للمعلومة بس
+//   (مراجعة Fable بند 5: الخامة كانت بتشيل التحذير في 12 من 13 زوج شبيه، والقاعدة ماشية بالون بس، فكانت هتشتغل على ناس اللوبي ماحذّرهمش)
 export function lookAlike(A, B) {
   if (!validPal(A) || !validPal(B)) return { mutual: 0, tex: null, alike: false }; const mutual = Math.min(alike(A, B), alike(B, A));
   const tex = validTex(A.tx, A) && validTex(B.tx, B) ? Math.round(dist(A.tx.a, B.tx.a) * 100) / 100 : null;
-  return { mutual: Math.round(mutual * 100) / 100, tex, alike: mutual >= TEX.mutual && !(tex != null && tex > TEX.apart) };
+  return { mutual: Math.round(mutual * 100) / 100, tex, alike: mutual >= TEX.mutual };
 }

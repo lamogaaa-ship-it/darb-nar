@@ -17,6 +17,7 @@ import { Drones } from './drones.js';
 import { Detector, average } from './detect.js';
 import { EYE2 } from './eye/flags.js';
 import * as who from './eye/pal.js';   // ألوان اللاعب في التصوير (EYE2.who)
+import { shootGate } from './eye/coin.js';   // ج-عين alike: بوابة حكم 0.9.2 من غير الحكم بالبكسل (خفيف: flags وpal بس)
 import { Room, PROTO, Known, warmIn } from './net.js';
 import { Camera } from './camera.js';
 import { Motion } from './motion.js';
@@ -49,12 +50,14 @@ import { loading } from './ui/loading.js';
 import { eyeFiles } from './ui/eyefiles.js';
 import { placeUI } from './ui/place.js';
 import { lobby } from './ui/lobby.js';
+if (EYE2.alike) lobby.same((a, b) => Math.min(who.alike(a.pal, b.pal), who.alike(b.pal, a.pal)));   // كارت اللوبي بنفس حكم القاعدة (twinsOf في who.js)؛ e/alike main-card.patch. مقفول = زي ما هو
 import { feel as menuFeel } from './ui/feel.js';
 import { startSeq } from './ui/start.js';
 import { prime, CANCEL } from './ui/prime.js';
 import { back, initBack } from './ui/back.js';
 import { tutor, seenAll as tutorDone, reset as tutorReset, legacy as oldPlayer } from './ui/tutor.js';
 import { nameOf as cleanName } from './rules/limits.js';
+import { trialBoot } from './ui/trialboot.js';   // لوحة التجربة (نسخة /next/ بس): من غير NEXT مابتتحمّلش
 
 const $ = id => document.getElementById(id), body = document.body, video = $('cam'), Q = new URLSearchParams(location.search);
 const store = { get: (k, d) => { try { return localStorage.getItem('dn-' + k) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem('dn-' + k, v); } catch { } } };
@@ -192,7 +195,7 @@ function shoot(now, chain = false) {
   if (S.mode === 'solo') { const h = drones.shoot(w, spread); drones.nShots = (drones.nShots || 0) + 1; if (h) { drones.hitN = (drones.hitN || 0) + 1; const at = fx.hitAt(null, h.who); feel.land({ zone: h.zone, at, w, dmg: h.dmg, size: h.size, foe: h.who }); if (h.down) felled({ weapon: w.id, at, foe: h.who }); } }
   else if (S.mode === 'duel') {
     const sharp = eye.cue?.on; // الحكم بالبكسل (EYE2.pixel) جاهز: كل الطلقات عليه، في أي وضع
-    const first = sharp ? null : eye.shoot(w, spread), hd = heading(), last = S.ammo[w.id] === 0, ads = S.ads, blind = !first && (!eye.map || now - eye.at > eye.fresh); room.send({ t: 'shot', w: w.id, hd });
+    const first = sharp ? null : shootGate(eye.shoot(w, spread), eye), hd = heading(), last = S.ammo[w.id] === 0, ads = S.ads, blind = !first && (!eye.map || now - eye.at > eye.fresh); room.send({ t: 'shot', w: w.id, hd });
     const pass = first ? null : passedBy(), verdict = h => {
       const by = h ? null : pass; if (by) { room.send({ t: 'near', target: by.id, miss: by.miss, hd, side: by.side }); reticle.mark('near', by.side); }
       let why = null; // تقرير الضرب (js/eye/report.js): نفس سبب العلامة، و'near' و'ghost' و'blind' للتقرير بس
@@ -202,6 +205,7 @@ function shoot(now, chain = false) {
       else if (by) why = 'near'; else if (ghostOf(eye.aim?.o)) why = 'ghost';
       else reticle.why(why = h ? h.why || h.doubt || (h.status === 'none' ? 'unscanned' : h.status) : 'none');
       report.add(h, why === 'none' && blind ? 'blind' : why, w.id, now);
+      trialCtx.shot?.(h, why === 'none' && blind ? 'blind' : why, w.id, now);
     };
     // مالقاش حد والقصّات مفتوحة: الحكم بييجي بعد كشف أو اتنين على لقطة لحظة الضغط نفسها
     if (first || !(sharp || eye.crops()) || !eye.cue?.fire(w, spread, h => { if (S.live && S.alive && room && S.mode === 'duel') verdict(h); })) verdict(first);
@@ -343,7 +347,7 @@ const ZN = { head: 'الراس', body: 'الجسم', limb: 'دراع أو رجل
 const labHits = { n: [0, 0, 0], t: '' };
 function labShot() {
   const w = byId[S.main], t0 = performance.now(), say = h => { const k = !h ? 2 : h.cue ? 1 : 0; labHits.n[k]++; labHits.t = ['الكشف العادي', 'القصّة', 'محدش'][k] + (h ? `: ${ZN[h.zone]}، ${h.dist.toFixed(1)} م${labSig ? h.who ? '، هو' : '، مش هو' : ''}` : '') + (k ? `، ${Math.round(performance.now() - t0)} مللي` : ''); labDraw(); }, h = eye.shoot(w, w.spread);
-  if (h || !eye.cue?.fire(w, w.spread, h => S.mode === 'lab' && say(h))) say(h);
+  if (h || !eye.cue?.fire(w, w.spread, h => S.mode === 'lab' && (say(h), trialCtx.shot?.(h, h ? null : 'none', w.id, t0, !!h)))) { say(h); trialCtx.shot?.(h, h ? null : 'none', w.id, t0, !!h); }
 }
 document.addEventListener('pointerdown', e => { if (EYE2.cue === true && S.mode === 'lab' && S.screen === 'hud' && eye.map && !e.target.closest?.('button,#labui,#sheet,#closet,#fxgal')) labShot(); });
 function labDraw() {
@@ -572,3 +576,4 @@ platform.onInvite(c => { if (S.mode || room) return; Q.set('r', c); menu.invite(
 initBack({ home }); platform.onBack(back);   // زرار الرجوع في التطبيق: back() بترجّع false في الرئيسية فالتطبيق بيصغّر. زرار الرجوع: popstate في المتصفح، وwindow.dnBack() للتطبيق (js/ui/back.js)
 if (Q.has('debug')) window.__dn = { S, eye, gun, LOOK, dress, get held() { return held; }, get armor() { return armor; }, get closet() { return closet; }, cine, looks, get drones() { return drones; }, get room() { return room; }, get warm() { return warm; }, banner, frame, scan, THREE, cam, mo, compass, pc, size, fx, gallery, nades, sfx, hidden, seen, anchors, get seenNow() { return seenNow; }, get crew() { return crew; }, home, ui: { feel: menuFeel, tutor, prime, back, loadout, menu, armory, hall, lobby, get dirs() { return dirs; }, loading, eyeFiles, settings, hud, wheel, reticle, hints, get shotReport() { return shotReport; }, cards, combat } };
 requestAnimationFrame(frame);
+const trialCtx = { eye, cam, mo, S, place: () => room?.place ?? null, ref: () => room?.twoText?.() ?? null, roster: () => room?.list?.map(p => p.name) ?? [], shot: null }; trialBoot(trialCtx);   // shot(h, why, weaponId, at, ok?) بتتحط من اللوحة بس

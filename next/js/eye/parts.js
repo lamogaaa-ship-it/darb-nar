@@ -39,6 +39,8 @@ export class Parts {
   // Worker جوه worker: موجود في Chromium وWebKit الجداد. مش موجود = مفيش كاشفات جزء
   static get can() { return typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined'; }
   get ok() { return !this.dead && Object.values(this.have).some(Boolean); }
+  // التالت متاح للقصّة: متركّب أو نايم (هيصحى مع أول سؤال). مرفوض نهائي (drop) أو kill = لأ
+  get live() { return !this.dead && !!this.buf?.tri && (this.have.tri || !!this.napped); }
   spawn() {
     if (this.w || this.dead) return this.w; try { this.w = new Worker(new URL('./parts-worker.js' + new URL(import.meta.url).search, import.meta.url)); } catch { this.dead = true; return null; }
     this.w.onmessage = ({ data: m }) => { const q = this.wait.get(m.id); if (q) { this.wait.delete(m.id); clearTimeout(q.T); m.t === 'err' ? q.no(new Error(m.msg)) : q.ok(m); } };
@@ -53,18 +55,18 @@ export class Parts {
     if (!Parts.can) return { name, ok: false, why: 'مفيش Worker جوه الـworker' };
     let doll = null; if (name === 'big' || name === 'tri') { const c = new OffscreenCanvas(SIDE.big, SIDE.big); mannequin(c.getContext('2d'), SIDE.big, SIDE.big); doll = c.transferToImageBitmap(); }
     try { const { r } = await this.ask({ t: 'add', name, buf, doll, lib: this.lib, src: import.meta.url, hmin: PIX.hmin }, [buf, ...doll ? [doll] : []], 11000); if (r.ok && name === 'tri' && r.ms > PIX.tri.max) Object.assign(r, { ok: false, why: `بطيء ${r.ms} مللي` });   // بوابة زمن زي bigMax: من غير GPU = pp ساكت
-      this.have[name] = r.ok; if (r.ok) this.ms[name] = r.ms; else if (name === 'tri') this.drop(); return r; } catch (e) { this.have[name] = false; if (name === 'tri') this.drop(); return { name, ok: false, why: String(e?.message || e).slice(0, 160) }; }
+      this.have[name] = r.ok; if (r.ok) this.ms[name] = r.ms; if (name === 'tri') r.ok ? this.rest() : this.drop(); return r; } catch (e) { this.have[name] = false; if (name === 'tri') this.drop(); return { name, ok: false, why: String(e?.message || e).slice(0, 160) }; }
   }
   // الصوت التالت (EYE2.tri): قصّة الصندوق (نفس map بتاع الماسكين، من الكادر قبل التفتيح زي سبر المكتب) بتتشال وقت run لحد ما الحكم يسأل (كسول). آخر 4 بس
-  keep(id, bmp, m) { this.rest(); const S = SIDE.tri, c = this.cv[S] ||= new OffscreenCanvas(S, S); cut(this.cx[S] ||= Object.assign(c.getContext('2d'), { imageSmoothingEnabled: true, imageSmoothingQuality: 'high' }), bmp, m, S);   /* التصغير بجودة عالية: السبر صغّر بـPIL (مضاد للتعرّج) */ const K = this.kept ||= new Map(); K.get(id)?.close(); K.delete(id); K.set(id, c.transferToImageBitmap()); for (const [k, b] of K) { if (K.size <= 4) break; b.close(); K.delete(k); } }
-  // سكون PIX.tri.nap (30 ث) من غير قصّة ولا سؤال = الـworker التاني يتقفل (موديل + سياق WebGL على الموبايل)، والموديل متشال نسخة هنا. أول طلقة بعدها بتصحّيه (wake) وهي نفسها pp
+  keep(id, bmp, m, warm) { const S = SIDE.tri, c = this.cv[S] ||= new OffscreenCanvas(S, S); cut(this.cx[S] ||= Object.assign(c.getContext('2d'), { imageSmoothingEnabled: true, imageSmoothingQuality: 'high' }), bmp, m, S);   /* التصغير بجودة عالية: السبر صغّر بـPIL (مضاد للتعرّج) */ const K = this.kept ||= new Map(); K.get(id)?.close(); K.delete(id); K.set(id, c.transferToImageBitmap()); if (warm) { if (this.wid !== id) { K.get(this.wid)?.close(); K.delete(this.wid); } this.wid = id; } for (const [k, b] of K) { if (K.size <= 4) break; b.close(); K.delete(k); } }   // warm: قصّة plate التسخين، واحدة بس (الجديدة بتقفل اللي قبلها). 4 × 256² × 4 بايت = 1 ميجا بالكتير
+  // سكون PIX.tri.nap (30 ث) من غير سؤال (القصّة لوحدها مابتصحّيش ولا بتأخّر النوم: التسخين بيحصل وإنت بتصوّب من غير ضرب) = الـworker التاني يتقفل (موديل + سياق WebGL على الموبايل)، والموديل متشال نسخة هنا. أول طلقة بعدها بتصحّيه (wake) وهي نفسها pp
   rest() { if (!this.buf?.tri) return; clearTimeout(this.napT); this.napT = setTimeout(() => { if (this.wait.size) return this.rest(); try { this.w?.terminate(); } catch { } this.w = null; this.have.tri = false; this.napped = true; for (const b of this.kept?.values() || []) b.close(); this.kept?.clear(); }, PIX.tri.nap); }
   wake() { if (!this.napped || this.dead || this.waking || !this.buf?.tri) return; this.waking = this.add('tri', this.buf.tri.slice(0)).finally(() => { this.waking = null; this.napped = false; this.rest(); }); }   // rest بعد الصحيان: لو مفيش طلقات يرجع ينام
   // التالت اترفض نهائي (بطيء، اختبار العروسة، غلط): الـworker التاني (موديل + سياق WebGL) يتقفل والنسخة (2.7 ميجا) تتحرر. Parts بتاع التالت مفيهوش غيره
-  drop() { clearTimeout(this.napT); try { this.w?.terminate(); } catch { } this.w = null; if (this.buf) this.buf.tri = null; this.napped = false; }
+  drop() { clearTimeout(this.napT); try { this.w?.terminate(); } catch { } this.w = null; if (this.buf) this.buf.tri = null; this.napped = false; for (const b of this.kept?.values() || []) b.close(); this.kept?.clear(); }
   // { tri: Uint8Array CW×CW | false, why: null | 'tri-off' | 'tri-late', ms }. المهلة والغلط بيتحسبوا زي run (3 ورا بعض = kill)
   async seg(id, ms = PIX.tri.wait) {
-    const b = this.kept?.get(id); this.kept?.delete(id); if (!b || this.dead || !this.have.tri) { b?.close(); return { tri: false, why: 'tri-off' }; } const t = performance.now(); this.rest();
+    const b = this.kept?.get(id); this.kept?.delete(id); if (!b || this.dead || !this.have.tri) { b?.close(); const off = this.dead ? 'dead' : !this.have.tri ? 'nap' : 'gone'; if (off === 'nap') this.wake(); return { tri: false, why: 'tri-off', off }; } const t = performance.now(); this.rest();   /* nap: نايم، والسؤال ده بيصحّيه وهو نفسه pp. gone: قصّة الـplate اتقفلت (تسخين أحدث أو الحلقة) */
     const p = this.ask({ t: 'run', jobs: [{ name: 'tri', bmp: b }] }, [b]).then(r => r.res[0]?.L || null, e => { if (/stuck/.test(e.message)) this.kill(e.message); return null; });
     const r = await Promise.race([p, new Promise(ok => setTimeout(() => ok(undefined), ms))]); if (r === undefined) { this.slow(); return { tri: false, why: 'tri-late', ms: Math.round(performance.now() - t) }; }
     if (!r) { this.slow(); return { tri: false, why: 'tri-off', ms: Math.round(performance.now() - t) }; } this.slow(true); return { tri: r, why: null, ms: Math.round(performance.now() - t) };

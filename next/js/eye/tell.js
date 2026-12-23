@@ -6,7 +6,7 @@
 // c (من main.js): { q: لفّة الموبايل وقت الطلقة {x,y,z,w} (motion.at)، hd: البوصلة أو null، vw, vh, now, at: وقت الطلقة، k: رقم الطلقة، slot: id => خانة، aim: eye.aim }
 import { focalOf } from '../lens.js';
 import { altOf } from './who.js';
-export const TELL = {
+export const TELL = { alt: 7,   // alt: أقصى مرشحين في two (iface 5)
   max: 7, cone: 8,        // sight: لحد 7 متعرّف عليهم، و«بنشّن على مين» = تحت العلامة أو في حدود 8°
   near: 1.6, part: .6,    // nc: «نفس البُعد» = max(1.6م، 60%)، ضعف سماح الحَكَم (iface 1-ب)
   keep: 500, wide: .9,    // nc: اللي اختفى بيفضل معدود 500 مللي، وصندوق الهدف أعرض من شخص (العرض/الطول فوق 0.9) = 2
@@ -63,8 +63,8 @@ export function ncOf(det, at, dist, dq = false, box = null) {
 export function twoOf(h, det, c) {
   const pt = pitchOf(c.q), id = h?.who?.id ?? h?.guess ?? null, dq = dqOf(h, c), sel = h?.sel, mul = h?.mul;
   const px = (sel >= TELL.one ? 1 : 0) + (mul >= TELL.one ? 1 : 0), pm = Math.round(100 * Math.max(sel || 0, mul || 0));
-  const alt = id != null && c.slot ? [id, ...altOf(det, id)].map(c.slot).filter(Number.isInteger) : [];
-  return { pt: pt == null ? null : r1(pt), px, pm, nc: ncOf(det, c.at ?? c.now, h?.dist, dq, h?.box) ?? 1, k: c.k, age: Math.max(0, Math.min(1500, Math.round(c.now - (c.at ?? c.now)))), ...dq && { dq: 1 }, ...alt.length > 1 && { alt: [...new Set(alt)] } };
+  const alt = id != null && c.slot && Number.isInteger(c.slot(id)) ? [id, ...altOf(det, id)].map(c.slot).filter(Number.isInteger) : [];   // المختار مالوش slot = مفيش alt (أول alt لازم يبقى هو)
+  return { pt: pt == null ? null : r1(pt), px, pm, nc: ncOf(det, c.at ?? c.now, h?.dist, dq, h?.box), k: c.k, age: Math.max(0, Math.min(1500, Math.round(c.now - (c.at ?? c.now)))), ...dq && { dq: 1 }, ...alt.length > 1 && { alt: [...new Set(alt)].slice(0, TELL.alt) } };   // nc null = مش عارف (iface 5، مش «لوحده»). alt: المختار الأول، بحد TELL.alt (الحَكَم بيقول crowd فوقها)
 }
 // الرسالة لطلقة في وضع التسجيل. m: الـhit بتاع النهارده من main.js (أو null). الضرر مابيتغيّرش: أي hit بيتبعت النهارده (place أو look أو من غير قفل، وفيها اللي جاي من الذاكرة لأنها بتتبعت 'place') بيتبعت زي ما هو ومعاه two
 //   ممنوع hit بقفل 'see' (الشهادة): بتبقى probe. والطلقة اللي العين مش متأكدة فيها مين (unsure) وفيها اقتراح (guess) = probe: مفيش ضرر، الرد nope، وwhy 'rec' = «كان هيتقبل»، ومابتعملش keep

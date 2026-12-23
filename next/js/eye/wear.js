@@ -3,7 +3,7 @@
 //   judge(s)       اللقطة دي تنفع؟ s = { n: بكسلات اللبس في القصّة, luma, box: صندوق الشخص بكسل الكادر, vw, vh, spin: لفّة الموبايل °/ث, jump: حركة الصندوق من اللقطة اللي فاتت (÷ طوله),
 //                  up, low: نصيب «فوق» و«تحت» من بكسلات اللبس (من الهيكل)، others: صناديق الناس التانيين، light: k من lightOf ('dark' | 'back' | 'burnt' | '') }
 //                  بيرجّع { ok, why, say }. why: dark | back | burnt | crowd | close | far | shake | still | few. say: جملة مصرية قصيرة
-//   swatches(V)    مربعات الكارت: V = نتايج pick (who.js) أو { v, map, quad } (quad: رباعي الجذع والفخدين بكسل الكادر لما الماسك مش الكبير).
+//   swatches(V)    مربعات الكارت: V = نتايج pick (who.js) أو { v, map, quad, foot } (foot: خط الكعبين، اللي تحته جزمة) (quad: رباعي الجذع والفخدين بكسل الكادر لما الماسك مش الكبير).
 //                  لكل منطقة («فوق» ثم «تحت») لونين بالكتير، وكل لون = وسيط النص الأفتح من بكسلاته الحقيقية (sRGB من الكاميرا، من غير تعديل). [[r, g, b, w]]
 // ليه مش palette.rgb (who.js): الهوية بتجمّع بنوع اللون المنسوب للنور، فالكحلي والسماوي واحد، والضل والحواف بيدخلوا المتوسط.
 // هنا: بكسل العرض جيرانه الأربعة لبس والماسك الصغير واثق (الحواف برّه)، والضل (نفس نوع اللون والفاتح متدرّج من غير فجوة) بيتدمج، والقطعة التانية (فجوة في الفاتح) لأ.
@@ -22,6 +22,8 @@ export const WEAR = {
   hue: .05, bin: .02, gap: .2, span: .3,   // الدمج: نوع اللون (a/L، b/L) أقرب من hue، والفاتح بينهم متصل (مفيش خانة bin أقل من gap × المتوسط)، وفرق الفاتح ≤ span (أبيض ورمادي غامق مايتدمجوش حتى لو فيه تدرّج بينهم، والرمادي الفاتح بيفصله الوادي في الفاتح)
   same: .03,                 // مربعين من «فوق» و«تحت» أقرب من كده (ΔE OKLab) = مربع واحد (تيشيرت وبنطلون أبيض)
   zone: .03,                 // أكبر لون في كل منطقة بيفضل لو ≥ ده من الكل (رجلين صغيرة في الكادر = البنطلون لسه ليه مربع)، والباقي بـdrop
+  card: 'pal',               // مربعات الكارت: 'pal' = palette.rgb بالحرف (wear للرفض والتوجيه بس)، 'wear' = swatches. القياس 23 ديسمبر: ولا بديل من 6 كسب palette في المستقلة (الرجلين 64.7% قصاد 76.5%)
+  lite: true, nb: true,      // للقياس: lite = وسيط النص الأفتح (false = وسيط الكل)، nb = بكسل العرض جيرانه الأربعة لبس
   cap: 6000,                 // أقصى بكسلات في الحساب
 };
 // النور (سطر واحد مع مسار الكاميرا): dark وback وburnt من js/cine/light.js lightOf لما يكون موجود (s.light)، وإلا luma القصّة < dark
@@ -42,18 +44,35 @@ const inPoly = (x, y, P) => { let c = false; for (let i = 0, j = P.length - 1; i
 function pixels(V, o) {
   const L = [], C = [], Z = [];
   for (const it of V) {
-    const v = it?.idx ? it : it?.v; if (!v?.idx?.length || !v.w) continue; const w = v.w, s = w.s || 1, map = it.map, quad = it.quad, has = new Set(), key = (x, y) => x * 512 + y;
+    const v = it?.idx ? it : it?.v; if (!v?.idx?.length || !v.w) continue; const w = v.w, s = w.s || 1, map = it.map, quad = it.quad, foot = map ? it.foot : null, has = new Set(), key = (x, y) => x * 512 + y;
     for (let j = 0; j < w.n; j++) has.add(key(w.xy[j * 2], w.xy[j * 2 + 1]));
     for (let i = 0; i < v.idx.length; i++) {
       const j = v.idx[i], x = w.xy[j * 2], y = w.xy[j * 2 + 1];
-      if (!(has.has(key(x - s, y)) && has.has(key(x + s, y)) && has.has(key(x, y - s)) && has.has(key(x, y + s)))) continue;   // الحافة
+      if (o.nb && !(has.has(key(x - s, y)) && has.has(key(x + s, y)) && has.has(key(x, y - s)) && has.has(key(x, y + s)))) continue;   // الحافة
       if (w.kind === 'mul' && w.q && w.q[j] < o.core) continue;
+      if (foot != null && map.sy + (y + .5) * map.k > foot) continue;   // تحت الكعبين: الجزمة مش لبس الكارت
       if (quad && map && !inPoly(map.sx + (x + .5) * map.k, map.sy + (y + .5) * map.k, quad)) continue;
       const r = w.rgb[j * 3], g = w.rgb[j * 3 + 1], b = w.rgb[j * 3 + 2]; L.push(lab(LIN[r], LIN[g], LIN[b])); C.push([r, g, b]); Z.push(v.Z ? v.Z[i] : 0);
     }
   }
   if (L.length > o.cap) { const step = L.length / o.cap, k = []; for (let q = 0; q < o.cap; q++) k.push(Math.floor(q * step)); return { L: k.map(i => L[i]), C: k.map(i => C[i]), Z: k.map(i => Z[i]) }; }
   return { L, C, Z };
+}
+// رباعي العرض لما الماسك مش الكبير (light): الكتفين والوسط ولحد 40% من الوسط للركبة (مش الركب: الشورت بيسيب جلد الفخد جوه، مراجعة 0d444cd بند 2).
+// P: نقط الهيكل (x, y, s) في القصّة، m: map. أي نقطة من الستة ثقتها ≤ 0.4 = null (اللقطة ماتدخلش المربعات، who.js seal). من غير فلتر لون
+// clip: نتيجة pick (who.js) بالبكسلات اللي جوه الرباعي وفوق الكعبين بس (نفس الشكل: F وZ وidx)، لـpalette على light. quad = null = null (اللقطة ماتدخلش)
+export function clip(v, map, quad, foot = null) {
+  if (!v?.idx?.length || !map || !quad) return null; const w = v.w, K = [];
+  for (let i = 0; i < v.idx.length; i++) { const j = v.idx[i], X = map.sx + (w.xy[j * 2] + .5) * map.k, Y = map.sy + (w.xy[j * 2 + 1] + .5) * map.k; if ((foot == null || Y <= foot) && inPoly(X, Y, quad)) K.push(i); }
+  if (!K.length) return null; const F = new Float32Array(K.length * 3); K.forEach((i, q) => { F[q * 3] = v.F[i * 3]; F[q * 3 + 1] = v.F[i * 3 + 1]; F[q * 3 + 2] = v.F[i * 3 + 2]; });
+  return { ...v, F, Z: Uint8Array.from(K, i => v.Z[i]), idx: Uint32Array.from(K, i => v.idx[i]) };
+}
+// footOf: خط الكعبين (أعلى كعب من 27 و28، ثقته > 0.4) بكسل الكادر، أو null
+export const footOf = (P, m) => [27, 28].every(i => P?.[i]?.s > .4) ? m.sy + Math.min(P[27].y, P[28].y) * m.k : null;
+export function torsoQuad(P, m, f = .4) {
+  const ok = i => P?.[i]?.s > .4; if (![11, 12, 23, 24, 25, 26].every(ok)) return null;
+  const at = (i, k = i, t = 0) => [m.sx + (P[i].x + (P[k].x - P[i].x) * t) * m.k, m.sy + (P[i].y + (P[k].y - P[i].y) * t) * m.k];
+  return [at(11), at(12), at(24), at(24, 26, f), at(23, 25, f), at(23)];
 }
 // نوع اللون: a/L وb/L، والرمادي والغامق قوي (نوع اللون ضوضاء) = صفر
 const hueOf = p => { const c = Math.hypot(p[1], p[2]); return c < .025 || p[0] < .08 || c / p[0] < .08 ? [0, 0] : [p[1] / p[0], p[2] / p[0]]; };
@@ -74,7 +93,7 @@ export function swatches(V, o = WEAR) {
   }
   const top = out.slice(0, o.show), sum = top.reduce((s, g) => s + g.j.length, 0) || 1; if (!top.length) return null;
   // لون المربع: وسيط النص الأفتح (الضل بيغمّق الوسيط، والنص المنوّر هو اللون اللي العين بتسمّيه)
-  const S = top.map(g => { const J = [...g.j].sort((a, b) => L[a][0] - L[b][0]).slice(g.j.length >> 1), c = [med(J.map(i => C[i][0])), med(J.map(i => C[i][1])), med(J.map(i => C[i][2]))]; return { c, k: lab(LIN[c[0]], LIN[c[1]], LIN[c[2]]), n: g.j.length }; });
+  const S = top.map(g => { const J = o.lite ? [...g.j].sort((a, b) => L[a][0] - L[b][0]).slice(g.j.length >> 1) : g.j, c = [med(J.map(i => C[i][0])), med(J.map(i => C[i][1])), med(J.map(i => C[i][2]))]; return { c, k: lab(LIN[c[0]], LIN[c[1]], LIN[c[2]]), n: g.j.length }; });
   for (let a = 0; a < S.length; a++) for (let b = S.length - 1; b > a; b--) if (Math.hypot(S[a].k[0] - S[b].k[0], S[a].k[1] - S[b].k[1], S[a].k[2] - S[b].k[2]) < o.same) { S[a].n += S[b].n; S.splice(b, 1); }
   return S.map(q => [...q.c, Math.round(q.n / sum * 1000) / 1000]);
 }

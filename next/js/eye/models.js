@@ -83,7 +83,7 @@ export class Models {
     if (q.pose) { out.people = core.find(map); lap('pose'); }
     // EYE2.zoom (q.fine = [مقاس، حد]): الماسكين ضعاف تحت كل الرشّات = قصّة أصغر حوالين العلامة والماسكين تاني (بعد الهيكل لأن paint بيكتب على نفس الكانفاس)
     if (q.fine && q.pts?.length) { const top = M => M ? Math.max(...q.pts.map(p => disc(M, map, aim.x + p.x, aim.y + p.y, q.r))) : 0; if (Math.max(top(out.sel), top(out.mul)) < q.fine[1]) { const m2 = fineCut(map, aim, vw, vh, q.fine[0]); core.paint(bmp, m2); core.read(m2.H); out.fine = { map: m2, ...this.seg('sel', this.sel, core.c) }; if (q.mul && this.mul) out.fine.mul = this.seg('mul', this.mul, core.c).mul; lap('fine'); } }
-    if (q.tri != null) { out.tid = q.tid; if (q.tri && this.tp?.ok) { this.tp.keep(q.tid, bmp, { ...map, vw, vh }); out.tri = null; } else { if (q.tri) this.tp?.wake(); out.tri = false; out.triWhy = q.twarm ? 'tri-warm' : 'tri-off'; } }   // tid بيرجع في الرد (P.tid) عشان triAsk يسأل على نفس القصّة. wake: التالت كان نايم (30 ث سكون)، بس من طلقة حقيقية مش تسخين (tri 0). tri-warm: plate التسخين مالهاش قصّة (للعدّ)   // EYE2.tri: القصّة بتتشال، ومابتتسألش غير لو الحكم احتاج
+    if (q.tri != null) { out.tid = q.tid; if (q.tri && this.tp?.live) { this.tp.keep(q.tid, bmp, { ...map, vw, vh }, q.twarm); out.tri = null; lap('tri'); } else { out.tri = false; out.triWhy = 'tri-off'; } }   // tid بيرجع في الرد (P.tid) عشان triAsk يسأل على نفس القصّة. plate التسخين (twarm) بيشيل قصّة برضه (واحدة): مع fast أغلب الطلقات بتتحكم عليه. نايم = القصّة بتتشال والسؤال بيصحّيه
     return { ...out, ms };
   }
 }

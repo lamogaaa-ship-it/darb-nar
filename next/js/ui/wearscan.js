@@ -44,7 +44,7 @@ function lightNow(eye) { try { const v = eye.v; if (!lightFn || !v?.videoWidth) 
 function no(w, say, now) { tell(w.U, say); w.bad ||= now; if (w.U && now - w.bad >= WEAR.keep && !w.loose) w.U.keep.hidden = false; }
 
 export const wearScan = {
-  stat, get guests() { return guests; },
+  stat, get guests() { return guests; }, guestPals: () => guestPals(),
   // الماسك الصغير اتركّب. ومخرج: من غير worker أو الحكم بالبكسل مقفول أو الماسك اترفض، أو 30 ثانية استنا = زي 0.9.2 (الكارت هيقول «مبدئي»)، عشان «ابدأ» مايتقفلش للأبد
   ready(eye) { const c = eye?.cue; if (c?.have?.sel || !eye?.w || !EYE2.pixel || c?.ban?.has?.('sel')) return true; t0 ||= performance.now(); return performance.now() - t0 > 30000; },
   step(s, now, env) {
@@ -53,36 +53,39 @@ export const wearScan = {
     const v = eye.v, vw = v?.videoWidth || eye.c.width, vh = v?.videoHeight || eye.c.height, box = boxOf(o), h = box.y1 - box.y0, others = eye.people.filter(p => p !== o && p.m).map(boxOf);
     const jump = w.prev ? Math.hypot((box.x0 + box.x1 - w.prev.x0 - w.prev.x1) / 2, (box.y0 + box.y1 - w.prev.y0 - w.prev.y1) / 2) / Math.max(1, h) / Math.max(1, (now - w.prev.at) / 130) : 0;
     w.prev = { ...box, at: now }; s.last = now;
-    if (w.loose) { take(s, w, g, 0, env); return true; }   // «كمّل كده»: زي 0.9.2 (البصمة القديمة بس، والألوان من اللقطات اللي اتقبلت قبلها)
-    const pre = judge({ n: Infinity, luma: -1, box, vw, vh, spin: spinOf(eye, now), jump, others, light: lightNow(eye) }); if (!pre.ok) { no(w, pre.say, now); return true; }
+    // «كمّل كده» (w.loose): من غير حكم، بس الـgrab شغّال (الألوان من اللي الكاميرا شافته، حتى لو قليل)
+    const pre = w.loose ? { ok: true } : judge({ n: Infinity, luma: -1, box, vw, vh, spin: spinOf(eye, now), jump, others, light: lightNow(eye) }); if (!pre.ok) { no(w, pre.say, now); return true; }
     w.pend = true;
     Promise.resolve(env.grab(eye, o)).catch(() => null).then(async r => {
       if (s.w !== w || w.sealing) return;
       // الموديلات لسه ماتركّبتش (r = null): اللقطة بتتقبل بالبصمة القديمة لوحدها زي 0.9.2، والكارت هيقول «مبدئي». مع lightOf: النور اتحكم عليه قبل اللقطة
-      const j = r ? judge({ n: r.n, luma: lightFn ? -1 : r.luma ?? -1, box, vw, vh, up: r.up, low: r.low }) : { ok: true };
+      const j = r && !w.loose ? judge({ n: r.n, luma: lightFn ? -1 : r.luma ?? -1, box, vw, vh, up: r.up, low: r.low }) : { ok: true };
       if (!j.ok) return no(w, j.say, performance.now());
       // بند 2: الدرجة light والكبير موجود = لقطة بالكبير للعرض بس كل تالت لقطة مقبولة (الجلد برّه المربعات)
-      if (r && r.w.kind !== 'mul' && eye.cue?.have?.mul && w.got.length % 3 === 0) w.disp.push(await Promise.resolve(env.grab(eye, o, { mul: true })).catch(() => null));
-      if (s.w !== w || w.sealing) return; if (r && r.up + r.low > 0 && r.low / (r.up + r.low) < WEAR.lowWarn) w.low++; w.pend = false; take(s, w, g, r, env);
+      if (WEAR.card === 'wear' && r && r.w.kind !== 'mul' && eye.cue?.have?.mul && w.got.length % 3 === 0) w.disp.push(await Promise.resolve(env.grab(eye, o, { mul: true })).catch(() => null));
+      if (s.w !== w || w.sealing) return; if (r && r.up + r.low > 0 && r.low / (r.up + r.low) < WEAR.lowWarn) w.low++; w.pend = false; take(s, w, g, r || (w.loose ? 0 : null), env);
     }).catch(() => {}).finally(() => { w.pend = false; });   // أي حاجة ترمي جوه: التصوير يكمّل في الخطوة الجاية
     return true;
   },
-  addGuest(sig, eye) { if (!sig) return; guests = [...guests, { id: 'g' + ++gid, name: 'ضيف ' + gid, guest: true, sig }]; sync(eye); },
+  max: 2,   // ضيوف من كل موبايل (حد الحَكَم في PROTO 7: ≤ 2 من كل مرسل و≤ 4 في الغرفة، في الخاص بس)
+  addGuest(sig, eye) { if (!sig || guests.length >= wearScan.max) return false; guests = [...guests, { id: 'g' + ++gid, name: 'ضيف ' + gid, guest: true, sig }]; sync(eye); return true; },
   dropGuest(id, eye) { guests = guests.filter(g => g.id !== id); sync(eye); },
   wipe(eye) { guests = []; gid = 0; t0 = 0; sync(eye); },   // غرفة جديدة = «بنجهّز…» من الأول
 };
 // الكارت: الجملة والزرار. st = { pre: لقطة اتاخدت قبل ما الموديلات تتركّب (cols فيها null)، low: لقطات النص الفوقاني }، tries: كام تصوير ورا بعض من غير ألوان
 // مفيش ألوان والموديلات كانت جاهزة (light هيكله ضعيف، أو نور وحش): أول مرة «صوّر تاني» بس، ومن تاني مرة مخرج «كمّل من غير ألوان»
 // = البصمة القديمة من غير pal خالص (validPal = false: في الخاص العين بتعامله «شبه الكل» = مش متأكد، وفي العام زي 0.9.2). «كمّل كده» (cols = 0) مش «مبدئي»
-export const stOf = w => ({ pre: w.cols.some(c => c === null), low: w.low });
+export const stOf = w => ({ pre: w.cols.some(c => c === null), low: w.low, loose: !!w.loose });
 export function cardOf(L, st, tries = 1) {
   if (st.pre) return { note: 'مبدئي: صوّر تاني لما اللعبة تجهز.', yes: 'تمام', bare: false };
-  if (!L?.length) return tries >= 2 ? { note: 'برضه مش باين: صوّر في نور أحسن، أو كمّل من غير ألوان.', yes: 'كمّل من غير ألوان', bare: true } : { note: 'الكاميرا ماشافتش لبسه كويس: صوّر تاني.', yes: null, bare: false };
+  if (!L?.length) return tries >= 2 || st.loose ? { note: 'برضه مش باين: صوّر في نور أحسن، أو كمّل من غير ألوان.', yes: 'كمّل من غير ألوان', bare: true } : { note: 'الكاميرا ماشافتش لبسه كويس: صوّر تاني.', yes: null, bare: false };
   return { note: st.low >= Math.ceil(WEAR.shots * 2 / 3) ? 'اتصوّر النص الفوقاني بس.' : 'دي الألوان اللي الكاميرا شافتها.', yes: 'تمام', bare: false };
 }
 export const bareSig = sig => { if (!sig) return sig; const { pal, palv, ...b } = sig; return b; };
 // الضيوف للعين (ج-عين بيقراهم من det.guests). أرقام بس
-const sync = eye => { if (eye) eye.guests = guests.map(g => ({ id: g.id, guest: true, sig: g.sig })); };
+// guestPals(): [{ id, pal }] للضيوف اللي ليهم ألوان (pal زي بصمة اللاعب بالظبط، ومن غير ألوان = مش في القايمة). وeye.guests نفس القايمة ومعاها sig
+export const guestPals = () => guests.filter(g => g.sig?.pal?.all?.length).map(g => ({ id: g.id, pal: g.sig.pal }));
+const sync = eye => { if (eye) eye.guests = guests.filter(g => g.sig?.pal?.all?.length).map(g => ({ id: g.id, guest: true, pal: g.sig.pal, sig: g.sig })); };
 function take(s, w, g, r, env) {
   w.bad = 0; if (w.U) w.U.keep.hidden = true; tell(w.U, ''); w.got.push(g); w.cols.push(r); const bar = $('scbar'); if (bar) bar.style.height = w.got.length / WEAR.shots * 100 + '%';
   if (w.got.length >= WEAR.shots) finish(s, w, env);

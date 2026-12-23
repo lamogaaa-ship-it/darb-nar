@@ -11,6 +11,7 @@ export const EYE2 = { cue: 'duel', beam: false, sense: false, place: true, pixel
 // face: كاشف وش على قصّة العلامة (كشف بس، مفيش تعرّف). hand: كاشف إيد. big: كاشف أكبر (efficientdet_lite2). tri: الصوت التالت (DeepLab-v3 person) للطرق المتسامحة (المسار أ)
 // tex: خامة ونقشة اللبس (هـ10). two: الحكم من الطرفين (هـ8). wear: تصوير اللوبي من بكسلات اللبس والمربعات (مستقل عن who). hold: العلامة عقد ونافذة الطلقة (هـ9)
 // cover: ورا ساتر (مسار ب): الطرق المتسامحة محتاجة دليل بكسل على النقطة نفسها
+// alike مايتفتحش غير مع who: من غير who مفيش ألوان لاعب ولا اعتقاد، فـalike مالوش أثر غير القرعة على حكم 0.9.2 (coin.js). /next/ بيفتح الاتنين مع بعض (tests/alike.mjs)
 // alike: قرار «نفس اللبس» (مسار ج-عين): منطقة ميتة للون، مفيش قرعة، و«مش متأكد مين» بدل لاعب غلط. منفصل عن tex (الخامة)
 // lum: سماح الفاتح/الغامق لوحده في اللون (who.js explain، WHO.tolL 0.2): نور الأوضة لو اتغيّر للنص أو الضعف بعد التصوير اللون بيفضل يفرّق. مقفول = النهارده بالحرف
 // نسخة /next/ بس (NEXT): بتفتح قايمة NEXT_EYE اللي كانت false. الرابط الأساسي NEXT=false فمفيش تغيير
@@ -23,11 +24,15 @@ if (NEXT) for (const k of NEXT_EYE) if (EYE2[k] === false) EYE2[k] = true;
 // أي خطأ (localStorage ممنوع بيرمي SecurityError من الـgetter نفسه) = مفيش تجربة، والموديول بيتحمّل عادي
 export const EYE_TRY = ['fast', 'part', 'aim', 'pair', 'zoom'], EYE_KEY = 'dn.eye', EYE_CODE = { ...EYE2 }, eyeWant = {};
 const store = q => { try { const L = globalThis.localStorage; if (q != null) { if (q === 'off' || q === '0' || q === '') L.removeItem(EYE_KEY); else L.setItem(EYE_KEY, q); } return L.getItem(EYE_KEY) || ''; } catch { return ''; } };
-export const eyeTrial = (() => { try { const g = globalThis; if (!g.document) return []; const P = new URLSearchParams(g.location?.search || '');
+let eyeOff = false; /* ?eye=off أو ?eye=0 في الرابط ده: مفاتيح EYE_PRIVATE بتفضل على قيمة الكود في الصفحة دي (التخزين بيتمسح زي النهارده). بالقايمة فاضية مالوش أثر */
+export const eyeTrial = (() => { try { const g = globalThis; if (!g.document) return []; const P = new URLSearchParams(g.location?.search || ''); eyeOff = P.get('eye') === 'off' || P.get('eye') === '0';
   for (const k of ['fast', 'who', 'aim']) { const v = P.get(k); if (v === '0' || v === '1') eyeWant[k] = v === '1'; }
   const on = [...new Set(store(P.get('eye')).split(',').map(k => k.trim()).filter(k => EYE_TRY.includes(k)))]; for (const k of on) eyeWant[k] = true; return on; } catch { return []; } })();
-// ok: تدريب أو غرفة خاصة. بتلمس اللي جاي من الرابط بس (eyeWant)، فاللي الكود أو الاختبار فتحه بيفضل زي ما هو
-export const eyeScope = ok => { for (const k in eyeWant) EYE2[k] = ok ? eyeWant[k] : EYE_CODE[k]; };
+// الافتراضي في المكان الخاص (قرار إسلام: اللي يعدّي بوابته يتفتح افتراضي في التدريب والغرفة الخاصة من غير ?eye=). مفاتيح قيمتها في EYE2 false، ولازم تكون من EYE_TRY (بتتقلب وقت التشغيل من غير إعادة تحميل)
+// فاضية = النهارده بالحرف. فتح مفتاح = سطر واحد هنا (مثلًا ['fast']) + تحديث tests/eyeprivate.mjs (التسليم فاضي). الماتش العام = قيمة الكود دايمًا
+export const EYE_PRIVATE = [];
+// ok: تدريب أو غرفة خاصة. بتلمس اللي جاي من الرابط (eyeWant) ومفاتيح P بس، فاللي الكود أو الاختبار فتحه بيفضل زي ما هو. الرابط بيكسب على P (?fast=0 بيقفل fast، و?eye=off بيقفل القايمة كلها). P = parameter للاختبار بس
+export const eyeScope = (ok, P = EYE_PRIVATE) => { for (const k of new Set([...Object.keys(eyeWant), ...P])) EYE2[k] = !ok ? EYE_CODE[k] : Object.hasOwn(eyeWant, k) ? eyeWant[k] : !eyeOff && P.includes(k) || EYE_CODE[k]; };
 // ماتش: det.room() = { place } من main.js (room.place بتاع net.js: 'private' لو صاحب الغرفة اختار «خاص»). مفيش ماتش = تدريب
-export const eyeRoom = det => { if (!Object.keys(eyeWant).length) return; const r = det?.room?.(); eyeScope(!r || r.place === 'private'); };
+export const eyeRoom = (det, P = EYE_PRIVATE) => { if (!Object.keys(eyeWant).length && !P.length) return; const r = det?.room?.(); eyeScope(!r || r.place === 'private', P); };
 eyeScope(true);

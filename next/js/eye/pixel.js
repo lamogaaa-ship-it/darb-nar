@@ -112,7 +112,7 @@ export function triPath(plate, vR, X, Y, r, pose, deep, z, m0, F) {
 export const triR = (plate, deg = PIX.tri.r) => focalOf(plate.vw || 1280, plate.vh || 720) * Math.tan(deg * RAD);
 export function triGate(plate, path, X, Y) {
   if (!path || !PIX.tri.on.includes(path)) return 'hit'; const T = plate.tri; if (T === null) return 'wait'; const L = plate.triLog ||= {};
-  if (!T) { const ok = path === 'pair'; Object.assign(L, { path, v: null, why: ok ? null : plate.triWhy || 'tri-off' }); if (plate.triWhy === 'tri-warm') { L.why = 'tri-warm'; L.warm = (L.warm || 0) + 1; } return ok ? 'hit' : 'miss'; }   // warm: طلقة متسامحة اتحكمت على plate تسخين (= pp) للعدّ
+  if (!T) { const ok = path === 'pair'; Object.assign(L, { path, v: null, why: ok ? null : plate.triWhy || 'tri-off' }); return ok ? 'hit' : 'miss'; }
   const d = disc(T, plate.map, X, Y, triR(plate)), ok = d >= PIX.tri.min; Object.assign(L, { path, v: Math.round(d * 100) / 100, why: ok ? null : 'tri' }); return ok ? 'hit' : 'miss';
 }
 // نقطة واحدة بنفس قاعدة judge بالحرف (الماسكين والهيكل بسماحه والـpair واللاعب المتوقع): 'hit' أو 'cover' أو null، من غير أي تخصيص.
