@@ -39,16 +39,36 @@ export function disc(mask, m, X, Y, r) {
 // حكم نقطة واحدة. mul = null: الماسك الكبير مش موجود (المستوى الخفيف). pose: هيكل القصّة قال إصابة. deep: قالها من غير سماح، وده شرط «ساتر» (طلقة جنب الجسم بشوية مش ساتر)
 // u: الاهتزاز. الكبير بيتسحب ناحية الصغير بالتدريج، من غير عتبة واحدة. z: الضلمة من darkOf، بتطلب دليلين بالتدريج
 export const darkOf = (luma, u = 0, h = 1) => luma == null || luma < 0 ? 0 : clamp((PIX.dark[1] - luma) / (PIX.dark[1] - PIX.dark[0]), 0, 1) * (1 - clamp(u, 0, 1)) * clamp((h - PIX.small[0]) / (PIX.small[1] - PIX.small[0]), 0, 1);
-export function rule(sel, mul, pose, deep = pose, u = 0, z = 0) {
+export function rule(sel, mul, pose, deep = pose, u = 0, z = 0, pair = EYE2.pair) {   // pair: للصوت التالت بس (يعرف الطريق)، الافتراضي زي الأول
   if (mul !== null && u > 0) mul += (Math.max(mul, sel) - mul) * u;
-  if (z > 0 && mul !== null) { const v = rule(sel, mul, pose, deep); return v === 'hit' && !(sel >= PIX.two[0] * z && mul >= PIX.both + (PIX.two[1] - PIX.both) * z) ? 'miss' : v; }   // الضلمة: الكبير بيتخيّل شخص والماسكين بيسيحوا على الحافة
+  if (z > 0 && mul !== null) { const v = rule(sel, mul, pose, deep, 0, 0, pair); return v === 'hit' && !(sel >= PIX.two[0] * z && mul >= PIX.both + (PIX.two[1] - PIX.both) * z) ? 'miss' : v; }   // الضلمة: الكبير بيتخيّل شخص والماسكين بيسيحوا على الحافة
   if (mul === null) return sel >= PIX.lone ? 'hit' : sel < PIX.no && deep ? 'cover' : 'miss';
   if (sel >= PIX.both && mul >= PIX.both || mul >= PIX.lone) return 'hit';   // الكبير متأكد يكفي لوحده: الصغير بيفوّت القريب قوي والقاعد واللي باين منه جزء
   if (sel < PIX.no && mul < PIX.no) return deep ? 'cover' : 'miss';   // الاتنين قالوا خلفية: ساتر، حتى لو الهيكل بيخمّن إن فيه جسم وراه
   if (sel >= PIX.lone && deep && mul >= PIX.never) return 'hit';   // دليلين قويين من تلاتة: الصغير متأكد والهيكل على النقطة نفسها، والكبير مش رافضها خالص
-  if (EYE2.pair && Math.max(sel, mul) >= PIX.pair[0] && Math.min(sel, mul) >= PIX.pair[1]) return 'hit';   // s16: ماسك واحد قوي والتاني مش رافض
+  if (pair && Math.max(sel, mul) >= PIX.pair[0] && Math.min(sel, mul) >= PIX.pair[1]) return 'hit';   // s16: ماسك واحد قوي والتاني مش رافض
   return pose && mul >= PIX.yes ? 'hit' : 'miss';   // الهيكل بيفصل لو الكبير مايل ليه. هيكل على حاجة الكبير شايفها خلفية = تخمين ورا ساتر
 }
+
+// المسار (أ) (EYE2.face/hand، parts.js): دليل جزء صغير عند النقطة. parts = { face: [[x0, y0, x1, y1, درجة]], hand: [...] } ببكسل الكادر. بيرجّع { zone, s, by } أو null
+// الوش (كشف بس، مفيش تعرّف) = راس. الإيد = limb، وصندوقها أوسع بـhpad عشان الموبايل اللي ماسكه
+const EVID = [['face', 'head', 'face', null], ['hand', 'limb', 'hand', 'hpad']];   // [الدليل، المنطقة، مفتاح الحد، مفتاح السماح]: ثابت، والقيم من PIX وقت النداء
+export function partAt(parts, X, Y, r) {
+  if (!parts) return null; let best = null;
+  for (const [by, zone, mk, pk] of EVID) { const L = parts[by]; if (!L) continue; const min = PIX[mk], pad = pk ? PIX[pk] : 0; for (const b of L) {
+    const [x0, y0, x1, y1, s] = b, e = Math.max(x1 - x0, y1 - y0) * pad + r, a = (x1 - x0) / 2 + e, c = (y1 - y0) / 2 + e, u = (X - (x0 + x1) / 2) / a, v = (Y - (y0 + y1) / 2) / c;   // الوش بيضاوي جوه صندوقه (أركان الصندوق شعر وخلفية)، والإيد مستطيل بسماح الموبايل
+    if (s >= min && (by === 'face' ? u * u + v * v <= 1 : Math.abs(u) <= 1 && Math.abs(v) <= 1) && (!best || s > best.s)) best = { zone, s, by };
+  } }
+  return best;
+}
+// الهوية على صندوق مصطنع من وش/إيد (h.o فاضي، P.box.by): whose() بيرجّع unsure في 3+ لوحده (stand بيدّي sig.up = null)، بس التتبّع الحي جوه الصندوق الواسع
+// وcolors() (EYE2.who) بيقروا من صندوق تقريبي. فهنا: 3+ لاعبين أو حد مصوَّر «مش بيلعب» (d.bystanders، مسار د) = «مش متأكد مين» من غير ضرر. الدويل = الخصم زي ما هو
+// pend (هـ2، ضربة معلّقة لحد ما الاعتقاد يتحسم) بيتقفل هنا كمان: drain بيحسم بـwhoAgain من غير ما يعدّي هنا، فالمعلّق على صندوق مصطنع في 3+ مايتعلّقش أصلًا
+// ally كمان: تتبّع حي جوه الصندوق الواسع ممكن يكون حد تاني، و«زميل» على وش خصم رسالة غلط للاعب
+export const partWho = (v, P, h, d) => !h?.o && P?.box?.by && (v?.status === 'enemy' || v?.status === 'ally' || !!v?.pend) && (d.roster.length + (d.close?.()?.down.length || 0) >= 2 || d.bystanders?.() > 0) ? { status: 'unsure', why: 'part' } : v;
+// الدليل بيقلب «مفيش» لإصابة؟ pmode 0: لوحده. 1: ومعاه ماسك واحد مش رافض خالص، ومش ضلمة (الضلمة لسه بتطلب دليلين من الماسكين)
+// الوش محتاج ماسك ≥ fmask (.2، قرار المدير: وش في برواز أو شاشة الماسكين بيشوفوه خلفية في الغالب)، والإيد ≥ never
+export const partOk = (sel, mul, z, by = 'hand') => PIX.pmode === 0 || Math.max(sel, mul ?? 0) >= (by === 'face' ? PIX.fmask : PIX.never) && z < PIX.odark;
 
 // الحكم على طلقة كلها.
 //   plate: { map, box, boxes, sel, mul, hair, back: { plate, x, y } }. back: ماسك كبير من حكم قبله على طول، وx وy إزاحة النقطة عليه
@@ -59,7 +79,7 @@ export function rule(sel, mul, pose, deep = pose, u = 0, z = 0) {
 export function part(b, X, Y) { const w = b.x1 - b.x0, h = b.y1 - b.y0; return h >= w * 1.2 && Y > b.y0 + h * .5 || Math.abs((X - b.x0) / w - .5) > .35 ? 'limb' : 'body'; }
 // exp(X, Y): هـ7، فيه لاعب معروف متوقع جنب النقطة دي؟ (who.js expect). من غيرها = القاعدة الأساسية بالحرف
 export function judge(plate, aim, pts, r, people, zoneAt, exp = null) {
-  const hits = [], cover = [], { map, back } = plate;
+  const hits = [], cover = [], { map, back } = plate; let wait = false;
   for (const p of pts) {
     const X = aim.x + p.x, Y = aim.y + p.y, F = plate.fine, sel = Math.max(disc(plate.sel, map, X, Y, r), F ? disc(F.sel, F.map, X, Y, r) : 0), m0 = plate.mul ? disc(plate.mul, map, X, Y, r) : back ? disc(back.plate.mul, back.plate.map, X + back.x, Y + back.y, r) : null, mul = m0 !== null && F?.mul ? Math.max(m0, disc(F.mul, F.map, X, Y, r)) : m0;   // fine: قصّة EYE2.zoom لو اتعملت
     let b = null, by = null;
@@ -67,15 +87,45 @@ export function judge(plate, aim, pts, r, people, zoneAt, exp = null) {
       const m = q.o.m, x = (X + q.x - m.sx) / m.k, y = (Y + q.y - m.sy) / m.k, wide = zoneAt(q.o, x, y, q.o.torso * .03 + r / m.k); if (wide && (!b || q.o.dist < b.o.dist)) { const deep = zoneAt(q.o, x, y); b = { o: q.o, zone: deep || wide, deep: !!deep }; }   // الجزء من النقطة نفسها الأول، والسماح بعده: صدر جنب الراس مايبقاش راس
       const g = q.o.box, e = q.o.torso * .25; if (x > g[0] - e && x < g[2] + e && y > g[1] - e && y < g[3] + e && (!by || q.o.dist < by.dist)) by = q.o;                                       // النقطة جنب هيكله: لبس واسع أو شنطة
     }
-    const z = darkOf(plate.luma, plate.u || 0, plate.box && plate.vh ? (plate.box.y1 - plate.box.y0) / plate.vh : 1); let v = rule(sel, mul, !!b, !!b?.deep, plate.u || 0, z);
+    const z = darkOf(plate.luma, plate.u || 0, plate.box && plate.vh ? (plate.box.y1 - plate.box.y0) / plate.vh : 1); let v = rule(sel, mul, !!b, !!b?.deep, plate.u || 0, z); const vR = v;
     if (v === 'miss' && exp && z < PIX.odark && (sel >= PIX.one || mul !== null && mul >= PIX.one) && exp(X, Y)) v = 'hit';   // هـ7: ماسك واحد كفاية لما اللعبة عارفة إن فيه لاعب هنا
+    let soft = null; if (plate.tri !== undefined && v === 'hit') { const tp = triPath(plate, vR, X, Y, r, !!b, !!b?.deep, z, m0, F), g = triGate(plate, tp, X, Y); if (g === 'wait') { wait = true; v = 'miss'; soft = tp; } else v = g; }   // المسار (أ) EYE2.tri
+    if (plate.parts && p === pts[0]) plate.parts.near = [+!!b, +!!by, people.length];   // للقياس: fpeople offline (هيكل على النقطة، جنب صندوقه، كام واحد)
+    const e = plate.parts ? partAt(plate.parts, X, Y, 0) : null, flip = v === 'miss' && !!e && partOk(sel, mul, z, e.by) && !(people.length && !b && !by) && (!PIX.fpeople || !!(b || by));   /* fpeople: لازم هيكل/تتبع جنب النقطة */ if (flip) v = 'hit';   // المسار (أ): وش أو إيد على النقطة نفسها (من غير سماح الطلقة). الهيكل شايف ناس في القصّة والنقطة مش جنب ولا واحد منهم = الدليل مايقلبش (وش في برواز جنب الخصم)
+    if (v === 'miss' && soft === 'pair') { v = 'hit'; soft = 1; } else soft = 0;   // رشّة pair مستنية التالت: بتتحسب لو فيه رشّة دقيقة في نفس الطلقة (زي pp)، وإلا السؤال
     if (v === 'miss') continue;
-    const box = pick(plate.boxes || [], { x: X, y: Y }, [{ x: 0, y: 0 }], r) || plate.box; (v === 'hit' ? hits : cover).push({ p, o: b?.o || by, box, zone: b?.zone || skin(plate, box, X, Y, r) || part(box, X, Y) });
+    const box = pick(plate.boxes || [], { x: X, y: Y }, [{ x: 0, y: 0 }], r) || plate.box; (v === 'hit' ? hits : cover).push({ p, o: b?.o || by, box, ...soft && { soft }, ...flip && { ev: e.by }, zone: b?.zone || (e?.by === 'face' || flip ? e.zone : null) || skin(plate, box, X, Y, r) || part(box, X, Y) });   /* الوش = راس دايمًا، والإيد = limb بس لو هي اللي قلبت الحكم */
   }
-  if (!hits.length) return cover.length ? { cover: true, hits: 0, ...cover[0] } : null;
+  if (!hits.length || wait && hits.every(h => h.soft)) return wait ? { tri: 'ask', hits: 0 } : cover.length ? { cover: true, hits: 0, ...cover[0] } : null;   // tri: إصابة متسامحة مستنية الصوت التالت (sharp بيسأل ويعيد الحكم). إصابة دقيقة في الرشّ = مابنستناش
   // رشّ على أكتر من واحد: اللي أخد أكتر
   const g = new Map(); for (const h of hits) { const k = h.o || h.box; g.set(k, [...(g.get(k) || []), h]); } const L = [...g.values()].sort((a, b) => b.length - a.length)[0], far = h => Math.hypot(h.p.x, h.p.y);
   const top = [...L].sort((a, b) => RANK[b.zone] - RANK[a.zone] || far(a) - far(b))[0]; return { ...top, hits: L.length, zone: pts.length > 1 && top.zone === 'head' && L.length > 2 ? 'body' : top.zone };
+}
+// «الصوت التالت» (EYE2.tri، المسار أ): أنهي طريق خلّى النقطة إصابة؟ null = دقيقة (الماسكين على قصّة الصندوق من غير pair ولا zoom ولا اللاعب المتوقع). زي pathOf في tools/eye-dl.mjs
+export function triPath(plate, vR, X, Y, r, pose, deep, z, m0, F) {
+  if (vR !== 'hit') return 'aim'; const s0 = disc(plate.sel, plate.map, X, Y, r), u = plate.u || 0;
+  if (rule(s0, m0, pose, deep, u, z, false) === 'hit') return null; return F && rule(s0, m0, pose, deep, u, z, EYE2.pair) !== 'hit' ? 'zoom' : 'pair';
+}
+// plate.tri: undefined = المفتاح مقفول (النهارده بالحرف). null = مفتوح ولسه ماتسألش (judge: tri ask، pointAt: 'soft'). false = مفيش تالت (light، مش متركّب، مهلة، غلط: plate.triWhy): pair زي النهارده وzoom/aim لأ.
+// Uint8Array = خريطة person (DeepLab، CW×CW على نفس map): disc زي الماسكين ≥ PIX.tri.min. plate.triLog = آخر قرار (للقياس: P.ext.tri)
+// نصف القطر ثابت PIX.tri.r بالدرجات (مراجعة Fable: القرص الواسع بينزف من الجسم للحلقة، وخلية DeepLab ≈ 1.27°)، مش r بتاع الطلقة: سلاح بـmagnet تاني مايغيّرش التالت
+export const triR = (plate, deg = PIX.tri.r) => focalOf(plate.vw || 1280, plate.vh || 720) * Math.tan(deg * RAD);
+export function triGate(plate, path, X, Y) {
+  if (!path || !PIX.tri.on.includes(path)) return 'hit'; const T = plate.tri; if (T === null) return 'wait'; const L = plate.triLog ||= {};
+  if (!T) { const ok = path === 'pair'; Object.assign(L, { path, v: null, why: ok ? null : plate.triWhy || 'tri-off' }); if (plate.triWhy === 'tri-warm') { L.why = 'tri-warm'; L.warm = (L.warm || 0) + 1; } return ok ? 'hit' : 'miss'; }   // warm: طلقة متسامحة اتحكمت على plate تسخين (= pp) للعدّ
+  const d = disc(T, plate.map, X, Y, triR(plate)), ok = d >= PIX.tri.min; Object.assign(L, { path, v: Math.round(d * 100) / 100, why: ok ? null : 'tri' }); return ok ? 'hit' : 'miss';
+}
+// نقطة واحدة بنفس قاعدة judge بالحرف (الماسكين والهيكل بسماحه والـpair واللاعب المتوقع): 'hit' أو 'cover' أو null، من غير أي تخصيص.
+// لعلامة «هتتحسب» (المسار هـ، WHO 11.3): العلامة والطلقة بنفس الدالة فمايختلفوش. tests/holdrules.mjs بيقارنها بـjudge على نقط كتير
+export function pointAt(plate, X, Y, r, people, zoneAt, exp = null) {
+  const { map, back } = plate, F = plate.fine, sel = Math.max(disc(plate.sel, map, X, Y, r), F ? disc(F.sel, F.map, X, Y, r) : 0), m0 = plate.mul ? disc(plate.mul, map, X, Y, r) : back ? disc(back.plate.mul, back.plate.map, X + back.x, Y + back.y, r) : null, mul = m0 !== null && F?.mul ? Math.max(m0, disc(F.mul, F.map, X, Y, r)) : m0;
+  let bo = null, deep = false;
+  for (const q of people) { const m = q.o.m, x = (X + q.x - m.sx) / m.k, y = (Y + q.y - m.sy) / m.k; if ((!bo || q.o.dist < bo.dist) && zoneAt(q.o, x, y, q.o.torso * .03 + r / m.k)) { bo = q.o; deep = !!zoneAt(q.o, x, y); } }
+  const z = darkOf(plate.luma, plate.u || 0, plate.box && plate.vh ? (plate.box.y1 - plate.box.y0) / plate.vh : 1); let v = rule(sel, mul, !!bo, deep, plate.u || 0, z), w = false; const vR = v;
+  if (v === 'miss' && exp && z < PIX.odark && (sel >= PIX.one || mul !== null && mul >= PIX.one) && exp(X, Y)) v = 'hit';
+  if (plate.tri !== undefined && v === 'hit') { const g = triGate(plate, triPath(plate, vR, X, Y, r, !!bo, deep, z, m0, F), X, Y); if (g === 'wait') { w = true; v = 'miss'; } else v = g; }
+  if (v === 'miss' && plate.parts) { const pe = partAt(plate.parts, X, Y, 0); if (pe && partOk(sel, mul, z, pe.by)) { const near = people.some(q => { const m = q.o.m, x = (X + q.x - m.sx) / m.k, y = (Y + q.y - m.sy) / m.k, g = q.o.box, e = q.o.torso * .25; return x > g[0] - e && x < g[2] + e && y > g[1] - e && y < g[3] + e; }); if (!(people.length && !bo && !near) && (!PIX.fpeople || bo || near)) v = 'hit'; } }   // المسار (أ): نفس سطر judge (near = by هناك)
+  return v === 'miss' ? (w ? 'soft' : null) : v;   // 'soft': إصابة متسامحة مستنية الصوت التالت، فالعلامة ماتوعدش (بتوعد على 'hit' بس). tri مقفول = نفس قيم النهارده بالحرف
 }
 // شعر أو وش من الماسك الكبير، في أول الصندوق من فوق. ده اللي بيلقط الموبايل اللي قدام الوش لما الهيكل يضيع
 function skin(plate, box, X, Y, r) {

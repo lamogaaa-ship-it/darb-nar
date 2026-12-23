@@ -42,6 +42,9 @@ void main() {
 export const CAM1_F = `${HEAD} ${FIT} uniform float uShow; vec3 tap(vec2 p) { return texture(uVid, fit(p)).rgb; } ${BEND} ${EXPO} ${LOOK}
 void main() { vec2 P; o = vec4(look(expo(bend(vP, tap(vP), P))), 1.) * uShow; }`;
 // طبقة المتوسطة الأخيرة: ضرب في اللي مرسوم (2 × src × dst)، فالسلاح والكاميرا ياخدوا نفس الأطراف والحبيبات
+// q=1 مع CAM2.crisp (مراجعة التصميم 2د، كسب قصاد الحدّة في الدفعة 3: MTF دور 4 = 99..105% من الـ<video> في النور): الرسم بدقة 1÷f (js/cine/gov.js fit1)، فبكسل الرسم = بكسل الكاميرا، والقراية texel مباشرة من غير تنعيم. صفر قرايات زيادة
+export const CAM1T_F = `${HEAD} ${FIT} uniform float uShow; vec3 tap(vec2 p) { ivec2 S = textureSize(uVid, 0); return texelFetch(uVid, clamp(ivec2(fit(p) * vec2(S)), ivec2(0), S - 1), 0).rgb; } ${BEND} ${EXPO} ${LOOK}
+void main() { vec2 P; o = vec4(look(expo(bend(vP, tap(vP), P))), 1.) * uShow; }`;
 export const FILM1_F = `${HEAD} ${FILM} void main() { o = vec4(vec3(.5 * vig() * (1. + grain(.4) * 2.)), 1.); }`;
 
 // التلوين الأخير: صورة واحدة فيها الكاميرا والمؤثرات والسلاح. ألفا الصورة = نصيب المرسوم، وعليه بس التنعيم والتمويه مع اللفّة

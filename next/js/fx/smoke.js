@@ -28,7 +28,7 @@ export class Clouds {
     const { w, h, q, B, F } = fx, m = this.me; m.t += dt; if (m.left > 0) m.left -= dt; m.turn += dt; if (m.left > 0 !== m.on && m.turn >= HOLD) { m.on = !m.on; m.turn = 0; } m.a += ((m.on ? 1 : 0) - m.a) * Math.min(1, dt * (m.on ? 2.6 : 3.4)); if (!m.on && m.a < .01) m.a = 0;
     for (const c of this.list) {
       if (!c.on) continue; c.left -= dt; c.age += dt; c.lost += dt; c.turn += dt; if (c.left > OUT !== c.open && c.turn >= HOLD) { c.open = !c.open; c.turn = 0; c.fade = 1 / Math.max(HOLD, c.left); } c.gone = Math.max(0, Math.min(1, c.gone + dt * (c.open ? -1 / HOLD : c.fade))); if (c.left <= 0 && c.gone >= 1) { c.on = false; continue; }
-      if (!c.fixed) { const p = fx.where(c.id); if (p) this.fix(c, p); } if (!c.set) continue;   // رسالة من غير مكان: أول ما يبان بنثبّتها مكانه ساعتها، ومابتمشيش وراه const e = Math.min(1, dt * 9); c.dir.lerp(c.goal, e).normalize(); c.w += (c.gw - c.w) * e; c.h += (c.gh - c.h) * e;
+      if (!c.fixed) { const p = fx.where(c.id); if (p) this.fix(c, p); } if (!c.set) continue;   // رسالة من غير مكان: أول ما يبان بنثبّتها مكانه ساعتها، ومابتمشيش وراه
       c.a += ((c.fixed || c.lost < LOST ? 1 : 0) - c.a) * Math.min(1, dt * 6); if (c.a < .01 || !fx.spot(c.dir, this.v)) continue;
       const W = c.w * fx.k, H = c.h * fx.k, x = this.v.x, y = this.v.y; if (x + W * 1.7 < 0 || x - W * 1.7 > w || y - H * 1.7 > h || y + H * 1.7 < 0) continue;
       const grow = 1 - Math.pow(1 - Math.min(1, c.age / IN), 3), gone = c.gone, base = Math.max(W * 1.25, H * .74) * (.4 + .6 * grow) * (1 + gone * .3), area = Math.min(base, w) * Math.min(base, h), n = Math.max(7, Math.min(COUNT[q], Math.floor(BUDGET[q] * w * h / area))), fat = 1 + (1 - n / MAX) * .5;

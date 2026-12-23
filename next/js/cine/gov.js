@@ -36,11 +36,13 @@ const store = { get() { try { return pick(new URLSearchParams(location.search).g
 export class Gov {
   // apply({ q, px }) ← بيغيّر الدرجة فعلًا (main.js: الدقة والمقاس وbody.dataset.q). PX = أعلى دقة (devicePixelRatio لحد 2)
   constructor({ apply = _to => { }, PX = 1, saved = store } = {}) {
-    this.apply = apply; this.PX = PX; this.saved = saved; this.level = TOP; this.off = auto0; this.log = []; this.moves = [];
+    this.apply = apply; this.PX = PX; this.px1 = null; Gov.last = this; this.saved = saved; this.level = TOP; this.off = auto0; this.log = []; this.moves = [];
     this.f = []; this.quiet = 0; this.next = 0; this.was = false; this.pend = null; this.good = 0; this.at = -1e9; this.hold = GOV.hold; this.upAt = 0; this.check = null; this.probe = null; this.cap = 0; this.trend = []; this.base = null; this.rot = null;
     this.cool = []; this.fails = 0; this.calm = () => true; this.busy = false; this.excused = 0; this.spikeAt = -1e9; this.pinned = saved.get(); this.goal = this.pinned; this.stat = { mean: 0, p95: 0 };
   }
-  px(l) { const P = this.PX; return [Math.max(1, P * .6), Math.max(1, P * .8), P][l]; }
+  px(l) { const P = this.PX; return l === 1 && this.px1 ? this.px1 : [Math.max(1, P * .6), Math.max(1, P * .8), P][l]; }
+  // q=1 بدقة = 1÷f (بكسل الرسم = بكسل الكاميرا، CAM2.crisp = 'texel' من js/cine/index.js). null = الافتراضي بالحرف. بيتطبّق على طول لو إحنا على q=1
+  fit1(k) { if (k === this.px1 || k && this.px1 && Math.abs(k - this.px1) < 1e-6) return; this.px1 = k; if (this.level === 1) this.apply({ q: 1, px: this.px(1) }); }
   // ثبّت درجة (الإعدادات) أو null = تلقائي. التثبيت بيتطبّق على طول، والتلقائي بيبدأ يقيس من جديد
   pin(q) { q = q == null ? null : Math.max(0, Math.min(TOP, Math.round(+q))); if (!Number.isFinite(q) && q != null) return; this.pinned = q; this.saved.set(q); this.f.length = 0; this.pend = null; this.check = this.probe = null; if (q != null) this.goal = q; } // الدرجة المثبّتة بتتطبّق أول فريم جاي حتى لو اترجع للتلقائي قبله
   get auto() { return this.pinned == null && !this.off; }

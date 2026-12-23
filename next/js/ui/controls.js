@@ -51,7 +51,7 @@ export function bindControls(h = {}) {
   // ---------- الضرب ----------
   // الضرب بيقف لما آخر صباع بيضرب يترفع
   const lift = s => { if (!s.on) return; s.on = false; if (--fingers === 0) run(h.fire?.up); };
-  const shootAt = s => { s.on = true; fingers++; lastFire = performance.now(); run(h.fire?.down ?? h.fire); if (zones()) ringF.at(s.x, s.y); };
+  const shootAt = s => { s.on = true; fingers++; lastFire = performance.now(); run(h.fire?.down ?? h.fire, s.t);   /* s.t = e.timeStamp بتاع اللمسة (المسار هـ) */ if (zones()) ringF.at(s.x, s.y); };
   const swipe = (s, e) => {
     if (s.done || !zones() || s.old) return; const g = swipeOf(e.clientX - s.x, e.clientY - s.y, e.timeStamp - s.t); if (!g) return;
     s.done = true; lift(s); run(g === 'reload' ? h.reload : h.swap, 'swipe'); if (g === 'reload') haptic('reload'); ringF.say(g); did(g);

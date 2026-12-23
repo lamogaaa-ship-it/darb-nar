@@ -73,6 +73,10 @@ const compass = new Compass(mo); eye.heading = () => compass.heading(); eye.drif
 // نوع المكان للعين (EYE2.place، js/detect.js): الواقعين معاه عشان الطلقة على واقف ميت ماتروحش لغيره. وميل الموبايل وقت اللقطة، لحراسة «رجلي أنا»
 // القصّات في الماتش: 'duel' = مكان خاص فيه خصم واحد بس (HIT_PLAN ض2)
 eye.room = () => S.mode === 'duel' && room ? { place: room.place, down: ghosts } : null;
+// EYE2.alike (e/alike، main-guests.patch.md): ضيوف «مش بيلعب» للعين: قايمة (د) المحلية + room.guests من الشبكة (PROTO 7، لسه مش موجود = null). أرقام بس. مقفول = null/0
+eye.netGuests = null;
+Object.defineProperty(eye, 'guests', { configurable: true, get: () => EYE2.alike ? wearScan()?.guestPals?.() ?? null : null, set() { } });
+eye.bystanders = () => (EYE2.alike ? (eye.guests?.length || 0) + Object.values(eye.netGuests || {}).reduce((s, m) => s + Object.keys(m || {}).length, 0) : 0);
 eye.tilt = t => { if (!mo.on || !mo.log.length) return null; const f = new THREE.Vector3(0, 0, -1).applyQuaternion(mo.at(t, new THREE.Quaternion())); return Math.asin(Math.max(-1, Math.min(1, f.y))) * 180 / Math.PI; };
 const over = $('over').getContext('2d');
 
@@ -146,10 +150,10 @@ const sounds = sfx.load; sfx.load = async ids => { await eyeFiles.idle; return s
 // في الماتش السلاح والسترة من الحَكَم (suit)، والتغيير بيتبعت ويتلبس مع الرجوع الجاي
 const sendKit = () => room?.send({ t: 'kit', ...loadout.v }); loadout.on(v => { if (S.mode !== 'duel') S.main = v.main; sendKit(); }); setTimeout(() => eyeFiles.auto(), 6000);
 // البصمات عمرها ماتش واحد (EYE_PLAN): العين مابيفضلش فيها لبس حد بعد end أو الخروج. net.js بيمسح اللي عنده لوحده
-const forget = () => { warmOff(); eye.people = []; eye.aim = null; eye.roster = []; eye.me = null; eye.tracks = []; ghosts = []; };
+const forget = () => { warmOff(); eye.people = []; eye.aim = null; eye.roster = []; eye.me = null; eye.tracks = []; ghosts = []; eye.netGuests = null; };
 function home() {
   matchCard?.hide();
-  hints.stop(); tutor.stop(); startSeq.stop(); warm = null; reticle.clear(); gallery.close(); closet?.close(); looks.close(); cine.clear(); leavePlay(); S.mode = ''; S.live = false; letGo(); body.dataset.mode = ''; clearGear(); setAds(false); body.classList.remove('scoped'); banner(''); room?.close(); room = null; eye.drop(); lobby.hide(); scanning?.done(null); if (drones) drones.run = false;
+  hints.stop(); tutor.stop(); startSeq.stop(); warm = null; reticle.clear(); gallery.close(); closet?.close(); looks.close(); cine.clear(); leavePlay(); S.mode = ''; S.live = false; letGo(); body.dataset.mode = ''; clearGear(); setAds(false); body.classList.remove('scoped'); banner(''); room?.close(); room = null; eye.drop(); lobby.hide(); scanning?.done(null); wearMod?.wipe(eye); if (drones) drones.run = false;
   lootOff(); cam.stop(); eyeFiles.hold(false); report.clear(); eye.people = []; eye.aim = null; eye.roster = []; eye.me = null; $('room').hidden = true; menu.invite('');
   if (Q.get('r')) { Q.delete('r'); history.replaceState(null, '', location.pathname + (Q.toString() ? '?' + Q : '')); } show('home'); loadout.show(true);
   forget(); body.classList.remove('dazed');
@@ -257,7 +261,8 @@ function spot(now) {
 // أزرار اللعب: كل زرار بإصبعه (js/ui/controls.js)
 const medUse = () => { if (S.med < 1 || S.hp >= 100 || !S.alive || !S.live) return; if (S.mode === 'duel') { S.med = 0; medUI(); room.send({ t: 'heal' }); } else { S.med--; medUI(); setHp(S.hp + 50); sfx.heal(); } };
 const pads = bindControls({
-  fire: { down: () => { unlock(); S.hold = true; shoot(performance.now()); }, up: () => { S.hold = false; } },
+  // EYE2.hold (المسار هـ، مراجعة بند 11.3): وقت اللمسة نفسها لعين الطلقة، لو معقول (أقدم من دلوقتي بأقل من 250 مللي)، وإلا دلوقتي. الضرب نفسه زي ما هو
+  fire: { down: ts => { unlock(); S.hold = true; const n = performance.now(); if (EYE2.hold) eye.pressAt = typeof ts === 'number' && ts > n - 250 && ts <= n ? ts : n; shoot(n); if (EYE2.hold) eye.pressAt = null; }   /* shoot رجع بدري (ذخيرة أو cooldown) = ماتفضلش لضغطة جاية */, up: () => { S.hold = false; } },
   aim: on => { unlock(); aimTo(on); }, look: () => !mo.on, reload: () => { unlock(); reload(); }, swap: () => { unlock(); if (!S.alive) return; sfx.swap(); equip(S.cur === S.main ? SIDEARM : S.main); },
   med: () => { unlock(); medUse(); } });
 settings.on('view', v => { gun.view = v; }); settings.on('sway', v => { gun.sway = v; });
@@ -353,7 +358,10 @@ function overlay() {
 let scanning = null;
 function scan(name, id) { return new Promise(ok => { $('scname').textContent = name; $('scbar').style.height = 0; show('scan'); scanning = { id, got: [], last: 0, done: v => { scanning = null; ok(v); } }; }); }
 $('sccancel').onclick = () => scanning?.done(null);
-function scanStep(now) { const s = scanning; if (!s || now - s.last < 130) return; const o = eye.people.filter(p => p.torso > 26).sort((a, b) => Math.abs((a.sh.x + a.hip.x) / 2 - eye.c.width / 2) - Math.abs((b.sh.x + b.hip.x) / 2 - eye.c.width / 2))[0]; if (!o || s.sealing) return; const g = o.sig; if (!g.up) return; s.last = now; s.got.push(g); if (EYE2.who) (s.cols ||= []).push(who.grab(eye, o)); $('scbar').style.height = s.got.length / 12 * 100 + '%'; if (s.got.length >= 12) { sfx.head(); buzz(60); if (EYE2.who) { s.sealing = true; who.seal(average(s.got), s.cols).then(v => scanning === s && s.done(v), () => scanning === s && s.done(average(s.got)));   /* الألوان وقعت: البصمة القديمة لوحدها، والتصوير مايتعلّقش */ } else s.done(average(s.got)); } }   // EYE2.who: ألوان اللبس من البكسلات على نفس الـ12 لقطة، جوه البصمة (sig.pal)
+// EYE2.wear (EYE_SPRINT 3-د): التصوير من بكسلات اللبس ورفض اللقطة الوحشة (js/ui/wearscan.js، بيتحمّل بـimport() لما المفتاح مفتوح بس)
+// فشل التحميل (أوفلاين/404) = wearBad: التصوير القديم زي 0.9.2، ومحاولة واحدة بس (مش كل فريم)
+let wearMod = null, wearP = null, wearBad = false; const wearScan = () => wearMod || (EYE2.wear && !wearP && !wearBad && (wearP = import('./ui/wearscan.js').then(m => wearMod = m.wearScan, () => { wearBad = true; })), wearMod);
+function scanStep(now) { if (EYE2.wear && !wearBad) { wearScan()?.step(scanning, now, { eye, grab: who.grab, seal: who.seal, average, ok: () => { sfx.head(); buzz(60); } }); return; } const s = scanning; if (!s || now - s.last < 130) return; const o = eye.people.filter(p => p.torso > 26).sort((a, b) => Math.abs((a.sh.x + a.hip.x) / 2 - eye.c.width / 2) - Math.abs((b.sh.x + b.hip.x) / 2 - eye.c.width / 2))[0]; if (!o || s.sealing) return; const g = o.sig; if (!g.up) return; s.last = now; s.got.push(g); if (EYE2.who) (s.cols ||= []).push(who.grab(eye, o)); $('scbar').style.height = s.got.length / 12 * 100 + '%'; if (s.got.length >= 12) { sfx.head(); buzz(60); if (EYE2.who) { s.sealing = true; who.seal(average(s.got), s.cols).then(v => scanning === s && s.done(v), () => scanning === s && s.done(average(s.got)));   /* الألوان وقعت: البصمة القديمة لوحدها، والتصوير مايتعلّقش */ } else s.done(average(s.got)); } }   // EYE2.who: ألوان اللبس من البكسلات على نفس الـ12 لقطة، جوه البصمة (sig.pal)
 
 // ---------- اللعب مع صحابك ----------
 const nick = () => { const n = cleanName($('nick').value); if (!n) { toast('اكتب اسمك الأول'); $('nick').focus(); return null; } store.set('nick', n); return n; };
@@ -369,9 +377,11 @@ $('mk').onclick = () => enter(async (r, n) => { await r.host(n, menu.mark); if (
 function invite(code) { const u = new URL(inviteURL(code, { loc: location, ps: Q.get('ps') || '', app: platform.app })); lobby.link(u.href, async () => { try { if (!await platform.share({ title: 'ضرب نار', text: 'تعالى نلعب ضرب نار', url: u.href })) { await navigator.clipboard.writeText(u.href); toast('الرابط اتنسخ'); } } catch { toast('رقم الغرفة ' + code); } }); }
 const lobbyUI = () => { if (!room?.list) return; if (scanning?.id && !P(scanning.id)) { toast('اللاعب خرج من الغرفة'); scanning.done(null); } lobby.draw(room); roster(); };
 // تصوير لاعب من كارته. لو الماتش بدأ أو الغرفة اتقفلت وإنت بتصوّر: مابيرجّعش للوبي
+// «حد مش بيلعب؟ صوّره» (EYE2.wear وEYE2.alike): نفس التصوير، والضيف محلي على الموبايل ده لحد PROTO 7
+async function guestSnap() { const r = room, s = await scan('الضيف'); if (room !== r) return; if (S.screen === 'scan') show('lobby'); if (s) wearScan()?.addGuest(s, eye); lobbyUI(); }
 async function snap(p) { const r = room, s = await scan(p.name, p.id); if (room !== r) return; if (S.screen === 'scan') { show('lobby'); lobbyUI(); } if (s) r.send({ t: 'sig', target: p.id, sig: s }); }
 const TICK = { in: () => sfx.beep(true), out: () => sfx.beep(false), ready: () => sfx.hit(), kit: () => sfx.swap(), team: () => sfx.swap(), tap: () => sfx.swap() };
-lobby.bind({ north: () => compass, send: m => { unlock(); room?.send(m); }, scan: snap, toast, sound: k => { if (S.screen === 'lobby' && !(k === 'tap' && performance.now() - menuFeel.at < 80)) TICK[k]?.(); } });
+lobby.bind({ guest: guestSnap, eye: () => eye, north: () => compass, send: m => { unlock(); room?.send(m); }, scan: snap, toast, sound: k => { if (S.screen === 'lobby' && !(k === 'tap' && performance.now() - menuFeel.at < 80)) TICK[k]?.(); } });
 // كارت الخصم: كل اللي فوق راسه من الحَكَم. null = مفيش كارت (مش في الغرفة، أو في الدخان، أو أنا في الدخان)
 const cardMem = {}, LABCARD = { name: 'صاحبك', hp: 100, sh: 50, gun: 'kaser', ally: false, down: false, back: 0 }, cardOpt = { aim: null, ppd: 10, muzzle: id => worn('held') ? held.point(id, 'muzzle') : null };
 function playerOf(id) {
@@ -383,7 +393,7 @@ const cardOf = id => S.alive ? playerOf(id) : null; // وإنت واقع: كار
 // الواقعين في قايمة لوحدهم للرسم بس (الشبح). حكم الضرب بيشوف الأحياء بس، زي 0.4 بالظبط
 let ghosts = [];
 function ghostOf(o) { let s = .8, g = null; if (o) for (const p of ghosts) { const v = score(o.sig, p.sig); if (v > s) { s = v; g = p; } } return g && { id: g.id, name: g.name, ally: g.ally, conf: 1 / (1 + Math.exp(-s)) }; }
-function roster() { if (!room?.list) return; const me = room.list.find(p => p.id === room.id); eye.me = me ? { sig: room.sigOf(me) } : null; ghosts = S.mode !== 'duel' ? [] : room.list.filter(p => p.id !== room.id && p.alive === false).map(p => ({ id: p.id, name: p.name, sig: room.sigOf(p), ally: room.mode === 'teams' && p.team === me?.team })); eye.roster = room.list.filter(p => p.id !== room.id && (S.mode !== 'duel' || p.alive !== false)).map(p => ({ id: p.id, name: p.name, sig: room.sigOf(p), ally: room.mode === 'teams' && p.team === me?.team })); }
+function roster() { if (!room?.list) return; eye.netGuests = EYE2.alike ? room?.guests ?? null : null; const me = room.list.find(p => p.id === room.id); eye.me = me ? { sig: room.sigOf(me) } : null; ghosts = S.mode !== 'duel' ? [] : room.list.filter(p => p.id !== room.id && p.alive === false).map(p => ({ id: p.id, name: p.name, sig: room.sigOf(p), ally: room.mode === 'teams' && p.team === me?.team })); eye.roster = room.list.filter(p => p.id !== room.id && (S.mode !== 'duel' || p.alive !== false)).map(p => ({ id: p.id, name: p.name, sig: room.sigOf(p), ally: room.mode === 'teams' && p.team === me?.team })); }
 const chip = t => { const i = document.createElement('i'); i.style.background = TEAMS[t].color; return i; }, sumOf = (L, t) => L.filter(p => p.team === t).reduce((s, p) => s + p.kills, 0);
 const nameOf = id => room?.list?.find(p => p.id === id)?.name || 'لاعب', P = id => room?.list?.find(p => p.id === id);
 let endAt = 0;
@@ -477,7 +487,8 @@ function net(m) {
   if (m.t === 'flash') { if (m.id === me) fx.flash(m.power, m.ms, () => { sfx.flashbang(); buzz(60); }); else if (m.from === me) feed(nameOf(m.id) + ' مش شايف'); }
   if (m.t === 'smoke') { const now = performance.now(); if (m.id === me) m.ms ? hide(m.ms) : unhide(); else { hidden[m.id] = now + m.ms; if (m.ms) { fx.cloud(m.id, m.ms); sfx.hiss(); } else fx.uncloud(m.id); } }
   if (m.t === 'kill') { cine.moment(m, me); const a = P(m.from), b = P(m.to); if (a) a.kills = m.kills; if (b) { b.alive = false; b.deaths++; b.hp = 0; b.backAt = performance.now() + (m.wait || 4000); } combat.feed({ from: m.from, to: m.to, w: m.w, zone: m.zone, fromName: nameOf(m.from), toName: nameOf(m.to), me }); if (m.to !== me) { if (worn('armor') && m.zone === 'head') armor.drop(m.to, 'helmet'); fx.ghost(m.to, true); } if (m.from === me) { felled({ weapon: m.w, key: m.to, at: eye.aim?.who?.id === m.to && m.w !== 'frag' ? mid() : undefined }); sfx.killShot(m.w); combat.kill({ w: m.w, name: nameOf(m.to), dist: m.dist, zone: m.zone, medals: m.medals, streak: m.streak }); combat.streak(m.streak); } fx.uncloud(m.to); delete seen[m.to]; delete hidden[m.to]; if (m.to === me) { dropRare(); unhide(); letGo(); S.alive = false; setAds(false); sfx.dead(); haptic('dead'); hints.stop(); banner(''); fx.death(true); combat.death({ by: nameOf(m.from), w: m.w, dist: m.dist, left: m.left, hits: m.hits, hd: room.rules?.compass === false ? null : behind(m.hd), facing: heading(), wait: m.wait, zone: m.zone }); } roster(); board(); }
-  if (m.t === 'end') { forget(); body.classList.remove('dazed'); }
+  if (m.t === 'end') { forget(); body.classList.remove('dazed'); wearMod?.wipe(eye); }   // الضيوف بيتمسحوا آخر الماتش
+  if (m.t === 'start' && (EYE2.who || EYE2.aim)) eye.aimMode = m.rules?.loose === false ? 'strict' : undefined;   // هـ3: «ضرب دقيق» من صاحب الغرفة. غير كده WHO.aim ('auto' = متسامح في الخاص)
   if (m.t === 'spawn' && m.id === me) { suit(); vitals(); } // لبسي الجديد قبل ما العدد والدم يترسموا
   if (m.t === 'spawn') { const p = P(m.id); if (p) { p.alive = true; p.hp = m.hp ?? 100; p.sh = m.sh ?? p.sh; p.backAt = 0; p.safeUntil = performance.now() + (m.shield ?? 2000); } if (m.id === me) { S.alive = true; S.med = 1; medUI(); stock(); setHp(m.hp ?? 100); S.sh = m.sh ?? 50; combat.alive(); hints.start(); vitals(); seeKey = ''; arm(); sfx.respawn(); fx.death(false); banner('رجعت'); } else fx.respawn(m.id, m.shield || 2000); roster(); }
   if (m.t === 'end' && m.abort) { hints.stop(); startSeq.stop(); report.clear(); S.live = false; letGo(); clearGear(); cine.clear(); S.mode = body.dataset.mode = ''; banner(''); body.classList.remove('scoped'); show('lobby'); lobbyUI(); toast('اللاعب التاني خرج، رجعنا للغرفة', 3800); return; }   // الماتش ماتبدأش: لاعب خرج في العدّ التنازلي (net.js end بـabort): من غير نتيجة. 0.9.2 بتشوف end عادية

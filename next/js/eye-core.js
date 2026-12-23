@@ -1,4 +1,5 @@
 // قلب الكشف: صورة تدخل، أشخاص بأجزاء جسمهم وبصمة لبسهم تطلع. بيشتغل جوه worker، أو في الصفحة لو الـworker مش متاح.
+import { blit, view } from './eye/frame.js';
 import { signature } from './look.js';
 import { CW, focalOf } from './lens.js';
 import { FilesetResolver, PoseLandmarker } from '../vendor/mediapipe/vision_bundle.mjs';
@@ -92,10 +93,12 @@ export class Core {
 }
 const LIN = Float32Array.from({ length: 256 }, (_, i) => Math.pow(i / 255, 2.2));
 // قصّة ممكن تبقى أكبر من الكادر: اللي برّه بيتملي بمدّ آخر صف أو عمود، عشان الموديل مايشوفش حافة سودا ولا صورة قديمة
-export function padded(x, src, m, W, H) {
+// d: الرسم (المسار أ). الافتراضي blit (js/eye/frame.js): على ImageBitmap عادي = drawImage بالحرف، وعلى { lo, hi } (CAM2.crop) بيختار المصدر
+export function padded(x, src, m, W, H, d = blit) {
   const u = W / m.w, v = H / m.h, l = Math.max(0, -m.sx), t = Math.max(0, -m.sy), w = Math.min(m.vw, m.sx + m.w) - Math.max(0, m.sx), h = Math.min(m.vh, m.sy + m.h) - Math.max(0, m.sy), sx = Math.max(0, m.sx), sy = Math.max(0, m.sy), X = l * u, Y = t * v, w1 = w * u, h1 = h * v;
-  if (w1 < W - .5) { x.drawImage(src, sx, sy, 1, h, 0, Y, X + 1, h1); x.drawImage(src, sx + w - 1, sy, 1, h, X + w1 - 1, Y, W - X - w1 + 1, h1); } if (h1 < H - .5) { x.drawImage(src, sx, sy, w, 1, X, 0, w1, Y + 1); x.drawImage(src, sx, sy + h - 1, w, 1, X, Y + h1 - 1, w1, H - Y - h1 + 1); }
-  x.drawImage(src, sx, sy, w, h, X, Y, w1, h1);
+  if (d === blit) src = view(src, sx, sy, w, h); // CAM2.crop: مصدر واحد للقصّة كلها (شرايط الحافة والجسم). bitmap عادي = هو نفسه
+  if (w1 < W - .5) { d(x, src, sx, sy, 1, h, 0, Y, X + 1, h1); d(x, src, sx + w - 1, sy, 1, h, X + w1 - 1, Y, W - X - w1 + 1, h1); } if (h1 < H - .5) { d(x, src, sx, sy, w, 1, X, 0, w1, Y + 1); d(x, src, sx, sy + h - 1, w, 1, X, Y + h1 - 1, w1, H - Y - h1 + 1); }
+  d(x, src, sx, sy, w, h, X, Y, w1, h1);
 }
 export function mannequin(x, W, H, { shirt = '#2f5f9e', jean = '#2b2f3a', skin = '#c99270' } = {}) {
   const u = H / 384, cx = W / 2, line = (c, w, ...p) => { x.strokeStyle = c; x.lineWidth = w * u; x.lineCap = x.lineJoin = 'round'; x.beginPath(); p.forEach(([a, b], i) => x[i ? 'lineTo' : 'moveTo'](cx + a * u, b * u)); x.stroke(); };

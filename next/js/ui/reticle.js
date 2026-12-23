@@ -9,7 +9,10 @@
 //     color '#rrggbb' (لون العلامة وهي فاضية، العدو والزميل بلونهم)، thick سُمك الخط 1.5–5 بكسل، extra فتحة زيادة 0–20 بكسل فوق الحقيقية، dot النقطة في النص
 //     أي قيمة بايظة بترجع للأصل (STYLE0) من غير ما توقّع. reticle.load() بيقرا التخزين تاني
 // أي حقل ناقص في eye.aim بيتحسب من القديم (status وwho)، فبتشتغل مع العين القديمة والجديدة.
+import { EYE2 } from '../eye/flags.js';
 export const WHY = { away: 'النت قطع عنده', none: 'مش شايف حد', lost: 'ضاع من الكاميرا', far: 'قرّب', dark: 'الدنيا ضلمة', ally: 'ده معاك', stranger: 'مش معانا', mirror: 'دي صورتك', unsure: 'مش واضح مين', blind: 'مش شايف قدامي', smoke: 'مستخبي', unscanned: 'لسه ماصوّرتوش بعض', down: 'واقع', cover: 'ورا ساتر', safe: 'محمي' };
+// WHO_PLAN 6 (EYE2.who، قرار المدير: الحكم الجديد بس هو اللي يقول كده): «مش معانا» بقت «مش لاعب» (بتبان بس مع «ولا واحد» أو ضيف متصوّر)
+if (EYE2.who) WHY.stranger = 'مش لاعب';
 const $ = id => globalThis.document?.getElementById(id), num = v => typeof v === 'number' && isFinite(v);
 const STATES = ['none', 'person', 'locked'], clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const STYLE_KEY = 'dn-reticle', STYLE0 = Object.freeze({ color: '#ffffff', thick: 2.5, extra: 0, dot: true });

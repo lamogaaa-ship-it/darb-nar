@@ -12,6 +12,8 @@
 //   غير كده: ضربة معلّقة (pend) لحد hang، وبعدها «مش متأكد مين» من غير ضرر. مفيش ضرر بالقرعة.
 // الحدود (WHO_PLAN 0): أرقام بس (اتجاه وبُعد ودرجات)، مفيش صورة ولا وش ولا مشية. الذاكرة بتتمسح مع wipe() آخر الماتش (detect.js) ومع التتبع لما يموت.
 
+import { EYE2 } from './flags.js';   // EYE2.alike (ج-عين): مقفول = الأوزان زي هـ2 بالحرف
+
 export const BEL = {
   clear: 20, none: 20,              // لون واضح لاعب / «ولا واحد» = مش لاعب. يحسموا لوحدهم
   span: 4, beta: 4, ref: -2, n0: 1500,   // بين بين: كل لاعب exp(beta·min(1, n/n0)·(l − أحسن l))، محدود بـ×1/span. و«مش لاعب» بنفس الشكل قصاد ref (شبه مرجعي)، لحد ×span. مقاس على tune (h2tune grid --place=private): beta من 0.5 لـ8 وspan من 4 لـ20 قريبين من بعض، فالخطة (×4)
@@ -22,9 +24,15 @@ export const BEL = {
   near: 4, deg: 15, mem: 3000, memMax: 6000, dist: .35,   // آخر مكان: ×near في حدود deg، بينزل خطي لـ×1 من mem لـmemMax (الخطة: 3 قصاد 6 ثواني)، والبُعد قريب (نسبة)
   life: 1500,                       // تتبع ماتشافش من أكتر من كده: بيموت (والاعتقاد بتاعه بيروح للذاكرة)
   expect: .8, cone: 3,              // هـ7 (WHO 11.1): لاعب «متوقع» = تتبع درجته الأعلى لاعب بـexpect أو أكتر، أو آخر مكان من أقل من mem. في حدود cone درجة من العلامة
-  public: { pend: 'old', beta: 0, old: 1, near: 1 },   // العام لوحده. near 1: آخر مكان مش دليل موجب في العام (الخطة 5: لون واضح أو استمرار قفل أو شهادة أو نور) (مقاس لوحده، h2tune grid --place=public: مفيش وزن على tune أحسن من كده). beta 0 = اللون بين بين ساكت في العام. pend: 'old' = الضربة المعلّقة في العام بتاخد حكم 0.9.2 من غير «مش معانا» (قرار المدير في هـ1: الضايع والغريب الاتنين أحسن من 0.9.2)، و'wait' = الخطة (معلّقة ثم «مش متأكد»). مقاس: wait بيوصّل الغريب لـ3 و4% بس الضايع 64% (0.9.2: 44)
+  public: { pend: 'old', beta: 0, old: 1, near: 1 },
+  // ج-عين «نفس اللبس» (EYE_SPRINT 3-ج، ورا EYE2.alike): لما لاعبين الاتنين بيفسّروا اللبس الباين زي بعض (e التاني ÷ e الأعلى من ambLo لـambHi)، فرق الشبه l لحد amb مابيتحسبش دليل
+  // (h2-full، أزواج NOTES: لما النسبة ≥ 0.85 وفرق l أقل من 0.4، اللي فاز باللون كان الصح 53 لـ61% بس، وbeta 4 كانت بتدّيله ×2 لـ×5). oldLook: حكم 0.9.2 بيتحسب دليل بس لو look.js كان متأكد (قفل look)، مش «الأعلى» (place)
+  alike: { amb: .4, ambLo: .7, ambHi: .85, oldLook: false, oldAmb: true, acc: 1, mutual: .6, guest: 15, only: true },   // mutual: «لبسكم شبه بعض» (tex.js TEX.mutual)
+  // هـ10 (EYE2.tex، js/eye/tex.js): مسافة خامة اللي تحت العلامة عن كل لاعب (c.tx من who.js). بتدخل بس بين المرشحين اللي بيفسّروا زي الأعلى (نسبة e ≥ gate)، ×exp(−gamma × الفرق عن أقربهم)، لحد ×1/cap
+  tex: { gate: .7, gamma: 1, cap: 4, dz: 1 },
+  see0: .5, seeCap: 2,                         // شاهد موبايله شايفني بس الميل/البُعد/البوصلة مش راكبين على طلقتي: ×1/2 (بداية مننا)   // العام لوحده. near 1: آخر مكان مش دليل موجب في العام (الخطة 5: لون واضح أو استمرار قفل أو شهادة أو نور) (مقاس لوحده، h2tune grid --place=public: مفيش وزن على tune أحسن من كده). beta 0 = اللون بين بين ساكت في العام. pend: 'old' = الضربة المعلّقة في العام بتاخد حكم 0.9.2 من غير «مش معانا» (قرار المدير في هـ1: الضايع والغريب الاتنين أحسن من 0.9.2)، و'wait' = الخطة (معلّقة ثم «مش متأكد»). مقاس: wait بيوصّل الغريب لـ3 و4% بس الضايع 64% (0.9.2: 44)
 };
-export const opts = (place, o = BEL) => place === 'private' || !o.public ? o : { ...o, ...o.public };
+export const opts = (place, o = BEL) => { const a = EYE2.alike && o.alike ? { ...o, ...o.alike } : o; return place === 'private' || !a.public ? a : { ...a, ...a.public }; };
 const LN = Math.log, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const NONE = '#none', SELF = '#self';
 export const KEYS = { NONE, SELF };
@@ -35,13 +43,28 @@ export const KEYS = { NONE, SELF };
 export function colour(d, k, old, o = BEL) {
   const L = new Map(); if (!d) return L; const t = d.t ?? 0, g = Math.min(1, (d.n || 0) / o.n0), cap = LN(o.span), quiet = k && k.v !== 'off' && k.v !== 'none', l = c => c.l?.[t] ?? -99;
   const top = Math.max(-99, ...(d.c || []).map(l));   // كل لاعب قصاد الأحسن (من ×1/span لـ×1)، و«مش لاعب» قصاد الأحسن (لو الأحسن نفسه مابيفسّرش: لحد ×span)
-  for (const c of d.c || []) L.set(c.self ? SELF : c.id, quiet ? clamp(o.beta * g * (l(c) - top), -cap, 0) : 0);
+  const best = (d.c || []).find(c => l(c) === top), eb = best?.e?.[t] || 0;   // alike: الفرق اللي تحت amb بين اتنين بيفسّروا زي بعض مش دليل
+  const tw = o.tw || (() => true), kid = c => c.self ? 'me' : c.id;   // tw (alike): الاتنين شبه بعض في الروستر؟ من غيره = أي اتنين
+  // ضيف ولاعب: شبه بعض بس لو twinsOf قال كده (d.gtw، نفس مقياس اللوبي). من غير gtw = مش شبه (مفيش منطقة ميتة بينهم)
+  const gt = (g, p) => !!d.gtw?.get(g.id)?.has(kid(p)), T = (x, y) => !!x && !!y && (x.guest && y.guest ? true : x.guest ? gt(x, y) : y.guest ? gt(y, x) : tw(kid(x), kid(y)));
+  const dz = c => { if (!o.amb || !eb || !T(c, best)) return 0; const r = (c.e?.[t] || 0) / eb; return o.amb * clamp((r - o.ambLo) / Math.max(1e-6, o.ambHi - o.ambLo), 0, 1); };
+  for (const c of d.c || []) if (!c.guest) L.set(c.self ? SELF : c.id, quiet ? clamp(-o.beta * g * Math.max(0, top - l(c) - dz(c)), -cap, 0) : 0);
+  const X = EYE2.tex && o.tex && quiet && eb ? (d.c || []).filter(c => !c.guest && c.tx != null && (c.e?.[t] || 0) >= o.tex.gate * eb) : [];   // هـ10: الخامة بين اللي اللون مش فارق بينهم بس
+  if (X.length >= 2) { const m = Math.min(...X.map(c => c.tx)); for (const c of X) { const k = c.self ? SELF : c.id; L.set(k, L.get(k) + clamp(-o.tex.gamma * Math.max(0, c.tx - m - o.tex.dz), -LN(o.tex.cap), 0)); } }   // dz: فرق خامة تحت 1 كان صح 57..67% بس (texpairs)
   if (quiet && d.c?.length) L.set(NONE, clamp(o.beta * g * (o.ref - top), -cap, cap));
+  const gs = quiet ? (d.c || []).filter(c => c.guest) : [];   // الضيوف: «مش لاعب» بنفس حساب اللاعبين (الأحسن فيهم)
+  if (gs.length) L.set(NONE, Math.max(L.get(NONE) ?? -cap, LN(o.guest || 1) + Math.max(...gs.map(c => clamp(-o.beta * g * Math.max(0, top - l(c) - dz(c)), -cap, 0)))));   // guest: الضيف المصوَّر واقف معانا، مش غريب نادر (priv)
   if (k?.v === 'clear' && k.id != null) { const key = d.c.find(c => c.id === k.id)?.self ? SELF : k.id; L.set(key, LN(o.clear)); }
   if (k?.v === 'none') L.set(NONE, LN(o.none));
-  const oid = old?.id ?? null; if (o.old !== 1 && oid != null && /^(enemy|ally|down)$/.test(old.status)) L.set(oid, (L.get(oid) || 0) + LN(o.old));
+  // oldAmb (alike): صوت 0.9.2 مابيتحسبش لما فيه لاعب تاني بيفسّر اللبس زي اللي 0.9.2 قاله (نسبة ≥ ambLo): هناك 0.9.2 كان صح 60..85% بس (h2-full، أزواج NOTES)، وهو أكبر سبب لـ«لاعب غلط»
+  const ambOld = id => { if (!o.oldAmb || !quiet) return false; const a = (d.c || []).find(c => c.id === id), ea = a?.e?.[t] || 0; return !!a && (d.c || []).some(c => c !== a && T(a, c) && (c.e?.[t] || 0) >= o.ambLo * Math.max(ea, 1e-6)); };
+  const oid = old?.id ?? null; if (o.old !== 1 && oid != null && /^(enemy|ally|down)$/.test(old.status) && (!o.oldLook || old.lock === 'look') && !ambOld(oid)) L.set(oid, (L.get(oid) || 0) + LN(o.old));
   return L;
 }
+// الشهادة (WHO 4.4 و5، PROTO 7): list = [{ id, w, why }] من two.js witnesses على السطور اللي اللاعبين بعتوها عن الضارب حوالين وقت الطلقة.
+// w > 0: وزنه (×6 بينشّن عليّ، ×1/2 على حد تاني، ×2 بوصلتين عكس بعض). w = 0 (الميل أو البُعد أو البوصلة مش راكبين): ×see0. اللي مابعتش سطر: ساكت
+// iface نسخة 3: الشهادة بتثبت «شايفني» مش «هو اللي تحت علامتي»، فوزنها جوه الاعتقاد ناعم: أقصاه ×seeCap (بدل ×6)
+export function witness(list, o = BEL) { const L = new Map(); for (const x of list || []) if (x?.id != null) L.set(x.id, LN(x.w > 0 ? Math.min(x.w, o.seeCap) : o.see0)); return L; }
 // البداية: كل لاعب بالتساوي، و«مش لاعب» priv أو pub من الكل، و«أنا» self (لو ليا بصمة). players: [{ id, self }]
 export function prior(players, place, o = BEL) {
   const P = new Map(), n = players.filter(p => !p.self).length, s = place === 'private' ? o.priv : o.pub, me = players.some(p => p.self) ? o.self : 0, each = n ? (1 - s - me) / n : 0;
@@ -75,6 +98,8 @@ export function choose(P, R, place, o = BEL, none = false) {
 // القرار كله على طلقة: choose، والمعلّقة في العام زي pend. old: حكم 0.9.2 { status, id }. بيرجّع نفس شكل choose و(لو من 0.9.2) why: 'old'
 export function settle(P, R, place, old, o = BEL, none = false) {
   const v = choose(P, R, place, o, none); if (v.status !== 'pend' || place === 'private' || o.pend !== 'old' || !old) return v;
+  // alike في العام: حكم 0.9.2 على لاعب ليه توأم في الروستر (twinsOf) ومفيش دليل تاني (قفل تتبع أو لون واضح اتحسبوا قبل كده) = مش متأكد مين، مش قرعة
+  if (EYE2.alike && old.id != null && [...R[old.id]?.tw || []].some(j => R[j] && !R[j].self)) return { status: 'pend', p: v.p, why: 'coin' };
   return old.status === 'stranger' ? { status: 'pend', p: v.p, why: 'old' } : /^(enemy|ally|down)$/.test(old.status) && old.id != null ? { status: old.status, id: old.id, p: v.p, why: 'old' } : old.status === 'mirror' ? { status: 'mirror', p: v.p, why: 'old' } : { ...v, why: 'old' };
 }
 
@@ -83,8 +108,8 @@ export function settle(P, R, place, old, o = BEL, none = false) {
 // pan(a, b): لفّة الموبايل من a لـb ببكسل الكادر (detect.pan)، أو null = مانعرفش (من غير جيرو أو لفّ أكتر من 60°)
 // f: البعد البؤري ببكسل الكادر
 export class Belief {
-  constructor(o = BEL) { this.o = o; this.T = new Map(); this.mem = new Map(); }
-  wipe() { this.T.clear(); this.mem.clear(); }
+  constructor(o = BEL) { this.o = o; this.T = new Map(); this.mem = new Map(); this.base = null; }
+  wipe() { this.T.clear(); this.mem.clear(); this.base?.wipe(); }
   // التتبع: درجاته المتجمّعة (لوغاريتم لكل مفتاح) وقفله
   track(tid, now) { let b = this.T.get(tid); if (!b) this.T.set(tid, b = { L: new Map(), lock: null, at: now, seen: now, born: now }); return b; }
   // دليل جديد على تتبع (لون الطلقة أو التسخين): بيتجمع ومحدود بـcap، والقفل لو الأعلى سبق التاني lock مرة
@@ -98,6 +123,7 @@ export class Belief {
   pin(tid, key, now, pos = null) { const b = this.track(tid, now); b.lock = key; b.lockAt = now; b.L.set(key, Math.max(b.L.get(key) || 0, LN(this.o.lock))); if (pos) b.pos = pos; if (key !== NONE && key !== SELF && pos) this.mem.set(key, { ...pos, at: now }); return b; }
   // التتبعات اللي شايفينها دلوقتي (detect.js follow بعد كل لقطة): مكانها، والقديم بيموت بعد life وقفله بيروح للذاكرة
   see(list, now) {
+    this.base?.see(list, now);
     for (const q of list) { const b = this.track(q.tid, now); b.seen = now; b.pos = q; if (b.lock != null && b.lock !== NONE && b.lock !== SELF) this.mem.set(b.lock, { ...q, at: now }); }
     for (const [tid, b] of this.T) if (now - b.seen > this.o.life) this.T.delete(tid);
   }
@@ -116,28 +142,49 @@ export class Belief {
   }
   // كل الأدلة اللي على التتبع ده قبل لون الطلقة: البداية، والمتجمّع، والاستمرار، وآخر مكان، ومش في مكانين
   // players: [{ id, self }]. بيرجّع { parts: [Map...], lock, why }
-  before(tid, players, place, now, pan, f, pos) {
+  before(tid, players, place, now, pan, f, pos, tw = null) {
     const o = this.o, P = prior(players, place, o), b = tid != null ? this.T.get(tid) : null, parts = [P], why = [];
     const busy = this.busy(tid, now), lock = b?.lock != null && !busy.has(b.lock) ? b.lock : null;
     if (b?.L.size) parts.push(b.L);
     if (lock != null) { parts.push(new Map([[lock, LN(o.keep)]])); why.push('keep'); }
-    else { const M = this.near(pos || b?.pos, now, pan, f); for (const id of busy) M.delete(id); if (M.size) { parts.push(M); why.push('mem'); } }
+    else { const M = this.near(pos || b?.pos, now, pan, f);
+      // alike: آخر مكان بيقول «حد لابس زي A كان هنا»، فبيدّي التوأم نفس الوزن (مابيحسمش بينهم). tw(a, b) من twinsOf
+      if (tw) for (const [id, w] of [...M]) for (const p of players) if (p.id !== id && tw(id, p.id)) M.set(p.id, Math.max(M.get(p.id) ?? -Infinity, w));
+      for (const id of busy) M.delete(id); if (M.size) { parts.push(M); why.push('mem'); } }
     if (busy.size) { parts.push(new Map([...busy].map(id => [id, -Infinity]))); why.push('busy'); }   // مش في مكانين: ×0
     return { parts, lock, why };
   }
   // الطلقة كلها (القسم 5 بالترتيب): الاستمرار (قفل التتبع) ← اللون الواضح ← «ولا واحد» ← الاعتقاد (البداية + المتجمّع + آخر مكان + مش في مكانين + اللون بين بين + حكم 0.9.2)
   // q: { tid, d (أرقام اللون من who.js أو null), k (who.decide أو null), old: حكم 0.9.2 { status, id }, R, place, now, pan, f, pos }
   // بيرجّع { status: enemy|ally|down|mirror|stranger|pend, id, why: keep|look|none|mem|old|bel, L: أدلة اللون (عشان المعلّقة تتعاد من غير ما تتجمّع مرتين) }
+  // alike بيقلّل بس (مكتب القياس): نسخة ظل من الاعتقاد من غير alike بتاخد نفس الكشوف والطلقات، وحكم alike لازم يبقى حكمها نفسه أو «مش متأكد» أو «ولا حد».
+  // أي «لاعب Y» مختلف عن حكم الظل (حتى لو الظل كان مش متأكد) = معلّقة (why 'alike'). كده alike مايقدرش ينقل ضربة من X لـY مهما اتغيّرت حالة التتبع والذاكرة
   judge(q, o = this.o, learn = true) {
-    const O = opts(q.place, o), { tid, R, now } = q, b = tid != null ? this.T.get(tid) : null, busy = this.busy(tid, now), L = q.L || colour(q.d, q.k, q.old, O), self = Object.keys(R).find(id => R[id].self);
+    if (!EYE2.alike || this.shadow || BEL.alike.only === false) return this.decide(q, o, learn);   // only: false للقياس بس (من غير الضمان)
+    const B0 = this.base ||= Object.assign(new Belief(this.o), { shadow: true }); EYE2.alike = false; let b0;
+    try { b0 = B0.decide({ ...q, L: q.Lb ?? null, k: q.kb !== undefined ? q.kb : q.k, d: q.d?.c?.some(c => c.guest) ? { ...q.d, c: q.d.c.filter(c => !c.guest) } : q.d }, o, learn); } finally { EYE2.alike = true; }   // الضيوف مش موجودين من غير alike: d من غير ضيوف وk = kb (decide من غير ضيوف، who.js)
+    const v = this.decide(q, o, learn), who = x => /^(enemy|ally|down|mirror)$/.test(x.status) ? x.status + ':' + (x.id ?? '') : null, a = who(v);
+    const out = a && a !== who(b0) ? { status: 'pend', p: v.p, why: 'alike', L: v.L } : v; return { ...out, Lb: b0.L, base: { status: b0.status, id: b0.id ?? null, why: b0.why ?? null } };
+  }
+  decide(q, o = this.o, learn = true) {
+    const O0 = opts(q.place, o), { tid, R, now } = q, O = EYE2.alike && R && Object.values(R).some(r => r.tw) ? { ...O0, tw: (a, b) => !!R[a]?.tw?.has(b) } : O0, b = tid != null ? this.T.get(tid) : null, busy = this.busy(tid, now), L = q.L || colour(q.d, q.k, q.old, O), self = Object.keys(R).find(id => R[id].self);
     const as = (key, why) => key === NONE ? { status: 'stranger', why } : key === SELF ? { status: 'mirror', why } : R[key]?.down ? { status: 'down', id: key, why } : R[key]?.ally ? { status: 'ally', id: key, why } : { status: 'enemy', id: key, why };
     let lock = b?.lock ?? null; if (lock != null && lock !== NONE && lock !== SELF && (busy.has(lock) || !R[lock])) lock = null;   // مقفول على لاعب شايفينه في تتبع تاني دلوقتي، أو خرج: القفل مايتحسبش
     const clear = q.k?.v === 'clear' && q.k.id != null ? (q.k.id === self ? SELF : q.k.id) : null; let v;
     if (lock != null && (clear == null || clear === lock)) v = as(lock, 'keep');
     else if (clear != null) v = as(clear, 'look');
     else if (q.k?.v === 'none') v = as(NONE, 'none');
-    else { const players = Object.keys(R).map(id => ({ id, self: !!R[id].self })), B = this.before(tid, players, q.place, now, q.pan, q.f, q.pos), P = posterior(...B.parts, L); v = settle(P, R, q.place, q.old, O, false); v.why = v.why || (B.why.includes('mem') ? 'mem' : 'bel'); }
-    if (learn && tid != null) { if (q.L == null) this.add(tid, L, now, q.pos); if (v.why === 'look' || v.why === 'none') this.pin(tid, clear ?? NONE, now, q.pos); }
+    else { const players = Object.keys(R).map(id => ({ id, self: !!R[id].self })), B = this.before(tid, players, q.place, now, q.pan, q.f, q.pos, O.tw), P = posterior(...B.parts, L); v = settle(P, R, q.place, q.old, O, false); v.why = v.why || (B.why.includes('mem') ? 'mem' : 'bel');
+      // الشهادة (PROTO 7، EYE2.two أو EYE2.sense): لو لسه معلّقة والشهود (js/rules/two.js witnesses، نفس أرقام الحَكَم) بيحسموها = القفل 'see'. ماتقلبش قرار اتاخد من غير شهادة
+      // iface نسخة 3: الحكم 'see' صارم زي الحَكَم: شاهد واحد بس عدّى (أي حد تاني شاف الضارب بنفس الهندسة = twin)، وq.nc === 1 (شخص واحد مش متعرّف عليه على نفس البُعد)، وفي الخاص بس
+      if (v.status === 'pend' && q.see?.length && q.place === 'private' && q.nc === 1) { const ok = q.see.filter(x => x.w > 0), W = witness(q.see, O), v2 = settle(posterior(...B.parts, L, W), R, q.place, q.old, O, false); if (ok.length === 1 && v2.status !== 'pend' && v2.status !== 'stranger' && v2.id === ok[0].id) v = { ...v2, why: 'see' }; } }
+    // acc (alike): اللون الساكت بين شبيهين مش أدلة مستقلة (نفس التحيّز كل كادر)، فبيتجمّع على التتبع بنسبة acc بس
+    // raw (alike): التتبع بيجمّع اللون من غير المنطقة الميتة ومن غير شيل صوت 0.9.2 (زي النهارده)، والمنطقة الميتة على قرار الطلقة بس
+    // اللي بيتجمّع على التتبع (add): من غير حد «مش لاعب» بتاع الضيف (كل كادر ساكت كان بيدّي NONE ×15 فالتتبع يتقفل على «غريب» بالتراكم). ضيف واضح = decide بيقول none، وده بيتجمّع عادي
+    const dg = q.d?.c?.some(c => c.guest) ? { ...q.d, c: q.d.c.filter(c => !c.guest) } : q.d;
+    const La = q.L != null ? L : O.raw ? colour(dg, q.k, q.old, { ...O, ...(O.raw !== 'old' && { amb: 0 }), ...(O.raw !== 'amb' && { oldAmb: false }) }) : dg !== q.d ? colour(dg, q.k, q.old, O) : L;
+    // ضيف شبه لاعب (decide: quiet وguest): الكادر ده مابيتجمّعش على التتبع، عشان «ولا واحد» مايتقفلش على لاعب لابس زي الضيف
+    if (learn && tid != null) { if (q.L == null && !(q.k?.guest && q.k.v === 'quiet')) this.add(tid, O.acc != null && O.acc !== 1 && q.k?.v === 'quiet' ? new Map([...La].map(([k, x]) => [k, x * O.acc])) : La, now, q.pos); if (v.why === 'look' || v.why === 'none') this.pin(tid, clear ?? NONE, now, q.pos); }
     return { ...v, L };
   }
   // هـ7: فيه لاعب متوقع في حدود cone درجة من النقطة (x, y بكسل الكادر وقت now)؟ L: تتبعات { tid, x0, y0, x1, y1 } متوقّعة لحد now، وplayers للبداية

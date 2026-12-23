@@ -7,11 +7,12 @@
 // aim: هـ7 لوحده («ضرب متسامح»، WHO 11.1) من غير ألوان اللاعب: ماسك واحد كفاية لو اللعبة عارفة إن فيه لاعب جنب العلامة. من غير who مفيش قفل ولا آخر مكان، فـ«متوقع» = دويل خاص بس (أي شخص متتبّع هو الخصم). with who = نفس هـ7 جوه who. على tune (دويل خاص، صور ثابتة): الباينين 83 ← 84.5، الجزء 45.8 ← 53.1، الغلط جنبه 3.6 ← 4.7، البعيد 2 ← 2 (ومع fast: 86.9 ← 89.9، 54.2 ← 64.4، 3.8 ← 6.4). على final مع fast: 86.2 ← 88.8، والجزء 54.2 ← 58.5، والغلط جنبه 2.4 ← 5.5، والبعيد 1.5 ← 1.5: بوابة هـ7 (90 و80) ماعدّتش، فمقفول (tests/whoout/h7-game.json). ?aim=1 للجلسة بس
 // part: هـ7ب (الجزء الصغير): لما الكاشف مالقاش صندوق عادي (0.2) على العلامة، كشف ضعيف لحد PIX.low بيتقبل صندوق للقصّة، والماسكين بيحكموا بنفس القاعدة (زي ByteTrack: الكشف الضعيف مابيترميش)
 import { NEXT, NEXT_EYE } from '../next.js';
-export const EYE2 = { cue: 'duel', beam: false, sense: false, place: true, pixel: true, fast: false, who: false, aim: false, part: false, pair: false, zoom: false, face: false, hand: false, big: false, tex: false, two: false, wear: false, hold: false, cover: false, alike: false };
-// face: كاشف وش على قصّة العلامة (كشف بس، مفيش تعرّف). hand: كاشف إيد. big: كاشف أكبر (efficientdet_lite2)
+export const EYE2 = { cue: 'duel', beam: false, sense: false, place: true, pixel: true, fast: false, who: false, aim: false, part: false, pair: false, zoom: false, face: false, hand: false, big: false, tri: false, tex: false, two: false, wear: false, hold: false, cover: false, alike: false, lum: false };
+// face: كاشف وش على قصّة العلامة (كشف بس، مفيش تعرّف). hand: كاشف إيد. big: كاشف أكبر (efficientdet_lite2). tri: الصوت التالت (DeepLab-v3 person) للطرق المتسامحة (المسار أ)
 // tex: خامة ونقشة اللبس (هـ10). two: الحكم من الطرفين (هـ8). wear: تصوير اللوبي من بكسلات اللبس والمربعات (مستقل عن who). hold: العلامة عقد ونافذة الطلقة (هـ9)
 // cover: ورا ساتر (مسار ب): الطرق المتسامحة محتاجة دليل بكسل على النقطة نفسها
 // alike: قرار «نفس اللبس» (مسار ج-عين): منطقة ميتة للون، مفيش قرعة، و«مش متأكد مين» بدل لاعب غلط. منفصل عن tex (الخامة)
+// lum: سماح الفاتح/الغامق لوحده في اللون (who.js explain، WHO.tolL 0.2): نور الأوضة لو اتغيّر للنص أو الضعف بعد التصوير اللون بيفضل يفرّق. مقفول = النهارده بالحرف
 // نسخة /next/ بس (NEXT): بتفتح قايمة NEXT_EYE اللي كانت false. الرابط الأساسي NEXT=false فمفيش تغيير
 if (NEXT) for (const k of NEXT_EYE) if (EYE2[k] === false) EYE2[k] = true;
 // zoom (s23، السبب التاني في خسارة «الجزء»): الماسكين ضعاف تحت العلامة (الاتنين أقل من PIX.zoomIf) والصندوق موجود = قصّة أصغر حوالين العلامة (PIX.zoom من قصّة الصندوق) والماسكين تاني عليها، والحكم بالأعلى من القصّتين. في الـworker بعد الهيكل

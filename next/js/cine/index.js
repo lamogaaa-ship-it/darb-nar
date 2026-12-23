@@ -7,10 +7,11 @@
 // المفاتيح مقفولة = clip مابيتحمّلش، وthis.clip فاضي (moment وonrec مابيعملوش حاجة).
 import * as THREE from 'three';
 import { LOOKS, IDS, BASE, N, bake, soft } from './looks.js';
-import { CAM1_F, CAM2_F, FILM1_F, GRADE_F, TILE_F, PLATE_F } from './shaders.js';
+import { Gov } from './gov.js';
+import { CAM1_F, CAM1T_F, CAM2_F, FILM1_F, GRADE_F, TILE_F, PLATE_F } from './shaders.js';
 import { quad } from './quad.js';
 import { RoomMap } from './room.js';
-import { ON as CAM2_ON } from '../camera.js';
+import { ON as CAM2_ON, CAM2 } from '../camera.js';
 import { RECOIL } from '../viewmodel/recoil.js';
 
 // مفاتيح التسجيل (CINE_PLAN 4.1 لـ4.3 و4.6). كلها false = clip.js مابيتحمّلش، ومفيش MediaRecorder ولا captureStream ولا زرار ولا ملف زيادة في أول فتحة.
@@ -49,7 +50,7 @@ export class Cine {
     const res = this.res = V2(1, 1), vid = U(this.tex), fit = this.fit = { uVid: vid, uFit: V2(1, 1), uOff: V2(), uRot: V2(1, 0), uScale: U(1) };
     const E = this.E = { uWb: U(new THREE.Vector3(1, 1, 1)), uGain: U(1) }, L = this.L = { uLut: U(null), uLutB: U(null), uLutK: U(1), uMute: U(0), uDim: U(1), uPulse: U(0) }, B = this.B = { uWarp: U(new THREE.Vector4()), uDir: V2(.7, .2), uWide: U(1), uAmt: U(0), uBlur: U(0), uEdge: U(0) }, F = this.F = { uNoise: U(noise()), uJit: V2(), uVig: U(0), uGrain: U(0), uPx: U(1) };
     this.S = { uScene: U(null), uMove: V2(), uPix: V2(), uSoft: U(.5) }; this.C = { uStep: V2(), uSharp: U(.5), uFloor: U(.01), uClean: U(0) };
-    this.cam2 = quad(CAM2_F, { uRes: res, ...fit, ...E, ...this.C }); this.cam1 = quad(CAM1_F, { uRes: res, uShow: show, ...fit, ...B, ...E, ...L }); this.film = quad(FILM1_F, { uRes: res, ...F }, 'mul'); this.final = quad(GRADE_F, { uRes: res, uShow: show, ...this.S, ...B, ...L, ...F });
+    this.cam2 = quad(CAM2_F, { uRes: res, ...fit, ...E, ...this.C }); this.cam1 = quad(CAM1_F, { uRes: res, uShow: show, ...fit, ...B, ...E, ...L }); this.texel1 = () => this.cam1t ||= quad(CAM1T_F, { uRes: res, uShow: show, ...fit, ...B, ...E, ...L }); /* q=1 بحدّة (CAM2.crisp): بيتعمل أول مرة بس */ this.film = quad(FILM1_F, { uRes: res, ...F }, 'mul'); this.final = quad(GRADE_F, { uRes: res, uShow: show, ...this.S, ...B, ...L, ...F });
     this.plateQ = quad(PLATE_F, { uRes: res, uTex: U(null) }, 'over'); this.topQ = null; this.tileQ = quad(TILE_F, { uRes: V2(TW, TH), uVid: vid, uFit: V2(), uOff: V2(), uRot: V2(1, 0), uScale: U(1), uLut: U(null), uLutB: L.uLutB, uLutK: U(1), ...E, uMute: U(0), uDim: U(1), uPulse: U(0), uVig: U(0) });
     this.room = new RoomMap(renderer, video, this.tex); this.camq = IDLE; if (CAM2_ON) import('./cam.js').then(({ CamTune }) => { this.camq = new CamTune(video); }).catch(e => console.warn('cam2', e)); if (CLIP_ON) import('./clip.js').then(({ Clip }) => { this.clip ||= new Clip(this, CLIP); }).catch(e => console.warn('clip', e)); this.def = {}; this.show = 0; this.id = LOOKS[look] ? look : BASE; this.snap(); this.reset();
     renderer.domElement.addEventListener('webglcontextlost', () => this.stale());
@@ -61,7 +62,7 @@ export class Cine {
   warm() { return this.warming ||= this.prep(); }
   // تسخين الرسم قبل «اضرب!» (js/cine/warm.js، s24): السلاحين والقنبلة على كل حالة هتتشاف، حتة حتة بين الفريمات. main.js بيندهها مع دخول اللوبي، والملف بيتحمّل ساعتها
   prime(o) { return (this.priming ||= import('./warm.js').then(({ Prime }) => this.primer = new Prime(this), e => { this.priming = null; throw e; })).then(p => p.bind(o)).catch(e => console.warn('prime', e)); }
-  async prep() { this.L.uLut.value = this.L.uLutB.value = this.lut(this.cur); for (const p of [this.cam2, this.cam1, this.film, this.final, this.plateQ, this.tileQ, this.room.small]) p.warm(this.r); for (const id of IDS) if (!this.tables[id]) { await new Promise(r => setTimeout(r)); this.lut(id); } return true; }
+  async prep() { this.L.uLut.value = this.L.uLutB.value = this.lut(this.cur); for (const p of [this.cam2, this.cam1, this.film, this.final, this.plateQ, this.tileQ, this.room.small, ...CAM2.crisp ? [this.texel1()] : []]) p.warm(this.r); for (const id of IDS) if (!this.tables[id]) { await new Promise(r => setTimeout(r)); this.lut(id); } return true; }
   reset() { this.zoom = 1; this.over = null; this.x = this.y = this.rot = this.punch = 0; this.mix = { mute: 0, dim: 1, edge: 0 }; this.goal = { mute: 0, dim: 1, edge: 0 }; this.pulsed = 9; this.beat = 0; this.has = false; this.split(0); this.warp(null); }
   resize(w, h) { this.w = w; this.h = h; this.res.value.set(w, h); }
 
@@ -129,8 +130,13 @@ export class Cine {
     const { w, h, L, F, C, def, fit, vw, vh } = this, f = Math.max(w / vw, h / vh) * this.zoom, a = this.rot * Math.PI / 180, px = this.r.getPixelRatio(), dk = R.dark; this.show1.value = this.show * this.show * (3 - 2 * this.show);
     fit.uFit.value.set(vw * f, vh * f); fit.uOff.value.set(this.x, this.y); fit.uRot.value.set(Math.cos(a), Math.sin(a)); fit.uScale.value = this.cover();
     this.E.uGain.value = R.gain; this.E.uWb.value.copy(R.wb); L.uMute.value = m.mute; L.uDim.value = m.dim; L.uPulse.value = this.pulsed < .5 ? 2.4 * this.beat * (1 - this.pulsed / .5) ** 2 : 0; this.B.uEdge.value = m.edge * 9;
-    F.uVig.value = def.vig; F.uGrain.value = def.grain * this.grain * (1 + dk * .4); F.uPx.value = Math.max(1, px * .75); if (!this.calm && now - (this.grainAt || 0) > 41) { this.grainAt = now; F.uJit.value.set(Math.random(), Math.random()); }
-    if (this.mode === 2) { this.power.value = this.soft; C.uStep.value.set(Math.max(1 / vw, 1 / (vw * f * px)), Math.max(1 / vh, 1 / (vh * f * px))); C.uSharp.value = def.sharp * (1 - dk * .7); C.uFloor.value = .008 + dk * .035; C.uClean.value = .25 + dk * .6; this.swing(cam, dt); this.cam2.draw(this.r); } else this.cam1.draw(this.r);
+    F.uVig.value = def.vig; F.uGrain.value = def.grain * this.grain * (1 + dk * .4) * (1 - .6 * (this.camq.x?.noise || 0)); F.uPx.value = Math.max(1, px * .75); if (!this.calm && now - (this.grainAt || 0) > 41) { this.grainAt = now; F.uJit.value.set(Math.random(), Math.random()); }
+    // CAM2.crisp في الضلمة: التنضيف كان بيعتبر أي تفصيلة تحت ~20 من 255 ضوضاء ويمسحها بنسبة لحد 85% (MTF دور 4 على q=2: ‏0.17 قصاد 0.57 للـ<video>). معالج الموبايل بينضّف قبلنا،
+    // فالحد بقى ~5 من 255 (وأقله .012، عشان ضوضاء الـISO العالي ماتتحدّش وترعش)، والتنضيف لحد .45، والحدّة بتقل 30% بس في الضلمة. المفتاح مقفول = الأرقام القديمة بالحرف
+    const cr = !!CAM2.crisp, tx = cr, sh = def.sharp * (1 - dk * (cr ? .3 : .7)), fl = cr ? .012 + dk * .008 : .008 + dk * .035;
+    if (!tx && Gov.last?.px1) Gov.last.fit1(null); // texel اتقفل: الدقة الافتراضية (k من غير زووم السكوب، عشان الـcanvas مايتغيّرش مقاسه كل فريم)
+    if (this.mode === 2) { this.power.value = this.soft; C.uStep.value.set(Math.max(1 / vw, 1 / (vw * f * px)), Math.max(1 / vh, 1 / (vh * f * px))); C.uSharp.value = sh; C.uFloor.value = fl; C.uClean.value = cr ? .25 + dk * .2 : .25 + dk * .6; this.swing(cam, dt); this.cam2.draw(this.r); }
+    else if (tx) { const k = Math.round(w / Math.max(w / vw, h / vh)) / w + 1e-6; Gov.last?.fit1(k >= 1.3 && k <= 1.7 ? k : null); /* عرض الرسم رقم صحيح = عرض الكاميرا المعروض (من غير سطر مكرّر)، و1e-6 عشان floor مايشيلش بكسل */ this.texel1().draw(this.r); } /* بكسل رسم = بكسل كاميرا. برّه 1.3..1.7 الدقة الافتراضية 1.6 */ else this.cam1.draw(this.r); // q=1 من غير crisp: CAM1_F زي 0.9 بالحرف
     if (this.over) this.plateQ.draw(this.r); this.stats.ms = performance.now() - t0; return true;
   }
   // آخر حاجة في الفريم. الـCSS بيتكتب هنا مش في الأول: أي قراية innerWidth بعد كتابته بتجبر المتصفح يحسب الصفحة من جديد في نص الفريم
