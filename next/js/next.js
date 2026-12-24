@@ -6,3 +6,4 @@ export const SAFE = /[?&]safe=1\b/.test(globalThis.location?.search ?? '');
 // مفتاح مفتوح وكوده نص متدمج = نسخة تجربة مكسورة (مثال: face/hand/big كانوا هيطلبوا موديلات لسه مش في الشجرة). beam برّه: مستني معمل الكشّاف من إسلام
 export const NEXT_EYE = ['fast', 'who', 'aim', 'part', 'pair', 'zoom', 'alike', 'hold', 'wear'];
 export const NEXT_CAM = ['hd', 'fast', 'tune', 'lock', 'tip', 'panel', 'crisp', 'crop'];
+export const NEXT_NET = ['tell', 'ice'];   // LINK.tell (js/rules/link.js) وICE.on (js/rules/servers.js)

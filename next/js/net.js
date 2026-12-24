@@ -10,11 +10,11 @@ import { PAL, alike, validPal } from './eye/pal.js';
 import { allow, flag, heading, int, isNum, nameOf, num, oneOf, sane, text } from './rules/limits.js';
 import { DEF_KIT, cleanKit, owns, stocked } from './rules/kit.js';
 import { Box, FULL_PIPE, PULSE, unpack } from './rules/pulse.js';
-import { AWAY_PLAY, BACK_SAFE, HOLD_LOBBY, MUTE, TRY, WHY, backGrant, gapOf, isKey, keyOk, newKey, tooLong } from './rules/link.js';
+import { AWAY_PLAY, BACK_SAFE, HOLD_LOBBY, LINK, MAX_WAIT, MUTE, PER_PEER, TRY, TRY_MAX, WAIT_ALL, WHY, answered, backGrant, evict, failLine, gapOf, isKey, keyOk, linked, newKey, pathOf, tooLong } from './rules/link.js';
 import { BEAM, KEEP, LOCK_MS, askOf, cleanLock, cleanSaw, litOf, median, onceOnly, pick, tally } from './rules/light.js';
 import { cleanMark, cleanOpen } from './rules/slots.js';
 import { heardOk, welcomeOk } from './rules/guest.js';
-import { OPEN_MS, SERVERS, isDown, listOf, orderOf, peerOpts, unreachable } from './rules/servers.js';
+import { ICE, OPEN_MS, SERVERS, iceMs, iceSource, isDown, listOf, orderOf, peerOpts, unreachable } from './rules/servers.js';
 import { LOCKED, PLACES, RAID, REVIVE, RULES, SCOUT_MS, SCOUT_STEP, STREAKS, Known, autoWarm, cleanRules, countHit, deny, newStats, placeOf, radar, reviveStep, statsOf, teamWait, warmIn, warmOf } from './rules/extras.js';
 import { AIR, ARMS, BLIND, FLOOD, LATEST, LIMITS, MAX, MAX_CAMS, MAX_TEAM, NADES, RESPAWN_MS, SAFE_MS, UPS, absorb, cleanHit, cleanSees, cleanSway, fireGate, fresh, goalOf, helmet, hitsOf, hostLimit, logHit, look, medals, regen, seenCounts, spotOf, spotted, weaponOf } from './rules/referee.js';
 export { PROTO, Known, warmIn };   // Known وwarmIn لـmain.js (الإحماء عند اللاعب): من هنا عشان قايمة التحميل الأول ماتتغيّرش
@@ -68,7 +68,12 @@ const qs = k => typeof location === 'undefined' ? null : new URLSearchParams(loc
 // ?ps=host:port (للاختبارات): localhost وعناوين الشبكة المحلية بس، وأي نطاق تاني لازم يكون في ALLOWED_HOSTS (js/flags.js). غير كده بيتهمل كأنه مش موجود
 export const localHost = h => /^(localhost|\[?::1\]?|127(\.\d{1,3}){3}|10(\.\d{1,3}){3}|192\.168(\.\d{1,3}){2}|172\.(1[6-9]|2\d|3[01])(\.\d{1,3}){2}|[a-z0-9-]+\.local)$/i.test(h);
 export const psOf = q => { if (typeof q !== 'string') return null; const i = q.lastIndexOf(':'), host = i > 0 ? q.slice(0, i) : '', port = +q.slice(i + 1); return host && Number.isInteger(port) && port > 0 && port < 65536 && (localHost(host) || hostAllowed(host)) ? { host, port } : null; };
-const opts = sv => { const q = psOf(qs('ps')); if (!q) return peerOpts(sv); return { host: q.host, port: q.port, path: '/', debug: 1, config: { iceServers: [] } }; };
+// TURN (ICE.on): قايمة ICE من مصدر واحد. صاحب الغرفة مابيستناش: PeerJS بيقرا options.config مع كل وصلة جديدة، فبنحدّث نفس الكائن
+const iceMake = () => iceSource({ url: async () => ICE.url || typeof fetch === 'function' && (await flagsLoad()).ice || '' }); let ICES = iceMake(); export const iceReset = () => { ICES = iceMake(); };   // iceReset للاختبار
+const iceLive = sv => ICE.on && !sv?.ice && !psOf(qs('ps')), iceSet = (p, list) => { const c = p.options?.config; if (c) c.iceServers = list; };
+// آخر دخول فشل ليه، والوصلة ماشية منين: نص بأنواع بس (js/rules/link.js)، للنسخ بإيد اللاعب ومابيتبعتش. مقفول = فاضي
+let netFail = ''; export const netLine = room => !LINK.tell ? '' : [room?.path?.(), netFail && 'آخر وصلة ماكملتش: ' + netFail].filter(Boolean).join('\n');
+const opts = sv => { const q = psOf(qs('ps')); if (!q) return peerOpts(sv, ICE.on ? ICES.now() : null); return { host: q.host, port: q.port, path: '/', debug: 1, config: { iceServers: [] } }; };
 // قايمة السيرفرات (SHIP 3.10): المفتاح SERVERS.on أو ?srv=1. مقفول أو ?ps=: سيرفر واحد = السلوك القديم بالظبط (من غير مهلة ولا رجوع)
 let LIST = [null], listGo = null; const srvOn = () => (SERVERS.on || qs('srv') === '1') && !psOf(qs('ps'));
 const serverList = () => !srvOn() ? Promise.resolve([null]) : listGo ||= (typeof fetch === 'function' ? flagsLoad().then(s => ({ servers: s.servers })).catch(() => null) : Promise.resolve(null)).then(f => LIST = listOf(f, true));
@@ -79,7 +84,7 @@ const ONCE = new Set(['start', 'end', 'flash', 'near', 'beam']);   // دول م�
 const hot = (m, id) => ONCE.has(m.t) || (m.t === 'hp' && !m.heal && (m.id === id || m.from === id)) || (m.t === 'kill' && (m.to === id || m.from === id));
 
 export class Room {
-  constructor(on) { this.on = on; this.players = {}; this.conns = {}; this.phase = 'lobby'; this.mode = 'ffa'; this.duel = false; this.hold = HOLD_LOBBY; this.place = 'public'; this.placePick = null; this.last = {}; this.seen = {}; this.out = {}; this.pend = {}; this.pt = {}; this.waits = new Set(); this.gunSent = null; this.cams = {}; this.rules = { ...RULES }; this.warmPick = false; this.tw = 0; this.area = DROPS.area; this.lootD = null; this.lootAt = 0; this.lootN = 0; this.light = { lit: false, calm: false }; this.wantBeam = false; this.beams = []; this.calls = []; this.beamAt = 0; this.beamN = 0; this.box = {}; this.book = Object.create(null); this.aims = Object.create(null); this.up1 = new Box(m => this.up?.open && this.up.send(m), now => this.upState(now), 0, 0, 'up', tm); }
+  constructor(on) { this.on = on; this.players = {}; this.conns = {}; this.phase = 'lobby'; this.mode = 'ffa'; this.duel = false; this.hold = HOLD_LOBBY; this.place = 'public'; this.placePick = null; this.last = {}; this.seen = {}; this.out = {}; this.pend = {}; this.pt = {}; this.waits = new Set(); this.gunSent = null; this.cams = {}; this.rules = { ...RULES }; this.warmPick = false; this.tw = 0; this.area = DROPS.area; this.lootD = null; this.lootAt = 0; this.lootN = 0; this.light = { lit: false, calm: false }; this.wantBeam = false; this.beams = []; this.calls = []; this.beamAt = 0; this.beamN = 0; this.box = {}; this.book = Object.create(null); this.aims = Object.create(null); this.up1 = new Box(m => this.up?.open && this.up.send(m), now => this.upState(now), 0, 0, 'up', tm); if (ICE.on) ICES.load(); }
   host(name, mark) {
     if (want7() && !T2 && !this.t2try) { this.t2try = true; return tryTwo().then(() => this.host(name, mark)); }
     this.code = String(10000 + Math.floor(Math.random() * 90000)); this.isHost = true;
@@ -88,16 +93,16 @@ export class Room {
       const go = L => {
         const multi = L.length > 1, order = orderOf(L.length); let k = 0, ot = 0;
         const attempt = () => {
-          const p = this.peer = new Peer(PREFIX + this.code, opts(L[order[k]])); if (multi) this.sv = order[k];
+          const p = this.peer = new Peer(PREFIX + this.code, opts(L[order[k]])); if (multi) this.sv = order[k]; if (iceLive(L[order[k]])) this.iceKeep(p);
           const next = e => { clearTimeout(ot); if (this.id || this.closed) return; if (multi && isDown(e) && k + 1 < order.length) { quiet(() => p.destroy()); k++; return attempt(); } if (multi) quiet(() => p.destroy()); no(multi && isDown(e) ? unreachable(e) : e); };
           if (multi) ot = setTimeout(() => { if (!this.id) next({ type: 'timeout' }); }, OPEN_MS);
-          p.on('open', () => { clearTimeout(ot); this.id = 'host'; this.add('host', name, null, { ...this.light, mark, rare: 1 }); this.timer = setInterval(() => this.tick(), 250); this.beats = setInterval(() => this.beat(), PULSE); ok(this.code); });
+          p.on('open', () => { clearTimeout(ot); this.id = 'host'; this.add('host', name, null, { ...this.light, mark, rare: 1 }); this.timer = setInterval(() => this.tick(), 250); this.beats = setInterval(() => this.beat(), PULSE); this.watch(); ok(this.code); });
           p.on('error', e => { if (e.type === 'unavailable-id' && !this.id) { clearTimeout(ot); p.destroy(); this.host(name, mark).then(ok, no); } else if (!this.id) next(e); });
           p.on('disconnected', () => setTimeout(() => { if (!this.closed) quiet(() => p.reconnect()); }, 500));   // سيرفر التعارف بس. اللي جوه الغرفة شغّالين من غيره
           p.on('connection', c => {
             // اللي مابيقولش hello في 5 ثواني (نسخة قديمة أو حاجة تانية) بيتقفل ومايفضلش معلّق
-            const wait = setTimeout(() => { this.waits.delete(wait); if (!c.pid) quiet(() => c.close()); }, HELLO_MS); this.waits.add(wait);
-            c.on('data', m => this.fromClient(c, m)); c.on('close', () => { clearTimeout(wait); this.waits.delete(wait); this.gone(c); }); c.on('error', () => this.gone(c));
+            let free; if (LINK.tell) free = this.greet(c); else { const wait = setTimeout(() => { this.waits.delete(wait); if (!c.pid) quiet(() => c.close()); }, HELLO_MS); this.waits.add(wait); free = () => { clearTimeout(wait); this.waits.delete(wait); }; }
+            c.on('data', m => this.fromClient(c, m)); c.on('close', () => { free(); this.gone(c); }); c.on('error', () => { if (LINK.tell && !c.open) free(); this.gone(c); });
           });
         };
         attempt();
@@ -105,38 +110,58 @@ export class Room {
       srvOn() ? serverList().then(go) : go([null]);
     });
   }
+  // LINK.tell: الـ5 ثواني بتاعة hello من فتح الوصلة، مش من الـoffer (طريق بياخد 6 ث، أو TURN على نت بطيء، كان بيتقفل في وشّه). واللي مافتحتش: حد كلي 20 ث. العدد: حد لكل معرّف وسقف كلي (link.js)، فمحدش يطرد لاعب بيدخل بوصلات من معرّف واحد
+  greet(c) {
+    const W = this.wl ||= new Set(), T = [], x = { c }, free = () => { W.delete(x); for (const t of T) { clearTimeout(t); this.waits.delete(t); } };
+    const drop = x.drop = () => { free(); if (c.pid) return; if (!c.open) netFail = failLine(c.peerConnection); quiet(() => c.close()); }, arm = ms => { const t = setTimeout(drop, ms); T.push(t); this.waits.add(t); };
+    for (const y of [...W]) if (y.c.pid) W.delete(y); const own = [...W].filter(y => c.peer && y.c.peer === c.peer); if (own.length >= PER_PEER) own[0].drop(); if (W.size >= MAX_WAIT) evict([...W], tm()).drop(); W.add(x);
+    const opened = () => { if (W.has(x)) { x.o = tm(); arm(HELLO_MS); } }; arm(WAIT_ALL); if (c.open) opened(); else c.on('open', opened); return free;
+  }
+  // أرقام TURN عند صاحب الغرفة: أول ما توصل، وبتتجدّد قبل ما تخلص (load مابيبعتش طلب لو لسه جديدة)
+  iceKeep(p) { const go = () => ICE.on && ICES.load(8000).then(l => { if (!this.closed && this.peer === p) iceSet(p, l); }); go(); clearInterval(this.iceT); this.iceT = setInterval(go, 60000); this.iceT.unref?.(); }
+  // سطر التشخيص: getStats كل 5 ث، والقراية path() فورية (النسخ للحافظة لازم يحصل في نفس الدوسة على Safari)
+  watch() {
+    if (!LINK.tell || this.pathT) return; const see = c => c?.open && c.peerConnection?.getStats && quiet(() => c.peerConnection.getStats().then(s => { c.path = pathOf(s); }, () => { }));
+    this.pathT = setInterval(() => { if (this.isHost) for (const c of Object.values(this.conns)) see(c); else see(this.up); }, 5000); this.pathT.unref?.();
+  }
+  path() { const L = this.isHost ? Object.entries(this.conns).map(([id, c]) => c.path && `خانة ${this.players[id]?.slot ?? '؟'} ${c.path}`) : [this.up?.path], t = L.filter(Boolean).join('، '); return t && 'الوصلة: ' + t; }
   // role 'cam': مصوّر مش لاعب (js/cine/crew.js). من غير tag ولا علامة، ولو النت قطع بيدخل من الأول (مالوش مكان محجوز)
   async join(code, name, mark, role) {
     if (want7()) await tryTwo();
     this.code = code; this.isHost = false; this.hi = role === 'cam' ? { name: nameOf(name), role } : { name: nameOf(name), tag: newKey(), rare: 1, ...mark && { mark }, ...EYE2.beam && litOf(this.light) }; await this.dial(this.hi, 15000);   // light: { lit: الكشّاف بيفتح، calm: «وميض أقل» } من main.js قبل الدخول
-    this.beats = setInterval(() => this.alive(), PULSE); return code;
+    this.beats = setInterval(() => this.alive(), PULSE); this.watch(); return code;
   }
   // اتصال واحد لحد الـwelcome. hi: أول مرة { name }، والرجوع { back: { id, key } }. بعدها كل اللي ييجي بيروح لـhear
   dial(hi, ms) {
     return new Promise((ok, no) => {
-      let c = null, p = null, done = false; const end = (f, v) => { if (done) return; done = true; clearTimeout(t); this.oops = null; f(v); }, fail = e => { end(no, e); if (c && this.up !== c) quiet(() => { if (!this.id && c.open) c.send({ t: 'bye' }); c.close(); }); };   // أول دخول فشل: مايسيبش مكان محجوز وراه
-      let t = this.jt = setTimeout(() => fail(new Error('timeout')), ms); const stale = (v, rv) => fail(Object.assign(new Error(VERSION_WHY), { v, ...rv != null && { rv } })); this.oops = fail;   // v: نسخة صاحب الغرفة، عشان نعرف مين فينا يحدّث
+      let c = null, p = null, done = false, slow = false; const end = (f, v) => { if (done) return; done = true; clearTimeout(t); this.oops = this.win = null; f(v); }, fail = e => { if (slow) { if (this.slow?.c === c) this.slow.drop(); return; } end(no, e); if (c && this.up !== c) quiet(() => { if (!this.id && c.open) c.send({ t: 'bye' }); c.close(); }); };   // أول دخول فشل: مايسيبش مكان محجوز وراه
+      // LINK.tell: صاحب الغرفة ردّ (answer وصل) والطريق مافتحش = nopath، مش «الغرفة مش بترد»
+      const late = () => { if (!LINK.tell) return fail(new Error('timeout')); const pc = c?.peerConnection, why = new Error(answered(pc) && !linked(pc) ? 'nopath' : 'timeout'); netFail = failLine(pc); if (hi.back && answered(pc) && pc.iceConnectionState !== 'failed') { park(); end(no, why); } else fail(why); };
+      // رجوع وصاحب الغرفة ردّ والطريق لسه بيفتح: الوصلة بتفضل عايشة لحد TRY_MAX، والمحاولات اللي بعدها في مواعيدها بالظبط كأنها مش موجودة. لو فتحت الأول بترجّعه، ولو محاولة جديدة فتحت قبلها بتتقفل. واحدة بس في المرة
+      const park = () => { slow = true; this.slow?.drop(); const s = this.slow = { c, p, drop: () => { clearTimeout(s.t); if (this.slow === s) this.slow = null; quiet(() => c.close()); if (this.peer !== p) quiet(() => p.destroy()); } }; s.t = setTimeout(s.drop, TRY_MAX - TRY); };
+      const take = m => { this.up = c; this.id = m.id; this.key = m.key; this.heard = tm(); this.book = Object.create(null); if (!slow) { this.slow?.drop(); if (!hi.back) this.mid = undefined; return end(ok); } clearTimeout(this.slow.t); this.slow = null; const q = this.peer; this.peer = p; this.left = null; this.win?.(); if (q !== p) quiet(() => q.destroy()); };
+      let t = this.jt = setTimeout(late, ms); const stale = (v, rv) => fail(Object.assign(new Error(VERSION_WHY), { v, ...rv != null && { rv } })); this.oops = fail; this.win = () => { end(ok); if (c) quiet(() => c.close()); };   // v: نسخة صاحب الغرفة، عشان نعرف مين فينا يحدّث
       const call = () => {
         if (c || done) return; c = p.connect(PREFIX + this.code, { reliable: true }); if (!c) return fail(new Error('closed'));
-        c.on('open', () => c.send({ t: 'hello', v: proto(), ...hi, ...this.rv() }));
+        c.on('open', () => { if (slow ? this.slow?.c !== c : LINK.tell && done) return quiet(() => c.close()); if (!slow) this.slow?.drop(); c.send({ t: 'hello', v: proto(), ...hi, ...this.rv() }); });
         c.on('data', m => {
-          if (!m || typeof m !== 'object') return; if (this.up === c) return this.hear(m); if (done) return;
-          if (m.t === 'welcome') { if (m.v !== proto()) return stale(m.v); if (!welcomeOk(m)) return fail(new Error('closed')); this.up = c; this.id = m.id; this.key = m.key; this.heard = tm(); this.book = Object.create(null); if (!hi.back) this.mid = undefined; end(ok); }   // 0.4 ماكانتش بتبعت v
+          if (!m || typeof m !== 'object') return; if (this.up === c) return this.hear(m); if (slow ? this.slow?.c !== c : done) return;
+          if (m.t === 'welcome') { if (m.v !== proto()) return stale(m.v); if (!welcomeOk(m)) return fail(new Error('closed')); take(m); }   // 0.4 ماكانتش بتبعت v
           else if (m.t === 'full') m.why === VERSION_WHY ? stale(m.v, m.rv) : fail(new Error(oneOf(m.why, WHY, 'full')));
         });
-        c.on('close', () => { if (this.up === c) this.cut(); else fail(new Error('closed')); }); c.on('error', () => { if (this.up === c) this.cut(); });
+        c.on('close', () => { if (this.up === c) this.cut(); else fail(new Error('closed')); }); c.on('error', e => { if (this.up === c) this.cut(); else if (LINK.tell && (!done || slow) && e?.type === 'negotiation-failed') { if (!slow) netFail = failLine(c.peerConnection); fail(new Error('nopath')); } });   // PeerJS مابيبعتش close لوصلة مافتحتش
       };
       // Peer جديد كل مرة: لو النت اتبدّل، القديم بيبان شغّال وهو ميت. سيرفر واحد: زي ما كان بالظبط. أكتر (المفتاح مفتوح): بنجرّب بالترتيب من آخر سيرفر شغّال،
       // ولو سيرفر وقع أو الغرفة مش عليه بنروح للتالي. لو كلهم وقعوا: unreachable، مش انتظار
       const wire = L => {
         if (done) return; const multi = L.length > 1, order = orderOf(L.length, this.sv ?? 0); let k = 0, downs = 0, ot = 0;
-        if (multi) { clearTimeout(t); t = this.jt = setTimeout(() => fail(new Error('timeout')), ms + OPEN_MS * (L.length - 1)); }
+        if (multi) { clearTimeout(t); t = this.jt = setTimeout(late, ms + OPEN_MS * (L.length - 1)); }
         const attempt = () => {
-          const old = this.peer, mine = p = this.peer = new Peer(opts(L[order[k]])); quiet(() => old?.destroy()); if (multi) this.sv = order[k]; c = null;
+          const old = this.peer, mine = p = this.peer = new Peer(opts(L[order[k]])); if (!old || this.slow?.p !== old) quiet(() => old?.destroy()); if (multi) this.sv = order[k]; c = null; const ice = iceLive(L[order[k]]) && ICES.load(iceMs(ms));
           const next = e => { clearTimeout(ot); const dead = isDown(e); if (dead) downs++; if (multi && k + 1 < order.length && (dead || e.type === 'peer-unavailable')) { k++; attempt(); return true; } return false; };
           if (multi) ot = setTimeout(() => { if (mine === p && !c && !next({ type: 'timeout' })) fail(unreachable({ type: 'timeout' })); }, OPEN_MS);
-          mine.on('error', e => { if (mine !== p) return; if (next(e)) return; this.oops?.(multi && (downs || isDown(e)) ? unreachable(e) : e); });
-          mine.on('open', () => { clearTimeout(ot); if (mine === p) call(); });
+          mine.on('error', e => { if (mine !== p || slow) return; if (next(e)) return; this.oops?.(multi && (downs || isDown(e)) ? unreachable(e) : e); });
+          mine.on('open', () => { clearTimeout(ot); if (mine !== p) return; if (!ice) return call(); ice.then(l => { if (mine !== p) return; iceSet(mine, l); call(); }); });
         };
         attempt();
       };
@@ -146,15 +171,15 @@ export class Room {
   hear(m) { this.heard = tm(); for (const x of unpack(m)) { if (x?.t === 'bye') return this.lost(); if (!heardOk(x)) { this.bad = (this.bad || 0) + 1; continue; } this.apply(x); } }   // bad: رسايل صاحب الغرفة اللي شكلها باظ واتشالت (للاختبار والتقرير)
   // بتتنده كل 100ms. لو الصفحة نفسها كانت نايمة (مكالمة، قفل الشاشة) بنستنى لفّة قبل ما نحكم إن الوصلة ماتت
   alive() { const now = tm(), slept = now - (this.lap || now) > 1500; this.lap = now; if (slept) this.heard = Math.max(this.heard, now - MUTE + 1000); if (this.up && now - this.heard > MUTE) return this.cut(); this.up1.beat(now); }
-  lost(why = 'bye') { if (this.closed || this.over) return; this.over = true; this.up = null; this.on({ t: 'lost', why }); }
+  lost(why = 'bye') { if (this.closed || this.over) return; this.over = true; this.up = null; this.slow?.drop(); this.on({ t: 'lost', why }); }
   // الوصلة قطعت من غير ما حد يقفل: cut للشاشة، ونفضل نحاول نرجع لنفس مكاننا. النجاح بييجي رسالة sync من الحَكَم
   async cut() {
     const old = this.up; if (!old || this.closed || this.over) return; this.up = null; this.up1.stop(); this.sw = null; this.gunSent = null; quiet(() => old.close()); const play = this.phase === 'play'; let left = play ? AWAY_PLAY - 1000 : this.hold, why = 'away', hi = this.hi?.role ? this.hi : { back: { id: this.id, key: this.key } };
-    this.left = { ms: left, at: Date.now() }; this.on({ t: 'cut', left });
+    this.left = { ms: left, at: Date.now() }; this.on({ t: 'cut', left }); const cut = this.cutN = (this.cutN || 0) + 1, won = () => this.up || this.cutN !== cut;   // won: الوصلة البطيئة رجّعته في الفاصل بين محاولتين
     // الوقت اللي الموبايل كان نايم فيه مابيتحسبش. في اللوبي الاستنى أطول (صاحب الغرفة بيبعت الرابط من واتساب)، ولو مكانه راح بيدخل من الأول
     for (let n = 0; !this.closed && left > 0; n++) {
-      const t = Date.now(), gap = gapOf(n, play); try { await this.dial(hi, TRY); this.left = null; if (hi === this.hi) { if (this.myKit) this.send(this.myKit); this.on({ t: 'again' }); } return; } catch (e) { if (e.message === 'gone' && !play && hi !== this.hi) { hi = this.hi; continue; } if (['gone', 'full', 'playing', VERSION_WHY].includes(e.message)) { why = e.message; break; } }
-      await new Promise(f => setTimeout(f, gap)); left -= Math.min(Math.max(0, Date.now() - t), TRY + gap); this.left = { ms: left, at: Date.now() };
+      const t = Date.now(), gap = gapOf(n, play); try { await this.dial(hi, TRY); this.left = null; if (hi === this.hi) { if (this.myKit) this.send(this.myKit); this.on({ t: 'again' }); } return; } catch (e) { if (e.message === 'gone' && !play && hi !== this.hi) { this.slow?.drop(); hi = this.hi; continue; } if (['gone', 'full', 'playing', VERSION_WHY].includes(e.message)) { why = e.message; break; } }
+      await new Promise(f => setTimeout(f, gap)); if (won()) return; left -= Math.min(Math.max(0, Date.now() - t), TRY + gap); this.left = { ms: left, at: Date.now() };
     }
     this.lost(why);
   }
@@ -196,7 +221,7 @@ export class Room {
     this.pend[m.t] = m; if (this.pt[m.t]) return;
     this.pt[m.t] = setTimeout(() => { this.pt[m.t] = 0; const x = this.pend[m.t]; this.pend[m.t] = null; if (x && !this.closed && !(x.t === 'gun' && x.w === this.gunSent)) this.send(x); }, 520);
   }
-  close() { this.closed = true; clearTimeout(this.gt); this.gt = 0; this.gq = null; this.oops?.(new Error('closed')); this.book = Object.create(null); for (const p of [...Object.values(this.players), ...this.list || []]) { p.sigs = {}; if (p.guests) p.guests = {}; if (p.vh) p.vh = []; } this.guests = Object.create(null); this.vw = null; clearInterval(this.timer); clearInterval(this.beats); for (const id in this.box) this.box[id].stop(); this.up1.stop(); clearTimeout(this.jt); for (const k in this.pt) clearTimeout(this.pt[k]); for (const w of this.waits) clearTimeout(w); this.waits.clear(); this.bye(); const p = this.peer; if (p) { const t = setTimeout(() => quiet(() => p.destroy()), 250); t.unref?.(); } }   // الخروج للرئيسية: البصمات وألوان الضيف والشهادة بتتمسح
+  close() { this.closed = true; clearInterval(this.iceT); clearInterval(this.pathT); clearTimeout(this.gt); this.gt = 0; this.gq = null; this.slow?.drop(); this.oops?.(new Error('closed')); this.book = Object.create(null); for (const p of [...Object.values(this.players), ...this.list || []]) { p.sigs = {}; if (p.guests) p.guests = {}; if (p.vh) p.vh = []; } this.guests = Object.create(null); this.vw = null; clearInterval(this.timer); clearInterval(this.beats); for (const id in this.box) this.box[id].stop(); this.up1.stop(); clearTimeout(this.jt); for (const k in this.pt) clearTimeout(this.pt[k]); for (const w of this.waits) clearTimeout(w); this.waits.clear(); this.bye(); const p = this.peer; if (p) { const t = setTimeout(() => quiet(() => p.destroy()), 250); t.unref?.(); } }   // الخروج للرئيسية: البصمات وألوان الضيف والشهادة بتتمسح
   // خروج بقصد: الباقي يعرف على طول بدل ما يستنى الرجوع. الـdestroy بعدها بربع ثانية عشان الرسالة تلحق تطلع
   bye() { const m = { t: 'bye' }; if (this.isHost) for (const c of Object.values(this.conns)) quiet(() => c.open && c.send(m)); else quiet(() => this.up?.open && this.up.send(m)); }
 

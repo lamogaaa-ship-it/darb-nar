@@ -14,8 +14,10 @@ const left = () => done.all ? [] : STEPS.filter(([k]) => done[k] !== true && (do
 
 function show() {
   clearTimeout(t); const s = on && settings.v.level !== 'full' && left()[0], el = $('hint'); if (!s || !el) return hide(); const [k, text, where] = s; cur = k; tried.add(k); done[k] = (done[k] || 0) + 1; save();
-  el.dataset.k = k; el.dataset.at = where; el.lastElementChild.textContent = k === 'aim' && settings.v.aim === 'tap' ? 'المس هنا وصوّب' : text; el.classList.add('on'); t = setTimeout(() => { hide(); t = setTimeout(show, WAIT); }, SHOW);
+  el.dataset.k = k; el.dataset.at = where; el.lastElementChild.textContent = k === 'aim' && settings.v.aim === 'tap' ? 'المس هنا وصوّب' : k === 'wheel' && bomb() ? 'القنبلة والدخان هنا: اسحب منه وارمي' : text; el.classList.add('on'); t = setTimeout(() => { hide(); t = setTimeout(show, WAIT); }, SHOW);
 }
+// /next/ في الدويل: زرار المعدّات هو مكان القنبلة الوحيد في «نضيف»، فتلميح «المعدّات» (آخر تلميحات السلسلة، بعد العدّ زي غيره) بيسمّيها. التلميحات التانية (اضرب/صوّب/تعمير/تبديل) زي ما هي، والمقفول والسولو من غير أثر
+const bomb = () => document.documentElement.dataset.ring === '1' && document.body.dataset.mode === 'duel';
 function hide() { cur = null; $('hint')?.classList.remove('on'); }
 export const hints = {
   start() { if (on) return; on = true; tried = new Set(); clearTimeout(t); t = setTimeout(show, WAIT); },

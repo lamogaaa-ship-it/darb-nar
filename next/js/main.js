@@ -18,7 +18,7 @@ import { Detector, average } from './detect.js';
 import { EYE2, eyeRoom } from './eye/flags.js';
 import * as who from './eye/pal.js';   // ألوان اللاعب في التصوير (EYE2.who)
 import { shootGate } from './eye/coin.js';   // ج-عين alike: بوابة حكم 0.9.2 من غير الحكم بالبكسل (خفيف: flags وpal بس)
-import { Room, PROTO, Known, warmIn, proto, twoFailed } from './net.js';   // proto(): 6 أو 7 (PROTO 7 ورا EYE2.sense/two). twoFailed: two.js ماتحمّلش فالجلسة رجعت 6
+import { Room, PROTO, Known, warmIn, proto, twoFailed, netLine } from './net.js';   // proto(): 6 أو 7 (PROTO 7 ورا EYE2.sense/two). twoFailed: two.js ماتحمّلش فالجلسة رجعت 6
 import { Camera } from './camera.js';
 import { Motion } from './motion.js';
 import { Compass, arrow, behind } from './heading.js';
@@ -336,7 +336,7 @@ function soloEnd() {
 
 // ---------- اختبار الكشف ----------
 $('go-lab').onclick = () => permit(lab);
-$('st-rep').onclick = async () => { const two = room?.twoText?.() || ''; let ok = false; if (two) { try { await navigator.clipboard.writeText(errReport() + '\n' + two); ok = true; } catch { } } else ok = await copyReport(); toast(ok ? 'اتنسخ' : 'المتصفح منع النسخ', 3000); };   // PROTO 7: سجل الحَكَم (twoText) معاه، حتى لو صاحب الغرفة ماضربش   // تقرير الأخطاء (js/errlog.js): نص من غير كود غرفة ولا اسم، مفيش إرسال
+$('st-rep').onclick = async () => { const nl = netLine(room), two = [room?.twoText?.(), nl].filter(Boolean).join('\n'); let ok = false; if (two) { try { await navigator.clipboard.writeText(errReport() + '\n' + two); ok = true; } catch { if (nl) ok = await copyReport(); } } else ok = await copyReport(); toast(ok ? 'اتنسخ' : 'المتصفح منع النسخ', 3000); };   // PROTO 7: سجل الحَكَم (twoText) معاه، حتى لو صاحب الغرفة ماضربش   // تقرير الأخطاء (js/errlog.js): نص من غير كود غرفة ولا اسم، مفيش إرسال
 let labSig = null;
 async function eyes() {
   const r = await loading.eye({ camera: () => cam.start(), load: () => eye.load(Q.get('eye')) }); if (r === 'ok') fx.load();   // المؤثرات بعد العين، عشان ماتاكلش من سرعة النت وهو مستني
@@ -364,7 +364,7 @@ function overlay() {
 }
 // تصوير اللبس: 12 لقطة سليمة على حوالي ثانيتين
 let scanning = null;
-function scan(name, id) { return new Promise(ok => { $('scname').textContent = name; $('scbar').style.height = 0; show('scan'); scanning = { id, got: [], last: 0, done: v => { scanning = null; ok(v); } }; }); }
+function scan(name, id) { return new Promise(ok => { $('scname').textContent = name; $('scbar').style.height = 0; show('scan'); if (id) room?.scan?.(id); scanning = { id, got: [], last: 0, done: v => { scanning = null; room?.scan?.(null); ok(v); } }; }); }
 $('sccancel').onclick = () => scanning?.done(null);
 // EYE2.wear (EYE_SPRINT 3-د): التصوير من بكسلات اللبس ورفض اللقطة الوحشة (js/ui/wearscan.js، بيتحمّل بـimport() لما المفتاح مفتوح بس)
 // فشل التحميل (أوفلاين/404) = wearBad: التصوير القديم زي 0.9.2، ومحاولة واحدة بس (مش كل فريم)
@@ -373,11 +373,11 @@ function scanStep(now) { if (EYE2.wear && !wearBad) { wearScan()?.step(scanning,
 
 // ---------- اللعب مع صحابك ----------
 const nick = () => { const n = cleanName($('nick').value); if (!n) { toast('اكتب اسمك الأول'); $('nick').focus(); return null; } store.set('nick', n); return n; };
-const NETERR = { next: 'إنتوا الاتنين على نسخ مختلفة من نسخة التجربة. حدّثوا الصفحة عند الاتنين', link: 'إنت وصاحب الغرفة على رابطين مختلفين (الأساسي ونسخة التجربة). ادخلوا الاتنين من نفس الرابط', version: 'حدّث اللعبة: صاحبك على نسخة أجدد', older: 'صاحبك على نسخة قديمة. خليه يحدّث اللعبة', full: 'الغرفة مليانة', playing: 'الماتش شغّال، استنى يخلص', gone: 'مكانك في الغرفة راح', timeout: 'الغرفة مش بترد. اتأكد من الرقم والنت', 'peer-unavailable': 'مفيش غرفة بالرقم ده', 'browser-incompatible': 'المتصفح ده مش بيدعم اللعب مع صحابك', unreachable: 'التوصيل مش متاح دلوقتي، جرّب تاني' };
+const NETERR = { next: 'إنتوا الاتنين على نسخ مختلفة من نسخة التجربة. حدّثوا الصفحة عند الاتنين', link: 'إنت وصاحب الغرفة على رابطين مختلفين (الأساسي ونسخة التجربة). ادخلوا الاتنين من نفس الرابط', version: 'حدّث اللعبة: صاحبك على نسخة أجدد', older: 'صاحبك على نسخة قديمة. خليه يحدّث اللعبة', full: 'الغرفة مليانة', playing: 'الماتش شغّال، استنى يخلص', gone: 'مكانك في الغرفة راح', timeout: 'الغرفة مش بترد. اتأكد من الرقم والنت', nopath: 'لقينا الغرفة بس الشبكتين مش واصلين لبعض. ادخلوا على نفس الواي فاي، أو واحد يفتح هوت سبوت للتاني', 'peer-unavailable': 'مفيش غرفة بالرقم ده', 'browser-incompatible': 'المتصفح ده مش بيدعم اللعب مع صحابك', unreachable: 'التوصيل مش متاح دلوقتي، جرّب تاني' };
 async function connect(make) {
   const n = nick(), back = () => { const c = $('rc').value; home(); menu.play(); $('rc').value = c; }; if (!n) return; show('lobby'); if (!await eyes()) return back(); busyText('بندخل الغرفة'); busy(true); const r = new Room(net); room = r; r.light.calm = settings.calm; roomKit();
   loading.leave(() => { r.close(); if (room === r) back(); });
-  try { await preload([S.main, SIDEARM]); if (room !== r) return; await make(r, n); } catch (e) { r.close(); if (room !== r) return; room = null; busy(false); back(); toast(NETERR[e.type] || NETERR[e.message !== 'version' ? e.message : twoFailed() || e.v === 7 && proto() === 7 && e.rv != null ? 'next' : (e.v === 6 || e.v === 7) && (e.v === 7) !== (proto() === 7) ? 'link' : !(e.v > proto()) ? 'older' : 'version'] || 'النت مش واصل، جرّب تاني', 3800); return; }
+  try { await preload([S.main, SIDEARM]); if (room !== r) return; await make(r, n); } catch (e) { r.close(); if (room !== r) return; room = null; busy(false); back(); toast(NETERR[e.type] || NETERR[e.message !== 'version' ? e.message : twoFailed() || e.v === 7 && proto() === 7 && e.rv != null ? 'next' : (e.v === 6 || e.v === 7) && (e.v === 7) !== (proto() === 7) ? 'link' : !(e.v > proto()) ? 'older' : 'version'] || 'النت مش واصل، جرّب تاني', e.message === 'nopath' ? 7000 : 3800); return; }
   if (room !== r) return r.close(); busy(false); $('room').hidden = false; invite(r.code); sendKit(); show('lobby'); lobbyUI(); eyeRoom(eye); eye.early(); cine.prime({ gun, eye, pc, ids: () => [S.main, SIDEARM] });   // تسخين الرسم (js/cine/warm.js) والحكم بالبكسل: الموديلات بتنزل وتتركّب في اللوبي، عشان التركيب مايوقّفش العين في الماتش
 }
 const enter = make => { if (nick()) permit(() => connect(make)); };
@@ -471,6 +471,7 @@ function net(m) {
   if (m.t === 'sync') { warm = null; banner(''); startSeq.stop(); if (S.mode !== 'duel') { if (m.phase === 'play') return net({ ...m, t: 'start' }); lobbyUI(); } else if (m.phase !== 'play') return net({ ...m, t: 'end' }); else resync(m); }
   if (m.t === 'away') { const p = P(m.id); if (S.mode === 'duel') { feed(nameOf(m.id) + (m.on ? m.out ? ' خرج' : ' النت قطع عنده' : ' رجع')); if (m.on) { hidden[m.id] = Infinity; fx.uncloud(m.id); } else delete hidden[m.id]; if (p && m.shield) p.safeUntil = performance.now() + m.shield; } else lobbyUI(); }
   if (m.t === 'sig') S.mode === 'duel' ? roster() : lobbyUI();
+  if (m.t === 'scanning' && S.mode !== 'duel') lobbyUI();   // «بيتصوّر دلوقتي» (عقد e/scan-keep): من غير room.busy مالهاش أثر
   if ((m.t === 'lobby' || m.t === 'kit' || m.t === 'ready' || m.t === 'rec') && S.mode !== 'duel') lobbyUI();
   if (m.t === 'lobby') eyeRoom(eye);   // المكان اتغيّر في اللوبي (اختيار صاحب الغرفة، أو عدد اللاعبين): العين مابتكشفش في اللوبي فمفيش take ينادي eyeRoom
   if (m.t === 'lost') { const t = S.mode === 'duel' ? 'الماتش اتقفل' : 'الغرفة اتقفلت'; home(); toast(m.why === 'bye' ? `صاحب الغرفة خرج، ${t}` : NETERR[m.why] || `صاحب الغرفة مش بيرد، ${t}`, 3800); }

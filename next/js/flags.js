@@ -5,6 +5,7 @@
 //   min    أقل نسخة مسموحة. اللعبة أقدم منها: شاشة «حدّث اللعبة»، بس لو النسخة المنشورة فعلًا (version.js على نفس الرابط) >= min. min أعلى من المنشور (أو مانقدرش نتأكد) = بيتهمل، فملف غلط مايقفلش اللعبة على الكل.
 //          على الويب: محاولة تحميل واحدة بس (sessionStorage) وبعدها اللعب يكمّل. ?flags=0 يتجاهل الملف والنسخة المحفوظة
 //   off    أسماء ميزات تتقفل (من NAMES بالاسم بس). مفيش «افتح»: الملف يقدر يقفل بس. اسم مش في القايمة بيتهمل
+//   ice    رابط https بيرجّع أرقام TURN مؤقتة (js/rules/servers.js ICE)، ونطاقه لازم يكون في ALLOWED_HOSTS. غير كده بيتهمل
 //   servers قايمة سيرفرات التوصيل لـjs/rules/servers.js (هو اللي بينضّفها). لحد 8 هنا. secure دايمًا true (secure:false = السيرفر بيتشال)، والنطاق لازم يكون في ALLOWED_HOSTS (فاضية = الملف مايقدرش يضيف سيرفر لحد قرار إسلام على السيرفر الخاص)
 // فشل الجلب أو مهلة أو ملف باظ = القيم المدمجة (مفيش حاجة اتقفلت)، إلا لو فيه نسخة صحيحة محفوظة من آخر مرة (لحد 7 أيام): بتتطبّق بدل ما ميزة باظت ترجع بس عشان النت وقع.
 // مفيش eval ولا import من الملف ولا مسار كود: القيم بتتقارن بقايمة ثابتة وبتتحط false.
@@ -21,7 +22,7 @@ export const flagsUrl = ({ native = false, origin = '', base } = {}) => native &
 export const PUBLISHED = 'https://lamogaaa-ship-it.github.io/darb-nar/flags.json', KEY = 'dn-flags', TIMEOUT = 2500, KEEP_DAYS = 7, MAX_NOTE = 140;
 // الأسماء المسموحة (بالاسم بس). كل اسم بيتربط بكائن ومفتاح في js/flagbind.js (هو اللي بيستورد المفاتيح الحقيقية، وده الملف الوحيد اللي بيعرفها).
 // الملف ده مايستوردش حاجة غير رقم النسخة: عشان يشتغل في node من غير three. كلها بتتحط false.
-export const NAMES = ['eye.cue', 'eye.beam', 'eye.sense', 'eye.place', 'eye.pixel', 'eye.fast', 'eye.who', 'eye.aim', 'eye.part', 'cam.hd', 'cam.fast', 'cam.tune', 'cam.lock', 'cam.tip', 'cam.panel', 'look.held', 'look.armor', 'look.shield', 'body', 'cine.rec', 'cine.back', 'cine.mp4', 'servers'];
+export const NAMES = ['eye.cue', 'eye.beam', 'eye.sense', 'eye.place', 'eye.pixel', 'eye.fast', 'eye.who', 'eye.aim', 'eye.part', 'cam.hd', 'cam.fast', 'cam.tune', 'cam.lock', 'cam.tip', 'cam.panel', 'look.held', 'look.armor', 'look.shield', 'body', 'cine.rec', 'cine.back', 'cine.mp4', 'servers', 'tell', 'ice'];
 export const OFF = Object.create(null);   // الاسم ← [الكائن، المفتاح]
 export const bind = (name, obj, key) => { if (!NAMES.includes(name)) throw new Error('اسم مش مسموح: ' + name); OFF[name] = [obj, key]; };
 const VER = /^\d{1,4}(\.\d{1,4}){0,2}$/;
@@ -39,6 +40,7 @@ export function clean(raw, allow = ALLOWED_HOSTS) {
     if (Array.isArray(f.off)) out.off = [...new Set(f.off.slice(0, 64).filter(n => typeof n === 'string' && NAMES.includes(n)))];
     if (typeof f.note === 'string') out.note = f.note.replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ').trim().slice(0, MAX_NOTE);
     if (Array.isArray(f.servers)) out.servers = f.servers.slice(0, 8).filter(s => s && typeof s === 'object' && !Array.isArray(s) && s.secure !== false && hostAllowed(s.host, allow)).map(s => ({ ...s, secure: true }));
+    if (typeof f.ice === 'string' && f.ice.length <= 300) { const u = new URL(f.ice); if (u.protocol === 'https:' && !u.username && !u.password && hostAllowed(u.hostname, allow)) out.ice = u.href; }
   } catch { }
   return out;
 }

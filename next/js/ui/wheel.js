@@ -19,7 +19,7 @@ const has = k => (n[k] || 0) > 0, aimed = k => KINDS[k][1];
 function paint() {
   if (!btn) return; kind = has(want) ? want : ORDER.find(k => has(k) && k !== 'med') || (has('med') ? 'med' : want);
   if (btn.dataset.kind !== kind) { btn.dataset.kind = kind; btn.querySelector('svg').outerHTML = icon(kind, 'ic'); btn.setAttribute('aria-label', 'المعدّات: ' + KINDS[kind][0]); }
-  const c = String(n[kind] || 0); if (btn.lastElementChild.textContent !== c) btn.lastElementChild.textContent = c; btn.classList.toggle('no', !ORDER.some(has)); $('med')?.classList.toggle('show', hp > 0 && hp < 50 && has('med'));
+  const out = !ORDER.some(has) && document.documentElement.dataset.ring === '1', c = out ? 'خلصت' : String(n[kind] || 0);   /* /next/: المعدّات كلها خلصت = العدّاد بيقول «خلصت» بدل ما الزرار يبهت بس */ if (btn.lastElementChild.textContent !== c) btn.lastElementChild.textContent = c; btn.classList.toggle('out', out); btn.classList.toggle('no', !ORDER.some(has)); $('med')?.classList.toggle('show', hp > 0 && hp < 50 && has('med'));
 }
 const set = k => { want = k; if (kind === k) return; h.pick?.(k); paint(); };
 

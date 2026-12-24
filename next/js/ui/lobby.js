@@ -13,6 +13,7 @@ import { validPal, alike } from '../eye/pal.js';
 import { icon, markSVG } from './icons.js';
 import { gunPic } from './loadout.js';
 import { PLACE, SHORT, placeUI } from './place.js';
+import { blockParts, listParts, scanBoard, skipParts, softOf, waitParts, warnParts } from './scanboard.js';
 
 const $ = id => document.getElementById(id), el = (t, c) => { const e = document.createElement(t); if (c) e.className = c; return e; }, calm = () => document.body.classList.contains('calm');
 // الكتابة للي اتغيّر بس، فأي كارت مااتغيّرش مابيتلمسش
@@ -31,7 +32,7 @@ const oklab = a => a ? `oklab(${+a[0]} ${+a[1]} ${+a[2]})` : '#999';
 // EYE2.who: ألوان اللبس الحقيقية من التصوير (لحد 4 مربعات جنب بعض، من غير تعديل)، بدل مربع متوسط البصمة
 // EYE2.wear (التقاط اللون، مستقل عن who): نفس المربعات، من wear.js swatches (وسيط البكسلات الحقيقية)
 const colors = sg => (EYE2.wear || EYE2.who) && validPal(sg?.pal) && sg.pal.rgb.length ? sg.pal.rgb : null,   // rgb: [] (مفيش لقطة تنفع) = زي من غير ألوان
-  strip = L => `linear-gradient(90deg,${L.map((q, i) => `rgb(${q[0] | 0},${q[1] | 0},${q[2] | 0}) ${i * 100 / L.length}% ${(i + 1) * 100 / L.length}%`).join(',')})`;
+  strip = (L, dir = '90deg') => `linear-gradient(${dir},${L.map((q, i) => `rgb(${q[0] | 0},${q[1] | 0},${q[2] | 0}) ${i * 100 / L.length}% ${(i + 1) * 100 / L.length}%`).join(',')})`;
 // التصوير الجديد (js/ui/wearscan.js) بيتحمّل بـimport() لما EYE2.wear بس: المفتاح مقفول = ولا بايت زيادة في أول الصفحة
 // فشل التحميل (أوفلاين/404) = wsBad: المسار القديم زي 0.9.2 (من غير «بنجهّز…» ولا ضيف)، ومحاولة واحدة بس، عشان «صوّره» و«ابدأ» مايتقفلوش للأبد
 let WS = null, wsP = null, wsBad = false; const ws = () => WS || (EYE2.wear && !wsP && !wsBad && (wsP = import('./wearscan.js').then(m => { WS = m.wearScan; if (room) lobby.draw(room); }, () => { wsBad = true; if (room) lobby.draw(room); })), WS);
@@ -41,6 +42,9 @@ let same = (a, b) => Math.max(alike(a.pal, b.pal), alike(b.pal, a.pal)); const S
 
 // لاعب النت قاطع عنده: 20 ثانية «ابدأ» بتستناه، وبعدها صاحب الغرفة يقدر يبدأ من غيره (مكانه بيفضل محجوز)
 const WAIT_AWAY = 20000, late = (r, p) => p.away && r.isHost && Date.now() - (r.players[p.id]?.away || Infinity) > WAIT_AWAY;
+// نسخة /next/ بس (html[data-ring]، js/ui/trialboot.js): حالة التصوير على كل كارت عند كل اللاعبين، وسطر باسم الناقص، و«دورك: صوّر X»، ومخرج صاحب الغرفة (js/ui/scanboard.js). المقفول = اللوبي زي ما هو بالحرف
+const ring = () => document.documentElement.dataset.ring === '1';
+let SB = null, armKey = '', skipSet = new Set(), nextT = null, redoAt = 0; const REDO_MS = 5000;   // «غيّرت لبسي»: صاحب الغرفة بيسيب الدوسة الزيادة من غير رد (عقد الشبكة): الزرار يتقفل 5 ث
 let calmTip = false, io = {}, of = null, timer = 0, cards = new Map(), first = true, moving = false, room = null;
 const pop = (e, from) => { if (!calm()) e.animate?.(from === 'in' ? [{ opacity: 0, transform: 'translateY(8px) scale(.97)' }, { opacity: 1, transform: 'none' }] : [{ transform: 'scale(1.18)' }, { transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.2,.8,.25,1)' }); };
 
@@ -50,18 +54,26 @@ function build(p) {
   if (p.id !== room.id) { const b = c.scan = el('button', 'scan'); b.type = 'button'; c.sw = el('i', 'sw'); c.st = el('span'); b.innerHTML = icon('cam'); b.append(c.st, c.sw); b.onclick = () => io.scan(room.list.find(q => q.id === p.id) || p); who.append(b); }
   if (p.id === 'host') { const k = el('i', 'crown'); k.innerHTML = markSVG('crown'); k.setAttribute('role', 'img'); k.setAttribute('aria-label', 'صاحب الغرفة'); nm.prepend(k); } return c;
 }
+// حالة اللاعب على كارته عند كل اللاعبين (جوه سطر الاسم، فالاسم هو اللي بيقصّ): «✓» اتصوّر عند واحد على الأقل، «محدش صوّره» (مانع، أصفر)، «بيصوّر» لو الشبكة بعتت إنه بيصوّر دلوقتي. الدقة (اتصوّر من موبايل تاني بس) على زرار الكارت مش هنا
+function stat(c, p, me) {
+  const none = SB.none.includes(p), k = SB.strict ? SB.duty[p.id]?.length ?? 0 : 0, busy = SB.busy?.[p.id] && room.list.find(q => q.id === SB.busy[p.id]), t = p.away || SB.n < 1 ? '' : busy ? 'بيصوّر' : none ? '!' : me ? '' : k ? String(k) : '✓', by = SB.who[p.id];
+  if (!c.sc) { if (!t) return; c.sc = el('i', 'sc-st'); c.sc.setAttribute('role', 'status'); c.nm.append(c.sc); } T(c.sc, t); A(c.sc, 'data-w', k && !busy && !none ? 'ناقص ' : ''); H(c.sc, !t); C(c.sc, 'ok', t === '✓'); C(c.sc, 'now', !!busy);
+  A(c.sc, 'aria-label', busy ? `${p.name} بيصوّر ${busy.name} دلوقتي` : none ? `${p.name} محدش صوّره${by ? `، المطلوب من ${by.name}` : ''}` : k ? `${p.name} لسه هيصوّر: ${SB.duty[p.id].map(q => q.name).join('، ')}` : `${p.name} اتصوّر`);
+}
 // بيرجّع إيه اللي اتغيّر، للصوت
 function fill(c, p, teams) {
   const w = c.was, me = p.id === room.id, sg = room.sigOf(p), mine = !!p.sigs[room.id], ready = p.id === 'host' || !!p.ready, gun = p.kit?.main || 'kaser', col = teams ? 't' + p.team : 'tn'; let what = '';
   if (w.col !== col) { if (w.col) { c.li.classList.remove(w.col); what = 'team'; } c.li.classList.add(col); } if (w.mark !== p.mark) c.av.innerHTML = markSVG(p.mark); C(c.li, 'me', me); C(c.li, 'away', p.away); C(c.li, 'rec', p.rec && !p.away);
-  T(c.n, p.name); C(c.nm, 'lg', p.name.length > 11); T(c.note, p.away ? 'بيرجع...' : me ? 'إنت' : p.rec ? 'بيسجّل' : ''); A(c.note, 'data-x', me && sg && !p.away ? ' · اتصوّرت' : '');
+  T(c.n, p.name); C(c.nm, 'lg', p.name.length > 11); T(c.note, p.away ? 'بيرجع...' : me ? 'إنت' : p.rec ? 'بيسجّل' : ''); A(c.note, 'data-x', me && sg && !p.away ? SB ? ` · اتصوّرت ${SB.got[p.id] ?? 0}/${SB.n}` : ' · اتصوّرت' : '');
+  if (SB) stat(c, p, me);
   // النت قاطع عنده: صاحب الغرفة يقدر يفضّي الخانة
   if (!!p.away && room.isHost && !me) { if (!c.out) { const b = c.out = el('button', 'out'); b.type = 'button'; b.textContent = 'شيله'; b.onclick = () => io.send({ t: 'kick', target: p.id }); } A(c.out, 'aria-label', `شيل ${p.name} من الغرفة`); if (!c.out.isConnected) c.li.append(c.out); } else if (c.out?.isConnected) c.out.remove();
   // EYE2.wear: «بنجهّز…» لحد ما الموديلات تتركّب (من غيرها اللقطة بتطلع بالقديم)، و«مبدئي» لو تصويري ليه اتعمل من غير ألوان. وشريط ألوانه بعرض الكارت (كارتي أنا كمان: ألواني عند صحابي)
   const wear = !!EYE2.wear && (ws(), !wsBad), wr = wear ? WS : null, prepping = wear && (!wr || !wr.ready(io.eye?.())), part = wear && mine && !colors(p.sigs[room.id]);
-  if (EYE2.wear) { const pc = colors(sg), k = pc ? strip(pc) : ''; if (!c.bar) { c.bar = el('i', 'wbar'); c.bar.setAttribute('aria-hidden', 'true'); c.li.append(c.bar); } if (w.bar !== k) { c.bar.style.background = k; H(c.bar, !k); w.bar = k; } }
-  if (c.scan && wear) { H(c.scan, p.away); D(c.scan, prepping); C(c.scan, 'prep', prepping); T(c.st, prepping ? 'بنجهّز…' : part ? 'مبدئي: صوّر تاني' : mine ? 'اتصوّر' : 'صوّره'); C(c.scan, 'ok', mine && !part); H(c.sw, true); A(c.scan, 'aria-label', prepping ? 'الكاميرا بتجهز للتصوير' : `${mine ? 'صوّر لبس ' + p.name + ' تاني' : 'صوّر لبس ' + p.name}`); }
-  else if (c.scan) { if (EYE2.wear) { D(c.scan, false); C(c.scan, 'prep', false); } H(c.scan, p.away); T(c.st, mine ? 'اتصوّر' : 'صوّره'); C(c.scan, 'ok', mine); const pc = colors(sg), k = pc ? strip(pc) : sg?.up ? oklab(sg.up) + oklab(sg.low) : ''; if (w.sw !== k) { H(c.sw, !k); c.sw.style.background = pc ? k : k ? `linear-gradient(${oklab(sg.up)} 50%,${oklab(sg.low)} 50%)` : ''; c.sw.style.width = pc ? pc.length * 11 + 'px' : ''; w.sw = k; } A(c.scan, 'aria-label', `${mine ? 'صوّر لبس ' + p.name + ' تاني' : 'صوّر لبس ' + p.name}`); }
+  if (EYE2.wear) { const pc = colors(sg), k = pc ? strip(pc, SB ? '180deg' : '90deg') : ''; if (!c.bar) { c.bar = el('i', 'wbar'); c.bar.setAttribute('aria-hidden', 'true'); c.li.append(c.bar); } if (w.bar !== k) { c.bar.style.background = k; H(c.bar, !k); w.bar = k; } }
+  if (c.scan && wear) { H(c.scan, p.away); D(c.scan, prepping); C(c.scan, 'prep', prepping); T(c.st, prepping ? 'بنجهّز…' : part ? 'مبدئي: صوّر تاني' : mine ? SB ? 'صوّرته' : 'اتصوّر' : SB && softOf(SB, p, room.id) ? 'صوّره (أدق)' : 'صوّره'); C(c.scan, 'ok', mine && !part); H(c.sw, true); A(c.scan, 'aria-label', prepping ? 'الكاميرا بتجهز للتصوير' : `${mine ? 'صوّر لبس ' + p.name + ' تاني' : 'صوّر لبس ' + p.name}`); }
+  else if (c.scan) { if (EYE2.wear) { D(c.scan, false); C(c.scan, 'prep', false); } H(c.scan, p.away); T(c.st, mine ? SB ? 'صوّرته' : 'اتصوّر' : SB && softOf(SB, p, room.id) ? 'صوّره (أدق)' : 'صوّره'); C(c.scan, 'ok', mine); const pc = colors(sg), k = pc ? strip(pc) : sg?.up ? oklab(sg.up) + oklab(sg.low) : ''; if (w.sw !== k) { H(c.sw, !k); c.sw.style.background = pc ? k : k ? `linear-gradient(${oklab(sg.up)} 50%,${oklab(sg.low)} 50%)` : ''; c.sw.style.width = pc ? pc.length * 11 + 'px' : ''; w.sw = k; } A(c.scan, 'aria-label', `${mine ? 'صوّر لبس ' + p.name + ' تاني' : 'صوّر لبس ' + p.name}`); }
+  if (c.scan && SB) { const soft = !mine && softOf(SB, p, room.id); C(c.scan, 'soft', soft); if (soft) A(c.scan, 'aria-label', `دقة أقل: صوّر لبس ${p.name} بنفسك`); }
   if ((teams && room.isHost) !== c.mv.isConnected) teams && room.isHost ? c.note.after(c.mv) : c.mv.remove(); A(c.mv, 'aria-label', `انقل ${p.name} للفريق التاني`); if (!c.mv.firstChild) c.mv.innerHTML = icon('swap');
   if (w.gun !== gun) { if (w.gun) what = 'kit'; c.gn.replaceChildren(gunPic(gun)); if (w.gun) pop(c.gn); } if (w.ready !== ready) { C(c.li, 'on', ready); A(c.rdy, 'aria-label', ready ? 'جاهز' : 'لسه مش جاهز'); if (ready && w.ready != null) { what = 'ready'; pop(c.rdy); } }
   Object.assign(w, { col, mark: p.mark, gun, ready }); return what;
@@ -114,12 +126,13 @@ export const lobby = {
   link(url, share) { const q = qrcode(0, 'M'); q.addData(url); q.make(); $('qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); $('share').onclick = share; if (!$('qr-big').hidden) bigQR(true); },
   onwake: null,
   same(fn) { same = typeof fn === 'function' ? fn : same; },   // ج-عين: «لبسكم شبه بعض» الأدق
-  hide() { of = null; ticking(null); H($('qr-big'), true); net(''); },
-  closeQR() { H($('qr-big'), true); },   // الماتش بدأ: تكبير الـQR مايفضلش مغطّي الشاشة (main.js بينادي عليها عند start)   // خرجنا من الغرفة
+  hide() { of = null; skipSet.clear(); armKey = ''; ticking(null); H($('qr-big'), true); net(''); },
+  closeQR() { H($('qr-big'), true); skipSet.clear(); armKey = ''; },   // الماتش بدأ: تكبير الـQR مايفضلش مغطّي الشاشة (main.js بينادي عليها عند start)   // خرجنا من الغرفة
   draw(r) {
-    if (!r?.list) return; if (r.phase === 'play') H($('qr-big'), true); room = r; if (of !== r) { of = r; for (const c of cards.values()) c.li.remove(); cards.clear(); first = true; moving = false; open(null); }
+    if (!r?.list) return; if (r.phase === 'play') H($('qr-big'), true); room = r; if (of !== r) { of = r; skipSet.clear(); armKey = ''; for (const c of cards.values()) c.li.remove(); cards.clear(); first = true; moving = false; open(null); }
     const L = r.list, host = !!r.isHost, v = view(), teams = v === 'teams', me = L.find(p => p.id === r.id), box = $('room'), cut = !host && !r.up, uls = [$('tm0'), $('tm1')]; A(box, 'data-v', v); A($('lobby'), 'data-v', v); if ($('code').textContent !== r.code) T($('code'), r.code); const sounds = new Set();
     // ---- الكروت ----
+    if (r.phase === 'play') { skipSet.clear(); armKey = ''; } SB = ring() ? scanBoard(L, r.id, { busy: r.busy, teams, skip: L.filter(p => late(r, p)).map(p => p.id), good: sg => (EYE2.wear || EYE2.who) ? validPal(sg?.pal) : !!sg, strict: EYE2.lend !== true }) : null; if (!SB) { skipSet.clear(); armKey = ''; } else for (const id of [...skipSet]) if (!SB.blind.some(p => p.id === id)) skipSet.delete(id);   // اللي اتصوّر بعد التأكيد مايفضلش «متعدّي». التوزيع من اللستة الكاملة (مش المفلترة) عشان يطلع واحد عند كل الموبايلات
     const here = new Set(L.map(p => p.id)); for (const [id, c] of cards) if (!here.has(id)) { c.li.remove(); cards.delete(id); sounds.add('out'); }
     const side = [[], []]; L.forEach((p, i) => { let c = cards.get(p.id); if (!c) { cards.set(p.id, c = build(p)); fill(c, p, teams); if (!first) { pop(c.li, 'in'); sounds.add('in'); } } else { const k = fill(c, p, teams); if (k && p.id !== r.id) sounds.add(k); } side[teams ? p.team : v === 'duel' ? i : 0].push(c.li); });
     uls.forEach((ul, t) => place(ul, side[t])); const free = MAX - L.length, may = teams && !!me && (host || r.rules?.swap !== false);
@@ -138,14 +151,31 @@ export const lobby = {
       const a = r.sigOf(p); if (!twin && a && colors(a) && colors(g.sig) && same(a, g.sig) >= SAME) twin = [g, p]; }
     guestRow(); if (EYE2.wear && !wsBad && !prep && (!WS || !WS.ready(io.eye?.()))) prep = setTimeout(() => { prep = 0; if (room && !room.closed && room.phase !== 'play') lobby.draw(room); }, 1000);
     const N = L.filter(p => !late(r, p)), full = !teams || new Set(N.map(p => p.team)).size > 1, todo = N.some(p => p.id !== r.id && !p.sigs[r.id]), all = N.every(p => N.every(q => p === q || p.sigs[q.id])), wait = N.filter(p => p.id !== 'host' && !p.ready), gone = N.filter(p => p.away);
-    const why = N.length < 2 ? 'مستني لاعب' : gone.length ? [{ n: gone[0].name }, ' بيرجع...'] : !full ? 'كل فريق محتاج لاعب' : todo ? 'صوّر لبس الباقي' : !all ? 'مستنيين الباقي يصوّر' : wait.length > 1 ? `${wait.length} مش جاهزين` : wait.length ? [{ n: wait[0].name }, ' مش جاهز'] : '';
-    const s = $('start'), g = $('ready'); H(s, !host); D(s, why !== ''); say($('start-n'), why); H(g, host); if (me && !host) { D(g, cut); A(g, 'aria-pressed', !!me.ready); say($('ready-n'), me.ready ? 'مستنيين صاحب الغرفة' : ''); }
-    say($('tip'), moving ? 'دوس على أي لاعب ينتقل للفريق التاني.' : L.length < 2 ? 'ابعت الرابط لصاحبك، أو خليه يصوّر المربع.' : close ? EYE2.wear ? ['لبسكم شبه بعض: ', { n: close[0].name }, ' و', { n: close[1].name }, teams && close[0].team !== close[1].team ? '. خليكم فريق واحد، أو حد يغيّر التيشيرت.' : '. لو حد يغيّر التيشيرت هتبقى أدق.'] : EYE2.who ? ['لبسكم شبه بعض: ', { n: close[0].name }, ' و', { n: close[1].name }, '. لو حد يغيّر التيشيرت هتبقى أدق.'] : ['لبس ', { n: close[0].name }, ' و', { n: close[1].name }, ' قريب من بعض. لو حد يغيّر التيشيرت هتبقى أدق.'] : twin ? twin[1].id === r.id ? [{ n: twin[0].name }, ' شبه لبسك: خلّي لاعب تاني يصوّره.'] : [{ n: twin[0].name }, ' لابس زي ', { n: twin[1].name }, '. خليه يبعد عن الكاميرا أو يغيّر التيشيرت.'] : todo ? 'كل واحد يصوّر لبس التانيين: دوس على كارت صاحبك.' : !full ? 'دوس على خانة فاضية في الفريق التاني عشان تنقل.' : !all ? 'مستنيين الباقي يصوّر.' : wait.length ? wait.some(p => p.id === r.id) ? 'راجع تجهيزك ودوس «جاهز».' : ['مستنيين ', ...names(wait.slice(0, 2)), wait.length > 2 ? ' والباقي' : '', ' يدوس «جاهز».'] : 'كله جاهز.');
-    calmTip = !moving && !close && !twin && !(L.length > 1 && todo); if (sheet === 'rules') rules();
+    const skipped = !!SB && host && !SB.ok && SB.blind.every(p => skipSet.has(p.id)), todoR = SB ? !skipped && SB.mine.length > 0 : todo, allR = SB ? SB.ok || skipped : all, armed = !!SB && !SB.ok && !skipped && armKey === SB.key, short = !!globalThis.matchMedia?.('(max-height:340px)').matches;
+    const why = N.length < 2 ? 'مستني لاعب' : gone.length ? [{ n: gone[0].name }, ' بيرجع...'] : !full ? 'كل فريق محتاج لاعب' : todoR ? SB ? blockParts(SB) : 'صوّر لبس الباقي' : !allR ? SB ? blockParts(SB) : 'مستنيين الباقي يصوّر' : wait.length > 1 ? `${wait.length} مش جاهزين` : wait.length ? [{ n: wait[0].name }, ' مش جاهز'] : '';
+    const s = $('start'), g = $('ready'); H(s, !host); D(s, why !== ''); say($('start-n'), why === '' && skipped ? SB.none.length ? ['من غير تصوير ', ...skipParts(SB)] : 'من غير التصوير الناقص' : why); H(g, host); if (me && !host) { D(g, cut); A(g, 'aria-pressed', !!me.ready); say($('ready-n'), me.ready ? 'مستنيين صاحب الغرفة' : SB && !SB.ok ? waitParts(SB) : ''); }
+    say($('tip'), moving ? 'دوس على أي لاعب ينتقل للفريق التاني.' : L.length < 2 ? 'ابعت الرابط لصاحبك، أو خليه يصوّر المربع.' : armed ? ['لو بدأت من غير التصوير: ', ...warnParts(SB)] : close && SB && teams && close[0].team !== close[1].team ? ['لبس ', { n: close[0].name }, ' و', { n: close[1].name }, ' شبه بعض وهم في فريقين: واحد فيهم يغيّر التيشيرت، أو انقلوهم لنفس الفريق.'] : close ? EYE2.wear ? ['لبسكم شبه بعض: ', { n: close[0].name }, ' و', { n: close[1].name }, teams && close[0].team !== close[1].team ? '. خليكم فريق واحد، أو حد يغيّر التيشيرت.' : '. لو حد يغيّر التيشيرت هتبقى أدق.'] : EYE2.who ? ['لبسكم شبه بعض: ', { n: close[0].name }, ' و', { n: close[1].name }, '. لو حد يغيّر التيشيرت هتبقى أدق.'] : ['لبس ', { n: close[0].name }, ' و', { n: close[1].name }, ' قريب من بعض. لو حد يغيّر التيشيرت هتبقى أدق.'] : twin ? twin[1].id === r.id ? [{ n: twin[0].name }, ' شبه لبسك: خلّي لاعب تاني يصوّره.'] : [{ n: twin[0].name }, ' لابس زي ', { n: twin[1].name }, '. خليه يبعد عن الكاميرا أو يغيّر التيشيرت.'] : todoR ? SB ? listParts(SB, short) : 'كل واحد يصوّر لبس التانيين: دوس على كارت صاحبك.' : !full ? 'دوس على خانة فاضية في الفريق التاني عشان تنقل.' : !allR ? SB ? listParts(SB, short) : 'مستنيين الباقي يصوّر.' : wait.length ? wait.some(p => p.id === r.id) ? 'راجع تجهيزك ودوس «جاهز».' : ['مستنيين ', ...names(wait.slice(0, 2)), wait.length > 2 ? ' والباقي' : '', ' يدوس «جاهز».'] : SB && !SB.perfect ? listParts(SB, short) : 'كله جاهز.');
+    acts(r, !!me && !me.away, host && N.length > 1 && !gone.length && full, skipped, armed, short);
+    calmTip = !moving && !close && !twin && !(L.length > 1 && (SB ? (!SB.ok && !skipped) || armed : todo)); if (sheet === 'rules') rules();   // اسم المانع وتحذير التأكيد ليهم الأولوية على كارت البوصلة
     if (!first) for (const k of sounds) io.sound?.(k); first = false; ticking(r);
   },
 };
 
+// نسخة /next/: «صوّر X» (دورك) و«ابدأ من غير التصوير الناقص» (صاحب الغرفة بس، بتأكيد بتحذير). الاتنين تحت التلميح
+function acts(r, mine, canSkip, skipped, armed, short) {
+  let box = $('lb-act'); if (!SB) { if (box) box.hidden = true; return; }
+  if (!box) {
+    box = el('div'); box.id = 'lb-act'; const n = el('button', 'gnext'), k = el('button', 'gskip'), d = el('button', 'gredo'); n.id = 'lb-next'; k.id = 'lb-skip'; d.id = 'lb-redo'; n.type = k.type = d.type = 'button'; d.hidden = true; box.append(n, k, d); $('lb-say').insertBefore(box, $('tip').nextSibling);
+    n.onclick = () => { const t = nextT && room?.list?.find(q => q.id === nextT); if (t) { io.sound?.('tap'); io.scan(t); } };
+    k.onclick = () => { io.sound?.('tap'); if (!SB || !room) return; if (k.dataset.m === 'back') skipSet.clear(); else if (k.dataset.m === 'ok') { for (const p of SB.blind) skipSet.add(p.id); armKey = ''; } else armKey = SB.key; lobby.draw(room); };
+    d.onclick = () => { if (Date.now() - redoAt < REDO_MS) return; io.sound?.('tap'); redoAt = Date.now(); D(d, true); setTimeout(() => { const b = $('lb-redo'); if (b && Date.now() - redoAt >= REDO_MS - 50) D(b, false); }, REDO_MS); io.send({ t: 'sigdrop' }); };   // مستني رسالة الشبكة (مهندس الشبكة): الحَكَم يمسح التصوير اللي اتعمل ليّ والكل يصوّرني تاني
+  }
+  box.hidden = false; const n = $('lb-next'), k = $('lb-skip'), d = $('lb-redo'), blk = !skipped && mine && SB.mine.length ? SB.mine : null, opt = !blk && mine && SB.ok && SB.myOpt.length ? SB.myOpt : null, L = blk || opt, t = L?.[0] ?? null; nextT = t?.id ?? null;
+  H(n, !t); if (t) say(n, ['صوّر ', { n: t.name }, L.length > 1 ? ` (+${L.length - 1})` : '', opt ? ' (أدق)' : '']);
+  const mode = skipped ? 'back' : armed ? 'ok' : 'ask', on = (canSkip && !SB.ok) || skipped; H(k, !on); k.dataset.m = mode; C(k, 'armed', mode === 'ok');
+  if (on) say(k, mode === 'back' ? 'ارجع للتصوير' : mode === 'ok' ? ['أكّد: ابدأ من غير ', ...skipParts(SB)] : short ? 'ابدأ من غير التصوير' : 'ابدأ من غير التصوير الناقص');
+  H(d, !(r.keeps && mine)); if (r.keeps && mine) { T(d, 'غيّرت لبسي: صوّروني تاني'); D(d, Date.now() - redoAt < REDO_MS); }
+}
 // «حد مش بيلعب؟ صوّره» (EYE2.wear): زرار ونتايج الضيوف تحت التلميح. محلي على الموبايل ده
 function guestRow() {
   const box = $('lb-say'); if (!box) return; let g = $('lb-guest'); const on = !!EYE2.wear && !!EYE2.alike && !!io.guest && !!WS && room?.phase !== 'play';   // الضيف ورا alike: قارئه عند ج-عين (من غيره التصوير مابيغيّرش حكم)
