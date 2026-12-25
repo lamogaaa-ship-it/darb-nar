@@ -39,8 +39,8 @@ export const FROM_HOST = {
   // PROTO 7 (js/rules/two.js): مين شايفني [slot, el, az|null, d, a 0..2, ms]، رفض 'see'/'mem' للضارب، وألوان الضيف. حَكَم 6 مابيبعتهمش
   nope: shape({ k: opt(num), target: opt(id), why: v => str(v, 8), lock: opt(v => str(v, 4)) }), guest: shape({ by: id, g: int(0, 3), pal: opt(obj) }),
 };
-// أنواع بتتولّد عندنا بس (الوصلة قطعت، رجعت، الغرفة اتقفلت): ماينفعش تيجي من الشبكة
-export const LOCAL = ['lost', 'cut', 'again'];
+// أنواع بتتولّد عندنا بس (الوصلة قطعت، رجعت، الغرفة اتقفلت، مستنيين صاحب الغرفة، صحيت من النوم): ماينفعش تيجي من الشبكة
+export const LOCAL = ['lost', 'cut', 'again', 'wait', 'hold'];
 // true لو الرسالة تعدّي. غير كده بتتشال
 export const MAX_HOST_MSG = 24000;   // start مع 8 لاعبين وإحصائياتهم أكبر من حد رسايل اللاعبين، بس مش أكتر من ده
 const small = m => { try { return JSON.stringify(m).length <= MAX_HOST_MSG; } catch { return false; } };

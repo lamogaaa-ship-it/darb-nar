@@ -30,6 +30,7 @@ export function wrap(L, nD, nT, vh) {
 }
 export const SHARP = {
   lost: 300,   // EYE2.drop: الهيكل كان شايف حد تحت العلامة في حدود كده (مللي) من كادر الحكم، وبعده ضيّعه
+  crowd: [1.5, .5, .1, .75],   // EYE2.redoNear (بالجذع، بالعرض): الشخص محسوب حوالين العلامة لحد كام، ونص عرض جسمه، وأقل حركة تتحسب، وصندوق أقرب من كده لهيكل = نسخة منه (زي BEL.sure.side). اتختاروا على 64 بذرة مصروفة (فرق عام .25): «أي حد قريب» كان +60% شغلانات
   every: 120, join: 120, stale: 400,   // مللي: حكم جاهز عمره أقل من every بيتستخدم تاني، وطلقة بتلحق حكم شغّال لحد join، وأقدم حكم ينفع لما الميزانية تخلص
   box: 300, back: 300, pad: .15,       // عمر صندوق ينفع من غير كاشف، وعمر الماسك الكبير (مرة كل حكمين)، وسماح صندوق الهيكل بالجذع
   preMax: 150,                        // والشغلانة نفسها لازم تبقى أسرع من كده (متوسط): على الموبايل البطيء (eyesoak SLOW=4) الطلقة كانت بتستنى سؤال مقدّم شغّال، فالـp95 بقى أسوأ (457 لـ888 قصاد 332 من غيره، عيّنة 100 طلقة)، وcreateImageBitmap بياخد لحد 220 مللي من الخيط الرئيسي ساعات. ملحوظة: على SLOW=4 الـworker مش متبطّأ فالحد ده مابيمسكش هناك (s16)
@@ -211,6 +212,13 @@ export class Sharp extends Cue {
     const P = mine ? null : this.plate; if (P && t - P.at < age) for (const b of P.boxes) if (t - (b.born ?? P.at) < age) add({ ...b, born: b.born ?? P.at }, P.at, { x: 0, y: 0 });
     this.wrapped = fast && wrap(L, nD, nT, m.vh) > 0; return pick(L, c, pts, r);
   }
+  // EYE2.redoNear: مين تحت العلامة اتغيّر بين كادر at ووقت الضغطة t؟ (حد دخل تحتها أو خرج، وفيه اتنين أو أكتر حواليها). الكادر القديم بيتقري بتزحيق حركة شخص واحد (v زي on في fire)، فالتاني اللي ماشي بسرعة غيرها بيبقى مكانه غلط
+  // بيقول «نعم» بزيادة: التمن شغلانة، مش حكم. مفيش لقطة هيكل قريبة أو حد لوحده = لأ
+  turned(t, at, v) {
+    const d = this.det, [far, half, min, twin] = SHARP.crowd; if (t <= at || t - d.at >= SHARP.stale) return false; const X = d.map.vw / 2 + this.off(d.at).x; let n = 0, yes = false;
+    for (const q of d.tracks) { if (!q.o?.box || d.odd(q.o) || q.ghost || q.o.boxed && d.tracks.some(p => p !== q && !p.o?.boxed && Math.hypot(p.x - q.x, p.y - q.y) < twin * Math.max(p.size, q.size))) continue; const g = this.glide(q), a = (q.x + g.x * (t - d.at) - X) / q.size, b = a - (g.x - v.x) * (t - at) / q.size, A = Math.abs(a), B = Math.abs(b); if (Math.min(A, B) >= far) continue; n++; if (A <= half !== B <= half && Math.abs(a - b) >= min) yes = true; }
+    return n > 1 && yes;
+  }
   // لقطة كاملة للحظة الضغط: مين فين، وحكم العين السريعة عليه، وهيكله لو القصّة مالهاش هيكل
   snap() {
     const d = this.det, s = super.snap(), m = d.map, b = this.off(d.at), c = { x: m.vw / 2 + b.x, y: m.vh / 2 + b.y }; s.on.forEach((q, i) => { q.o = d.people[i]; q.v = d.identify(q.o); });
@@ -237,11 +245,11 @@ export class Sharp extends Cue {
     const snap = this.snap(); this.stat.shots++;
     const shot = { t, pts, r, snap, old: d.shoot(w, spread, again()), ...EYE2.part && !box && { bare: true }, done: h => { this.stat.late.push(now() - t); if (this.stat.late.length > 200) this.stat.late.shift(); safe(done, h); } };
     const on = at => { const o = this.off(at), dt = t - at; return { ...shot, o: { x: o.x - snap.v.x * dt, y: o.y - snap.v.y * dt } }; }, P = this.plate;   // العلامة فين في كادر أقدم: لفّة الموبايل ناقص حركة الهدف
-    const use = age => P && t - P.at <= age && (P.box || !P.warm) && this.holds(P, on(P.at));
+    const turned = at => EYE2.redoNear && this.turned(t, at, snap.v), was = !!P && turned(P.at), use = age => P && t - P.at <= age && (P.box || !P.warm) && this.holds(P, on(P.at));   // was: الحكم الجاهز اتاخد والعلامة على حد تاني. مش بيمنع: طابور فيه حكمين أو أكتر (موبايل بطيء) = الطلقة بتلحق آخرهم (L.at(-1)، لحد stale) وتستناه، والميزانية خلصت = الجاهز زي المقفول. ومابيغطيش الوعد (byHold) ولا السؤال المقدّم (pre.job)
     if (pre?.job) { this.stat.early = (this.stat.early || 0) + 1; pre.job.shots.push(on(pre.job.at)); return true; }   // هـ7ب: سؤال الكاشف المقدّم لسه شغّال على نفس الحتة: الطلقة بتلحقه
     // العين السريعة: الضغطة بتلاقي حكم التسخين جاهز (ready)، أو بتلحق تسخين شغّال دلوقتي بدل ما تستنى حكم جديد ورا الكشف العادي
-    if (use(SHARP.every) && (!fast || this.steady(P, t, r, true)) || fast && P?.box && this.steady(P, t, r) && use(SHARP.ready)) { this.stat.reuse++; if (P.warm) this.stat.ready = (this.stat.ready || 0) + 1; this.settle(on(P.at), P); return true; }
-    const L = this.jobs.filter(j => !j.end && !j.warm), hot = fast && this.jobs.find(j => j.warm && j.run && !j.end && t - j.at <= SHARP.ready && this.steady(j, t, r, t - j.at <= SHARP.every)) /* تسخين شغّال على كادر أقدم من every: نفس شرط الماسك الجاهز */, live = L.find(j => t - j.at <= SHARP.join) || (L.length > 1 && t - L.at(-1).at <= SHARP.stale ? L.at(-1) : null) || hot; if (live) { this.stat.joined++; const s = on(live.at); live.shots.push(s); live.pts.push(...pts.map(p => ({ x: p.x + s.o.x, y: p.y + s.o.y }))); return true; }
+    if (!was && (use(SHARP.every) && (!fast || this.steady(P, t, r, true)) || fast && P?.box && this.steady(P, t, r) && use(SHARP.ready))) { this.stat.reuse++; if (P.warm) this.stat.ready = (this.stat.ready || 0) + 1; this.settle(on(P.at), P); return true; }
+    const L = this.jobs.filter(j => !j.end && !j.warm), hot = fast && this.jobs.find(j => j.warm && j.run && !j.end && t - j.at <= SHARP.ready && !turned(j.at) && this.steady(j, t, r, t - j.at <= SHARP.every)) /* تسخين شغّال على كادر أقدم من every: نفس شرط الماسك الجاهز */, live = L.find(j => t - j.at <= SHARP.join && !turned(j.at)) || (L.length > 1 && t - L.at(-1).at <= SHARP.stale ? L.at(-1) : null) || hot; if (live) { this.stat.joined++; const s = on(live.at); live.shots.push(s); live.pts.push(...pts.map(p => ({ x: p.x + s.o.x, y: p.y + s.o.y }))); return true; }
     if (!this.pay(t)) { this.stat.refused++; if (use(SHARP.stale)) this.settle(on(P.at), P); else { this.stat.bud = (this.stat.bud || 0) + 1; this.give(shot, shot.old, 'old'); } return true; }
     if (!this.push(t, pts, r, false, { ...shot, o: { x: 0, y: 0 } }, cheap, pre?.box ?? box)) { this.stat.skip++; if (use(SHARP.stale)) this.settle(on(P.at), P); else { this.stat.bud = (this.stat.bud || 0) + 1; this.give(shot, shot.old, 'old'); } return true; }
     this.jobs = this.jobs.filter(j => !j.warm || j.run || j.at === t || void j.pic?.then(shut, () => { })); this.lastJob = t; if (cheap) this.stat.cheap++; this.pump(); return true;   // التسخين اللي اتشال من غير تشغيل: الـbitmap بتاعه يتقفل (كان بيستنى الـGC، مرشّح لطلوع الذاكرة البطيء)

@@ -5,6 +5,7 @@ export const SAFE = /[?&]safe=1\b/.test(globalThis.location?.search ?? '');
 // المفاتيح اللي نسخة التجربة بتفتحها (قرار المدير). المفتاح الجديد بيتضاف هنا في commit تسليم مساره (بعد المراجعة والقياس) مش قبل كده:
 // مفتاح مفتوح وكوده نص متدمج = نسخة تجربة مكسورة (مثال: face/hand/big كانوا هيطلبوا موديلات لسه مش في الشجرة). beam برّه: مستني معمل الكشّاف من إسلام
 // sure مع who دايمًا (قرار المدير 25/12): who لوحده بيزوّد طلقة الزميل اللي بتتحسب خصم (2.3% ← 24.9%)، وsure بينزّلها لـ6.6% (محاكاة، 48 بذرة)
-export const NEXT_EYE = ['fast', 'who', 'aim', 'part', 'pair', 'zoom', 'alike', 'hold', 'wear', 'lend', 'guestgap', 'stale', 'sure'];
+// redoNear (قرار المدير 25/12): زميل-يتحسب-خصم 5.32 ← 4.56% [−1.20، −0.32]، وشغلانات حكم الطلقة +14.7% (محاكاة، 512 بذرة تأكيد، رشّ)
+export const NEXT_EYE = ['fast', 'who', 'aim', 'part', 'pair', 'zoom', 'alike', 'hold', 'wear', 'lend', 'guestgap', 'stale', 'sure', 'redoNear'];
 export const NEXT_CAM = ['hd', 'fast', 'tune', 'lock', 'tip', 'panel', 'crisp', 'crop', 'torch'];
-export const NEXT_NET = ['tell', 'ice', 'keep'];   // LINK.tell وICE.on وKEEP_SIG.on (js/rules/servers.js)
+export const NEXT_NET = ['tell', 'ice', 'keep', 'sleep'];   // LINK.tell وICE.on وKEEP_SIG.on وHOST_SLEEP.on (js/rules/servers.js)

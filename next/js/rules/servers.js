@@ -42,6 +42,8 @@ export const LINK = { tell: NEXT && NEXT_NET.includes('tell') };
 // KEEP_SIG: بصمات اللبس تعيش لحد قفل الغرفة بدل آخر الماتش، والخارج يرجع لبصماته 5 دقايق، و«غيّرت لبسي»، و«بيتصوّر دلوقتي». مقفول = كل بصمة عمرها ماتش واحد زي 0.9.4 بالحرف
 // مفتوح في /next/ بس. مدة الاحتفاظ حد خصوصية مكتوب (docs/CONTRACTS.md)، وصاحب اللعبة وافق عليها 24/12
 export const KEEP_SIG = { on: NEXT && NEXT_NET.includes('keep') };
+// HOST_SLEEP: موبايل صاحب الغرفة نام وسط الماتش (docs/standards/host-sleep.md): الضيف بيستنى بعدّاد، والماتش واقف، والرجوع بنفس الحالة، ولو مارجعش نتيجة بآخر حالة. مقفول = خروج بعد 23 ث زي 0.9.4
+export const HOST_SLEEP = { on: NEXT && NEXT_NET.includes('sleep') };
 export const STUN = [{ urls: 'stun:stun.l.google.com:19302' }];
 export const ICE_MS = 3000, iceMs = ms => Math.min(ICE_MS, ms * .2);   // اللاعب بيستنى الرد قد إيه: 3 ث من 15 للدخول، و1 ث من 5 للرجوع
 const ICE_GIVE = 8000, URL_OK = /^turns?:[a-z0-9.-]+(:\d{1,5})?(\?transport=(udp|tcp))?$/i, WANT = [/^turn:(?!.*=tcp$)/i, /^turn:.*:(80|443)\?transport=tcp$/i, /^turns:.*:443(\?|$)/i];

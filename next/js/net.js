@@ -10,7 +10,7 @@ import { PAL, alike, validPal } from './eye/pal.js';
 import { allow, flag, heading, int, isNum, nameOf, num, oneOf, sane, text } from './rules/limits.js';
 import { DEF_KIT, cleanKit, owns, stocked } from './rules/kit.js';
 import { Box, FULL_PIPE, PULSE, unpack } from './rules/pulse.js';
-import { AWAY_PLAY, BACK_SAFE, BUSY_EACH, BUSY_MS, HOLD_LOBBY, KEEP_SIG, LINK, MAX_WAIT, MUTE, PER_PEER, SEAT_EACH, SEAT_MAX, SEAT_MS, TRY, TRY_MAX, WAIT_ALL, WHY, answered, backGrant, evict, failLine, gapOf, isKey, keyOk, linked, newKey, pathOf, tooLong } from './rules/link.js';
+import { AWAY_PLAY, BACK_SAFE, BUSY_EACH, BUSY_MS, HOLD_LOBBY, HOLD_SUM, HOST_SLEEP, HOST_WAIT, KEEP_SIG, LINK, MAX_WAIT, MUTE, PER_PEER, RESOCK, SEAT_EACH, SEAT_MAX, SEAT_MS, SLEPT, TRY, TRY_MAX, WAIT_ALL, WAKE_MIN, WAKE_WAIT, WHY, answered, backGrant, evict, failLine, gapOf, isKey, keyOk, linked, newKey, pathOf, tooLong } from './rules/link.js';
 import { BEAM, KEEP, LOCK_MS, askOf, cleanLock, cleanSaw, litOf, median, onceOnly, pick, tally } from './rules/light.js';
 import { cleanMark, cleanOpen } from './rules/slots.js';
 import { heardOk, welcomeOk } from './rules/guest.js';
@@ -97,7 +97,7 @@ const ONCE = new Set(['start', 'end', 'flash', 'near', 'beam']);   // دول م�
 const hot = (m, id) => ONCE.has(m.t) || (m.t === 'hp' && !m.heal && (m.id === id || m.from === id)) || (m.t === 'kill' && (m.to === id || m.from === id));
 
 export class Room {
-  constructor(on) { this.on = on; this.met = new Set(); this.players = {}; this.conns = {}; this.phase = 'lobby'; this.mode = 'ffa'; this.duel = false; this.hold = HOLD_LOBBY; this.place = 'public'; this.placePick = null; this.last = {}; this.seen = {}; this.out = {}; this.pend = {}; this.pt = {}; this.waits = new Set(); this.gunSent = null; this.cams = {}; this.rules = { ...RULES }; this.warmPick = false; this.tw = 0; this.area = DROPS.area; this.lootD = null; this.lootAt = 0; this.lootN = 0; this.light = { lit: false, calm: false }; this.wantBeam = false; this.beams = []; this.calls = []; this.beamAt = 0; this.beamN = 0; this.box = {}; this.book = Object.create(null); this.aims = Object.create(null); this.seats = []; this.saved = []; this.scanAt = Object.create(null); this.busy = Object.create(null); this.up1 = new Box(m => this.up?.open && this.up.send(m), now => this.upState(now), 0, 0, 'up', tm); if (ICE.on) ICES.load(); }
+  constructor(on) { this.on = on; this.met = new Set(); this.players = {}; this.conns = {}; this.phase = 'lobby'; this.mode = 'ffa'; this.duel = false; this.hold = HOLD_LOBBY; this.place = 'public'; this.placePick = null; this.last = {}; this.seen = {}; this.out = {}; this.pend = {}; this.pt = {}; this.waits = new Set(); this.gunSent = null; this.cams = {}; this.rules = { ...RULES }; this.warmPick = false; this.tw = 0; this.area = DROPS.area; this.lootD = null; this.lootAt = 0; this.lootN = 0; this.light = { lit: false, calm: false }; this.wantBeam = false; this.beams = []; this.calls = []; this.beamAt = 0; this.beamN = 0; this.box = {}; this.book = Object.create(null); this.aims = Object.create(null); this.seats = []; this.saved = []; this.scanAt = Object.create(null); this.busy = Object.create(null); this.off = 0; this.held = null; this.holdSum = 0; this.up1 = new Box(m => this.up?.open && this.up.send(m), now => this.upState(now), 0, 0, 'up', tm); if (ICE.on) ICES.load(); }
   host(name, mark) {
     if (want7() && !T2 && !this.t2try) { this.t2try = true; return tryTwo().then(() => this.host(name, mark)); }
     this.code = String(10000 + Math.floor(Math.random() * 90000)); this.isHost = true;
@@ -109,10 +109,11 @@ export class Room {
           const p = this.peer = new Peer(PREFIX + this.code, opts(L[order[k]])); if (multi) this.sv = order[k]; if (iceLive(L[order[k]])) this.iceKeep(p);
           const next = e => { clearTimeout(ot); if (this.id || this.closed) return; if (multi && isDown(e) && k + 1 < order.length) { quiet(() => p.destroy()); k++; return attempt(); } if (multi) quiet(() => p.destroy()); no(multi && isDown(e) ? unreachable(e) : e); };
           if (multi) ot = setTimeout(() => { if (!this.id) next({ type: 'timeout' }); }, OPEN_MS);
-          p.on('open', () => { clearTimeout(ot); this.id = 'host'; this.add('host', name, null, { ...this.light, mark, rare: 1 }); this.timer = setInterval(() => this.tick(), 250); this.beats = setInterval(() => this.beat(), PULSE); this.watch(); ok(this.code); });
+          p.on('open', () => { clearTimeout(ot); if (this.id) return;   /* PeerJS بيبعت open تاني مع كل reconnect: من غير السطر ده لاعب صاحب الغرفة كان بيتعمل من الأول (قتلاته ودمه) والمؤقّتات بتتكرر */ this.id = 'host'; this.add('host', name, null, { ...this.light, mark, rare: 1 }); this.timer = setInterval(() => this.tick(), 250); this.beats = setInterval(() => this.beat(), PULSE); this.watch(); ok(this.code); });
           p.on('error', e => { if (e.type === 'unavailable-id' && !this.id) { clearTimeout(ot); p.destroy(); this.host(name, mark).then(ok, no); } else if (!this.id) next(e); });
-          p.on('disconnected', () => setTimeout(() => { if (!this.closed) quiet(() => p.reconnect()); }, 500));   // سيرفر التعارف بس. اللي جوه الغرفة شغّالين من غيره
+          p.on('disconnected', () => { this.wake(); setTimeout(() => { if (!this.closed) quiet(() => p.reconnect()); }, this.held ? 100 : 500); });   // سيرفر التعارف بس. اللي جوه الغرفة شغّالين من غيره
           p.on('connection', c => {
+            this.knock = tm();
             // اللي مابيقولش hello في 5 ثواني (نسخة قديمة أو حاجة تانية) بيتقفل ومايفضلش معلّق
             let free; if (LINK.tell) free = this.greet(c); else { const wait = setTimeout(() => { this.waits.delete(wait); if (!c.pid) quiet(() => c.close()); }, HELLO_MS); this.waits.add(wait); free = () => { clearTimeout(wait); this.waits.delete(wait); }; }
             c.on('data', m => this.fromClient(c, m)); c.on('close', () => { free(); this.gone(c); }); c.on('error', () => { if (LINK.tell && !c.open) free(); this.gone(c); });
@@ -147,7 +148,7 @@ export class Room {
   // اتصال واحد لحد الـwelcome. hi: أول مرة { name }، والرجوع { back: { id, key } }. بعدها كل اللي ييجي بيروح لـhear
   dial(hi, ms) {
     return new Promise((ok, no) => {
-      let c = null, p = null, done = false, slow = false; const end = (f, v) => { if (done) return; done = true; clearTimeout(t); this.oops = this.win = null; f(v); }, fail = e => { if (slow) { if (this.slow?.c === c) this.slow.drop(); return; } end(no, e); if (c && this.up !== c) quiet(() => { if (!this.id && c.open) c.send({ t: 'bye' }); c.close(); }); };   // أول دخول فشل: مايسيبش مكان محجوز وراه
+      let c = null, p = null, done = false, slow = false; const end = (f, v) => { if (done) return; done = true; clearTimeout(t); this.oops = this.win = null; if (f === no && answered(c?.peerConnection)) this.ans = 1; f(v); }, fail = e => { if (slow) { if (this.slow?.c === c) this.slow.drop(); return; } end(no, e); if (c && this.up !== c) quiet(() => { if (!this.id && c.open) c.send({ t: 'bye' }); c.close(); }); };   // أول دخول فشل: مايسيبش مكان محجوز وراه
       // LINK.tell: صاحب الغرفة ردّ (answer وصل) والطريق مافتحش = nopath، مش «الغرفة مش بترد»
       const late = () => { if (!LINK.tell) return fail(new Error('timeout')); const pc = c?.peerConnection, why = new Error(answered(pc) && !linked(pc) ? 'nopath' : 'timeout'); netFail = failLine(pc); if (hi.back && answered(pc) && pc.iceConnectionState !== 'failed') { park(); end(no, why); } else fail(why); };
       // رجوع وصاحب الغرفة ردّ والطريق لسه بيفتح: الوصلة بتفضل عايشة لحد TRY_MAX، والمحاولات اللي بعدها في مواعيدها بالظبط كأنها مش موجودة. لو فتحت الأول بترجّعه، ولو محاولة جديدة فتحت قبلها بتتقفل. واحدة بس في المرة
@@ -174,7 +175,7 @@ export class Room {
           const next = e => { clearTimeout(ot); const dead = isDown(e); if (dead) downs++; if (multi && k + 1 < order.length && (dead || e.type === 'peer-unavailable')) { k++; attempt(); return true; } return false; };
           if (multi) ot = setTimeout(() => { if (mine === p && !c && !next({ type: 'timeout' })) fail(unreachable({ type: 'timeout' })); }, OPEN_MS);
           mine.on('error', e => { if (mine !== p || slow) return; if (next(e)) return; this.oops?.(multi && (downs || isDown(e)) ? unreachable(e) : e); });
-          mine.on('open', () => { clearTimeout(ot); if (mine !== p) return; if (!ice) return call(); ice.then(l => { if (mine !== p) return; iceSet(mine, l); call(); }); });
+          mine.on('open', () => { clearTimeout(ot); if (mine !== p) return; this.onSig?.(); if (!ice) return call(); ice.then(l => { if (mine !== p) return; iceSet(mine, l); call(); }); });
         };
         attempt();
       };
@@ -188,13 +189,20 @@ export class Room {
   // الوصلة قطعت من غير ما حد يقفل: cut للشاشة، ونفضل نحاول نرجع لنفس مكاننا. النجاح بييجي رسالة sync من الحَكَم
   async cut() {
     const old = this.up; if (!old || this.closed || this.over) return; this.up = null; this.up1.stop(); this.sw = null; this.gunSent = null; quiet(() => old.close()); const play = this.phase === 'play'; let left = play ? AWAY_PLAY - 1000 : this.hold, why = 'away', hi = this.hi?.role ? this.hi : { back: { id: this.id, key: this.key } };
-    this.left = { ms: left, at: Date.now() }; this.on({ t: 'cut', left }); const cut = this.cutN = (this.cutN || 0) + 1, won = () => this.up || this.cutN !== cut;   // won: الوصلة البطيئة رجّعته في الفاصل بين محاولتين
+    const far = HOST_SLEEP.on && play, deaf = this.heard; let sigAt = 0, k = 0; this.ans = 0;   // ans: صاحب الغرفة نفسه ردّ على محاولة وفشلت = صاحي والطريق بيننا هو اللي واقف (link: 1 للشاشة). sigAt: سيرفر التعارف ردّ علينا في المحاولة رقم كام = النت عندنا شغّال، فالغايب صاحب الغرفة
+    clearInterval(this.sayT); this.onSig = far ? () => { if (sigAt || this.up || this.over || this.closed) return; sigAt = k; left += HOST_WAIT - (AWAY_PLAY - 1000); this.left = { ms: left, at: this.left?.at ?? Date.now() }; const say = () => { if (this.up || this.over || this.closed || !this.left) return clearInterval(this.sayT); this.on({ t: 'wait', s: Math.max(0, Math.ceil((this.left.ms - (Date.now() - this.left.at)) / 1000)), ...this.ans && { link: 1 } }); }; say(); this.sayT = setInterval(say, 1000); this.sayT?.unref?.(); } : null;
+    this.left = { ms: left, at: Date.now() }; this.on({ t: 'cut', left, ...far && { quiet: Math.max(0, tm() - deaf) } }); const cut = this.cutN = (this.cutN || 0) + 1, won = () => this.up || this.cutN !== cut;   // won: الوصلة البطيئة رجّعته في الفاصل بين محاولتين
     // الوقت اللي الموبايل كان نايم فيه مابيتحسبش. في اللوبي الاستنى أطول (صاحب الغرفة بيبعت الرابط من واتساب)، ولو مكانه راح بيدخل من الأول
     for (let n = 0; !this.closed && left > 0; n++) {
-      const t = Date.now(), gap = gapOf(n, play); try { await this.dial(hi, TRY); this.left = null; if (hi === this.hi) { if (this.myKit) this.send(this.myKit); this.on({ t: 'again' }); } return; } catch (e) { if (e.message === 'gone' && !play && hi !== this.hi) { this.slow?.drop(); hi = this.hi; if (this.keeps && hi.tag) hi.seat = 1; continue; } if (['gone', 'full', 'playing', VERSION_WHY].includes(e.message)) { why = e.message; break; } }
+      const t = Date.now(), gap = gapOf(n, play); k = n + 1; try { await this.dial(hi, TRY); this.left = null; if (hi === this.hi) { if (this.myKit) this.send(this.myKit); this.on({ t: 'again' }); } return; } catch (e) { if (e.message === 'gone' && !play && hi !== this.hi) { this.slow?.drop(); hi = this.hi; if (this.keeps && hi.tag) hi.seat = 1; continue; } if (['gone', 'full', 'playing', VERSION_WHY].includes(e.message)) { why = e.message; break; } }
       await new Promise(f => setTimeout(f, gap)); if (won()) return; left -= Math.min(Math.max(0, Date.now() - t), TRY + gap); this.left = { ms: left, at: Date.now() };
     }
-    this.lost(why);
+    if (sigAt && why === 'away') return this.finish(deaf); this.lost(why);   // gone = الحَكَم صاحي وردّ إن مكاني راح (أنا اللي غبت): النتيجة عنده هو، والماتش ممكن يكون لسه شغّال
+  }
+  // صاحب الغرفة مارجعش: نتيجة بآخر حالة وصلتني، مرة واحدة (gone: 1 للشاشة). deaf: آخر مرة سمعته. الماتش ماكانش بدأ = مفيش نتيجة
+  finish(deaf) {
+    if (this.closed || this.over) return; if (this.phase !== 'play' || this.hi?.role || !this.list || !(deaf >= this.goAt)) return this.lost('away');
+    SEAT.live.delete(this.hi?.tag); this.over = true; this.up = null; this.slow?.drop(); this.apply({ t: 'end', gone: 1, ...this.ans && { link: 1 }, ...this.keeps && { keep: 1 }, mode: this.mode, duel: this.duel, place: this.place, players: this.list.map(({ sigs, ...p }) => p) });
   }
   // الحدود دي بيلتزم بيها العميل نفسه عشان مايبعتش أكتر من العقد. الحالة (LATEST) بتتأجّل لآخر قيمة، والباقي بيتسيب.
   send(m) {
@@ -244,11 +252,32 @@ export class Room {
     clearInterval(this.scT); this.scT = 0; const was = this.scOf; this.scOf = null; if (!this.keeps || this.phase === 'play' || this.closed) return; const say = m => { this.pend.scanning = null; this.send({ t: 'scanning', ...m }); };   // pend: «فتح» متأجّلة ماتطلعش بعد «قفل»
     if (id == null) { if (was) say({ target: was, on: false }); return; } this.scOf = id; say({ target: id, on: true }); this.scT = setInterval(() => { if (this.keeps && this.phase !== 'play') say({ target: id, on: true }); }, BUSY_EACH); this.scT.unref?.();
   }
-  close() { if (!this.closed) { if (this.id) this.sit(); SEAT.live.delete(this.hi?.tag); } this.seats = []; this.saved = []; this.scanAt = Object.create(null); this.busy = Object.create(null); clearInterval(this.scT); this.scT = 0; this.closed = true; clearInterval(this.iceT); clearInterval(this.pathT); clearTimeout(this.gt); this.gt = 0; this.gq = null; this.slow?.drop(); this.oops?.(new Error('closed')); this.book = Object.create(null); for (const p of [...Object.values(this.players), ...this.list || []]) { p.sigs = {}; if (p.guests) p.guests = {}; if (p.vh) p.vh = []; } this.guests = Object.create(null); this.vw = null; clearInterval(this.timer); clearInterval(this.beats); for (const id in this.box) this.box[id].stop(); this.up1.stop(); clearTimeout(this.jt); for (const k in this.pt) clearTimeout(this.pt[k]); for (const w of this.waits) clearTimeout(w); this.waits.clear(); this.bye(); const p = this.peer; if (p) { const t = setTimeout(() => quiet(() => p.destroy()), 250); t.unref?.(); } }   // الخروج للرئيسية: البصمات وألوان الضيف والشهادة بتتمسح
+  close() { if (!this.closed) { if (this.id) this.sit(); SEAT.live.delete(this.hi?.tag); } this.seats = []; this.saved = []; this.scanAt = Object.create(null); this.busy = Object.create(null); clearInterval(this.scT); this.scT = 0; this.closed = true; clearInterval(this.sayT); clearTimeout(this.sockT); this.held = null; clearInterval(this.iceT); clearInterval(this.pathT); clearTimeout(this.gt); this.gt = 0; this.gq = null; this.slow?.drop(); this.oops?.(new Error('closed')); this.book = Object.create(null); for (const p of [...Object.values(this.players), ...this.list || []]) { p.sigs = {}; if (p.guests) p.guests = {}; if (p.vh) p.vh = []; } this.guests = Object.create(null); this.vw = null; clearInterval(this.timer); clearInterval(this.beats); for (const id in this.box) this.box[id].stop(); this.up1.stop(); clearTimeout(this.jt); for (const k in this.pt) clearTimeout(this.pt[k]); for (const w of this.waits) clearTimeout(w); this.waits.clear(); this.bye(); const p = this.peer; if (p) { const t = setTimeout(() => quiet(() => p.destroy()), 250); t.unref?.(); } }   // الخروج للرئيسية: البصمات وألوان الضيف والشهادة بتتمسح
   // خروج بقصد: الباقي يعرف على طول بدل ما يستنى الرجوع. الـdestroy بعدها بربع ثانية عشان الرسالة تلحق تطلع
   bye() { const m = { t: 'bye' }; if (this.isHost) for (const c of Object.values(this.conns)) quiet(() => c.open && c.send(m)); else quiet(() => this.up?.open && this.up.send(m)); }
 
   // ---- الحَكَم ----
+  // ساعة الماتش. نوم صاحب الغرفة (held) بيوقّفها عند آخر لحظة كان صاحي فيها، وoff مجموع اللي وقفته، فكل المدد (الوقت، الرجوع، الحماية، الدخان، الصندوق) بتقف مع بعض. ساعة الوصلات (tm) ماشية. مقفول: هي tm بالظبط
+  tm() { return this.held ? this.held.at : tm() - this.off; }
+  // صفحتي كانت نايمة؟ بتتنده أول أي حاجة ممكن تحصل بعد الصحيان (مؤقّت أو رسالة أو قفلة). Date كمان لأن performance.now بتقف والآيفون نايم (WebKit 225610)
+  wake() {
+    const r = tm(), d = Date.now(), was = this.rt ?? r, gap = Math.max(r - was, d - (this.dt ?? d)); this.rt = r; this.dt = d; if (!HOST_SLEEP.on || !this.isHost || this.closed || this.phase !== 'play' || gap <= SLEPT) return;
+    const h = this.held ||= { at: was - this.off, raw: was, gap: 0, sum: 0, wait: new Set() }; h.up = r; h.sum += Math.min(gap, MUTE + HOST_WAIT);   /* أطول من كده والضيوف رجعوا = ساعة الجهاز اتغيّرت مش نوم */ h.gap = Math.max(h.gap, gap);
+    // أطول من صبر الضيف على السكوت: الوصلات القديمة اتقفلت من عنده، واللي متكوّم فيها قديم. أقصر: الوصلة غالبًا عايشة، وأول رسالة منها رجوع
+    const cut = gap > MUTE + 1500; for (const p of Object.values(this.players)) { if (p.id === 'host' || p.out || p.away && !h.wait.has(p.id)) continue; h.wait.add(p.id); if (!cut) continue; const c = this.conns[p.id]; this.box[p.id]?.stop(); delete this.box[p.id]; delete this.conns[p.id]; this.away(p, h.at); if (c) quiet(() => c.close()); }
+    if (cut) for (const id of Object.keys(this.cams)) { const c = this.conns[id]; this.drop(id); if (c) quiet(() => c.close()); }
+    this.on({ t: 'hold', quiet: r - h.raw }); if (this.peer?.disconnected) quiet(() => this.peer.reconnect()); clearTimeout(this.sockT); this.sockT = setTimeout(() => { if (this.held?.wait.size && !(this.knock >= h.up)) quiet(() => this.peer.disconnect()); }, RESOCK); this.sockT?.unref?.();
+  }
+  // الكل رجع (أو WAKE_WAIT خلصت): الساعة تكمّل من مكانها، وحماية قصيرة للكل، وsync واحدة للكل. الضيوف اللي وقت انتظارهم خلص وصاحب الغرفة نايم مشيوا بالنتيجة
+  resume() {
+    const h = this.held, r = tm(), sum = this.holdSum + Math.max(r - h.raw, h.sum), over = Math.max(0, sum - HOLD_SUM); this.holdSum = sum - over; this.held = null; this.off = r - h.at - over; clearTimeout(this.sockT);
+    // نمت أكتر من صبرهم: مشيوا بالنتيجة. لو ماعادش فيه حد نكمّل معاه: نفس النتيجة هنا كمان (والقايمة لسه كاملة)، وبعدها يخرجوا
+    const gave = h.gap > MUTE + HOST_WAIT ? Object.values(this.players).filter(p => p.away && h.wait.has(p.id)) : [], left = Object.values(this.players).filter(p => !p.out && !gave.includes(p));
+    if (gave.length && (left.length < 2 || this.mode === 'teams' && new Set(left.map(p => p.team)).size < 2)) this.end(this.tm() < this.t0 ? 'left' : undefined); for (const p of gave) this.drop(p.id); if (this.phase !== 'play') return;
+    const now = this.tm(), L = Object.values(this.players); this.tg = now; for (const p of L) if (p.alive && !p.away && backGrant(p, now)) p.safe = Math.max(p.safe, now + BACK_SAFE);   // نفس حد الرجوع: من غيره صاحب الغرفة بيجدّد حمايته بقفل الشاشة
+    const m = this.snap(now); for (const p of L) { this.to(p.id, { ...m, ...p.rare && { rare: p.rare } }); this.lootShow(p); } for (const id in this.cams) this.post(id, m); this.reseen(now);
+  }
+  thaw() { if (this.held) { this.off = tm() - this.held.at; this.held = null; clearTimeout(this.sockT); } }   // الماتش خلص والساعة واقفة
   // لاعب بالمعرّف ده، من غير ما '__proto__' أو 'constructor' يعدّوا
   pl(id) { return typeof id === 'string' && Object.hasOwn(this.players, id) ? this.players[id] : null; }
   add(id, name, c, hi, seated) { this.players[id] = { id, name: nameOf(name) || 'لاعب', mark: typeof hi?.mark === 'string' && /^[a-z]{1,8}$/.test(hi.mark) ? hi.mark : '', tag: isKey(hi?.tag) ? hi.tag : null, rareOk: hi?.rare === 1, kills: 0, deaths: 0, streak: 0, sigs: {}, team: 0, rate: {}, kit: DEF_KIT, want: null, ready: false, slot: this.free(), key: newKey(), away: 0, gone: 0, rec: false, ...EYE2.beam && { ...litOf(hi || {}), lag: null } }; fresh(this.players[id], 0); const n = t => Object.values(this.players).filter(p => p.id !== id && p.team === t).length; this.players[id].team = n(1) < n(0) ? 1 : 0; this.unsave(id); if (c) { c.send({ t: 'welcome', id, v: proto(), key: this.players[id].key, ...KEEP_SIG.on && { keep: 1, ...this.tagFor(id, c, hi, seated) } }); this.plug(id, c); } this.lobby(); if (c) this.busyTo(id); }
@@ -289,14 +318,14 @@ export class Room {
     if (!id) return; this.box[id]?.stop(); delete this.box[id]; delete this.conns[id]; delete this.seen[id]; if (this.players[id]) this.disarm(this.players[id]); if (Object.hasOwn(this.cams, id)) { delete this.cams[id]; if (this.camRate) delete this.camRate[id]; return this.lobby(); }
     const q = this.players[id]; if (!q || q.out) return;
     // فرق: اللي خرج ومعاه قتلات بيفضل في القايمة «بعيد» لحد آخر الماتش (end بيشيله): مجموع فريقه والهدف وشاشة النتيجة ثابتين عند الحَكَم وكل العملاء حتى 0.9.2، ومكانه ما بيرجعش (out). الراجع بعدين بيدخل لاعب جديد من صفر
-    const left = q.away || tm(); if (this.phase === 'play' && this.mode === 'teams' && q.kills > 0) { q.out = true; q.outAt = left; if (q.away) this.cast({ t: 'away', id, on: true, out: true }, id); else this.away(q, tm()); if (!this.enough()) this.end(); return; }
+    const left = q.away ? q.awayR : tm(); if (this.phase === 'play' && this.mode === 'teams' && q.kills > 0) { q.out = true; q.outAt = left; if (q.away) this.cast({ t: 'away', id, on: true, out: true }, id); else this.away(q, this.tm()); if (!this.enough()) this.end(); return; }
     this.unbusy(id); for (const by in this.busy) if (this.busy[by] === id) this.unbusy(by); if (kick) this.forgetSeat(q); else this.save(q, left);
-    this.lootCut(q, 'away'); delete this.players[id]; delete this.last[id]; for (const p of Object.values(this.players)) delete p.sigs[id]; this.cast({ t: 'left', id }); this.lobby(); if (this.phase === 'play' && !this.enough()) this.end(tm() < this.t0 ? 'left' : undefined); else this.reseen(tm());   // قبل ما العدّ يخلص: الماتش مابدأش، فمفيش نتيجة. abort: الكل يرجع الغرفة برسالة (0.9.2 بيشوف end عادية)
+    this.lootCut(q, 'away'); delete this.players[id]; delete this.last[id]; for (const p of Object.values(this.players)) delete p.sigs[id]; this.cast({ t: 'left', id }); this.lobby(); if (this.phase === 'play' && !this.enough()) this.end(this.tm() < this.t0 ? 'left' : undefined); else this.reseen(this.tm());   // قبل ما العدّ يخلص: الماتش مابدأش، فمفيش نتيجة. abort: الكل يرجع الغرفة برسالة (0.9.2 بيشوف end عادية)
   }
   // بيرفض بكلمة واضحة وبيقفل الوصلة، ومابيدخّلش حد في الغرفة
   refuse(c, why) { quiet(() => c.send({ t: 'full', why, v: proto(), ...this.rv() })); const t = setTimeout(() => quiet(() => c.close()), 400); t.unref?.(); }
   fromClient(c, m) {
-    if (!sane(m)) return;
+    this.wake(); if (!sane(m)) return;
     if (m.t === 'hello') {
       if (c.pid) return; c.keeps = KEEP_SIG.on && m.keep === 1;
       if (!helloOk(m, proto()) || net7() && m.rv !== T2?.SEE_V) return this.refuse(c, VERSION_WHY);   // rv: نفس قواعد SEE، وإلا nope من غير سبب باين
@@ -304,30 +333,30 @@ export class Room {
       let twin = isKey(m.tag) && m.role === undefined && Object.values(this.players).find(p => (p.tag === m.tag || c.keeps && p.tag0 === m.tag) && !p.out); if (twin && c.keeps && this.phase !== 'play' && twin.name !== (nameOf(m.name) || 'لاعب')) { const old = this.conns[twin.id]; this.drop(twin.id, true); quiet(() => { old?.send({ t: 'bye', why: 'gone' }); old?.close(); }); twin = null; } if (twin) return this.welcomeBack(c, twin, c.keeps);   // نفس اللاعب دخل مرتين (الرد الأول تاه): نفس المكان، مش كارت تاني
       // المصوّر (role: 'cam') مش لاعب: بيتفرّج بس، ليه عدد لوحده، وبيدخل حتى والماتش شغّال
       const cam = oneOf(m.role, ['cam']) !== null, why = cam ? Object.keys(this.cams).length >= MAX_CAMS ? 'full' : null : Object.keys(this.players).length >= MAX ? 'full' : this.phase === 'play' ? 'playing' : null; if (why) return this.refuse(c, why);
-      const seat = !cam && this.seats.length ? this.seatOf(m) : null, id = c.pid = seat || (cam ? 'c' : 'p') + Math.random().toString(36).slice(2, 8); if (!cam) this.add(id, m.name, c, m, !!seat); else { c.send({ t: 'welcome', id, v: proto() }); this.plug(id, c); } if (cam) { this.cams[id] = { id, name: nameOf(m.name) || 'مصوّر' }; this.lobby(); if (this.phase === 'play') this.post(id, this.snap(tm())); } return;   // داخل والماتش شغّال: الوقت والهدف زي اللي راجع
+      const seat = !cam && this.seats.length ? this.seatOf(m) : null, id = c.pid = seat || (cam ? 'c' : 'p') + Math.random().toString(36).slice(2, 8); if (!cam) this.add(id, m.name, c, m, !!seat); else { c.send({ t: 'welcome', id, v: proto() }); this.plug(id, c); } if (cam) { this.cams[id] = { id, name: nameOf(m.name) || 'مصوّر' }; this.lobby(); if (this.phase === 'play') this.post(id, this.snap(this.tm())); } return;   // داخل والماتش شغّال: الوقت والهدف زي اللي راجع
     }
-    if (!c.pid || this.conns[c.pid] !== c) return; const now = tm(); this.seen[c.pid] = now;
+    if (!c.pid || this.conns[c.pid] !== c) return; const now = tm(); this.seen[c.pid] = now; this.held?.wait.delete(c.pid);
     if (m.t === 'bye') { const id = c.pid; this.drop(id); quiet(() => c.close()); return; }
-    if (this.players[c.pid]?.away) { this.plug(c.pid, c); this.back(this.players[c.pid], now); }                          // نفس الوصلة فاقت لوحدها
+    if (this.players[c.pid]?.away) { this.plug(c.pid, c); this.back(this.players[c.pid], this.tm()); }                          // نفس الوصلة فاقت لوحدها
     if (m.t !== 'up') return this.handle(c.pid, m);
     if (allow(c.ups ||= {}, 'up', now, UPS[0], UPS[1])) for (const x of unpack(m, 'up', 16)) this.handle(c.pid, x);
   }
   // الوصلة اتقفلت من غير bye: اللاعب بيفضل مكانه «بعيد» لحد ما يرجع أو وقته يخلص (tick). المصوّر بيخرج على طول
-  gone(c) { const id = c.pid; if (!id || this.closed || this.conns[id] !== c) return; const p = this.players[id]; if (!p) return this.drop(id); this.box[id].stop(); delete this.conns[id]; delete this.box[id]; this.away(p, tm()); }
+  gone(c) { this.wake(); const id = c.pid; if (!id || this.closed || this.conns[id] !== c) return; const p = this.players[id]; if (!p) return this.drop(id); this.box[id].stop(); delete this.conns[id]; delete this.box[id]; this.away(p, this.tm()); }
   // بعيد: مابيتشافش ومابيتضربش ومابيضربش. عند الباقيين زي اللي في الدخان (null)، مش زي اللي خرج
-  away(p, now) { if (p.away) return; this.unbusy(p.id); p.away = now; look(p, [], now); p.sw = null; p.rv = null; this.disarm(p); this.lootCut(p, 'away'); this.box[p.id]?.stop(); this.cast({ t: 'away', id: p.id, on: true, ...p.out && { out: true } }, p.id); this.reseen(now); }
+  away(p, now) { if (p.away) return; this.unbusy(p.id); p.away = now; p.awayR = tm(); look(p, [], now); p.sw = null; p.rv = null; this.disarm(p); this.lootCut(p, 'away'); this.box[p.id]?.stop(); if (!this.held) this.cast({ t: 'away', id: p.id, on: true, ...p.out && { out: true } }, p.id); this.reseen(now); }
   back(p, now) {
-    p.gone += now - p.away; p.away = 0; if (p.alive && backGrant(p, now)) p.safe = Math.max(p.safe, now + BACK_SAFE); p.lastHurt = Math.max(p.lastHurt, now);   // الدم مايرجعش من وقت القطع
-    this.to(p.id, { ...this.snap(now), ...p.rare && { rare: p.rare } }); if (KEEP_SIG.on) { this.busyTo(p.id); if (this.mid && this.phase !== 'play') this.again(p.id); } this.lootShow(p); this.cast({ t: 'away', id: p.id, on: false, shield: Math.max(0, p.safe - now) }, p.id); this.reseen(now);   // rare في sync: السلاح النادر اللي معاه عند الحَكَم (taken ممكن تكون تاهت وهو مقطوع)، والعميل بيمشي وراه
+    p.gone += now - p.away; p.away = 0; if (p.alive && !this.held && backGrant(p, now)) p.safe = Math.max(p.safe, now + BACK_SAFE); p.lastHurt = Math.max(p.lastHurt, now);   // الدم مايرجعش من وقت القطع
+    this.to(p.id, { ...this.snap(now), ...p.rare && { rare: p.rare } }); if (KEEP_SIG.on) { this.busyTo(p.id); if (this.mid && this.phase !== 'play') this.again(p.id); } this.lootShow(p); if (!this.held) this.cast({ t: 'away', id: p.id, on: false, shield: Math.max(0, p.safe - now) }, p.id); this.reseen(now);   // rare في sync: السلاح النادر اللي معاه عند الحَكَم (taken ممكن تكون تاهت وهو مقطوع)، والعميل بيمشي وراه
   }
   // byTag: نفس الموبايل من صفحة جديدة. المفتاح بيتبدّل والصفحة القديمة بتتقفل برسالة، وإلا الاتنين يفضلوا يشدّوا المكان من بعض
   welcomeBack(c, b, byTag) {
     const p = b && typeof b === 'object' ? this.pl(b.id) : null; if (!p || p.id === 'host' || p.out || !keyOk(p, b.key)) return this.refuse(c, 'gone');
-    const old = this.conns[p.id], now = tm(); c.pid = p.id; if (byTag) { p.key = newKey(); quiet(() => old?.send({ t: 'bye', why: 'gone' })); } if (!p.away) this.away(p, now); c.send({ t: 'welcome', id: p.id, v: proto(), key: p.key, ...KEEP_SIG.on && { keep: 1, ...byTag && { seat: 1 } } }); this.plug(p.id, c); if (old) quiet(() => old.close()); this.back(p, now);
+    const old = this.conns[p.id], now = this.tm(); this.held?.wait.delete(p.id); c.pid = p.id; if (byTag) { p.key = newKey(); quiet(() => old?.send({ t: 'bye', why: 'gone' })); } if (!p.away) this.away(p, now); c.send({ t: 'welcome', id: p.id, v: proto(), key: p.key, ...KEEP_SIG.on && { keep: 1, ...byTag && { seat: 1 } } }); this.plug(p.id, c); if (old) quiet(() => old.close()); this.back(p, now);
   }
   // الصورة كاملة للي رجع: المدد الباقية مش ساعة الجهاز
   // في اللوبي بعد ماتش: st (الحالة النهائية زي end). اللي رجع (redial) وend ضاعت منه في الفجوة بيشوف النتيجة كاملة: main.js بيحوّل sync وهو في الماتش لـend
-  snap(now) { const play = this.phase === 'play', L = this.view(); if (play) for (const v of L) { const p = this.players[v.id], left = { smoke: p.hidden - now, shield: p.safe - now, wait: p.alive ? 0 : p.back - now }; for (const k in left) if (left[k] > 0) v[k] = left[k]; } else if (this.mid) for (const v of L) { const s = this.players[v.id].st; if (s) v.st = statsOf(s); }  return { t: 'sync', ...KEEP_SIG.on && { keep: 1 }, mid: this.mid || 0, phase: this.phase, mode: this.mode, duel: this.duel, place: this.where(), rules: this.rules, ...this.lootInfo(), ...this.glow(), goal: this.goal, ...play && { wait: Math.max(0, this.t0 - now), ...now < this.tw && { warm: this.tw - now }, len: Math.max(0, this.t1 - Math.max(now, this.t0)) / 1000 }, players: L, cams: Object.values(this.cams) }; }
+  snap(now) { const play = this.phase === 'play', hold = this.held ? Math.max(WAKE_MIN, WAKE_WAIT - tm() + this.held.up) : 0, L = this.view(); if (play) for (const v of L) { const p = this.players[v.id], left = { smoke: p.hidden - now, shield: p.safe - now, wait: p.alive ? 0 : p.back - now }; for (const k in left) if (left[k] > 0) v[k] = left[k]; } else if (this.mid) for (const v of L) { const s = this.players[v.id].st; if (s) v.st = statsOf(s); }  return { t: 'sync', ...KEEP_SIG.on && { keep: 1 }, mid: this.mid || 0, phase: this.phase, mode: this.mode, duel: this.duel, place: this.where(), rules: this.rules, ...this.lootInfo(), ...this.glow(), goal: this.goal, ...play && { wait: Math.max(0, this.t0 - now) + hold, ...hold && { hold: 1 }, ...now < this.tw && { warm: this.tw - now }, len: Math.max(0, this.t1 - Math.max(now, this.t0)) / 1000 }, players: L, cams: Object.values(this.cams) }; }
   // وصلة لاعب: نبضته، وكل البصمات اللي اتسجّلت قبله. البصمات بتطلع قبل أي حالة، فالعين عمرها ما تحكم من غيرها
   plug(id, c) {
     this.conns[id] = c; this.seen[id] = tm(); this.box[id]?.stop(); this.box[id] = new Box(m => c.open && c.send(m), now => this.sways(id, c, now), undefined, undefined, undefined, tm); this.sigsTo(c);
@@ -338,11 +367,11 @@ export class Room {
     for (let i = 0; i < all.length; i += 8) c.send({ t: 'pulse', m: all.slice(i, i + 8) });
   }
   // نبضة الغرفة: مؤقّت واحد لكل الوصلات
-  beat() { const now = tm(); for (const id in this.box) this.box[id].beat(now); if (two7() && this.isHost) { const v = this.mySight(now); if (v) this.handle(this.id, v); } }
+  beat() { this.wake(); const now = tm(); for (const id in this.box) this.box[id].beat(now); if (two7() && this.isHost) { const v = this.mySight(now); if (v) this.handle(this.id, v); } }
   post(id, m) { const b = this.box[id]; if (!b || this.players[id]?.away) return; if (m.t === 'lobby') b.q = b.q.filter(x => x.t !== 'lobby'); b.push(m, hot(m, id)); }   // اللوبي حالة كاملة: آخر واحدة بس
   // اتجاهات الباقيين اللي اتغيّرت من آخر نبضة ليه. الميت واللي في الدخان مابيتبعتش اتجاههم، واللي النت عنده بطيء بياخد الأحداث بس
   sways(id, c, now) {
-    if (this.phase !== 'play' || c.dataChannel?.bufferedAmount > FULL_PIPE) return null; const b = this.box[id], from = b.swAt || 0; if (now - from < PULSE * .6) return null;
+    if (this.phase !== 'play' || this.held || c.dataChannel?.bufferedAmount > FULL_PIPE) return null; now -= this.off; const b = this.box[id], from = b.swAt || 0; if (now - from < PULSE * .6) return null;
     const l = Object.values(this.players).filter(p => p.id !== id && p.sw && p.swT > from && p.alive && !p.away && now >= p.hidden).map(({ slot, sw }) => [slot, sw.hd, sw.pt, sw.rl, sw.a, sw.s]); if (!l.length) return null;
     b.swAt = now; return { t: 'sway', l };
   }
@@ -355,9 +384,9 @@ export class Room {
   lobby() { if (!this.warmPick && this.rules.warm !== autoWarm(Object.keys(this.players).length)) this.rules = { ...this.rules, warm: autoWarm(Object.keys(this.players).length) }; this.cast({ t: 'lobby', mid: this.mid || 0, phase: this.phase, mode: this.mode, duel: this.duel, place: this.where(), rules: this.rules, ...this.lootInfo(), ...this.glow(), players: this.view(), cams: Object.values(this.cams) }); }
   view() { return Object.values(this.players).map(({ id, slot, name, mark, hp, sh, kills, deaths, alive, team, gun, kit, helm, ready, away, rec, lit, lag }) => ({ ...EYE2.beam && { lit, lag }, ...rec && { rec }, id, slot, name, mark, hp, sh, kills, deaths, alive, team, gun, kit, helm, ready, away: !!away })); }   // البصمات مش هنا: رسالة sig لوحدها
   handle(id, m) {
-    const p = this.players[id], now = tm(); if (!p) return this.camSays(id, m); if (!sane(m)) return;
-    const t = m.t; if (!allow(p.rate, '*', now, FLOOD[0], FLOOD[1])) { if (t === 'hit') deny(p.st, 'flood'); return; }                  // أي حد بيغرق الرسايل بيتتجاهل
-    const lim = t === 'gun' ? GUN_HOST : Object.hasOwn(LIMITS, t) ? hostLimit(LIMITS[t]) : two7() && Object.hasOwn(T2.TWO_LIMITS, t) && hostLimit(T2.TWO_LIMITS[t]); if (lim && !allow(p.rate, t, now, lim[0], lim[1])) { if (t === 'hit') deny(p.st, 'flood'); return; }
+    this.wake(); const p = this.players[id], now = this.tm(), wall = tm(); if (!p) return this.camSays(id, m); if (!sane(m)) return;
+    const t = m.t; if (!allow(p.rate, '*', wall, FLOOD[0], FLOOD[1])) { if (t === 'hit') deny(p.st, 'flood'); return; }                  // أي حد بيغرق الرسايل بيتتجاهل
+    const lim = t === 'gun' ? GUN_HOST : Object.hasOwn(LIMITS, t) ? hostLimit(LIMITS[t]) : two7() && Object.hasOwn(T2.TWO_LIMITS, t) && hostLimit(T2.TWO_LIMITS[t]); if (lim && !allow(p.rate, t, wall, lim[0], lim[1])) { if (t === 'hit') deny(p.st, 'flood'); return; }
     if (t === 'sig') { const q = this.pl(m.target); if (q && q !== p && validSig(m.sig)) { const sig = m.sig.pal == null ? m.sig : !net7() ? sigPal(m.sig) : (({ pal, ...r }) => { const ok = palOf(pal); return ok ? { ...r, pal: ok } : r; })(m.sig); q.sigs[id] = sig; this.cast({ t: 'sig', of: q.id, by: id, sig }); if (this.busy[id] === q.id) this.unbusy(id); if (net7() && sig.pal) this.guestSweep(); } return; }
     if (t === 'guest') { if (net7()) this.onGuest(p, m); return; }
     if (t === 'mode') { const k = oneOf(m.mode, ['ffa', 'teams', 'duel']); if (k && id === 'host' && this.phase !== 'play') { this.mode = k === 'teams' ? 'teams' : 'ffa'; this.duel = k === 'duel'; this.lobby(); } return; }   // وضع مش معروف مابيغيّرش حاجة
@@ -375,7 +404,7 @@ export class Room {
     if (t === 'ready') { const on = flag(m.on); if (on !== null && this.phase !== 'play') { p.ready = on; this.cast({ t: 'ready', id, on }); } return; }
     // السلاح اللي في إيده: لازم يكون من تجهيزه، والحَكَم بيرفض ضربة بسلاح غير اللي قاله
     if (t === 'gun') { const w = weaponOf(m.w); if (w && owns(p, w.id)) { p.gun = w.id; this.cast({ t: 'gun', id, w: w.id }, id); } return; }
-    if (this.phase !== 'play' || now < this.t0) { if (t === 'hit') deny(p.st, this.phase === 'play' && now < this.tw ? 'safe' : 'off'); return; }   // الإحماء: محمي، والعدّ التنازلي بعده «برّه الماتش». القنابل والباقي بيقع هنا كله
+    if (this.phase !== 'play' || now < this.t0 || this.held) { if (t === 'hit') deny(p.st, this.phase === 'play' && now < this.tw ? 'safe' : 'off'); return; }   // الإحماء: محمي، والعدّ التنازلي بعده «برّه الماتش». القنابل والباقي بيقع هنا كله
     switch (t) {
       case 'heal': if (p.alive && p.med > 0 && p.hp < 100) { p.med--; p.hp = Math.min(100, p.hp + 50); p.rg = 0; this.cast({ t: 'hp', id, hp: p.hp, sh: p.sh, heal: true }); } return;
       case 'ask': return this.onAsk(p, m, now);
@@ -582,20 +611,21 @@ export class Room {
     const what = K.fit(p, d.what), hp = K.give(p, what, now); this.cast({ t: 'taken', id: d.id, by: p.id, what }); if (hp) this.cast({ t: 'hp', id: p.id, hp: p.hp, sh: p.sh, heal: true });
   }
   begin() {
-    if (!this.enough()) return; this.mid = (this.mid || 0) + 1; this.place = this.where(); this.phase = 'play'; const warm = warmOf(this.rules), t = tm(); this.tw = warm ? t + warm : 0; this.t0 = t + warm + 4000; this.t1 = this.t0 + LEN * 1000; this.last = {}; this.calls = []; this.goal = goalOf(this.mode, Object.keys(this.players).length); this.lootD = null; this.lootN = 0; this.lootAt = !this.rules.loot ? 0 : K ? K.after(this.t0, DROPS.first) : (lootNeed(), -1);
-    for (const p of Object.values(this.players)) { Object.assign(p, { kills: 0, deaths: 0, streak: 0, nemesis: null, spot: null, sw: null, swT: 0, gone: 0, backAt: null, backN: 0, st: newStats(), foe: null, scout: 0, raid: null, fired: [], locks: {}, open: null, double: 0, rare: null }); if (p.away) p.away = tm(); fresh(p, this.t0 + 1000); } this.scanAt = Object.create(null);
+    if (!this.enough()) return; this.thaw(); this.holdSum = 0; this.mid = (this.mid || 0) + 1; this.place = this.where(); this.phase = 'play'; const warm = warmOf(this.rules), t = this.tm(); this.tw = warm ? t + warm : 0; this.t0 = t + warm + 4000; this.t1 = this.t0 + LEN * 1000; this.last = {}; this.calls = []; this.goal = goalOf(this.mode, Object.keys(this.players).length); this.lootD = null; this.lootN = 0; this.lootAt = !this.rules.loot ? 0 : K ? K.after(this.t0, DROPS.first) : (lootNeed(), -1);
+    for (const p of Object.values(this.players)) { Object.assign(p, { kills: 0, deaths: 0, streak: 0, nemesis: null, spot: null, sw: null, swT: 0, gone: 0, backAt: null, backN: 0, st: newStats(), foe: null, scout: 0, raid: null, fired: [], locks: {}, open: null, double: 0, rare: null }); if (p.away) { p.away = this.tm(); p.awayR = tm(); } fresh(p, this.t0 + 1000); } this.scanAt = Object.create(null);
     if (net7()) { for (const p of Object.values(this.players)) Object.assign(p, { vh: [], saw: {}, ks: [] }); this.twoLog = []; this.guestSweep(); const L = Object.values(this.players).filter(p => p.gAdd || Object.keys(p.guests || {}).length); this.guestSum = L.map(p => `${p.slot}:${Object.keys(p.guests || {}).length}/${p.gAdd || 0}`).join(' '); for (const p of L) p.gAdd = 0; }   // للسجل: كام ضيف مع كل لاعب أول الماتش / كام اتبعت منه في اللوبي   // الشهادة والسجل عمرهم ماتش واحد (السجل بيفضل لحد الماتش الجاي عشان «انسخ النتيجة» آخر الماتش)
-    this.cast({ t: 'start', mid: this.mid, wait: 4000 + warm, ...warm && { warm }, len: LEN, mode: this.mode, place: this.place, rules: this.rules, ...this.lootInfo(), ...this.glow(), goal: this.goal, players: this.view().map(v => ({ ...v, shield: Math.max(0, this.players[v.id].safe - tm()) })) });   // shield: حماية أول الماتش الباقية بالمللي، زي snap. حقل زيادة: النسخة القديمة بتتجاهله
+    this.cast({ t: 'start', mid: this.mid, wait: 4000 + warm, ...warm && { warm }, len: LEN, mode: this.mode, place: this.place, rules: this.rules, ...this.lootInfo(), ...this.glow(), goal: this.goal, players: this.view().map(v => ({ ...v, shield: Math.max(0, this.players[v.id].safe - this.tm()) })) });   // shield: حماية أول الماتش الباقية بالمللي، زي snap. حقل زيادة: النسخة القديمة بتتجاهله
   }
   // KEEP_SIG مفتوح: البصمات (ألوان اللاعيبة) بتفضل لحد قفل الغرفة، وkeep في الرسالة بتقول للضيف. ألوان الضيوف (guests) بتتمسح في الحالتين
   // مقفول: البصمة عمرها ماتش واحد: بتتمسح هنا وعند كل لاعب مع رسالة end (apply)، والريماتش بيعدّي على التصوير من الأول
-  end(abort) { if (this.phase !== 'play') return; this.phase = 'lobby'; this.lootD = null; for (const p of Object.values(this.players)) { if (!KEEP_SIG.on) p.sigs = {}; if (p.guests) p.guests = {}; if (p.vh) p.vh = []; p.ready = false; if (p.want) { p.kit = p.want; p.want = null; } } if (!KEEP_SIG.on) { this.seats = []; this.saved = []; } this.cast({ t: 'end', ...KEEP_SIG.on && { keep: 1 }, ...abort && { abort }, mode: this.mode, duel: this.duel, place: this.where(), players: this.view().map(v => ({ ...v, st: statsOf(this.players[v.id].st) })) });
+  end(abort) { if (this.phase !== 'play') return; this.thaw(); this.phase = 'lobby'; this.lootD = null; for (const p of Object.values(this.players)) { if (!KEEP_SIG.on) p.sigs = {}; if (p.guests) p.guests = {}; if (p.vh) p.vh = []; p.ready = false; if (p.want) { p.kit = p.want; p.want = null; } } if (!KEEP_SIG.on) { this.seats = []; this.saved = []; } this.cast({ t: 'end', ...KEEP_SIG.on && { keep: 1 }, ...abort && { abort }, mode: this.mode, duel: this.duel, place: this.where(), players: this.view().map(v => ({ ...v, st: statsOf(this.players[v.id].st) })) });
     const out = Object.values(this.players).filter(p => p.out); if (out.length) { for (const p of out) { this.save(p, p.outAt); delete this.players[p.id]; delete this.last[p.id]; } for (const p of Object.values(this.players)) for (const q of out) delete p.sigs[q.id]; this.lobby(); } if (KEEP_SIG.on) for (const id in this.conns) this.again(id); }   // اللي خرج وسابله قتلات: النتيجة خدت نقطه، واللوبي من غيره
   tick() {
-    const now = tm(), dt = Math.min(1000, Math.max(0, now - (this.tt || now))); if (now - (this.tt || now) > 1500) for (const id in this.seen) this.seen[id] = Math.max(this.seen[id], now - MUTE + 1000); this.tt = now;   // صفحتي كانت نايمة: رسايلهم لسه في السكة
-    for (const id in this.conns) if (now - this.seen[id] > MUTE) { const p = this.players[id]; if (p) this.away(p, now); else { const c = this.conns[id]; this.drop(id); quiet(() => c.close()); } }
+    this.wake(); const now = this.tm(), wall = tm(), dt = Math.min(1000, Math.max(0, now - (this.tg || now))); if (wall - (this.tt || wall) > 1500) for (const id in this.seen) this.seen[id] = Math.max(this.seen[id], wall - MUTE + 1000); this.tt = wall; this.tg = now;   // صفحتي كانت نايمة: رسايلهم لسه في السكة
+    for (const id in this.conns) if (wall - this.seen[id] > MUTE) { const p = this.players[id]; if (p) this.away(p, now); else { const c = this.conns[id]; this.drop(id); quiet(() => c.close()); } }
     for (const p of Object.values(this.players)) if (p.away && !p.out && tooLong(p, now, this.phase === 'play')) { const c = this.conns[p.id]; this.drop(p.id); quiet(() => c?.close()); }
-    for (const s of this.seats) if (!KEEP_SIG.on || now - s.at > SEAT_MS) this.forgetSeat(s); for (const by in this.scanAt) if (now - this.scanAt[by] > BUSY_MS) this.unbusy(by);
+    for (const s of this.seats) if (!KEEP_SIG.on || wall - s.at > SEAT_MS) this.forgetSeat(s); for (const by in this.scanAt) if (now - this.scanAt[by] > BUSY_MS) this.unbusy(by);
+    if (this.held) { const h = this.held, t = wall - h.up; if (t >= WAKE_MIN && (!h.wait.size || t >= WAKE_WAIT)) this.resume(); return; }
     this.shine(now); if (this.phase !== 'play') return; if (now > this.t1) return this.end();
     for (const p of Object.values(this.players)) if (!p.alive && !p.away && now > p.back) { fresh(p, now + SHIELD); this.cast({ t: 'spawn', id: p.id, hp: p.hp, sh: p.sh, shield: SHIELD, team: p.team, kit: p.kit }); }
     this.reseen(now); this.lootTick(now);
@@ -609,7 +639,8 @@ export class Room {
     // نتيجة الماتش مرة واحدة: end مكررة مابتوصلش للشاشة (عدّاد المكسب كان بيزيد مرتين، والشاشة بترجع للنتيجة)، والحالة والمسح بيتنفذوا عادي. الحَكَم مابيبعتش mid مع end (السلك زي 0.9.4)، فـended = رقم آخر نتيجة:
     // بلعب = رقم الماتش اللي بلعبه. مش بلعب (start ضاعت): نفس محتوى آخر نتيجة = مكررة، وغير كده ماتش جديد = اللي بعد آخر رقم. المحتوى هو الآمن لأن المكررة نفس الرسالة بالحرف، والغلط الوحيد: ماتش start بتاعته ضاعت وطلع بنفس القتلات والطلقات بالظبط.
     // ended تخمين، فمابتلمسش mid (رسايل اللوبي بتتساب لو رقمها أقل من mid)، وأي دليل إن فيه ماتش شغّال بيمسحها
-    let dup = false; if (!this.isHost && (m.t === 'start' || m.phase === 'play')) this.ended = this.endKey = undefined;
+    let dup = false; if (!this.isHost && (m.t === 'start' || m.phase === 'play')) this.ended = this.endKey = undefined; if (!this.isHost && (m.t === 'start' || m.t === 'sync' && m.phase === 'play')) this.goAt = tm() + (m.wait || 0) - (m.hold ? WAKE_WAIT : 0);   // goAt: الماتش بيبدأ عندي إمتى
+   
     if (!this.isHost && m.t === 'end' && this.mid !== undefined) { const key = JSON.stringify([m.abort, m.players?.map(p => [p.id, p.kills, p.deaths, p.st])]), exact = Number.isInteger(m.mid) ? m.mid : this.phase === 'play' ? this.mid : null; dup = this.ended !== undefined && (exact === null ? key === this.endKey : exact === this.ended); if (!dup) { this.ended = exact ?? Math.max(this.mid, this.ended ?? 0) + 1; this.endKey = key; } }
     if (m.t === 'sig') { if (!validSig(m.sig)) return; m = { ...m, sig: sigPal(m.sig) }; (this.book[m.of] ||= Object.create(null))[m.by] = m.sig; }   // حَكَم خبيث: القارئ بيفحص pal بنفسه
     if (m.t === 'end' && !(KEEP_SIG.on && m.keep === 1)) this.book = Object.create(null);   // من غير keep (صاحب غرفة قديم أو مفتاحه مقفول) بتتمسح زي 0.9.4: لو احتفظنا لوحدنا الشاشة هتقول «اتصوّر» والغرفة مستنية
@@ -636,5 +667,6 @@ export class Room {
   // اتجاه موبايل لاعب تاني دلوقتي { hd, pt, rl, a, ads, reload }، أو null لو وقف من أكتر من نص ثانية
   aim(id) { const a = this.aims[id]; return a && performance.now() - a.at < 600 ? a : null; }
   // بصمة اللاعب: الأولوية لتصويري أنا، وبعدها تصوير أي حد تاني
-  sigOf(p) { return p.sigs[this.id] || Object.values(p.sigs)[0] || null; }
+  // والسليمة (ألوانها validPal) قبل اللي ألوانها ناقصة أو اتشالت: من غير ألوان العين مابتعرفش هو مين. كلهم من غير ألوان = الأولى زي زمان
+  sigOf(p) { const L = [p.sigs[this.id], ...Object.values(p.sigs)].filter(Boolean); return L.find(s => validPal(s.pal)) || L[0] || null; }
 }
