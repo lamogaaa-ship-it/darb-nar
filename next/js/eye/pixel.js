@@ -78,7 +78,19 @@ export const partOk = (sel, mul, z, by = 'hand') => PIX.pmode === 0 || Math.max(
 // إصابة ومفيش هيكل على النقطة: تحت نص صندوق طويل، أو على طرفه = دراع أو رجل. غير كده جسم
 export function part(b, X, Y) { const w = b.x1 - b.x0, h = b.y1 - b.y0; return h >= w * 1.2 && Y > b.y0 + h * .5 || Math.abs((X - b.x0) / w - .5) > .35 ? 'limb' : 'body'; }
 // exp(X, Y): هـ7، فيه لاعب معروف متوقع جنب النقطة دي؟ (who.js expect). من غيرها = القاعدة الأساسية بالحرف
+// النقطة (x, y على لوحة الهيكل o) برّه جسمه بقد إيه؟ بأطوال الجذع، سالب = جوه. الكبسولات والراس، ومعاهم اللي الهيكل مابيرسمهوش: الكف بعد الرسغ، القدم، الرقبة، والكتفين والوسط بالعرض. null = مفيش هيكل
+// EYE2.sure: حد واقف ورا اللاعب وباين منه حتة جوه صندوقه من غير صندوق ولا هيكل ليه (who.js alien)
+export function outside(o, x, y) {
+  if (!o?.caps || o.boxed) return null; const p = o.p || [], T = o.torso, ok = i => p[i]?.s > .4, past = (a, b, k) => ({ x: p[b].x + (p[b].x - p[a].x) * k, y: p[b].y + (p[b].y - p[a].y) * k }), C = [...o.caps, [o.sh, o.head, o.head.r * .8]];
+  for (const [a, b] of [[13, 15], [14, 16]]) if (ok(a) && ok(b)) C.push([p[b], past(a, b, .4), T * .12]);
+  for (const [a, b] of [[25, 27], [26, 28]]) if (ok(a) && ok(b)) C.push([p[b], past(a, b, .15), T * .2]);
+  if (p[11] && p[12]) C.push([p[11], p[12], T * .12]); if (p[23] && p[24]) C.push([p[23], p[24], T * .2]);
+  let d = Math.hypot(x - o.head.x, (y - o.head.y) * .85) - o.head.r;
+  for (const [a, b, r] of C) { const dx = b.x - a.x, dy = b.y - a.y, t = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1))); d = Math.min(d, Math.hypot(x - a.x - dx * t, y - a.y - dy * t) - r); } return d / T;
+}
 // هـ7ب (EYE2.part): الصندوق الضعيف محتاج الماسك الصغير ≥ PIX.lowNeed على النقطة. شرط واحد لـjudge وpointAt وhot0 (العلامة ماتوعدش على اللي الحكم هيرفضه)
+// الكشّاف منوّر (plate.torch، CAM2.torch بس): النور على حيطة أو حاجة جنب الشخص بيخلّي ماسك واحد يسيح عليها، وأغلبه في قصّة zoom لوحدها. لازم الماسكين يوافقوا، أو الهيكل على النقطة نفسها
+export const torchCut = (plate, sel, mul, deep) => !!plate.torch && !deep && mul !== null && Math.min(sel, mul) < PIX.torch;
 export const lowCut = (plate, sel) => EYE2.part && !!plate.box?.low && sel < PIX.lowNeed;
 export function judge(plate, aim, pts, r, people, zoneAt, exp = null) {
   const hits = [], cover = [], { map, back } = plate; let wait = false;
@@ -92,13 +104,15 @@ export function judge(plate, aim, pts, r, people, zoneAt, exp = null) {
     const z = darkOf(plate.luma, plate.u || 0, plate.box && plate.vh ? (plate.box.y1 - plate.box.y0) / plate.vh : 1); let v = rule(sel, mul, !!b, !!b?.deep, plate.u || 0, z); const vR = v;
     if (v === 'miss' && exp && z < PIX.odark && (sel >= PIX.one || mul !== null && mul >= PIX.one) && exp(X, Y)) v = 'hit';   // هـ7: ماسك واحد كفاية لما اللعبة عارفة إن فيه لاعب هنا
     // هـ7ب: الصندوق الضعيف من غير الماسك الصغير على النقطة = miss (قبل التالت، فمابيتسألش). plate.lowLog للعدّ (sharp: stat.lowno)
+    if (v === 'hit' && torchCut(plate, sel, mul, b?.deep)) v = 'miss';
     if (v === 'hit' && lowCut(plate, sel)) { v = 'miss'; const L = plate.lowLog ||= { why: 'low:nomask', n: 0 }; L.n++; }
     let soft = null; if (plate.tri !== undefined && v === 'hit') { const tp = triPath(plate, vR, X, Y, r, !!b, !!b?.deep, z, m0, F), g = triGate(plate, tp, X, Y); if (g === 'wait') { wait = true; v = 'miss'; soft = tp; } else v = g; }   // المسار (أ) EYE2.tri
     if (plate.parts && p === pts[0]) plate.parts.near = [+!!b, +!!by, people.length];   // للقياس: fpeople offline (هيكل على النقطة، جنب صندوقه، كام واحد)
     const e = plate.parts ? partAt(plate.parts, X, Y, 0) : null, flip = v === 'miss' && !!e && partOk(sel, mul, z, e.by) && !(people.length && !b && !by) && (!PIX.fpeople || !!(b || by));   /* fpeople: لازم هيكل/تتبع جنب النقطة */ if (flip) v = 'hit';   // المسار (أ): وش أو إيد على النقطة نفسها (من غير سماح الطلقة). الهيكل شايف ناس في القصّة والنقطة مش جنب ولا واحد منهم = الدليل مايقلبش (وش في برواز جنب الخصم)
     if (v === 'miss' && soft === 'pair') { v = 'hit'; soft = 1; } else soft = 0;   // رشّة pair مستنية التالت: بتتحسب لو فيه رشّة دقيقة في نفس الطلقة (زي pp)، وإلا السؤال
     if (v === 'miss') continue;
-    const box = pick(plate.boxes || [], { x: X, y: Y }, [{ x: 0, y: 0 }], r) || plate.box; (v === 'hit' ? hits : cover).push({ p, o: b?.o || by, box, ...soft && { soft }, ...flip && { ev: e.by }, zone: b?.zone || (e?.by === 'face' || flip ? e.zone : null) || skin(plate, box, X, Y, r) || part(box, X, Y) });   /* الوش = راس دايمًا، والإيد = limb بس لو هي اللي قلبت الحكم */
+    const box = pick(plate.boxes || [], { x: X, y: Y }, [{ x: 0, y: 0 }], r) || plate.box; let out = null; if (EYE2.sure && box) { let g = null; for (const q of people) { const O = q.o, m = O.m; if (!O.caps || O.boxed) continue; const cx = m.sx + (O.sh.x + O.hip.x) / 2 * m.k - q.x, cy = m.sy + (O.sh.y + O.hip.y) / 2 * m.k - q.y; if (cx < box.x0 || cx > box.x1 || cy < box.y0 || cy > box.y1) continue; const w = outside(O, (X + q.x - m.sx) / m.k, (Y + q.y - m.sy) / m.k); if (g === null || w < g) g = w; } out = g; }   // أقرب هيكل صاحب الصندوق ده
+    (v === 'hit' ? hits : cover).push({ p, X, Y, o: b?.o || by, box, ...out !== null && { out }, ...soft && { soft }, ...flip && { ev: e.by }, zone: b?.zone || (e?.by === 'face' || flip ? e.zone : null) || skin(plate, box, X, Y, r) || part(box, X, Y) });   /* الوش = راس دايمًا، والإيد = limb بس لو هي اللي قلبت الحكم */
   }
   if (!hits.length || wait && hits.every(h => h.soft)) return wait ? { tri: 'ask', hits: 0 } : cover.length ? { cover: true, hits: 0, ...cover[0] } : null;   // tri: إصابة متسامحة مستنية الصوت التالت (sharp بيسأل ويعيد الحكم). إصابة دقيقة في الرشّ = مابنستناش
   // رشّ على أكتر من واحد: اللي أخد أكتر
@@ -127,6 +141,7 @@ export function pointAt(plate, X, Y, r, people, zoneAt, exp = null) {
   for (const q of people) { const m = q.o.m, x = (X + q.x - m.sx) / m.k, y = (Y + q.y - m.sy) / m.k; if ((!bo || q.o.dist < bo.dist) && zoneAt(q.o, x, y, q.o.torso * .03 + r / m.k)) { bo = q.o; deep = !!zoneAt(q.o, x, y); } }
   const z = darkOf(plate.luma, plate.u || 0, plate.box && plate.vh ? (plate.box.y1 - plate.box.y0) / plate.vh : 1); let v = rule(sel, mul, !!bo, deep, plate.u || 0, z), w = false; const vR = v;
   if (v === 'miss' && exp && z < PIX.odark && (sel >= PIX.one || mul !== null && mul >= PIX.one) && exp(X, Y)) v = 'hit';
+  if (v === 'hit' && torchCut(plate, sel, mul, deep)) v = 'miss';
   if (v === 'hit' && lowCut(plate, sel)) v = 'miss';   // هـ7ب: زي judge بالحرف (من غير عدّ)
   if (plate.tri !== undefined && v === 'hit') { const g = triGate(plate, triPath(plate, vR, X, Y, r, !!bo, deep, z, m0, F), X, Y); if (g === 'wait') { w = true; v = 'miss'; } else v = g; }
   if (v === 'miss' && plate.parts) { const pe = partAt(plate.parts, X, Y, 0); if (pe && partOk(sel, mul, z, pe.by)) { const near = people.some(q => { const m = q.o.m, x = (X + q.x - m.sx) / m.k, y = (Y + q.y - m.sy) / m.k, g = q.o.box, e = q.o.torso * .25; return x > g[0] - e && x < g[2] + e && y > g[1] - e && y < g[3] + e; }); if (!(people.length && !bo && !near) && (!PIX.fpeople || bo || near)) v = 'hit'; } }   // المسار (أ): نفس سطر judge (near = by هناك)

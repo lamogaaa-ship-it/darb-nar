@@ -165,13 +165,15 @@ export class Detector {
     const m = this.map, all = this.known(), old = this.tracks.filter(q => this.at - q.at <= Math.max(700, this.fresh)), f = focalOf(m.vw, m.vh), at = this.at, gap = this.ms * (this.w ? 1.2 : 1.7), slow = gap > 120;
     const reach = 1.1 + Math.max(0, gap - 300) / 250, pairs = [], used = new Set(), mine = new Map(); // موبايل بطيء: الماشي بيبعد أكتر بين لقطتين (2 متر في الثانية)
     const now = this.people.map(o => ({ o, x: m.sx + (o.sh.x + o.hip.x) / 2 * m.k, y: m.sy + (o.sh.y + o.hip.y) / 2 * m.k, size: o.torso * m.k }));
+    const S = EYE2.sure && this.cue?.track; if (S) { old.push(...(this.lost || []).filter(q => at - q.at <= 700)); for (const [i, c] of S.link(this, now, old, at, reach)) { mine.set(i, c); used.add(c.q); } }
+    else   // ربط على الكل ومكان متوقّع، والغايب بيستنى (js/eye/track.js، متحمّل مع sharp)
     // نفس الصندوق في العين السريعة (bid): نفس التتبّع على طول، حتى لو الهيكل راح أو رجع
     // المكان المتوقّع للقديم وقت اللقطة الجديدة: لفّة الموبايل بين اللقطتين بس (مش لحد دلوقتي، وإلا اللفّة تتحسب حركة من الشخص)، وعلى الموبايل البطيء سرعته ولون لبسه كمان
     for (const q of old) {
       const d = this.drift?.(q.at, at), on = d && d.z < -.5, qx = q.x - (on ? f * d.x / -d.z : 0), qy = q.y + (on ? f * d.y / -d.z : 0), dt = slow ? at - q.at : 0;
       now.forEach((n, i) => { const mx = n.x - qx, my = n.y - qy, big = Math.max(n.size, q.size); if (n.o.bid != null && n.o.bid === q.bid) return pairs.push({ i, q, e: -1, mx, my }); let e = Math.hypot(mx, my) / big; if (dt) e = Math.min(e + .3, Math.hypot(mx - q.vx * dt, my - q.vy * dt) / big) + (n.o.sig && q.o.sig ? (1 - similar(n.o.sig, q.o.sig)) * 1.5 : 0); e += Math.abs(Math.log(n.size / q.size)); if (e < reach) pairs.push({ i, q, e, mx, my }); });
     }
-    pairs.sort((a, b) => (slow ? 0 : a.i - b.i) || a.e - b.e); for (const c of pairs) if (!mine.has(c.i) && !used.has(c.q)) { mine.set(c.i, c); used.add(c.q); } // بطيء: الأقرب للأقرب بين الكل، عشان اتنين جنب بعض مايتبدّلوش
+    if (!S) pairs.sort((a, b) => (slow ? 0 : a.i - b.i) || a.e - b.e); for (const c of pairs) if (!mine.has(c.i) && !used.has(c.q)) { mine.set(c.i, c); used.add(c.q); } // بطيء: الأقرب للأقرب بين الكل، عشان اتنين جنب بعض مايتبدّلوش
     this.tracks = now.map(({ o, x, y, size }, i) => {
       const { q, mx, my } = mine.get(i) || {}; let t = q;
       t = { x, y, size, at, o, ...this.pace(t, mx, my, at, size), sum: t ? t.sum : {}, w: t ? t.w : 0, bid: o.bid ?? t?.bid, tid: t?.tid ?? (this.tidN = (this.tidN || 0) + 1) };
@@ -179,6 +181,7 @@ export class Detector {
       if (o.boxed) return t;   // صندوق من غير هيكل: لبسه ماتشافش، فالدرجات زي ما هي من آخر مرة الهيكل شافه
       const sum = {}; t.w = t.w * .8 + 1; for (const r of all) sum[r.id] = (t.sum[r.id]?.sig === r.sig ? t.sum[r.id].s * (1 - 1 / t.w) + score(o.sig, r.sig) / t.w : score(o.sig, r.sig)), sum[r.id] = { s: sum[r.id], sig: r.sig }; t.sum = sum; return t;
     });
+    if (S) { this.lost = old.filter(q => !used.has(q)); S.mark(this, this.tracks, mine, this.lost); }
   }
   // سرعة الشخص في الكادر (بكسل في المللي) من غير لفّة الموبايل. تحت ربع متر في الثانية رعشة كشف، وفوق 5 غلطة تتبّع. الطول من الجذع: حوالي نص متر
   pace(t, mx, my, at, size) {

@@ -8,8 +8,10 @@
 // part: هـ7ب (الجزء الصغير): لما الكاشف مالقاش صندوق عادي (0.2) على العلامة، كشف ضعيف لحد PIX.low بيتقبل صندوق للقصّة، والماسكين بيحكموا بنفس القاعدة (زي ByteTrack: الكشف الضعيف مابيترميش)
 // lend: بصمة من موبايل تاني (اللوبي بيبدأ بصورة واحدة للاعب، NEED=1): «ولا واحد» مابيشترطش إن الموبايل ده هو اللي صوّر، و«واضح» على البصمة دي محتاج WHO.lend. واللوبي بيقراه عشان يعرف يبدأ بصورة واحدة. محتاجة who
 import { NEXT, NEXT_EYE, SAFE } from '../next.js';
-export const EYE2 = { cue: 'duel', beam: false, sense: false, place: true, pixel: true, fast: false, who: false, aim: false, part: false, pair: false, zoom: false, face: false, hand: false, big: false, tri: false, tex: false, two: false, wear: false, hold: false, cover: false, alike: false, lum: false, lend: false };
+export const EYE2 = { cue: 'duel', beam: false, sense: false, place: true, pixel: true, fast: false, who: false, aim: false, part: false, pair: false, zoom: false, face: false, hand: false, big: false, tri: false, tex: false, two: false, wear: false, hold: false, cover: false, alike: false, lum: false, guestgap: false, lend: false, sure: false };
+// guestgap: ضيف متصوّر لبسه شبه لاعب (≥ .6). الحكم زي ما هو بالضيف جواه، وفوقه: تتبع اتأكد إنه اللاعب (أقرب من الضيف، وفوق وتحت باينين) بيكمّل يتحسب عليه، والضيف الأقرب في كادر الطلقة بيشيل الضرر (WHO.gg). فيه ناس بس. من غير ضيف شبيه = مفيش فرق. محتاجة who وalike
 // face: كاشف وش على قصّة العلامة (كشف بس، مفيش تعرّف). hand: كاشف إيد. big: كاشف أكبر (efficientdet_lite2). tri: الصوت التالت (DeepLab-v3 person) للطرق المتسامحة (المسار أ)
+// sure: الهوية بعد التقاطع. الكاشف بيربط بالمكان المتوقّع ويحط mix على التتبّع اللي هويته مش مضمونة (js/eye/track.js)، والقفل (belief.js) مايدّيش ضرر قبل لون واضح بعده. محتاجة pixel (sharp.js). مقفول = النهارده بالحرف
 // tex: خامة ونقشة اللبس (هـ10). two: الحكم من الطرفين (هـ8). wear: تصوير اللوبي من بكسلات اللبس والمربعات (مستقل عن who). hold: العلامة عقد ونافذة الطلقة (هـ9)
 // cover: ورا ساتر (مسار ب): الطرق المتسامحة محتاجة دليل بكسل على النقطة نفسها
 // alike مايتفتحش غير مع who: من غير who مفيش ألوان لاعب ولا اعتقاد، فـalike مالوش أثر غير القرعة على حكم 0.9.2 (coin.js). /next/ بيفتح الاتنين مع بعض (tests/alike.mjs)

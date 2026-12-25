@@ -19,7 +19,7 @@ import { EYE2, eyeRoom } from './eye/flags.js';
 import * as who from './eye/pal.js';   // ألوان اللاعب في التصوير (EYE2.who)
 import { shootGate } from './eye/coin.js';   // ج-عين alike: بوابة حكم 0.9.2 من غير الحكم بالبكسل (خفيف: flags وpal بس)
 import { Room, PROTO, Known, warmIn, proto, twoFailed, netLine } from './net.js';   // proto(): 6 أو 7 (PROTO 7 ورا EYE2.sense/two). twoFailed: two.js ماتحمّلش فالجلسة رجعت 6
-import { Camera } from './camera.js';
+import { Camera, CAM2 } from './camera.js';
 import { Motion } from './motion.js';
 import { Compass, arrow, behind } from './heading.js';
 import { coneR, focalPx, fire, autoStep, settle, bloomNext, spreadOf } from './cone.js';   // مساحة الضرب: الطلقة والعلامة والسكوب من نفس الحسبة (SHIP 3.3)
@@ -40,7 +40,7 @@ import { bindControls } from './ui/controls.js';
 import { settings } from './ui/settings.js';
 import { hud } from './ui/hud.js';
 import { wheel } from './ui/wheel.js';
-import { reticle } from './ui/reticle.js';
+import { reticle, WHY } from './ui/reticle.js';
 import { hints } from './ui/hints.js';
 import { loadout } from './ui/loadout.js';
 import { Armory } from './ui/armory.js';
@@ -125,6 +125,8 @@ const busy = on => on ? loading.show() : loading.hide(), busyText = t => loading
 let yaw0 = null, drag = { x: 0, y: 0 };
 const camera = () => { fx.load(); if (cine.tame(fx.scenes)) fx.warm(); cine.warm(); return cam.start(); };
 const steps = new Steps(); // مشي اللاعب، لتمايل السلاح بس
+// الكشّاف التكتيكي (CAM2.torch، js/eye/torch.js): الملف مابيتطلبش والمفتاح مقفول
+let torch = null; if (CAM2.torch) import('./eye/torch.js').then(({ Torch, SAY }) => { WHY.torch = SAY.warn; torch = new Torch({ told: !!store.get('torch-told'), cam, track: () => video.srcObject?.getVideoTracks()[0] || null, luma: () => ({ v: eye.luma ?? -1, at: eye.at }), auto: () => settings.v.torch !== 'off', say: k => { if (k === 'first') store.set('torch-told', 1); toast(SAY[k], k === 'first' ? 5000 : 3500); }, warn: () => reticle.why('torch') }); settings.torchOK = () => torch.supported; globalThis.__torchLine = () => torch.line(); if (Q.has('debug')) globalThis.__torch = torch; }, () => { });
 async function motion() { if (await mo.ask()) { steps.start(); compass.start(); } else toast('من غير إذن الحركة هتلف بصباعك على الشاشة'); }
 document.addEventListener('visibilitychange', () => { if (document.hidden) { S.hold = false; $('fire').classList.remove('on'); return; } if (S.mode || cam.want) { cam.revive(); eye.check(); } });
 addEventListener('pageshow', e => { if (e.persisted && cam.want) cam.revive(true); });
@@ -175,6 +177,8 @@ function reload() { const w = W(); if (!w || S.reloading || S.ammo[w.id] === w.m
 gun.oncue = (name, id) => sfx.cue(id, name); // أصوات الخزنة والأجزاء ماشية مع الحركة نفسها
 function setAds(on) { S.ads = on && !S.reloading && S.alive; gun.adsTo = S.ads ? 1 : 0; $('aim').classList.toggle('on', S.ads); hud.ads(S.ads); }
 // on: true/false = الصباع نازل أو اترفع (باستمرار)، ومن غير قيمة = بدّل. طول ما الصباع نازل التصويب بيرجع لوحده بعد التعمير والتبديل
+// تصحيح ألوان الطلقة والكشّاف منوّر (js/eye/torchfix.js). who.js هو اللي بيناديه (docs/patches/torch-fix.patch)
+if (CAM2.torch) { eye.torchLit = at => torch ? torch.phase(at) : false;   /* كادر الوقت ده كان منوّر؟ false، true، أو 'mid' = انتقال (pixel.js torchCut، ومفيش حكم لون) */ import('./eye/torchfix.js').then(({ TorchFix }) => { eye.torchFix = new TorchFix(eye.torchLit); }, () => { }); }
 function aimTo(on) { S.held = on === true; setAds(on ?? !S.ads); }
 // رقم الضرر وعلامته وصوته: js/fx/feel.js. المكان من fx.hitAt (نقطة الحكم بالبكسل تتبعت ليها هي بس)
 const feel = new Feel({ fx, sfx, buzz, haptic, phone: () => reticle.mark('phone'), nudge: id => cards.nudge(id) }); fx.card = id => cards.box(id);
@@ -368,8 +372,9 @@ function scan(name, id) { return new Promise(ok => { $('scname').textContent = n
 $('sccancel').onclick = () => scanning?.done(null);
 // EYE2.wear (EYE_SPRINT 3-د): التصوير من بكسلات اللبس ورفض اللقطة الوحشة (js/ui/wearscan.js، بيتحمّل بـimport() لما المفتاح مفتوح بس)
 // فشل التحميل (أوفلاين/404) = wearBad: التصوير القديم زي 0.9.2، ومحاولة واحدة بس (مش كل فريم)
-let wearMod = null, wearP = null, wearBad = false; const wearScan = () => wearMod || (EYE2.wear && !wearP && !wearBad && (wearP = import('./ui/wearscan.js').then(m => wearMod = m.wearScan, () => { wearBad = true; })), wearMod);
-function scanStep(now) { if (EYE2.wear && !wearBad) { wearScan()?.step(scanning, now, { eye, grab: who.grab, seal: who.seal, average, ok: () => { sfx.head(); buzz(60); } }); return; } const s = scanning; if (!s || now - s.last < 130) return; const o = eye.people.filter(p => p.torso > 26).sort((a, b) => Math.abs((a.sh.x + a.hip.x) / 2 - eye.c.width / 2) - Math.abs((b.sh.x + b.hip.x) / 2 - eye.c.width / 2))[0]; if (!o || s.sealing) return; const g = o.sig; if (!g.up) return; s.last = now; s.got.push(g); if (EYE2.who) (s.cols ||= []).push(who.grab(eye, o)); $('scbar').style.height = s.got.length / 12 * 100 + '%'; if (s.got.length >= 12) { sfx.head(); buzz(60); if (EYE2.who) { s.sealing = true; who.seal(average(s.got), s.cols).then(v => scanning === s && s.done(v), () => scanning === s && s.done(average(s.got)));   /* الألوان وقعت: البصمة القديمة لوحدها، والتصوير مايتعلّقش */ } else s.done(average(s.got)); } }   // EYE2.who: ألوان اللبس من البكسلات على نفس الـ12 لقطة، جوه البصمة (sig.pal)
+// والـimport المعلّق من غير ما يفشل (النت واقف): نفس الحكم بعد WEAR_MS (زي WS_MS في lobby.js). لو وصل بعدها يتركّب للتصويرة الجاية، والتصويرة اللي بدأت بالقديم (s.old) تكمّل بيه (tests/wear/load.mjs)
+const WEAR_MS = 20000; let wearMod = null, wearP = null, wearBad = false, wearT = 0; const wearScan = () => wearMod || (EYE2.wear && !wearP && !wearBad && (wearP = import('./ui/wearscan.js').then(m => { clearTimeout(wearT); wearBad = false; wearMod = m.wearScan; }, () => { clearTimeout(wearT); wearBad = true; }), wearT = setTimeout(() => { wearBad = true; }, WEAR_MS)), wearMod);
+function scanStep(now) { if (EYE2.wear && scanning && wearBad) scanning.old = true; if (EYE2.wear && !wearBad && !scanning?.old) { wearScan()?.step(scanning, now, { eye, grab: who.grab, seal: who.seal, average, ok: () => { sfx.head(); buzz(60); } }); return; } const s = scanning; if (!s || now - s.last < 130) return; const o = eye.people.filter(p => p.torso > 26).sort((a, b) => Math.abs((a.sh.x + a.hip.x) / 2 - eye.c.width / 2) - Math.abs((b.sh.x + b.hip.x) / 2 - eye.c.width / 2))[0]; if (!o || s.sealing) return; const g = o.sig; if (!g.up) return; s.last = now; s.got.push(g); if (EYE2.who) (s.cols ||= []).push(who.grab(eye, o)); $('scbar').style.height = s.got.length / 12 * 100 + '%'; if (s.got.length >= 12) { sfx.head(); buzz(60); if (EYE2.who) { s.sealing = true; who.seal(average(s.got), s.cols).then(v => scanning === s && s.done(v), () => scanning === s && s.done(average(s.got)));   /* الألوان وقعت: البصمة القديمة لوحدها، والتصوير مايتعلّقش */ } else s.done(average(s.got)); } }   // EYE2.who: ألوان اللبس من البكسلات على نفس الـ12 لقطة، جوه البصمة (sig.pal)
 
 // ---------- اللعب مع صحابك ----------
 const nick = () => { const n = cleanName($('nick').value); if (!n) { toast('اكتب اسمك الأول'); $('nick').focus(); return null; } store.set('nick', n); return n; };
@@ -383,7 +388,7 @@ async function connect(make) {
 const enter = make => { if (nick()) permit(() => connect(make)); };
 $('mk').onclick = () => enter(async (r, n) => { await r.host(n, menu.mark); if (menu.mode === 'teams' || menu.mode === 'duel') r.send({ t: 'mode', mode: menu.mode }); }); $('jf').onsubmit = e => { e.preventDefault(); const c = $('rc').value.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, ''); if (c.length !== 5) return toast('رقم الغرفة 5 أرقام'); document.activeElement.blur(); enter((r, n) => r.join(c, n, menu.mark)); };
 function invite(code) { const u = new URL(inviteURL(code, { loc: location, ps: Q.get('ps') || '', app: platform.app })); lobby.link(u.href, async () => { try { if (!await platform.share({ title: 'ضرب نار', text: 'تعالى نلعب ضرب نار', url: u.href })) { await navigator.clipboard.writeText(u.href); toast('الرابط اتنسخ'); } } catch { toast('رقم الغرفة ' + code); } }); }
-const lobbyUI = () => { if (!room?.list) return; if (scanning?.id && !P(scanning.id)) { toast('اللاعب خرج من الغرفة'); scanning.done(null); } lobby.draw(room); roster(); };
+const lobbyUI = () => { if (!room?.list) return; if (scanning?.id && !P(scanning.id)) { toast('اللاعب خرج من الغرفة'); scanning.done(null); } wearScan(); lobby.draw(room); roster(); };   // wearScan(): التحميل ومهلته بيبدأوا مع أول رسمة زي اللوبي، مش لما شاشة التصوير تفتح (وإلا 20 ث تانية). wear مقفول = مفيش حاجة
 // تصوير لاعب من كارته. لو الماتش بدأ أو الغرفة اتقفلت وإنت بتصوّر: مابيرجّعش للوبي
 // «حد مش بيلعب؟ صوّره» (EYE2.wear وEYE2.alike): نفس التصوير، والضيف محلي على الموبايل ده لحد PROTO 7
 async function guestSnap() { const r = room, s = await scan('الضيف'); if (room !== r) return; if (S.screen === 'scan') show('lobby'); if (s && wearScan()?.addGuest(s, eye)) noteGuest(wearMod.guests.at(-1), r.met); lobbyUI(); }
@@ -475,6 +480,7 @@ function net(m) {
   if (m.t === 'sig') { guestIn(m.of, m.sig); S.mode === 'duel' ? roster() : lobbyUI(); }
   if (m.t === 'scanning' && S.mode !== 'duel') lobbyUI();   // «بيتصوّر دلوقتي» (عقد e/scan-keep): من غير room.busy مالهاش أثر
   if ((m.t === 'lobby' || m.t === 'kit' || m.t === 'ready' || m.t === 'rec') && S.mode !== 'duel') lobbyUI();
+  if (CAM2.torch && m.t === 'lobby') eye.torchFix?.wipe();   // نسبة نور الكشّاف بتاعة الماتش اللي فات (js/eye/torchfix.js)
   if (m.t === 'lobby') eyeRoom(eye);   // المكان اتغيّر في اللوبي (اختيار صاحب الغرفة، أو عدد اللاعبين): العين مابتكشفش في اللوبي فمفيش take ينادي eyeRoom
   if (m.t === 'lost') { const t = S.mode === 'duel' ? 'الماتش اتقفل' : 'الغرفة اتقفلت'; home(); toast(m.why === 'bye' ? `صاحب الغرفة خرج، ${t}` : NETERR[m.why] || `صاحب الغرفة مش بيرد، ${t}`, 3800); }
   if (m.t === 'left' && S.mode === 'duel') { feed(nameOf(m.id) + ' خرج'); room.list = room.list.filter(p => p.id !== m.id); roster(); board(); }
@@ -530,6 +536,7 @@ function frame0(now) {
     const w = W(), z = S.ads && w && S.mode !== 'lab' ? w.zoom : 1; S.zoom += (z - S.zoom) * (1 - Math.exp(-dt * gun.adsRate)); if (Math.abs(z - S.zoom) < .005) S.zoom = z; eye.zoom = S.zoom;
     cine.zoom = S.zoom; cine.scope = body.classList.toggle('scoped', !!(w?.scope && S.ads && gun.ads > .6)); $('scope').style.display = gun.lens ? 'none' : ''; { const { level, tint } = cine.light; gun.light(level, tint); cine.relight(gun.scene, gun.sun); if (worn('held')) held.light(level, tint); if (worn('armor')) armor.light(level, tint); } if (w) { const F = focal(innerWidth, innerHeight, S.zoom); CO.ads = S.ads; CO.bloom = bloomNext(S, w, now, dt); CO.mode = S.mode; CO.judge = !!eye.cue?.on; reticle.gap(coneR(w, CO, F)); if (w.scope) gun.scope.read(F, S.zoom, S.mode === 'duel' && eye.aim?.who ? eye.aim.dist : null); }
   } else if (S.screen === 'home' || S.screen === 'loadout') { gun.light(); if (S.zoom !== 1) S.zoom = eye.zoom = 1; } else if (S.zoom !== 1) S.zoom = eye.zoom = 1;
+  if (torch) torch.step(now, S.screen === 'hud' && S.ads && !hud.paused && (S.mode === 'lab' || S.mode === 'duel' && S.live && S.alive));
   const watch = S.mode === 'duel' || S.mode === 'lab' || S.mode === 'cam' || S.screen === 'scan';
   if (watch) { eye.step(now); if (eye.dimmed === now) aimUI(); } else if (!watch && over.canvas.dataset.c !== '0') { over.clearRect(0, 0, 9999, 9999); over.canvas.dataset.c = 0; } if (watch) over.canvas.dataset.c = 1;
   const lounge = loadout.stage(), still = lounge && !armory.due(now); if (!still) renderer.clear(); // القوايم: الفريم اللي مش محتاج رسم بيسيب الصورة القديمة

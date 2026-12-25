@@ -29,6 +29,11 @@ export const BEL = {
   // (h2-full، أزواج NOTES: لما النسبة ≥ 0.85 وفرق l أقل من 0.4، اللي فاز باللون كان الصح 53 لـ61% بس، وbeta 4 كانت بتدّيله ×2 لـ×5). oldLook: حكم 0.9.2 بيتحسب دليل بس لو look.js كان متأكد (قفل look)، مش «الأعلى» (place)
   alike: { amb: .4, ambLo: .7, ambHi: .85, oldLook: false, oldAmb: true, acc: 1, mutual: .6, guest: 15, only: true, pri: true, noCap: 4, twWin: 0, busy: true, k0: 'strict', c3: true, near: .3, offOld: true, twLock: false, swap: false, zone: false, zoneMin: .8, ambAll: false },   // mutual: «لبسكم شبه بعض» (tex.js TEX.mutual)
   // هـ10 (EYE2.tex، js/eye/tex.js): مسافة خامة اللي تحت العلامة عن كل لاعب (c.tx من who.js). بتدخل بس بين المرشحين اللي بيفسّروا زي الأعلى (نسبة e ≥ gate)، ×exp(−gamma × الفرق عن أقربهم)، لحد ×1/cap
+  // sure.dark (مقفول، قرار المدير 25/12): في الضلمة مفيش لون واضح يرجّع القفل، ولاعب لوحده بيتعلّق من إنذار كاذب لحد ما النور يرجع. مفتوح: كادر ضلمة، والحدث مش تقاطع ولا تبديل، ومفيش أي جسم تاني اتشاف alone مللي قبله وبعده = القفل القديم بيرجع. الخطر: التاني موجود والكاشف مش شايفه.
+  // محاكاة قواعد (ناس صناعية): لوحده معلّق 20.7% ← 20.7% من الوقت (الصندوق المكرر بتاعه بيتحسب «حد تاني»)، وواحد غاب وحد تاني مكانه بنفس اللبس اتفتح 0 ← 79% من كشوفه. عشان كده مقفول
+  // side: «الصندوق المكرر مش حد تاني» (who.js apart، قرار المدير 25/12): سلسلة تقاطعات والتاني فيها صندوق لازق على التتبع بس (أقرب من side جذع)، ومفيش حد منفصل اتشاف alone مللي قبلها وبعدها = إنذار كاذب، والقفل بيرجع. غياب ونطّة ومقاس وتبديل: لسه مستنيين لون واضح
+  sure: { dark: false, alone: 3000, side: .75 },
+  // EYE2.sure (loose تحت): التتبع هويته مش مضمونة (mix من js/eye/track.js) = مفيش ضرر على لاعب متصوّر لحد لون واضح، حتى لو غاب ورجع مكانه (حد جديد مكانه كان بيتحسب عليه في 32..48%). الخاص لاتنين بس برّه القاعدة: مفيش حد تالت
   tex: { gate: .7, gamma: 1, cap: 4, dz: 1 },
   see0: .5, seeCap: 2,                         // شاهد موبايله شايفني بس الميل/البُعد/البوصلة مش راكبين على طلقتي: ×1/2 (بداية مننا)   // العام لوحده. near 1: آخر مكان مش دليل موجب في العام (الخطة 5: لون واضح أو استمرار قفل أو شهادة أو نور) (مقاس لوحده، h2tune grid --place=public: مفيش وزن على tune أحسن من كده). beta 0 = اللون بين بين ساكت في العام. pend: 'old' = الضربة المعلّقة في العام بتاخد حكم 0.9.2 من غير «مش معانا» (قرار المدير في هـ1: الضايع والغريب الاتنين أحسن من 0.9.2)، و'wait' = الخطة (معلّقة ثم «مش متأكد»). مقاس: wait بيوصّل الغريب لـ3 و4% بس الضايع 64% (0.9.2: 44)
 };
@@ -129,16 +134,24 @@ export class Belief {
   pin(tid, key, now, pos = null) { const b = this.track(tid, now); b.lock = key; b.lockAt = now; b.pinned = true; b.L.set(key, Math.max(b.L.get(key) || 0, LN(this.o.lock))); if (pos) b.pos = pos; if (key !== NONE && key !== SELF && pos) this.mem.set(key, { ...pos, at: now }); return b; }
   // التتبعات اللي شايفينها دلوقتي (detect.js follow بعد كل لقطة): مكانها، والقديم بيموت بعد life وقفله بيروح للذاكرة
   see(list, now) {
-    this.base?.see(list, now);
-    for (const q of list) { const b = this.track(q.tid, now); b.seen = now; b.pos = q; if (b.lock != null && b.lock !== NONE && b.lock !== SELF) this.mem.set(b.lock, { ...q, at: now }); }
+    this.base?.see(list, now); this.at = now; if (list.length > 1) this.manyAt = now;
+    for (const q of list) { const b = this.track(q.tid, now); b.seen = now; b.pos = q; if (EYE2.sure && q.mix > (b.mix ?? 0)) { if (!b.mix || b.known && q.mix - b.mix > this.o.sure.alone) b.dup = true; if (q.mixWhy !== 'cross') b.dup = false; b.solo = q.mixWhy !== 'cross' && q.mixWhy !== 'swap' && (!b.mix || b.known || !!b.solo); b.mix = q.mix; b.known = false; if (q.mixWhy === 'cross' || q.mixWhy === 'swap') b.near = q.mix; } if (b.lock != null && b.lock !== NONE && b.lock !== SELF && !this.loose(b)) this.mem.set(b.lock, { ...q, at: now }); }
+    if (EYE2.sure) for (const q of list) { const b = this.T.get(q.tid); if (b.solo && Math.abs((this.manyAt ?? -1e9) - b.mix) <= this.o.sure.alone) b.solo = false; }
+    if (EYE2.sure) for (const q of list) { const b = this.T.get(q.tid); if (q.apart) b.apart = now; if (!b.mix) continue; if (Math.abs((b.apart ?? -1e9) - b.mix) <= this.o.sure.alone) b.dup = false; if (b.dup && now - b.mix >= this.o.sure.alone) b.known = true; }
     // بند 7 (alike، swap): تتبعين مقفولين على زوج شبيه قرّبوا لأقل من عرض جسم ونص = التتبع ممكن يتبدّل (detect.follow أقرب جار): القفلين وآخر مكانهم بيتمسحوا
     const tw = EYE2.alike && this.o.alike?.swap && this.tw; if (tw) { const L = list.map(q => [q, this.T.get(q.tid)]).filter(([, b]) => b?.lock != null && b.lock !== NONE && b.lock !== SELF);
       for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const [p, a] = L[i], [q, c] = L[j]; if (!tw(a.lock, c.lock)) continue; const w = 1.5 * Math.max(p.size || 0, q.size || 0);
         if (w > 0 && Math.hypot(p.x - q.x, p.y - q.y) < w) for (const b of [a, c]) { this.mem.delete(b.lock); b.L.delete(b.lock); b.lock = null; } } }
     for (const [tid, b] of this.T) if (now - b.seen > this.o.life) this.T.delete(tid);
   }
+  // EYE2.sure: التتبع ده حصله حدث (mix) بعد آخر مرة اتعرف، والمقفول عليه لاعب متصوّر؟ القفل والمتجمّع بيفضلوا زي ما هم (ودليل «مش لاعب» معاهم)، بس مابيقولوش «اللاعب ده هنا» ولا بيدّوا ضرر
+  // لاعب من غير بصمة لبس سليمة: مفيش لون يرجّع القفل، فهو زي المقفول
+  loose(b, id = b.lock) { return !!(EYE2.sure && b.mix && !b.known && this.R?.[id]?.pal); }
+  // الضرر من غير لون واضح موقوف على التتبع ده (طلقة على كادر at؛ 0 = دلوقتي)؟ خاص لاتنين: أي حد قدامي هو الخصم، فمفيش «مين»
+  // dark: الكادر ده ضلمة (recall). بيستنى alone بعد الحدث عشان يتأكد إن محدش ظهر
+  hung(b, at, place, R, dark = false) { if (dark && this.o.sure?.dark && b?.solo && (at || this.at) - b.mix >= this.o.sure.alone) return false; return !!(EYE2.sure && b?.mix && (at > 0 && at <= b.mix || !b.known)) && !(place === 'private' && Object.keys(R).filter(id => !R[id].self).length < 2); }
   // اللاعبين المقفولين على تتبعات تانية شايفينها دلوقتي (مش في مكانين)
-  busy(tid, now, fresh = 400) { const S = new Set(); for (const [q, b] of this.T) if (q !== tid && b.lock != null && b.lock !== NONE && b.lock !== SELF && now - b.seen <= fresh) S.add(b.lock); return S; }
+  busy(tid, now, fresh = 400) { const S = new Set(); for (const [q, b] of this.T) if (q !== tid && b.lock != null && b.lock !== NONE && b.lock !== SELF && now - b.seen <= fresh && !this.loose(b)) S.add(b.lock); return S; }
   // آخر مكان (4.2): وزن لكل لاعب لشخص في pos دلوقتي. لاعب في حدود deg وبُعده قريب = ×near، بينزل لـ×1 من mem لـmemMax
   near(pos, now, pan, f) {
     const L = new Map(), o = this.o; if (!pos || !f) return L;
@@ -179,9 +192,12 @@ export class Belief {
     const r0 = q.base0 ? who(q.base0) : null, out = a && (a !== who(b0) && !k0 || r0 && a !== r0) ? { status: 'pend', p: v.p, why: 'alike', L: v.L } : v; return { ...out, Lb: b0.L, base: { status: b0.status, id: b0.id ?? null, why: b0.why ?? null, ...b0.pin && { pin: true } } };
   }
   decide(q, o = this.o, learn = true) {
+    this.R = q.R; const mx = EYE2.sure && q.tid != null && Object.values(q.R).some(r => r.pal) ? this.T.get(q.tid) : null, late = !!mx?.mix && q.at <= mx.mix; if (late) learn = false;   // كادر من قبل الحدث: صاحب التتبع دلوقتي ممكن يكون غيره، فمابيعلّمش
+    // held: القفل بتاع قبل الحدث بيتحسب؟ null = مفيش حدث معلّق
+    const held = mx && this.hung(mx, q.at, q.place, q.R, q.dark) ? !q.R[mx.lock]?.pal : null;
     const O0 = opts(q.place, o), { tid, R, now } = q, b = tid != null ? this.T.get(tid) : null, O = EYE2.alike && R && Object.values(R).some(r => r.tw) ? { ...O0, tw: (a, c) => !!R[a]?.tw?.has(c), n3: id => [...R[id]?.n3 || []].some(j => R[j] && !R[j].self), fresh: !b?.L?.size } : O0, _tw = (this.tw = O.tw || null), busy = this.busy(tid, now), L = q.L || colour(q.d, q.k, q.old, O), self = Object.keys(R).find(id => R[id].self);
     const as = (key, why) => key === NONE ? { status: 'stranger', why } : key === SELF ? { status: 'mirror', why } : R[key]?.down ? { status: 'down', id: key, why } : R[key]?.ally ? { status: 'ally', id: key, why } : { status: 'enemy', id: key, why };
-    let lock = b?.lock ?? null; if (lock != null && lock !== NONE && lock !== SELF && (busy.has(lock) || !R[lock])) lock = null;   // مقفول على لاعب شايفينه في تتبع تاني دلوقتي، أو خرج: القفل مايتحسبش
+    let lock = b?.lock ?? null; if (lock != null && lock !== NONE && lock !== SELF && (busy.has(lock) || !R[lock] || held === false)) lock = null;   // مقفول على لاعب شايفينه في تتبع تاني دلوقتي، أو خرج: القفل مايتحسبش
     const clear = q.k?.v === 'clear' && q.k.id != null ? (q.k.id === self ? SELF : q.k.id) : null; let v;
     if (lock != null && (clear == null || clear === lock)) v = { ...as(lock, 'keep'), ...b?.pinned && { pin: true } };   // pin: القفل من حكم مباشر (لون واضح أو «مش لاعب» واضح)، مش تراكم
     else if (clear != null && EYE2.alike && O.busy && q.place === 'private' && busy.has(clear)) v = { status: 'pend', p: 0, why: 'busy' };   // alike (بند 4): لون واضح على لاعب مقفول على تتبع تاني باين = معلّقة (مش في مكانين)
@@ -191,6 +207,9 @@ export class Belief {
       // الشهادة (PROTO 7، EYE2.two أو EYE2.sense): لو لسه معلّقة والشهود (js/rules/two.js witnesses، نفس أرقام الحَكَم) بيحسموها = القفل 'see'. ماتقلبش قرار اتاخد من غير شهادة
       // iface نسخة 3: الحكم 'see' صارم زي الحَكَم: شاهد واحد بس عدّى (أي حد تاني شاف الضارب بنفس الهندسة = twin)، وq.nc === 1 (شخص واحد مش متعرّف عليه على نفس البُعد)، وفي الخاص بس
       if (v.status === 'pend' && q.see?.length && q.place === 'private' && q.nc === 1) { const ok = q.see.filter(x => x.w > 0), W = witness(q.see, O), v2 = settle(posterior(...B.parts, L, W), R, q.place, q.old, O, false); if (ok.length === 1 && v2.status !== 'pend' && v2.status !== 'stranger' && v2.id === ok[0].id) v = { ...v2, why: 'see' }; } }
+    // sure: من بعد الحدث لحد لون واضح (أو طلقة كادرها من قبل الحدث)، الضرر على لاعب متصوّر بلون واضح في الكادر نفسه بس. غير كده معلّقة
+    if (held != null && /^(enemy|down)$/.test(v.status) && v.why !== 'look' && R[v.id]?.pal && !(held && v.id === lock)) v = { status: 'pend', p: 0, why: 'mix' };
+    if (mx?.mix && !mx.known && learn && (v.why === 'look' || v.why === 'none')) { mx.known = true; if (mx.lock !== (clear ?? NONE)) mx.L.clear(); }   // اتعرف من جديد. طلع حد تاني = المتجمّع كان بتاع اللي قبله
     // acc (alike): اللون الساكت بين شبيهين مش أدلة مستقلة (نفس التحيّز كل كادر)، فبيتجمّع على التتبع بنسبة acc بس
     // raw (alike): التتبع بيجمّع اللون من غير المنطقة الميتة ومن غير شيل صوت 0.9.2 (زي النهارده)، والمنطقة الميتة على قرار الطلقة بس
     // اللي بيتجمّع على التتبع (add): من غير حد «مش لاعب» بتاع الضيف (كل كادر ساكت كان بيدّي NONE ×15 فالتتبع يتقفل على «غريب» بالتراكم). ضيف واضح = decide بيقول none، وده بيتجمّع عادي

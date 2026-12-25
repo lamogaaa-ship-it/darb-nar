@@ -10,6 +10,8 @@ export const ASK = 320; const GOOD = { det: 70, sel: 30, mul: 110 };   // HI: ح
 export const PART = { face: 1, hand: 1, big: 1 }, HI = .2, LO = .05; const hi = L => L.filter(b => b.score >= HI);   // مقاس صورة الكاشف، والزمن اللي مابعدوش داعي نجرّب الطريق التاني (كارت/معالج)
 const now = () => performance.now(), off = n => new OffscreenCanvas(n, n), turn = () => new Promise(r => setTimeout(r));   // turn: دور للكشف العادي اللي مستني في الطابور بين كل خطوة تركيب والتانية
 
+// متوسط خطي للخلفية برّه صندوق الشخص (CAM2.torch بس: js/eye/torchfix.js). أرقام بس
+function bgOf(d, w, h, b, vw, vh) { const m = [0, 0, 0]; let n = 0; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const X = (x + .5) * vw / w, Y = (y + .5) * vh / h; if (b && X > b.x0 && X < b.x1 && Y > b.y0 && Y < b.y1) continue; for (let c = 0; c < 3; c++) m[c] += Math.pow(d[(y * w + x) * 4 + c] / 255, 2.2); n++; } return m.map(v => Math.max(1e-4, v / Math.max(1, n))); }
 export class Models {
   constructor(core) { this.core = core; this.gl = {}; this.c = off(ASK); this.x = this.c.getContext('2d', { willReadFrequently: true }); }
   // كانفاس واحد ثابت لكل موديل (السبب في eye-core.js). اللي مات بس هو اللي بيتبدّل، والميت مابيتعدّش من الأربعة
@@ -45,7 +47,7 @@ export class Models {
     return out;
   }
   // نور الأوضة للألوان (who.js ground): الكادر كله على 48 عرض. كانفاس 2d لوحده (مش WebGL، فمابيدخلش في حد الأربعة)
-  room(bmp, box, vw, vh) { const w = 48, h = Math.max(8, Math.round(48 * vh / vw)), c = this.wc ||= new OffscreenCanvas(w, h); if (c.height !== h) c.height = h; const x = this.wx ||= c.getContext('2d', { willReadFrequently: true }); bmp.lo ? blit(x, bmp, 0, 0, vw, vh, 0, 0, w, h) : x.drawImage(bmp, 0, 0, w, h);   /* CAM2.crop مقفول: نفس الرسم بالحرف (لو الـbitmap مقاسه غير vw×vh مايتقصّش) */ return ground(x.getImageData(0, 0, w, h).data, w, h, box, vw, vh); }
+  room(bmp, box, vw, vh, bg = false) { const w = 48, h = Math.max(8, Math.round(48 * vh / vw)), c = this.wc ||= new OffscreenCanvas(w, h); if (c.height !== h) c.height = h; const x = this.wx ||= c.getContext('2d', { willReadFrequently: true }); bmp.lo ? blit(x, bmp, 0, 0, vw, vh, 0, 0, w, h) : x.drawImage(bmp, 0, 0, w, h);   /* CAM2.crop مقفول: نفس الرسم بالحرف (لو الـbitmap مقاسه غير vw×vh مايتقصّش) */ const d = x.getImageData(0, 0, w, h).data; if (bg) this.bg = bgOf(d, w, h, box, vw, vh); return ground(d, w, h, box, vw, vh); }
   // العين السريعة بالصناديق (EYE2.fast): bmp قصّة واسعة جاهزة بمقاس ASK×ASK من الصفحة، وm مكانها في الكادر. الصناديق ببكسل الكادر
   scan(bmp, m) { if (!this.det) return null; this.x.drawImage(bmp, 0, 0, ASK, ASK); const k = m.w / ASK, t = now(); return { boxes: this.det.detect(this.c).detections.filter(d => d.categories[0].score >= HI).map(({ boundingBox: b, categories }) => ({ x0: m.sx + b.originX * k, y0: m.sy + b.originY * k, x1: m.sx + (b.originX + b.width) * k, y1: m.sy + (b.originY + b.height) * k, score: categories[0].score })), ms: now() - t }; }
   boxes(src, m) { padded(this.x, src, m, ASK, ASK); const k = m.w / ASK; return this.det.detect(this.c).detections.map(({ boundingBox: b, categories }) => ({ x0: m.sx + b.originX * k, y0: m.sy + b.originY * k, x1: m.sx + (b.originX + b.width) * k, y1: m.sy + (b.originY + b.height) * k, score: categories[0].score })); }
@@ -79,7 +81,7 @@ export class Models {
     // هـ7ب (EYE2.part، زي ByteTrack): مفيش صندوق عادي على العلامة في كل القصص، بس فيه كشف ضعيف (low لحد HI) عليها: القصّة والماسكين عليه زي أي صندوق، والحكم بنفس قاعدة الماسكين (من غير «اللاعب المتوقع»). boxes فيها العادي بس
     const u = smearOf(box, q.smear), map = bodyCut(box, aim, vw, vh, q.max, u), core = this.core; core.paint(bmp, map); core.read(map.H); lap('cut');   // read بتفتّح الضلمة، فالماسكين والهيكل بياخدوا نفس الصورة المتفتّحة
     const out = { box, boxes, map, u, luma: core.luma, asked, ...this.seg('sel', this.sel, core.c) }; lap('sel'); if (q.mul && this.mul) { Object.assign(out, this.seg('mul', this.mul, core.c, q.who)); lap('mul'); }
-    if (q.who) { const c = out.cloth; out.wear = sample(core.px, CW, map.H, c || out.sel, c ? 'mul' : 'sel', this.room(bmp, box, vw, vh), c ? out.sel : null); delete out.cloth; lap('who'); }   // core.px: القصّة قبل التفتيح
+    if (q.who) { const c = out.cloth; out.wear = sample(core.px, CW, map.H, c || out.sel, c ? 'mul' : 'sel', this.room(bmp, box, vw, vh, q.bg), c ? out.sel : null); if (q.bg) out.wear.bg = this.bg; delete out.cloth; lap('who'); }   // core.px: القصّة قبل التفتيح
     if (q.pose) { out.people = core.find(map); lap('pose'); }
     // EYE2.zoom (q.fine = [مقاس، حد]): الماسكين ضعاف تحت كل الرشّات = قصّة أصغر حوالين العلامة والماسكين تاني (بعد الهيكل لأن paint بيكتب على نفس الكانفاس)
     if (q.fine && q.pts?.length) { const top = M => M ? Math.max(...q.pts.map(p => disc(M, map, aim.x + p.x, aim.y + p.y, q.r))) : 0; if (Math.max(top(out.sel), top(out.mul)) < q.fine[1]) { const m2 = fineCut(map, aim, vw, vh, q.fine[0]); core.paint(bmp, m2); core.read(m2.H); out.fine = { map: m2, ...this.seg('sel', this.sel, core.c) }; if (q.mul && this.mul) out.fine.mul = this.seg('mul', this.mul, core.c).mul; lap('fine'); } }

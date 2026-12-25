@@ -51,7 +51,12 @@ export function coinOf(h, det, o = COIN) {
 }
 // حكم 0.9.2 اللي بيعدّي من غير recall (sharp.js: give(…,'old') وfire، patch sharp-old): نفس القاعدة
 export const doubt = h => ({ ...h, status: 'unsure', who: undefined, ally: undefined, lock: undefined, doubt: 'coin', ...EYE2.two && { guess: h.who?.id ?? h.guess ?? null } });   // guess: أقرب اقتراح للـprobe (iface 4، tell.js)
+// الكشّاف (CAM2.torch) وقت كادر at (0 = آخر كشف، اللي حكم 0.9.2 اتبنى عليه): أي قيمة truthy من det.torchLit = مش نور الأوضة (true منوّر، 'mid' انتقال: من إرسال الأمر لحد الرد وشوية). بيرجّع true = لون الكادر مش مفهوم: انتقال، أو منوّر ولسه مفيش نسبة تصحيح (torchfix.js). من غير الكشّاف مفيش الدوال دي = false
+const blind = (det, at) => { const f = det?.torchLit ?? det?.torchFix?.lit; if (!f) return false; const t = at || det.at || performance.now(), lit = f(t); return !!lit && (lit === 'mid' || !det.torchFix?.gains(0, t)); };
+// حكم 0.9.2 (look.js، بصمة متقرية من الكادر ده) مش دليل على حد وقتها. برّه القاعدة: خاص لاتنين (أي حد قدامي هو الخصم). والنسبة موجودة: 0.9.2 بيفضل زي ما هو (قياس صور، torchalt --wired: لاعب غلط 0 تحت الكشّاف على 1.5 و3 و6 م، وقفله كان بياخد 5..13 من الصح)
+export const lampOld = (h, det, at) => { if (!h || h.why || !/^(enemy|ally|down|stranger|mirror)$/.test(h.status) || !blind(det, at)) return false; const room = det.close?.(); return !(room && (det.roster || []).length + (room.down || []).length < 2); };
+export const lampDoubt = h => ({ ...doubt({ ...h, who: undefined }), dim: true });   // dim: سبب الواجهة. من غير تخمين (guess): التخمين نفسه من اللون ده
 // البوابة لحكم 0.9.2 اللي بيعدّي من غير recall: نفس قاعدة who.coin. o = BEL.alike من who.js (oldGate)، أو COIN لـmain.js قبل ما who.js يتحمّل
-export const gate0 = (h, det, o = COIN) => coinOf(h, det, o) ? doubt(h) : h;
+export const gate0 = (h, det, o = COIN, at = 0) => lampOld(h, det, at) ? lampDoubt(h) : coinOf(h, det, o) ? doubt(h) : h;
 // main.js (طلقة من غير الحكم بالبكسل: الموبايل القديم، أو sharp.js لسه بيتحمّل، أو ?pixel=0): Sharp محمّل = gateOld (بـBEL.alike)، وإلا gate0 هنا. alike مقفول = h زي ما هو
-export const shootGate = (h, eye) => !EYE2.alike || !h ? h : typeof eye?.cue?.gateOld === 'function' ? eye.cue.gateOld(h) : gate0(h, eye);
+export const shootGate = (h, eye) => !h ? h : lampOld(h, eye) ? lampDoubt(h) : !EYE2.alike ? h : typeof eye?.cue?.gateOld === 'function' ? eye.cue.gateOld(h) : gate0(h, eye);

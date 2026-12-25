@@ -5,7 +5,8 @@
 // hd: ‏1920×1080 على q ≥ 1. fast: ‏60 فريم على q = 2. tune: فريمات ثابتة (حد أدنى) وتعويض تعريض خفيف في النور العالي. lock: قفل الأبيض في الماتش واختبار الكشف.
 // tip: جملة النور في اللوبي واختبار الكشف. panel: زرار «الكاميرا» في اختبار الكشف. للتجربة: ‎?cam2=1 كله، أو ‎?cam2=hd,panel
 import { NEXT, NEXT_CAM } from './next.js';
-export const CAM2 = { hd: false, fast: false, tune: false, lock: false, tip: false, panel: false, expo: false, crop: false, crisp: false };   // expo: تعريض قصير وقت اللعب. crop: العين تاخد قصّتها من أعلى دقة
+export const CAM2 = { hd: false, fast: false, tune: false, lock: false, tip: false, panel: false, expo: false, crop: false, crisp: false, torch: false };   // expo: تعريض قصير وقت اللعب. crop: العين تاخد قصّتها من أعلى دقة
+// torch: «الكشّاف التكتيكي» (js/eye/torch.js): نور ثابت وأنا بنشّن في الضلمة. مالوش أثر على فتح الكاميرا، ومستني قياس الهوية تحت نوره قبل ما يدخل NEXT_CAM
 // crisp: حدّة درجة الجودة الوسطى (q=1 كانت بتنعّم الكاميرا: MTF 0.32 قصاد 0.5). مفتاح لوحده عشان يتفتح من غير 1080
 // ?cam2=hd,fast أو ?cam2=1 (كله)، أو k=v بقايمة مسموحة: 1/true/on = مفتوح، 0/false/off = مقفول صريح، وcrisp بيقبل texel كمان (= مفتوح). أي قيمة تانية بتتجاهل والمفتاح يفضل على قيمته
 // Map مش object: مفيش وراثة من Object.prototype (hd=constructor وhd=__proto__ كانوا بيحطوا دالة/object truthy). النتيجة boolean بس. المتكرر (hd=1,hd=0): آخر واحد بيكسب
@@ -14,7 +15,7 @@ export function cam2Parse(s, C = CAM2) { if (!s) return C; const T = s.split(','
 try { cam2Parse(new URLSearchParams(location.search).get('cam2')); } catch { }
 if (NEXT) for (const k of NEXT_CAM) if (CAM2[k] === false) CAM2[k] = true;   // نسخة /next/ بس
 
-export const ON = Object.values(CAM2).some(Boolean);   // مرة واحدة بعد قراية الرابط، مش كل فريم
+export const ON = Object.entries(CAM2).some(([k, v]) => v && k !== 'torch');   // مرة واحدة بعد قراية الرابط، مش كل فريم
 export const HD = [1920, 1080], SD = [1280, 720];
 
 // الدرجة من غير caps. ceil: سقف البطء في الماتش. ترتيب النزول (مراجعة التصميم 8):
@@ -50,7 +51,7 @@ export const camGuard = () => sdWhy && `(حارس: ${sdWhy.first ? 'ولا فر�
 /* __camGrab ممكن أي سكريبت من نفس الأصل يكتب فيه، والسطر بيتنسخ ويتبعت: أرقام بس (عدد صحيح ≥ 0، وزمن رقم محدود ≥ 0)، وأي حاجة تانية = 0 أو بتتشال */
 const N = x => Number.isFinite(x) && x >= 0 ? Math.floor(x) : 0, MS = a => Array.isArray(a) ? a.filter(x => typeof x === 'number' && Number.isFinite(x) && x >= 0) : [];
 const grabLine = () => { const G0 = globalThis.__camGrab, G = G0 && typeof G0 === 'object' ? { vf: N(G0.vf), full: N(G0.full), vffail: N(G0.vffail), ms: MS(G0.ms) } : null; if (!G) return CAM2.crop ? ' grab -' : ''; const n = G.vf + G.full; if (!n && !G.vffail) return CAM2.crop ? ' grab -' : ''; const m = G.ms.sort((a, b) => a - b), q = k => m.length ? +m[Math.min(m.length - 1, Math.floor(m.length * k))].toFixed(1) : '-'; return ` grab vf${G.vf}/full${G.full} n${n} p50 ${q(.5)}ms p95 ${q(.95)}ms vffail ${G.vffail}`; };
-export const camRead = () => { try { const g = camGuard() ? ' ' + camGuard() : ''; if (one) return one.read() + g + grabLine(); const v = document.getElementById('cam'); return `cam ${v?.videoWidth || 0}x${v?.videoHeight || 0} keys none${g}${grabLine()}`; } catch { return 'cam ?'; } };
+export const camRead = () => { try { const g = camGuard() ? ' ' + camGuard() : ''; const L = CAM2.torch && globalThis.__torchLine?.(); if (one) return one.read() + g + grabLine() + (L ? ' ' + L : ''); const v = document.getElementById('cam'); return `cam ${v?.videoWidth || 0}x${v?.videoHeight || 0} keys none${g}${grabLine()}`; } catch { return 'cam ?'; } };
 
 const ASK = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } };
 // الرفض ده مش بسبب المقاس: مفيش داعي نجرّب مقاس تاني

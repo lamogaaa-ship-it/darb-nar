@@ -152,7 +152,7 @@ export class Room {
       const late = () => { if (!LINK.tell) return fail(new Error('timeout')); const pc = c?.peerConnection, why = new Error(answered(pc) && !linked(pc) ? 'nopath' : 'timeout'); netFail = failLine(pc); if (hi.back && answered(pc) && pc.iceConnectionState !== 'failed') { park(); end(no, why); } else fail(why); };
       // رجوع وصاحب الغرفة ردّ والطريق لسه بيفتح: الوصلة بتفضل عايشة لحد TRY_MAX، والمحاولات اللي بعدها في مواعيدها بالظبط كأنها مش موجودة. لو فتحت الأول بترجّعه، ولو محاولة جديدة فتحت قبلها بتتقفل. واحدة بس في المرة
       const park = () => { slow = true; this.slow?.drop(); const s = this.slow = { c, p, drop: () => { clearTimeout(s.t); if (this.slow === s) this.slow = null; quiet(() => c.close()); if (this.peer !== p) quiet(() => p.destroy()); } }; s.t = setTimeout(s.drop, TRY_MAX - TRY); };
-      const take = m => { this.up = c; this.id = m.id; this.key = m.key; this.heard = tm(); this.book = Object.create(null); this.busy = Object.create(null); this.hostKeeps = m.keep === 1; this.seated = m.seat === 1; if (isKey(m.tag)) this.retag(m.tag); this.sit(); if (!slow) { this.slow?.drop(); if (!hi.back) this.mid = undefined; return end(ok); } clearTimeout(this.slow.t); this.slow = null; const q = this.peer; this.peer = p; this.left = null; this.win?.(); if (q !== p) quiet(() => q.destroy()); };
+      const take = m => { this.up = c; this.id = m.id; this.key = m.key; this.heard = tm(); this.book = Object.create(null); this.busy = Object.create(null); this.hostKeeps = m.keep === 1; this.seated = m.seat === 1; if (isKey(m.tag)) this.retag(m.tag); this.sit(); if (!slow) { this.slow?.drop(); if (!hi.back) this.mid = this.ended = this.endKey = undefined; return end(ok); } clearTimeout(this.slow.t); this.slow = null; const q = this.peer; this.peer = p; this.left = null; this.win?.(); if (q !== p) quiet(() => q.destroy()); };
       let t = this.jt = setTimeout(late, ms); const stale = (v, rv) => fail(Object.assign(new Error(VERSION_WHY), { v, ...rv != null && { rv } })); this.oops = fail; this.win = () => { end(ok); if (c) quiet(() => c.close()); };   // v: نسخة صاحب الغرفة، عشان نعرف مين فينا يحدّث
       const call = () => {
         if (c || done) return; c = p.connect(PREFIX + this.code, { reliable: true }); if (!c) return fail(new Error('closed'));
@@ -605,7 +605,12 @@ export class Room {
   // نسخة اللعبة اللي على كل موبايل. القايمة بتتحدّث بالأرقام المطلقة بس، عشان main.js يكمّل زي ما هو.
   apply(m) {
     // mid: رقم الماتش عند الحَكَم. sync بـmid غير اللي أعرفه = فاتني ماتش (start أو end ضاعوا وأنا قاطع): بتتعامل كبداية ماتش جديد، أو كنهاية ليه لو خلص (kills وdeaths في القايمة هي النتيجة). صاحب غرفة 0.9.2 مابيبعتش mid فمفيش أثر
-    if (!this.isHost && Number.isInteger(m.mid)) { const was = this.mid; if (was === undefined || m.t !== 'lobby') this.mid = m.mid; if (m.t === 'sync' && was !== undefined && was !== m.mid) m = { ...m, t: m.phase === 'play' ? 'start' : 'end', rejoin: true }; }
+    if (!this.isHost && Number.isInteger(m.mid)) { const was = this.mid; if (m.mid < was) return; if (was === undefined || m.t !== 'lobby') this.mid = m.mid; if (m.t === 'sync' && was !== undefined && was !== m.mid) m = { ...m, t: m.phase === 'play' ? 'start' : m.mid === this.ended ? 'sync' : 'end', rejoin: true }; }
+    // نتيجة الماتش مرة واحدة: end مكررة مابتوصلش للشاشة (عدّاد المكسب كان بيزيد مرتين، والشاشة بترجع للنتيجة)، والحالة والمسح بيتنفذوا عادي. الحَكَم مابيبعتش mid مع end (السلك زي 0.9.4)، فـended = رقم آخر نتيجة:
+    // بلعب = رقم الماتش اللي بلعبه. مش بلعب (start ضاعت): نفس محتوى آخر نتيجة = مكررة، وغير كده ماتش جديد = اللي بعد آخر رقم. المحتوى هو الآمن لأن المكررة نفس الرسالة بالحرف، والغلط الوحيد: ماتش start بتاعته ضاعت وطلع بنفس القتلات والطلقات بالظبط.
+    // ended تخمين، فمابتلمسش mid (رسايل اللوبي بتتساب لو رقمها أقل من mid)، وأي دليل إن فيه ماتش شغّال بيمسحها
+    let dup = false; if (!this.isHost && (m.t === 'start' || m.phase === 'play')) this.ended = this.endKey = undefined;
+    if (!this.isHost && m.t === 'end' && this.mid !== undefined) { const key = JSON.stringify([m.abort, m.players?.map(p => [p.id, p.kills, p.deaths, p.st])]), exact = Number.isInteger(m.mid) ? m.mid : this.phase === 'play' ? this.mid : null; dup = this.ended !== undefined && (exact === null ? key === this.endKey : exact === this.ended); if (!dup) { this.ended = exact ?? Math.max(this.mid, this.ended ?? 0) + 1; this.endKey = key; } }
     if (m.t === 'sig') { if (!validSig(m.sig)) return; m = { ...m, sig: sigPal(m.sig) }; (this.book[m.of] ||= Object.create(null))[m.by] = m.sig; }   // حَكَم خبيث: القارئ بيفحص pal بنفسه
     if (m.t === 'end' && !(KEEP_SIG.on && m.keep === 1)) this.book = Object.create(null);   // من غير keep (صاحب غرفة قديم أو مفتاحه مقفول) بتتمسح زي 0.9.4: لو احتفظنا لوحدنا الشاشة هتقول «اتصوّر» والغرفة مستنية
     if (KEEP_SIG.on) this.kept(m); else if (m.players) this.busy = Object.create(null);   // اتقفل والشاشة مفتوحة: مفيش «بيصوّر» عالقة
@@ -619,7 +624,7 @@ export class Room {
     if (m.t === 'rec' && !q) { const c = this.crew?.find(c => c.id === m.id); if (c) c.rec = m.on; }   // مصوّر
     if (q) { if (m.t === 'away') q.away = m.on; else if (m.t === 'rec') q.rec = m.on; else if (m.t === 'hp') { q.hp = m.hp; q.sh = m.sh ?? q.sh; if (m.pop) q.helm = false; } else if (m.t === 'gun') q.gun = m.w; else if (m.t === 'kit') q.kit = cleanKit(m.kit || {}) || q.kit; else if (m.t === 'ready') q.ready = m.on; else if (m.t === 'revived') Object.assign(q, { alive: true, hp: m.hp, sh: m.sh }); else if (m.t === 'spawn') { q.alive = true; q.hp = m.hp ?? 100; q.sh = m.sh ?? q.sh; q.kit = cleanKit(m.kit || {}) || q.kit || DEF_KIT; q.helm = q.kit.helmet; q.gun = q.kit.main; } }
     const k = m.t === 'kill' && this.list?.find(p => p.id === m.from); if (k) k.streak = m.streak;
-    this.on(m);
+    if (!dup) this.on(m);
   }
   kept(m) {
     if (m.t === 'sigdrop' && m.of === this.id && this.tagNext) { this.retag(this.tagNext); this.tagNext = null; }

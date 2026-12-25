@@ -34,8 +34,8 @@ const oklab = a => a ? `oklab(${+a[0]} ${+a[1]} ${+a[2]})` : '#999';
 const colors = sg => (EYE2.wear || EYE2.who) && validPal(sg?.pal) && sg.pal.rgb.length ? sg.pal.rgb : null,   // rgb: [] (مفيش لقطة تنفع) = زي من غير ألوان
   strip = (L, dir = '90deg') => `linear-gradient(${dir},${L.map((q, i) => `rgb(${q[0] | 0},${q[1] | 0},${q[2] | 0}) ${i * 100 / L.length}% ${(i + 1) * 100 / L.length}%`).join(',')})`;
 // التصوير الجديد (js/ui/wearscan.js) بيتحمّل بـimport() لما EYE2.wear بس: المفتاح مقفول = ولا بايت زيادة في أول الصفحة
-// فشل التحميل (أوفلاين/404) = wsBad: المسار القديم زي 0.9.2 (من غير «بنجهّز…» ولا ضيف)، ومحاولة واحدة بس، عشان «صوّره» و«ابدأ» مايتقفلوش للأبد
-let WS = null, wsP = null, wsBad = false; const ws = () => WS || (EYE2.wear && !wsP && !wsBad && (wsP = import('./wearscan.js').then(m => { WS = m.wearScan; if (room) lobby.draw(room); }, () => { wsBad = true; if (room) lobby.draw(room); })), WS);
+// فشل التحميل (أوفلاين/404) أو تعليق أكتر من 20 ث = wsBad: المسار القديم زي 0.9.2 (من غير «بنجهّز…» ولا ضيف)، ومحاولة واحدة بس، عشان «صوّره» و«ابدأ» مايتقفلوش للأبد
+let WS = null, wsP = null, wsBad = false, wsT = 0; const WS_MS = 20000, ws = () => WS || (EYE2.wear && !wsP && !wsBad && (wsP = import('./wearscan.js').then(m => { clearTimeout(wsT); WS = m.wearScan; wsBad = false; if (room) lobby.draw(room); }, () => { clearTimeout(wsT); wsBad = true; if (room) lobby.draw(room); }), wsT = setTimeout(() => { if (!WS) { wsBad = true; if (room) lobby.draw(room); } }, WS_MS)), WS);   // import معلّق من غير ما يفشل: بعد 20 ث من أول رسم بـwear = wsBad (المسار القديم)، ولو وصل بعدها يتركّب عادي (wsBad يتشال)
 let prep = 0;   // «بنجهّز…»: بيرسم تاني كل ثانية لحد ما الموديلات تتركّب
 // «لبسكم شبه بعض»: ألوان واحد بتفسّر 60% أو أكتر من ألوان التاني. الدالة الأدق عند ج-عين (lobby.same(fn) بيبدّلها: fn(sigA, sigB) = 0..1)
 let same = (a, b) => Math.max(alike(a.pal, b.pal), alike(b.pal, a.pal)); const SAME = .6;

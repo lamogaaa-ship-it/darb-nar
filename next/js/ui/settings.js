@@ -8,9 +8,10 @@
 import { icon } from './icons.js';
 import { PALETTES, setColors } from '../fx/colors.js';
 import { platform } from '../platform.js';
+import { CAM2 } from '../camera.js';
 import { mountReticle } from './retset.js';
 
-export const DEF = { level: 'clean', hand: 'right', aim: 'hold', dip: true, view: 'first', calm: null, nums: 'on', buzz: true, vol: false, size: 1, palette: 'normal', kit: 'smoke', sway: 'normal', sens: 1, pos: {}, btn: {} };
+export const DEF = { level: 'clean', hand: 'right', aim: 'hold', dip: true, view: 'first', calm: null, nums: 'on', buzz: true, vol: false, size: 1, palette: 'normal', kit: 'smoke', sway: 'normal', sens: 1, ...CAM2.torch && { torch: 'auto' }, pos: {}, btn: {} };
 const SIZE = { small: .86, mid: 1, big: 1.2 };
 // حجم وشفافية كل زرار لوحده («عدّل الأزرار»): الرقم هو ترتيب القيمة. الحجم ضارب في الأصلي (الضرب 16.5% من الارتفاع والباقي 11%، فأكبر حجم 18.5% و12.3% جوه المعيار)، والشفافية ضارب في خلفية الزرار الساكنة (38%)
 export const BTN_SIZE = [.86, 1, 1.12], BTN_ALPHA = [.6, 1, 1.5];
@@ -33,12 +34,14 @@ const ROWS = [
   ['buzz', 'الاهتزاز', [[true, 'شغّال'], [false, 'مقفول']], 'Safari على iPhone مابيدعموش'],
   // التطبيق على أندرويد بس (platform.keys). في المتصفح السطر مابيتعملش
   ...platform.keys ? [['vol', 'زراير الصوت تضرب', [[true, 'شغّال'], [false, 'مقفول']], 'في الماتش والتدريب بس، والصوت مابيتغيّرش. برّه اللعب بترجع للصوت']] : [],
+  // CAM2.torch بس، والسطر بيبان لو الموبايل بيدعم (settings.torchOK من main.js)
+  ...CAM2.torch ? [['torch', 'كشّاف في الضلمة', [['auto', 'تلقائي'], ['off', 'مقفول']], 'بينوّر وإنت بتنشّن لما المكان ضلمة بس. النور بيبان للّي قدامك']] : [],
   ['calm', 'وميض أقل', [[true, 'شغّال'], [false, 'مقفول']]],
   // جودة الرسم مش جزء من dn-ui: بتتثبّت في منظّم الجودة (js/cine/gov.js، مفتاح dn-q) عن طريق settings.quality اللي main.js بيربطه
   ['q', 'جودة الرسم', [['auto', 'تلقائي'], ['2', 'عالية'], ['1', 'متوسطة'], ['0', 'خفيفة']], 'تلقائي: اللعبة بتنزّل الجودة لوحدها لو الموبايل تقل'],
   ['palette', 'ألوان الخصم والزميل', Object.entries(PALETTES).map(([k, p]) => [k, p.name, [p.foe, p.mate]]), 'بتتلخبط بين لونين؟ اختارهم من هنا'],
 ];
-const OK = { nums: ['on', 'sum', 'off'], level: ['full', 'clean', 'cine'], hand: ['right', 'left'], aim: ['hold', 'tap'], view: ['first', 'shoulder'], kit: ['smoke', 'flash'], sway: ['off', 'light', 'normal'], palette: Object.keys(PALETTES), size: Object.values(SIZE), sens: SENS };
+const OK = { nums: ['on', 'sum', 'off'], level: ['full', 'clean', 'cine'], hand: ['right', 'left'], aim: ['hold', 'tap'], view: ['first', 'shoulder'], kit: ['smoke', 'flash'], sway: ['off', 'light', 'normal'], palette: Object.keys(PALETTES), size: Object.values(SIZE), sens: SENS, torch: ['auto', 'off'] };
 const plain = o => o && typeof o === 'object' && !Array.isArray(o) ? o : {};   // رقم أو نص أو true أو مصفوفة في التخزين = كأنها مش موجودة
 const json = k => { try { return plain(JSON.parse(localStorage.getItem(k))); } catch { return {}; } };
 const read = () => { const r = json('dn-ui'), b = json('dn-ui-btn'); if (Object.keys(b).length) r.btn = b; return r; };   // الأحجام في مفتاح لوحدها: 0.9.2 بتعيد حفظ dn-ui من غيرها
@@ -106,7 +109,7 @@ function mount() {
   }
   document.getElementById('st-close').onclick = () => settings.close(); for (const b of more?.querySelectorAll('button') || []) b.addEventListener('click', () => settings.close());
 }
-function paint() { if (!panel) return; for (const row of panel.querySelectorAll('.st-row')) { const k = row.dataset.k, cur = k === 'q' ? String(settings.quality?.get() ?? 'auto') : String(k === 'calm' ? settings.calm : v[k]); for (const b of row.lastChild.children) { const on = b.dataset.val === cur; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); } } }
+function paint() { if (!panel) return; for (const row of panel.querySelectorAll('.st-row')) { const k = row.dataset.k; if (k === 'torch') row.style.display = settings.torchOK?.() ? '' : 'none'; const cur = k === 'q' ? String(settings.quality?.get() ?? 'auto') : String(k === 'calm' ? settings.calm : v[k]); for (const b of row.lastChild.children) { const on = b.dataset.val === cur; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); } } }
 
 // ---------- عدّل الأزرار ----------
 // الزراير بتتسحب من مكانها، وماتخرجش برّه المساحة الآمنة. لمسة على زرار بتختاره: حجمه وشفافيته من الشريط. القوالب بترجّع الأماكن للأصل. كل اللمس هنا مابيوصلش للّعب.
