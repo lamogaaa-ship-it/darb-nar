@@ -114,6 +114,9 @@ export function settle(P, R, place, old, o = BEL, none = false) {
 // مكان شخص: { x, y } بكسل الكادر وقت at، size (نص طول الجذع تقريبًا زي detect follow)، dist بالمتر
 // pan(a, b): لفّة الموبايل من a لـb ببكسل الكادر (detect.pan)، أو null = مانعرفش (من غير جيرو أو لفّ أكتر من 60°)
 // f: البعد البؤري ببكسل الكادر
+// قاعدة sure شغّالة هنا؟ الشرط الوحيد، والكل بيسأله: ربط التتبّع (detect.js follow، بـwho.sureFor)، والقفل هنا، واللون حوالين العلامة (who.js). برّه القاعدة = 11d6158 بالحرف في الكل، عشان نص القاعدة من غير النص التاني بيحسم طلقات من غير حارس
+// الخاص لاتنين بس: أي حد قدامي هو الخصم، فمفيش «مين». ومفيش ولا لاعب متصوّر: مفيش لون يرجّع القفل
+export const sureOn = (place, R) => !!EYE2.sure && !!R && !(place === 'private' && Object.keys(R).filter(id => !R[id].self).length < 2) && Object.values(R).some(r => r.pal);
 export class Belief {
   constructor(o = BEL) { this.o = o; this.T = new Map(); this.mem = new Map(); this.base = null; }
   wipe() { this.T.clear(); this.mem.clear(); this.base?.wipe(); }
@@ -134,10 +137,10 @@ export class Belief {
   pin(tid, key, now, pos = null) { const b = this.track(tid, now); b.lock = key; b.lockAt = now; b.pinned = true; b.L.set(key, Math.max(b.L.get(key) || 0, LN(this.o.lock))); if (pos) b.pos = pos; if (key !== NONE && key !== SELF && pos) this.mem.set(key, { ...pos, at: now }); return b; }
   // التتبعات اللي شايفينها دلوقتي (detect.js follow بعد كل لقطة): مكانها، والقديم بيموت بعد life وقفله بيروح للذاكرة
   see(list, now) {
-    this.base?.see(list, now); this.at = now; if (list.length > 1) this.manyAt = now;
-    for (const q of list) { const b = this.track(q.tid, now); b.seen = now; b.pos = q; if (EYE2.sure && q.mix > (b.mix ?? 0)) { if (!b.mix || b.known && q.mix - b.mix > this.o.sure.alone) b.dup = true; if (q.mixWhy !== 'cross') b.dup = false; b.solo = q.mixWhy !== 'cross' && q.mixWhy !== 'swap' && (!b.mix || b.known || !!b.solo); b.mix = q.mix; b.known = false; if (q.mixWhy === 'cross' || q.mixWhy === 'swap') b.near = q.mix; } if (b.lock != null && b.lock !== NONE && b.lock !== SELF && !this.loose(b)) this.mem.set(b.lock, { ...q, at: now }); }
-    if (EYE2.sure) for (const q of list) { const b = this.T.get(q.tid); if (b.solo && Math.abs((this.manyAt ?? -1e9) - b.mix) <= this.o.sure.alone) b.solo = false; }
-    if (EYE2.sure) for (const q of list) { const b = this.T.get(q.tid); if (q.apart) b.apart = now; if (!b.mix) continue; if (Math.abs((b.apart ?? -1e9) - b.mix) <= this.o.sure.alone) b.dup = false; if (b.dup && now - b.mix >= this.o.sure.alone) b.known = true; }
+    if (this.base) this.base.on = this.on; this.base?.see(list, now); this.at = now; if (list.length > 1) this.manyAt = now;
+    for (const q of list) { const b = this.track(q.tid, now); b.seen = now; b.pos = q; if (this.on && q.mix > (b.mix ?? 0)) { if (!b.mix || b.known && q.mix - b.mix > this.o.sure.alone) b.dup = true; if (q.mixWhy !== 'cross') b.dup = false; b.solo = q.mixWhy !== 'cross' && q.mixWhy !== 'swap' && (!b.mix || b.known || !!b.solo); b.mix = q.mix; b.known = false; if (q.mixWhy === 'cross' || q.mixWhy === 'swap') b.near = q.mix; } if (b.lock != null && b.lock !== NONE && b.lock !== SELF && !this.loose(b)) this.mem.set(b.lock, { ...q, at: now }); }
+    if (this.on) for (const q of list) { const b = this.T.get(q.tid); if (b.solo && Math.abs((this.manyAt ?? -1e9) - b.mix) <= this.o.sure.alone) b.solo = false; }
+    if (this.on) for (const q of list) { const b = this.T.get(q.tid); if (q.apart) b.apart = now; if (!b.mix) continue; if (Math.abs((b.apart ?? -1e9) - b.mix) <= this.o.sure.alone) b.dup = false; if (b.dup && now - b.mix >= this.o.sure.alone) b.known = true; }
     // بند 7 (alike، swap): تتبعين مقفولين على زوج شبيه قرّبوا لأقل من عرض جسم ونص = التتبع ممكن يتبدّل (detect.follow أقرب جار): القفلين وآخر مكانهم بيتمسحوا
     const tw = EYE2.alike && this.o.alike?.swap && this.tw; if (tw) { const L = list.map(q => [q, this.T.get(q.tid)]).filter(([, b]) => b?.lock != null && b.lock !== NONE && b.lock !== SELF);
       for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const [p, a] = L[i], [q, c] = L[j]; if (!tw(a.lock, c.lock)) continue; const w = 1.5 * Math.max(p.size || 0, q.size || 0);
@@ -146,10 +149,10 @@ export class Belief {
   }
   // EYE2.sure: التتبع ده حصله حدث (mix) بعد آخر مرة اتعرف، والمقفول عليه لاعب متصوّر؟ القفل والمتجمّع بيفضلوا زي ما هم (ودليل «مش لاعب» معاهم)، بس مابيقولوش «اللاعب ده هنا» ولا بيدّوا ضرر
   // لاعب من غير بصمة لبس سليمة: مفيش لون يرجّع القفل، فهو زي المقفول
-  loose(b, id = b.lock) { return !!(EYE2.sure && b.mix && !b.known && this.R?.[id]?.pal); }
+  loose(b, id = b.lock) { return !!(this.on && b.mix && !b.known && this.R?.[id]?.pal); }
   // الضرر من غير لون واضح موقوف على التتبع ده (طلقة على كادر at؛ 0 = دلوقتي)؟ خاص لاتنين: أي حد قدامي هو الخصم، فمفيش «مين»
   // dark: الكادر ده ضلمة (recall). بيستنى alone بعد الحدث عشان يتأكد إن محدش ظهر
-  hung(b, at, place, R, dark = false) { if (dark && this.o.sure?.dark && b?.solo && (at || this.at) - b.mix >= this.o.sure.alone) return false; return !!(EYE2.sure && b?.mix && (at > 0 && at <= b.mix || !b.known)) && !(place === 'private' && Object.keys(R).filter(id => !R[id].self).length < 2); }
+  hung(b, at, place, R, dark = false) { if (dark && this.o.sure?.dark && b?.solo && (at || this.at) - b.mix >= this.o.sure.alone) return false; return !!(b?.mix && (at > 0 && at <= b.mix || !b.known)) && sureOn(place, R); }
   // اللاعبين المقفولين على تتبعات تانية شايفينها دلوقتي (مش في مكانين)
   busy(tid, now, fresh = 400) { const S = new Set(); for (const [q, b] of this.T) if (q !== tid && b.lock != null && b.lock !== NONE && b.lock !== SELF && now - b.seen <= fresh && !this.loose(b)) S.add(b.lock); return S; }
   // آخر مكان (4.2): وزن لكل لاعب لشخص في pos دلوقتي. لاعب في حدود deg وبُعده قريب = ×near، بينزل لـ×1 من mem لـmemMax
@@ -192,7 +195,7 @@ export class Belief {
     const r0 = q.base0 ? who(q.base0) : null, out = a && (a !== who(b0) && !k0 || r0 && a !== r0) ? { status: 'pend', p: v.p, why: 'alike', L: v.L } : v; return { ...out, Lb: b0.L, base: { status: b0.status, id: b0.id ?? null, why: b0.why ?? null, ...b0.pin && { pin: true } } };
   }
   decide(q, o = this.o, learn = true) {
-    this.R = q.R; const mx = EYE2.sure && q.tid != null && Object.values(q.R).some(r => r.pal) ? this.T.get(q.tid) : null, late = !!mx?.mix && q.at <= mx.mix; if (late) learn = false;   // كادر من قبل الحدث: صاحب التتبع دلوقتي ممكن يكون غيره، فمابيعلّمش
+    this.R = q.R; this.on = sureOn(q.place, q.R); const mx = this.on && q.tid != null ? this.T.get(q.tid) : null, late = !!mx?.mix && q.at <= mx.mix; if (late) learn = false;   // كادر من قبل الحدث: صاحب التتبع دلوقتي ممكن يكون غيره، فمابيعلّمش
     // held: القفل بتاع قبل الحدث بيتحسب؟ null = مفيش حدث معلّق
     const held = mx && this.hung(mx, q.at, q.place, q.R, q.dark) ? !q.R[mx.lock]?.pal : null;
     const O0 = opts(q.place, o), { tid, R, now } = q, b = tid != null ? this.T.get(tid) : null, O = EYE2.alike && R && Object.values(R).some(r => r.tw) ? { ...O0, tw: (a, c) => !!R[a]?.tw?.has(c), n3: id => [...R[id]?.n3 || []].some(j => R[j] && !R[j].self), fresh: !b?.L?.size } : O0, _tw = (this.tw = O.tw || null), busy = this.busy(tid, now), L = q.L || colour(q.d, q.k, q.old, O), self = Object.keys(R).find(id => R[id].self);

@@ -8,7 +8,7 @@
 // الطلقة:  التفسير = كام في المية من بكسلات اللبس الباينة جوه الصندوق قريبة (tol) من لون عند اللاعب. الحضور = كام من ألوان اللاعب (بوزنها) باين، لما الجسم كله باين.
 import { EYE2 } from './flags.js'; import { PIX } from './pix.js';
 import { focalOf } from '../lens.js';
-import { Belief, BEL } from './belief.js';   // هـ2: الاعتقاد على التتبع (WHO_PLAN 4.1 لـ4.3 والقسم 5)
+import { Belief, BEL, sureOn } from './belief.js';   // هـ2: الاعتقاد على التتبع (WHO_PLAN 4.1 لـ4.3 والقسم 5)
 import { validPal, alike, PAL } from './pal.js'; export { validPal, alike };
 import * as CO from './coin.js'; export { alikeZ, mutualZ, GUEST, doubt } from './coin.js';   // ج-عين: التوائم والضيوف والقرعة في coin.js (خفيف لـmain.js)، بقيم BEL.alike هنا
 const { alikeZ, mutualZ, doubt } = CO;
@@ -105,7 +105,7 @@ export function under(w, map, B, X, Y, h, dx = 0, dy = 0, o = WHO.spot, need = W
 }
 // فيه حد تاني جنب ده دلوقتي؟ التتبع اتقاطع قريب (near، حتى لو الكاشف دمج الاتنين في صندوق واحد) أو صندوق تاني راكب على صندوقه. الدويل الخاص: أي حد هو الخصم. tid: التتبع أو null
 function crowded(det, P, box, tid, place, R, o = WHO.spot) {
-  const B = det.belief, b = tid != null ? B?.T.get(tid) : null; if (!EYE2.sure || place === 'private' && Object.keys(R).filter(id => !R[id].self).length < 2) return false; if (b?.near && P.at - b.near < o.ms) return true;
+  const B = det.belief, b = tid != null ? B?.T.get(tid) : null; if (!sureOn(place, R)) return false; if (b?.near && P.at - b.near < o.ms) return true;
   const area = q => Math.max(0, q.x1 - q.x0) * Math.max(0, q.y1 - q.y0); return (P.boxes || []).some(q => q !== box && area({ x0: Math.max(q.x0, box.x0), y0: Math.max(q.y0, box.y0), x1: Math.min(q.x1, box.x1), y1: Math.min(q.y1, box.y1) }) > o.lap * Math.min(area(q), area(box)));
 }
 // حد ورا اللاعب id وباين منه حتة جوه صندوقه، من غير صندوق ولا هيكل ولا تقاطع: العلامة برّه هيكله (h.out من pixel.js judge، بالجذع)، وعليها لبس كفاية مش بتاعه (e أقل من oe).
@@ -305,6 +305,8 @@ export function guestGate(u, d, B, tid, at, teach = true, o = WHO) {
 const bel = det => det.belief ||= new Belief();
 // الوقت، والبعد البؤري، ولفّة الموبايل بين وقتين (null من غير جيرو أو لفّة أكتر من 60°: الذاكرة مابتتحسبش)، واللاعبين
 function ctx(det, R, place) { const v = det.v, f = focalOf(v.videoWidth, v.videoHeight); return { now: performance.now(), f, place, R, pan: (a, b) => { const q = det.drift?.(a, b); return q && q.z < -.5 ? { x: -f * q.x / -q.z, y: f * q.y / -q.z } : null; } }; }
+// من غير who القفل نايم (sharp.js مابينادهش seen)، فالربط الجديد لوحده = نص قاعدة
+export const sureFor = det => { if (!EYE2.sure || !EYE2.who) return false; const { place, R } = roomOf(det); return sureOn(place, R); };   // detect.js follow بتسأل قبل ما تختار الربط
 function roomOf(det, z = 'all') { const room = det.close(), place = room ? 'private' : 'public', R = {}; for (const r of det.roster || []) R[r.id] = { ally: !!r.ally, ...EYE2.sure && { pal: validPal(r.sig?.pal) } }; for (const r of room?.down || []) R[r.id] = { down: true }; if (det.me?.sig) R.me = { self: true };
   if (EYE2.alike) { const T = twinsOf(det, BEL.alike.mutual, z), T3 = twinsOf(det, BEL.alike.near, z); for (const id in R) { R[id].tw = T.get(id) || new Set(); R[id].n3 = T3.get(id) || new Set(); } } return { place, R }; }   // n3: حد شبهه ≥ .3 (البند 1، مراجعة Fable النهائية)
 // alike: مين شبه مين في الروستر، بنفس حكم «لبسكم شبه بعض» في اللوبي (pal.js alike من الناحيتين ≥ BEL.alike.mutual). المنطقة الميتة وشيل صوت 0.9.2 و«مفيش قرعة» بين دول بس،
@@ -363,7 +365,9 @@ export function apart(det, t, o = BEL.sure) {
 // كل كشف (sharp.js seen): التتبعات اللي شايفينها، وآخر مكان للمقفول منهم. برّه الماتش: الاعتقاد والذاكرة بيتمسحوا (أرقام بس، مفيش صورة)
 export function seen(det) {
   if (!det.room?.()) { det.belief?.wipe(); return; } const B = bel(det), T = (det.tracks || []).filter(t => t.tid != null);
-  B.see(EYE2.sure || EYE2.guestgap && guestsOf(det).length ? unbroken(B, T, det.at, ctx(det).pan).map((q, i) => EYE2.sure && apart(det, T[i]) ? { ...q, apart: true } : q) : T.map(t => ({ tid: t.tid, x: t.x, y: t.y, size: t.size, dist: t.o?.dist, at: t.at })), det.at);
+  // sure اتقلب في نص الماتش (لوحة التجربة): الأقفال وآخر مكان وعلامات التقاطع بيتصفّروا، والهوية بتتعرف من جديد. مفيش قفل قديم بيدّي ضرر ولا تعليق بيفضل
+  if (B.sure !== undefined && B.sure !== EYE2.sure) { B.wipe(); for (const t of det.tracks || []) delete t.mix, delete t.mixWhy; det.lost = null; } B.sure = EYE2.sure;
+  B.on = sureFor(det); B.see(B.on || EYE2.guestgap && guestsOf(det).length ? unbroken(B, T, det.at, ctx(det).pan).map((q, i) => B.on && apart(det, T[i]) ? { ...q, apart: true } : q) : T.map(t => ({ tid: t.tid, x: t.x, y: t.y, size: t.size, dist: t.o?.dist, at: t.at })), det.at);
 }
 // ألوان التتبع اللي تحت العلامة من ماسك التسخين (مرتين لتلاتة في الثانية بالكتير، WHO 4.1): نفس حساب الطلقة، ومن غير حكم
 export function learn(P, det) {

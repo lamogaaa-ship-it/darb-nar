@@ -181,7 +181,7 @@ export class Detector {
       if (o.boxed) return t;   // صندوق من غير هيكل: لبسه ماتشافش، فالدرجات زي ما هي من آخر مرة الهيكل شافه
       const sum = {}; t.w = t.w * .8 + 1; for (const r of all) sum[r.id] = (t.sum[r.id]?.sig === r.sig ? t.sum[r.id].s * (1 - 1 / t.w) + score(o.sig, r.sig) / t.w : score(o.sig, r.sig)), sum[r.id] = { s: sum[r.id], sig: r.sig }; t.sum = sum; return t;
     });
-    if (S) { this.lost = old.filter(q => !used.has(q)); S.mark(this, this.tracks, mine, this.lost); }
+    if (S) { this.lost = old.filter(q => !used.has(q)); S.mark(this, this.tracks, mine, this.lost); } else this.lost = null;
   }
   // سرعة الشخص في الكادر (بكسل في المللي) من غير لفّة الموبايل. تحت ربع متر في الثانية رعشة كشف، وفوق 5 غلطة تتبّع. الطول من الجذع: حوالي نص متر
   pace(t, mx, my, at, size) {

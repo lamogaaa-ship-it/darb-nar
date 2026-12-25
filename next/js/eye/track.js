@@ -11,6 +11,7 @@ export const TRACK = {
   side: .75,       // تقاطع: المركزين أقرب من كده (أحجام جذع، أفقي)، ورأسي tall
   tall: 1.5,
   jump: .3, accel: 4, blind: 1.5,   // نطّة: بعيد عن المتوقّع أكتر من jump + accel × الثواني (blind: من غير جيرو، ومن غير توقّع)
+  far: 1,          // سقف النطّة مهما الغياب طال: اللاعب لوحده وهو بيقلب اتجاهه وبيغيب 0.9 بالكتير (محاكاة)
   size: .4,        // |لوغاريتم| تغيّر المقاس في كشف واحد
   gap: 400,        // غياب من غير هيكل ولا صندوق جديد (مللي)
   odd: .35,        // اللبس بقى شبه نفسه أقل من كده (similar، 0..1)
@@ -45,7 +46,7 @@ export function mark(det, tracks, M, lost) {
     const hit = why => { t.mix = at; t.mixWhy = why; }, f = ahead(det, q, at), last = q.trail?.length ? q.trail[q.trail.length - 1][0] : q.at, dt = (at - (q.o.boxed ? last : q.at)) / 1000, big = Math.max(t.size, q.size), gyro = on(q.at), e = Math.min(Math.hypot(t.x - f.x, t.y - f.y), Math.hypot(t.x - f.rx, t.y - f.ry)) / big;
     if (dim) hit('swap'); if (t.ev - (q.ev ?? q.at) > TRACK.gap) hit('gap');
     if (!o.boxed && !q.o.boxed && Math.abs(Math.log(t.size / q.size)) > TRACK.size) hit('size');
-    if (e > TRACK.jump + (gyro ? TRACK.accel : TRACK.blind) * dt) hit('jump'); });
+    if (e > Math.min(TRACK.far, TRACK.jump + (gyro ? TRACK.accel : TRACK.blind) * dt)) hit('jump'); });
   // شبح: صندوق أقدم من هيكل صاحبه، وصاحبه مشي منه وهيكله باين. مش حد تاني، فمابيعملش تقاطع ومابيدخلش في ربط الهياكل
   for (const t of tracks) { const b = t.o.boxed && det.boxes.find(b => b.id === t.o.bid); if (!b) { t.ghost = false; continue; } const q = M.get(tracks.indexOf(t))?.q; t.gAt = b.at; t.ghost = q?.ghost && q.gAt === b.at || !(q && !q.o.boxed) && tracks.filter(k => !k.o.boxed && own(det, k, b)).length === 1; }   // نفس كشف الصندوق = نفس الحكم (مفيش دليل جديد)
   // تقاطع: مع أي تتبّع تاني (الغايب بمكانه المتوقّع)، أو صندوق مش بتاعه

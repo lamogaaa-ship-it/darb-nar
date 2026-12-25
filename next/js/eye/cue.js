@@ -3,6 +3,7 @@
 // الملف ده بيتحمّل لما EYE2.cue يبقى true بس. القصّات بتعدّي على نفس الـworker بالدور، ومحسوبة من ميزانية وقت فالكشف العادي مايقعش.
 import { CW, focalOf, within } from '../lens.js';
 import { score, decide } from '../look.js';
+import { EYE2 } from './flags.js';
 
 export const CUE = {
   at: [12, 3], fit: 1.25,            // مسافة كل قصّة بالمتر، وطول الشخص فيها
@@ -24,7 +25,7 @@ export class Cue {
   constructor(det, rule = CUE) { this.det = det; this.rule = rule; this.past = []; this.jobs = []; this.tank = null; this.t = 0; this.ms = 0; this.bad = 0; this.stat = { shots: 0, jobs: 0, crops: 0, full: 0, reuse: 0, late: [] }; }
 
   // بعد كل كشف عادي: نفتكر مين كان فين لمدة قصيرة
-  seen() { const d = this.det; this.past = [...this.past.filter(t => t.at > d.at - CUE.keep && t.at < d.at), ...d.tracks.map(t => ({ x: t.x, y: t.y, size: t.size, at: t.at, sum: t.sum, w: t.w, id: this.idOf(t.o) }))]; }
+  seen() { const d = this.det; this.past = [...this.past.filter(t => t.at > d.at - CUE.keep && t.at < d.at), ...d.tracks.map(t => ({ x: t.x, y: t.y, size: t.size, at: t.at, sum: t.sum, w: t.w, id: this.idOf(t.o), ...EYE2.drop && { o: t.o } }))]; }
   idOf(o) { const v = this.det.identify(o); return (v.who || v.ally)?.id ?? null; }
   // العلامة اتحركت قد إيه (بكسل الكادر) من وقت t لحد دلوقتي
   off(t) { const m = this.det.map, f = focalOf(m.vw, m.vh), d = this.det.drift?.(t); return d && d.z < -.5 ? { x: f * d.x / -d.z, y: -f * d.y / -d.z } : { x: 0, y: 0 }; }

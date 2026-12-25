@@ -36,6 +36,13 @@ export function disc(mask, m, X, Y, r) {
   for (let j = Math.max(0, Math.floor(y - q)); j <= Math.min(CW - 1, y + q); j++) for (let i = Math.max(0, Math.floor(x - q)); i <= Math.min(CW - 1, x + q); i++) if (mask[j * CW + i] > top && Math.hypot(i + .5 - x, j + .5 - y) <= q) top = mask[j * CW + i];
   return top / 255;
 }
+// الماسك الكبير من حكم قبله (plate.back، لحد SHARP.back أو far). EYE2.stale: الصغير من الكادر الحالي شايف النقطة ومحيطها (PIX.near) فاضيين = الشخص مشي، والقديم ملغي (صفر).
+// هدف مالي الكادر (الصندوق >= nearTall من طوله): الصغير بيفوّت حتت كبيرة من الجسم، فالمحيط بيكبر مع عرض الصندوق (nearBox، بسقف nearMax درجة)
+// النقطة برّه قصّة الصغير = الصغير مايعرفش، فالقديم زي ما هو. فيه بكسل شخص جنب النقطة = القديم زي ما هو (الصغير بيفوّت الأطراف)
+export function older(plate, X, Y, r) {
+  const { back: b, map: m, fine: F } = plate; if (EYE2.stale) { const x = (X - m.sx) / m.k, y = (Y - m.sy) / m.k, B = plate.box, wide = B && plate.vh && B.y1 - B.y0 >= PIX.nearTall * plate.vh ? Math.min((B.x1 - B.x0) * PIX.nearBox, triR(plate, PIX.nearMax)) : 0, R = Math.max(r, triR(plate, PIX.near), wide); if (x >= 0 && x < CW && y >= 0 && y < CW && disc(plate.sel, m, X, Y, R) < PIX.no && !(F && disc(F.sel, F.map, X, Y, R) >= PIX.no)) return 0; }
+  return disc(b.plate.mul, b.plate.map, X + b.x, Y + b.y, r);
+}
 // حكم نقطة واحدة. mul = null: الماسك الكبير مش موجود (المستوى الخفيف). pose: هيكل القصّة قال إصابة. deep: قالها من غير سماح، وده شرط «ساتر» (طلقة جنب الجسم بشوية مش ساتر)
 // u: الاهتزاز. الكبير بيتسحب ناحية الصغير بالتدريج، من غير عتبة واحدة. z: الضلمة من darkOf، بتطلب دليلين بالتدريج
 export const darkOf = (luma, u = 0, h = 1) => luma == null || luma < 0 ? 0 : clamp((PIX.dark[1] - luma) / (PIX.dark[1] - PIX.dark[0]), 0, 1) * (1 - clamp(u, 0, 1)) * clamp((h - PIX.small[0]) / (PIX.small[1] - PIX.small[0]), 0, 1);
@@ -95,7 +102,7 @@ export const lowCut = (plate, sel) => EYE2.part && !!plate.box?.low && sel < PIX
 export function judge(plate, aim, pts, r, people, zoneAt, exp = null) {
   const hits = [], cover = [], { map, back } = plate; let wait = false;
   for (const p of pts) {
-    const X = aim.x + p.x, Y = aim.y + p.y, F = plate.fine, sel = Math.max(disc(plate.sel, map, X, Y, r), F ? disc(F.sel, F.map, X, Y, r) : 0), m0 = plate.mul ? disc(plate.mul, map, X, Y, r) : back ? disc(back.plate.mul, back.plate.map, X + back.x, Y + back.y, r) : null, mul = m0 !== null && F?.mul ? Math.max(m0, disc(F.mul, F.map, X, Y, r)) : m0;   // fine: قصّة EYE2.zoom لو اتعملت
+    const X = aim.x + p.x, Y = aim.y + p.y, F = plate.fine, sel = Math.max(disc(plate.sel, map, X, Y, r), F ? disc(F.sel, F.map, X, Y, r) : 0), m0 = plate.mul ? disc(plate.mul, map, X, Y, r) : back ? older(plate, X, Y, r) : null, mul = m0 !== null && F?.mul ? Math.max(m0, disc(F.mul, F.map, X, Y, r)) : m0;   // fine: قصّة EYE2.zoom لو اتعملت
     let b = null, by = null;
     for (const q of people) {
       const m = q.o.m, x = (X + q.x - m.sx) / m.k, y = (Y + q.y - m.sy) / m.k, wide = zoneAt(q.o, x, y, q.o.torso * .03 + r / m.k); if (wide && (!b || q.o.dist < b.o.dist)) { const deep = zoneAt(q.o, x, y); b = { o: q.o, zone: deep || wide, deep: !!deep }; }   // الجزء من النقطة نفسها الأول، والسماح بعده: صدر جنب الراس مايبقاش راس
@@ -136,7 +143,7 @@ export function triGate(plate, path, X, Y) {
 // نقطة واحدة بنفس قاعدة judge بالحرف (الماسكين والهيكل بسماحه والـpair واللاعب المتوقع): 'hit' أو 'cover' أو null، من غير أي تخصيص.
 // لعلامة «هتتحسب» (المسار هـ، WHO 11.3): العلامة والطلقة بنفس الدالة فمايختلفوش. tests/holdrules.mjs بيقارنها بـjudge على نقط كتير
 export function pointAt(plate, X, Y, r, people, zoneAt, exp = null) {
-  const { map, back } = plate, F = plate.fine, sel = Math.max(disc(plate.sel, map, X, Y, r), F ? disc(F.sel, F.map, X, Y, r) : 0), m0 = plate.mul ? disc(plate.mul, map, X, Y, r) : back ? disc(back.plate.mul, back.plate.map, X + back.x, Y + back.y, r) : null, mul = m0 !== null && F?.mul ? Math.max(m0, disc(F.mul, F.map, X, Y, r)) : m0;
+  const { map, back } = plate, F = plate.fine, sel = Math.max(disc(plate.sel, map, X, Y, r), F ? disc(F.sel, F.map, X, Y, r) : 0), m0 = plate.mul ? disc(plate.mul, map, X, Y, r) : back ? older(plate, X, Y, r) : null, mul = m0 !== null && F?.mul ? Math.max(m0, disc(F.mul, F.map, X, Y, r)) : m0;
   let bo = null, deep = false;
   for (const q of people) { const m = q.o.m, x = (X + q.x - m.sx) / m.k, y = (Y + q.y - m.sy) / m.k; if ((!bo || q.o.dist < bo.dist) && zoneAt(q.o, x, y, q.o.torso * .03 + r / m.k)) { bo = q.o; deep = !!zoneAt(q.o, x, y); } }
   const z = darkOf(plate.luma, plate.u || 0, plate.box && plate.vh ? (plate.box.y1 - plate.box.y0) / plate.vh : 1); let v = rule(sel, mul, !!bo, deep, plate.u || 0, z), w = false; const vR = v;
