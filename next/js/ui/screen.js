@@ -59,5 +59,5 @@ new MutationObserver(check).observe(body, { attributes: true, attributeFilter: [
 // خرج من ملء الشاشة (زرار الرجوع مثلًا): القفل راح معاه في المتصفح
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && !platform.app && locked) { locked = false; html.classList.remove('locked'); } check(); });
 
-const ver = $('ver'); if (ver) ver.textContent = "تجربة · 11d6158 · 03:53" + (/[?&]safe=1\b/.test(globalThis.location?.search ?? '') ? ' · آمن' : '');
+const ver = $('ver'); if (ver) ver.textContent = "تجربة · a790b8a · 05:46" + (/[?&]safe=1\b/.test(globalThis.location?.search ?? '') ? ' · آمن' : '');
 check();

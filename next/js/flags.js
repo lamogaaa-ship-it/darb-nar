@@ -22,7 +22,7 @@ export const flagsUrl = ({ native = false, origin = '', base } = {}) => native &
 export const PUBLISHED = 'https://lamogaaa-ship-it.github.io/darb-nar/flags.json', KEY = 'dn-flags', TIMEOUT = 2500, KEEP_DAYS = 7, MAX_NOTE = 140;
 // الأسماء المسموحة (بالاسم بس). كل اسم بيتربط بكائن ومفتاح في js/flagbind.js (هو اللي بيستورد المفاتيح الحقيقية، وده الملف الوحيد اللي بيعرفها).
 // الملف ده مايستوردش حاجة غير رقم النسخة: عشان يشتغل في node من غير three. كلها بتتحط false.
-export const NAMES = ['eye.cue', 'eye.beam', 'eye.sense', 'eye.place', 'eye.pixel', 'eye.fast', 'eye.who', 'eye.aim', 'eye.part', 'cam.hd', 'cam.fast', 'cam.tune', 'cam.lock', 'cam.tip', 'cam.panel', 'look.held', 'look.armor', 'look.shield', 'body', 'cine.rec', 'cine.back', 'cine.mp4', 'servers', 'tell', 'ice'];
+export const NAMES = ['eye.cue', 'eye.beam', 'eye.sense', 'eye.place', 'eye.pixel', 'eye.fast', 'eye.who', 'eye.aim', 'eye.part', 'cam.hd', 'cam.fast', 'cam.tune', 'cam.lock', 'cam.tip', 'cam.panel', 'look.held', 'look.armor', 'look.shield', 'body', 'cine.rec', 'cine.back', 'cine.mp4', 'servers', 'tell', 'ice', 'keep'];
 export const OFF = Object.create(null);   // الاسم ← [الكائن، المفتاح]
 export const bind = (name, obj, key) => { if (!NAMES.includes(name)) throw new Error('اسم مش مسموح: ' + name); OFF[name] = [obj, key]; };
 const VER = /^\d{1,4}(\.\d{1,4}){0,2}$/;

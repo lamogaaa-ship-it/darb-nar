@@ -56,7 +56,7 @@ import { startSeq } from './ui/start.js';
 import { prime, CANCEL } from './ui/prime.js';
 import { back, initBack } from './ui/back.js';
 import { tutor, seenAll as tutorDone, reset as tutorReset, legacy as oldPlayer } from './ui/tutor.js';
-import { nameOf as cleanName } from './rules/limits.js';
+import { nameOf as cleanName, noteGuest, guestPlays } from './rules/limits.js';
 import { missWhy, cantOf } from './ui/shotwhy.js';
 import { trialBoot } from './ui/trialboot.js';   // لوحة التجربة (نسخة /next/ بس): من غير NEXT مابتتحمّلش
 
@@ -386,8 +386,10 @@ function invite(code) { const u = new URL(inviteURL(code, { loc: location, ps: Q
 const lobbyUI = () => { if (!room?.list) return; if (scanning?.id && !P(scanning.id)) { toast('اللاعب خرج من الغرفة'); scanning.done(null); } lobby.draw(room); roster(); };
 // تصوير لاعب من كارته. لو الماتش بدأ أو الغرفة اتقفلت وإنت بتصوّر: مابيرجّعش للوبي
 // «حد مش بيلعب؟ صوّره» (EYE2.wear وEYE2.alike): نفس التصوير، والضيف محلي على الموبايل ده لحد PROTO 7
-async function guestSnap() { const r = room, s = await scan('الضيف'); if (room !== r) return; if (S.screen === 'scan') show('lobby'); if (s) wearScan()?.addGuest(s, eye); lobbyUI(); }
-async function snap(p) { const r = room, s = await scan(p.name, p.id); if (room !== r) return; if (S.screen === 'scan') { show('lobby'); lobbyUI(); } if (s) r.send({ t: 'sig', target: p.id, sig: s }); }
+async function guestSnap() { const r = room, s = await scan('الضيف'); if (room !== r) return; if (S.screen === 'scan') show('lobby'); if (s && wearScan()?.addGuest(s, eye)) noteGuest(wearMod.guests.at(-1), r.met); lobbyUI(); }
+// ضيف محفوظ من ماتش فات (KEEP_SIG) دخل يلعب: بيتشال من الضيوف (js/rules/limits.js guestPlays)
+function guestIn(id, sig, mine) { if (!room?.keeps || !wearMod || id === room.id) return; const L = guestPlays(wearMod.guests, id, sig, who.alike, mine), two = L.length > 1; if (!L.length) return; for (const g of L) wearMod.dropGuest(g.id, eye); toast(`مسحنا ${L.map(g => g.name).join(' و')} عشان ${two ? 'لبسهم' : 'لبسه'} شبه ${nameOf(id)}. ${two ? 'لو لسه واقفين ومش بيلعبوا: صوّرهم تاني' : 'لو لسه واقف ومش بيلعب: صوّره تاني'}`, 6000); }
+async function snap(p) { const r = room, s = await scan(p.name, p.id); if (room !== r) return; if (s) guestIn(p.id, s, true); if (S.screen === 'scan') { show('lobby'); lobbyUI(); } if (s) r.send({ t: 'sig', target: p.id, sig: s }); }
 const TICK = { in: () => sfx.beep(true), out: () => sfx.beep(false), ready: () => sfx.hit(), kit: () => sfx.swap(), team: () => sfx.swap(), tap: () => sfx.swap() };
 lobby.bind({ guest: guestSnap, eye: () => eye, north: () => compass, send: m => { unlock(); room?.send(m); }, scan: snap, toast, sound: k => { if (S.screen === 'lobby' && !(k === 'tap' && performance.now() - menuFeel.at < 80)) TICK[k]?.(); } });
 // كارت الخصم: كل اللي فوق راسه من الحَكَم. null = مفيش كارت (مش في الغرفة، أو في الدخان، أو أنا في الدخان)
@@ -470,7 +472,7 @@ function net(m) {
   if (m.t === 'again') toast('رجعت للغرفة');   // مكانه راح وهو نايم، فدخل من الأول
   if (m.t === 'sync') { warm = null; banner(''); startSeq.stop(); if (S.mode !== 'duel') { if (m.phase === 'play') return net({ ...m, t: 'start' }); lobbyUI(); } else if (m.phase !== 'play') return net({ ...m, t: 'end' }); else resync(m); }
   if (m.t === 'away') { const p = P(m.id); if (S.mode === 'duel') { feed(nameOf(m.id) + (m.on ? m.out ? ' خرج' : ' النت قطع عنده' : ' رجع')); if (m.on) { hidden[m.id] = Infinity; fx.uncloud(m.id); } else delete hidden[m.id]; if (p && m.shield) p.safeUntil = performance.now() + m.shield; } else lobbyUI(); }
-  if (m.t === 'sig') S.mode === 'duel' ? roster() : lobbyUI();
+  if (m.t === 'sig') { guestIn(m.of, m.sig); S.mode === 'duel' ? roster() : lobbyUI(); }
   if (m.t === 'scanning' && S.mode !== 'duel') lobbyUI();   // «بيتصوّر دلوقتي» (عقد e/scan-keep): من غير room.busy مالهاش أثر
   if ((m.t === 'lobby' || m.t === 'kit' || m.t === 'ready' || m.t === 'rec') && S.mode !== 'duel') lobbyUI();
   if (m.t === 'lobby') eyeRoom(eye);   // المكان اتغيّر في اللوبي (اختيار صاحب الغرفة، أو عدد اللاعبين): العين مابتكشفش في اللوبي فمفيش take ينادي eyeRoom
@@ -497,7 +499,7 @@ function net(m) {
   if (m.t === 'flash') { if (m.id === me) fx.flash(m.power, m.ms, () => { sfx.flashbang(); buzz(60); }); else if (m.from === me) feed(nameOf(m.id) + ' مش شايف'); }
   if (m.t === 'smoke') { const now = performance.now(); if (m.id === me) m.ms ? hide(m.ms) : unhide(); else { hidden[m.id] = now + m.ms; if (m.ms) { fx.cloud(m.id, m.ms); sfx.hiss(); } else fx.uncloud(m.id); } }
   if (m.t === 'kill') { cine.moment(m, me); const a = P(m.from), b = P(m.to); if (a) a.kills = m.kills; if (b) { b.alive = false; b.deaths++; b.hp = 0; b.backAt = performance.now() + (m.wait || 4000); } combat.feed({ from: m.from, to: m.to, w: m.w, zone: m.zone, fromName: nameOf(m.from), toName: nameOf(m.to), me }); if (m.to !== me) { if (worn('armor') && m.zone === 'head') armor.drop(m.to, 'helmet'); fx.ghost(m.to, true); } if (m.from === me) { felled({ weapon: m.w, key: m.to, at: eye.aim?.who?.id === m.to && m.w !== 'frag' ? mid() : undefined }); sfx.killShot(m.w); combat.kill({ w: m.w, name: nameOf(m.to), dist: m.dist, zone: m.zone, medals: m.medals, streak: m.streak }); combat.streak(m.streak); } fx.uncloud(m.to); delete seen[m.to]; delete hidden[m.to]; if (m.to === me) { dropRare(); unhide(); letGo(); S.alive = false; setAds(false); sfx.dead(); haptic('dead'); hints.stop(); banner(''); fx.death(true); combat.death({ by: nameOf(m.from), w: m.w, dist: m.dist, left: m.left, hits: m.hits, hd: room.rules?.compass === false ? null : behind(m.hd), facing: heading(), wait: m.wait, zone: m.zone }); } roster(); board(); }
-  if (m.t === 'end') { forget(); body.classList.remove('dazed'); wearMod?.wipe(eye); }   // الضيوف بيتمسحوا آخر الماتش
+  if (m.t === 'end') { forget(); body.classList.remove('dazed'); if (!room?.keeps) wearMod?.wipe(eye); }   // الضيوف: مع الغرفة لو KEEP_SIG مفتوح (home() بتمسحهم)، وإلا آخر الماتش
   if (m.t === 'start' && (EYE2.who || EYE2.aim)) eye.aimMode = m.rules?.loose === false ? 'strict' : undefined;   // هـ3: «ضرب دقيق» من صاحب الغرفة. غير كده WHO.aim ('auto' = متسامح في الخاص)
   if (m.t === 'spawn' && m.id === me) { suit(); vitals(); } // لبسي الجديد قبل ما العدد والدم يترسموا
   if (m.t === 'spawn') { const p = P(m.id); if (p) { p.alive = true; p.hp = m.hp ?? 100; p.sh = m.sh ?? p.sh; p.backAt = 0; p.safeUntil = performance.now() + (m.shield ?? 2000); } if (m.id === me) { S.alive = true; S.med = 1; medUI(); stock(); setHp(m.hp ?? 100); S.sh = m.sh ?? 50; combat.alive(); hints.start(); vitals(); seeKey = ''; arm(); sfx.respawn(); fx.death(false); banner('رجعت'); } else fx.respawn(m.id, m.shield || 2000); roster(); }

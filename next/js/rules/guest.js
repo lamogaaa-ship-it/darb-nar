@@ -34,6 +34,8 @@ export const FROM_HOST = {
   boom: shape({ id, kind: str, ids: rows(id, 12), hd: opt(num), d: opt(num) }), shot: shape({ id, w: str, hd: opt(num) }),
   open: shape({ id: v => str(v, 8), by: id, on: bool, ms: opt(ms), why: opt(str) }), taken: shape({ id: v => str(v, 8), by: id, what: str }),
   drop: shape({ id: v => str(v, 8) }), beam: shape({ slot: num, id }),
+  // KEEP_SIG: مين بيصوّر مين دلوقتي، ومين غيّر لبسه
+  scanning: shape({ by: id, of: id, on: bool }), sigdrop: shape({ of: id }),
   // PROTO 7 (js/rules/two.js): مين شايفني [slot, el, az|null, d, a 0..2, ms]، رفض 'see'/'mem' للضارب، وألوان الضيف. حَكَم 6 مابيبعتهمش
   nope: shape({ k: opt(num), target: opt(id), why: v => str(v, 8), lock: opt(v => str(v, 4)) }), guest: shape({ by: id, g: int(0, 3), pal: opt(obj) }),
 };

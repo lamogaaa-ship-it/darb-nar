@@ -55,3 +55,8 @@ export function sane(m) {
   if (Object.keys(m).length > 16 || !plain(m)) return false;
   try { return JSON.stringify(m).length <= (m.t === 'sig' ? MAX_SIG : m.t === 'up' ? MAX_UP : MAX_MSG); } catch { return false; }
 }
+// ضيف محلي (واقف صوّرته «مش بيلعب») دخل يلعب: يتشال من الضيوف، وإلا العين تقول عليه «مش معانا». الشبه نفس حساب تحذير اللوبي «لبسكم شبه بعض» (js/ui/lobby.js same وSAME).
+// noteGuest: مين دخل الغرفة لحد وقت تصوير الضيف (room.met)، حتى لو كان برّه ساعتها: الراجع لمكانه بصماته القديمة بتترجع معاه. guestPlays: الضيوف اللي شبه البصمة دي. mine = أنا اللي صوّرت اللاعب دلوقتي. غير كده لازم يكون دخل بعد الضيف: رجوع النت بيعيد كل البصمات القديمة، ومايصحش تمسح ضيف لابس زي لاعب قديم
+const GUEST_SAME = .6, metBy = new WeakMap();
+export const noteGuest = (g, met) => { if (g) metBy.set(g, new Set(met)); };
+export const guestPlays = (guests, id, sig, alike, mine) => guests.filter(g => (mine || metBy.get(g)?.has(id) === false) && Math.max(alike(g.sig?.pal, sig?.pal), alike(sig?.pal, g.sig?.pal)) >= GUEST_SAME);
