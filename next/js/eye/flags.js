@@ -28,7 +28,7 @@ if (NEXT) for (const k of NEXT_EYE) if (EYE2[k] === false) EYE2[k] = true;
 // ومعاها مفاتيح الجلسة القديمة ?fast=1|0 و?who=1|0 و?aim=1|0 (كانت في detect.js وwho.js). من غير الرابط والتخزين فاضي = كله زي فوق بالحرف. الصفحة بس (مش الـworker ولا node)
 // العدالة (قرار المدير): اللي جاي من الرابط بيشتغل في التدريب (مفيش ماتش) والغرفة الخاصة (room.place === 'private') بس. في أي ماتش تاني eyeScope(false) بترجّعه لقيمة الكود طول الماتش، من غير رسالة شبكة
 // أي خطأ (localStorage ممنوع بيرمي SecurityError من الـgetter نفسه) = مفيش تجربة، والموديول بيتحمّل عادي
-// sure: زرار في لوحة التجربة بس (قرار المدير 25/12)، مقفول افتراضيًا ومش في NEXT_EYE. بيتقلب في نص الماتش (who.js seen بيصفّر الأقفال، tests/suretoggle.mjs). محتاج who: من غير لبس متصوّر القاعدة نايمة (belief.js sureOn)
+// sure: في NEXT_EYE، يعني مفتوح افتراضيًا على /next/ (قرار المدير 25/12)، والزرار في لوحة التجربة بيقفله. بيتقلب في نص الماتش (who.js seen بيصفّر الأقفال، tests/suretoggle.mjs). محتاج who: من غير لبس متصوّر القاعدة نايمة (belief.js sureOn)
 // على NEXT بس: الرابط الأساسي بيقرا EYE_TRY من ?eye= ومن dn.eye المحفوظ، فلازم يفضل زي ما هو
 export const EYE_TRY = ['fast', 'part', 'aim', 'pair', 'zoom', ...NEXT && !SAFE ? ['sure'] : []], EYE_KEY = 'dn.eye', EYE_CODE = { ...EYE2 }, eyeWant = {};
 const store = q => { try { const L = globalThis.localStorage; if (q != null) { if (q === 'off' || q === '0' || q === '') L.removeItem(EYE_KEY); else L.setItem(EYE_KEY, q); } return L.getItem(EYE_KEY) || ''; } catch { return ''; } };
@@ -42,7 +42,7 @@ export const eyeTrial = (() => { try { const g = globalThis; if (!g.document || 
 // 23 ديسمبر 2026 (قرار المدير، بوابة w2): fast مقفولة في الخاص في 0.9.4: الهدف القريب المالي الكادر طلع 0 من 10 إصابات (الكاشف الناقص بيكسب الهيكل في sharp/pixel)؛ التصليح (e/guestfast) لرابط التجربة بس بعد قياس. الآلية شغّالة: فتح مفتاح = سطر هنا
 export const EYE_PRIVATE = [];
 // ok: تدريب أو غرفة خاصة. بتلمس اللي جاي من الرابط (eyeWant) ومفاتيح P بس، فاللي الكود أو الاختبار فتحه بيفضل زي ما هو. الرابط بيكسب على P (?fast=0 بيقفل fast، و?eye=off بيقفل القايمة كلها). P = parameter للاختبار بس
-// استثناء من قاعدة العدالة بالاسم، وعلى /next/ بس (قرار المدير 25/12): اختيار اللاعب للمفتاح ده بيمشي في أي مكان («فيه ناس» كمان). السبب: بيقلّل المحسوب والغلط في المجموع (tests/surescope.mjs)؛ وممكن طلقة منفردة تتحسب غير المقفول بسبب الربط الجديد (track.js link). الرابط الأساسي وsafe=1: فاضية. أي اسم تاني هنا = قرار جديد (tests/eyeprivate.mjs)
+// استثناء من قاعدة العدالة بالاسم، وعلى /next/ بس (قرار المدير 25/12): اختيار اللاعب للمفتاح ده بيمشي في أي مكان («فيه ناس» كمان)، يعني اللي قفله من اللوحة بيفضل مقفول عنده هناك. السبب إن فتحه مسموح: بيقلّل المحسوب والغلط في المجموع (tests/surescope.mjs)؛ وممكن طلقة منفردة تتحسب غير المقفول بسبب الربط الجديد (track.js link). الرابط الأساسي وsafe=1: فاضية. أي اسم تاني هنا = قرار جديد (tests/eyeprivate.mjs)
 export const EYE_SELF = NEXT && !SAFE ? ['sure'] : [];
 export const eyeScope = (ok, P = EYE_PRIVATE) => { for (const k of new Set([...Object.keys(eyeWant), ...P])) EYE2[k] = !ok && !(EYE_SELF.includes(k) && Object.hasOwn(eyeWant, k)) ? EYE_CODE[k] : Object.hasOwn(eyeWant, k) ? eyeWant[k] : !eyeOff && P.includes(k) || EYE_CODE[k]; };
 // det.inRoom() من main.js = { place } من أول ما اللاعب يدخل غرفة (لوبي وتصوير وعدّ وماتش)، وnull = تدريب. من غيره det.room() (الماتش بس، والاختبارات القديمة). 'private' لو صاحب الغرفة اختار «خاص»

@@ -8,6 +8,8 @@
 import { settings } from './settings.js';
 import { icon } from './icons.js';
 import { platform } from '../platform.js';
+import { buzz, haptic as pulse } from '../audio.js';
+import { SMOKE } from '../gear.js';
 
 export const SWIPE = { d: 52, ms: 260, k: 1.6 };   // بكسل (حوالي 8 مللي على الموبايل)، ومللي من أول اللمسة، وقد إيه الاتجاه لازم يبقى واضح
 const TAP = { d: 14, ms: 250 }, BURST = 400;       // لمسة على العدّاد في وسط الضرب (أقل من كده من آخر طلقة) = ضرب مش تعمير
@@ -19,7 +21,7 @@ export function swipeOf(dx, dy, ms) {
 // الإيماءات اللي اتعملت: التلميحات بتسمعها
 export const did = (what, x, y) => document.dispatchEvent(new CustomEvent('dn-did', { detail: { what, x, y } }));
 
-// هزّة التصويب والتعمير (SHIP 3.4): قصيرة، ونفس المعنى كل مرة. المتكرر مايهزّش كل لمسة (نفس النوع مرة كل 400ms بالكتير). مقفولة بنفس مفتاح الاهتزاز في الإعدادات (body[data-buzz=0]). الضرب والتبديل والقنبلة ليها هزّتها في main.js
+// هزّة التصويب والتعمير (SHIP 3.4): قصيرة، ونفس المعنى كل مرة. المتكرر مايهزّش كل لمسة (نفس النوع مرة كل 400ms بالكتير). مقفولة بنفس مفتاح الاهتزاز في الإعدادات (body[data-buzz=0]). الضرب والتبديل والقنبلة ليها هزّتها في main.js، والإسعاف والدخان تحت في bindControls
 export const HAPTIC = { aim: 12, reload: [14, 30, 14], gap: 400 };
 const hapAt = {}; export const haptic = k => { try { const t = performance.now(); if (t - (hapAt[k] ?? -1e9) < HAPTIC.gap || document.body?.dataset.buzz === '0') return false; hapAt[k] = t; return platform.buzz(HAPTIC[k]); } catch { return false; } };
 
@@ -71,6 +73,16 @@ export function bindControls(h = {}) {
     stop(s) { if (s.fire) { ringF.off(); lift(s); } },
   });
   for (const [id, key] of [['swp', 'swap'], ['frag', 'frag'], ['smk', 'smoke'], ['med', 'med']]) if (h[key]) track(id, { start: () => { run(h[key]); } });
+
+  // ---------- هزّة الإسعاف والدخان: لما المعدّة تتصرف فعلًا (رقمها قلّ والصباع على زرارها أو على العجلة)، مش مع كل لمسة ----------
+  // الاستعمال نفسه بيحصل في main.js من 3 طرق (الزرار، زرار المعدّات، والعجلة)، فالرقم اللي على الزرار هو المكان الواحد اللي بيقول «اتصرفت». الفلاش بنفس زرار الدخان وليه هزّته، فمابيتحسبش هنا
+  const gear = '#med,#smk,#gear'; let finger = null, left = -1e9;
+  on(window, 'pointerdown', e => { if (e.target.closest?.(gear)) finger = e.pointerId; }, true);
+  for (const ev of ['pointerup', 'pointercancel']) on(window, ev, e => { if (e.pointerId === finger) { finger = null; left = performance.now(); } }, true);
+  for (const [id, go] of [['med', () => pulse('heal')], ['smk', () => $('smk').firstChild?.data === SMOKE.name && buzz(30)]]) {   // 30: نفس هزّة القنبلة والفلاش (رمية معدّة)
+    const b = $(id)?.lastElementChild; if (!b) continue; let n = +b.textContent || 0;
+    const mo = new MutationObserver(() => { const v = +b.textContent || 0, used = v < n; n = v; if (used && (finger != null || performance.now() - left < 80)) go(); }); mo.observe(b, { childList: true, characterData: true, subtree: true }); offs.push(() => mo.disconnect());
+  }
 
   // ---------- زرار برّه الشاشة: نفس shootAt وlift، فلو صباع على الشاشة كمان الضرب مابيقفش غير لما الاتنين يترفعوا ----------
   const key = { on: false }, keyUp = () => { held.delete(key); lift(key); };

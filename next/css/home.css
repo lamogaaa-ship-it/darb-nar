@@ -15,7 +15,7 @@ body[data-screen=home] #hall::after{background:linear-gradient(90deg,#05080acc 0
 body[data-screen=loadout] #hall::after{background:linear-gradient(0deg,#05080af2 0,#05080ab0 30%,transparent 56%),linear-gradient(180deg,#05080a80 0,transparent 22%)}
 html:not(.ready) #home :is(button,nav){pointer-events:none}#home :is(nav,footer){transition:opacity .25s}html:not(.ready) #home :is(nav,footer){opacity:.55}
 /* خيال السلاح لحد ما الموديل يوصل: صورته، في نفس المكان بالظبط */
-.ghost{z-index:0!important;transform:translate(-50%,-50%);pointer-events:none;opacity:.5;transition:opacity .25s;direction:ltr}.ghost>*{display:block;width:100%;height:auto;transform:rotate(-3deg)}.gun3d .ghost,#loadout:not([data-slot=main],[data-slot=side]) .ghost{opacity:0}
+.ghost{z-index:0!important;transform:translate(-50%,-50%);pointer-events:none;opacity:.5;transition:opacity .25s;direction:ltr}.ghost>*{display:block;width:100%;height:auto;transform:rotate(-3deg)}@media(orientation:landscape) and (max-aspect-ratio:187/100){#home .ghost>*{transform:rotate(-13deg)}}.gun3d .ghost,#loadout:not([data-slot=main],[data-slot=side]) .ghost{opacity:0}
 .gp{display:block;object-fit:contain}.menu :is(h1,h2,h3,.logo){font-family:Lalezar,Readex,sans-serif;font-weight:400;line-height:1}
 
 /* الزرار الأساسي: متوازي أضلاع سماوي. حدود الزرار أعرض من شكله 9px من كل ناحية، عشان الإطار المايل يفضل جواها */
@@ -101,7 +101,7 @@ html:not(.ready) #home :is(button,nav){pointer-events:none}#home :is(nav,footer)
 
 /* ===== المقاسات ===== */
 @media(orientation:landscape){
-  #home header{top:calc(var(--tt) + 51px)}#home nav{bottom:var(--tb)}#show{left:max(calc(var(--tl) + var(--nav) + 4px),30%);right:var(--tr);top:calc(var(--tt) + 54px);bottom:calc(var(--tb) + clamp(56px,calc(var(--vh1)*17.5),76px) + 26px)}
+  #home header{top:calc(var(--tt) + 51px)}#home nav{bottom:var(--tb)}#show{left:max(calc(var(--tl) + var(--nav) + 4px),30%);right:var(--tr);top:calc(var(--tt) + 54px);bottom:calc(var(--tb) + clamp(56px,calc(var(--vh1)*17.5),76px) + 26px)}@media(max-aspect-ratio:187/100) and (min-height:345px){#show{bottom:calc(var(--tb) + clamp(56px,calc(var(--vh1)*17.5),76px) + 14px)}}   /* 16:9: السلاح مايل والخزنة نازلة أكتر، ومساحة لفّه بالصباع تغطيه كله */
   #loadout{--side:clamp(104px,17vw,158px);--ph:clamp(56px,calc(var(--vh1)*17.5),78px)}#ld-tabs{top:calc(var(--tt) + clamp(38px,calc(var(--vh1)*14),62px))}
   #ld-pick{left:var(--tl);right:calc(var(--tr) + clamp(112px,20vw,190px) + 10px);bottom:var(--tb)}#ld-ok{right:calc(var(--tr) - 9px);bottom:var(--tb);--w:clamp(112px,20vw,190px);height:var(--ph)}
   #ld-card{left:calc(max(var(--l),var(--r)) + var(--x) + var(--side) + 12px);right:calc(max(var(--l),var(--r)) + var(--x) + var(--side) + 12px);bottom:calc(var(--tb) + var(--ph) + 9px)}

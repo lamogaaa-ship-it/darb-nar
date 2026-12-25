@@ -7,6 +7,7 @@ const G = {
   lag: .45, most: .08, near: .42, // كسر من التأخير الحقيقي، وأقصى زاوية (راديان)، وناحية العلامة (شمال وفوق) أقصاها كام من ده
   tilt: .24, lean: .13,      // كسر من ميلة الموبايل الجانبية، وأقصى ميلة
   deep: .3, turn: .1,        // زاوية الرؤية حوالين السلاح: كسر من البُعد عن وضع الراحة، وأقصاها
+  back: 2.5, damp: .92,      // الرجوع: دورة في الثانية للوزن 1 (التقيل أبطأ سنة)، وتخميد زي الارتداد. بيرجع في 200–400 مللي من غير ما يعدّي مكانه (F10، tests/sway.mjs)
   home: 1.2,                 // ثواني: وضع الراحة بيلحق الموبايل
   quiet: .03, live: .14,     // راديان في الثانية: تحت الأول رعشة حساس ومابتتحسبش، وفوق التاني حركة كاملة
 };
@@ -30,8 +31,8 @@ export class Sway {
   }
   // a تصويب من 0 لـ1، scope = السلاح بمنظار
   update(dt, id, a = 0, scope = false) {
-    const m = RECOIL[id]?.mass || 1, f = 2.3 / Math.sqrt(m), want = LEVEL[this.level] ?? 1, lv = want > LEVEL.light && typeof document !== 'undefined' && document.body.classList.contains('calm') ? LEVEL.light : want, k = lv * this.kit * (1 - a * (scope ? .93 : .8));
-    if (dt > 0) { spring(this.p, 0, f, .72, dt); spring(this.yw, 0, f, .72, dt); spring(this.r, this.to[2], f, .72, dt); spring(this.dp, this.to[0], f, .85, dt); spring(this.dy, this.to[1], f, .85, dt); this.t += dt; this.gait += (this.walk - this.gait) * (1 - Math.exp(-dt / .35)); this.ph += dt * 5.8 / m ** .2; }
+    const m = RECOIL[id]?.mass || 1, f = G.back / m ** .3, want = LEVEL[this.level] ?? 1, lv = want > LEVEL.light && typeof document !== 'undefined' && document.body.classList.contains('calm') ? LEVEL.light : want, k = lv * this.kit * (1 - a * (scope ? .93 : .8));
+    if (dt > 0) { spring(this.p, 0, f, G.damp, dt); spring(this.yw, 0, f, G.damp, dt); spring(this.r, this.to[2], f, G.damp, dt); spring(this.dp, this.to[0], f, .85, dt); spring(this.dy, this.to[1], f, .85, dt); this.t += dt; this.gait += (this.walk - this.gait) * (1 - Math.exp(-dt / .35)); this.ph += dt * 5.8 / m ** .2; }
     const G1 = G.lag * m ** .3, most = G.most * m ** .25, s = this.gait * k, b = m ** .5;
     const p = this.p.x * G1, y = this.yw.x * G1; this.lag[0] = soft(p, most * (p > 0 ? G.near : .8)) * k; this.lag[1] = soft(y, most * (y > 0 ? G.near : 1)) * k; this.roll = soft(this.r.x, G.lean * 1.3) * k + Math.sin(this.ph) * .013 * s; this.deep[0] = this.dp.x * k * (this.dp.x > 0 ? G.near : 1); this.deep[1] = this.dy.x * k * (this.dy.x > 0 ? G.near : 1);
     this.x = Math.sin(this.ph) * .008 * b * s + Math.sin(this.t * .83) * .0012 * k; this.y = -Math.abs(Math.sin(this.ph)) * .009 * b * s + Math.sin(this.t * 1.7) * .003 * b * k; this.tip = Math.sin(this.t * 1.7 - .6) * .0025 * k; return this;

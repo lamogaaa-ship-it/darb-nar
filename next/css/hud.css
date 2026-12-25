@@ -1,9 +1,10 @@
 /* اللعب: كله بالعرض. ثلاث مستويات من body[data-ui]: clean (الافتراضي)، full، cine. والإيد من body[data-hand].
    ناحية الضرب = inset-inline-start، وناحية التصويب = inset-inline-end. الإيد الشمال بتقلب direction بتاع الزراير بس، فالترتيب كله بيتقلب. */
-#hud{color:#fff;text-shadow:0 1px 2px #0009;pointer-events:none;padding:0;--ss:var(--r);--se:var(--l);--g:max(var(--tap),calc(var(--bs)*1.12));--d0:calc((max(var(--tap),var(--bs)) - var(--bs))/2);--gb:calc(var(--b) + var(--vh1)*6.6);--pitch:calc(var(--g) + 10px)}
+/* كلام فوق الكاميرا: 12px على الأقل على كل المقاسات، وتباين 4.5:1 على أحمر وفاتح وغامق وجلد (tests/hudread.mjs بيقيسه من البكسلات). --halo: هالة غامقة حوالين الحرف مكان أرضية بتغطي الهدف */
+#hud{--halo:0 0 1.5px #000,0 0 2px #000,0 0 3px #000c,0 1px 4px #000a;color:#fff;text-shadow:0 1px 2px #0009;pointer-events:none;padding:0;--ss:var(--r);--se:var(--l);--g:max(var(--tap),calc(var(--bs)*1.12));--d0:calc((max(var(--tap),var(--bs)) - var(--bs))/2);--gb:calc(var(--b) + var(--vh1)*6.6);--pitch:calc(var(--g) + 10px)}
 [data-hand=left] #hud{--ss:var(--l);--se:var(--r)}
 #hud button{pointer-events:auto;position:absolute;color:#fff;font-weight:600;touch-action:none;direction:rtl}[data-hand=left] #hud button{direction:ltr}
-#hud button svg.ic{width:46%;height:46%}#hud .glass{text-shadow:0 1px 2px #0006}
+#hud button svg.ic{width:46%;height:46%}#hud .glass{text-shadow:0 1px 2px #0006}#hud .hb,#sub,#clock,#pts,#hud #score{text-shadow:var(--halo)}
 #hud,#pill,#gear,#rel,#life,#med,#tl,#feed,#sub,#swp,#frag,#smk,#ping{transition:opacity .16s}
 
 /* ---------- فوق: كبسولة الوقت والنتيجة ---------- */
@@ -21,8 +22,8 @@
 @media(max-height:400px){[data-ui=full] #score:not(.open):not(.dead #score){display:none}#feed li:nth-last-child(n+3){display:none}}
 #score i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-inline-end:6px}
 /* يمين فوق: الأحداث */
-#feed{list-style:none;padding:0;position:absolute;top:calc(8px + var(--t));right:calc(10px + var(--r));display:grid;gap:4px;font-size:clamp(10px,calc(var(--vh1)*3.2),12px);font-weight:600;max-width:22vw;justify-items:start}
-#feed li{border-radius:99px;padding:0 9px;line-height:clamp(17px,calc(var(--vh1)*5.4),21px);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;animation:feed-in .2s var(--ease);transition:opacity .24s;background:var(--glass-bg)}#feed li.bye{opacity:0}@keyframes feed-in{from{opacity:0;transform:translateX(12px)}}
+#feed{list-style:none;padding:0;position:absolute;top:calc(8px + var(--t));right:calc(10px + var(--r));display:grid;gap:4px;font-size:clamp(12px,calc(var(--vh1)*3.2),13px);font-weight:600;max-width:22vw;justify-items:start}
+#feed li{border-radius:99px;padding:0 9px;line-height:clamp(17px,calc(var(--vh1)*5.4),21px);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;animation:feed-in .2s var(--ease);transition:opacity .24s;background:var(--glass-strong)}#feed li.bye{opacity:0}@keyframes feed-in{from{opacity:0;transform:translateX(12px)}}
 
 /* ---------- العلامة ---------- */
 #cross{position:absolute;left:50%;top:50%;width:0;height:0;--g:12px;color:#ffffffe0}#cross>i{position:absolute;background:currentColor;box-shadow:0 0 0 1px #0006;border-radius:2px}
@@ -46,8 +47,10 @@ html[data-ring] .calm #cross::before,html[data-ring] .scoped #cross::before{anim
 #mark s{position:absolute;display:none;width:15px;height:3px;left:0;top:-1.5px;border-radius:2px;background:#ffe36b;box-shadow:0 0 7px #ffb02e;transform-origin:0 50%}
 #mark.phone s{display:block;animation:spark .42s ease-out forwards}#mark s:nth-child(1){--a:-18deg}#mark s:nth-child(2){--a:38deg}#mark s:nth-child(3){--a:104deg}#mark s:nth-child(4){--a:162deg}#mark s:nth-child(5){--a:221deg}#mark s:nth-child(6){--a:288deg}@keyframes spark{0%{transform:rotate(var(--a)) translateX(12px) scaleX(.4)}35%{opacity:1}to{transform:rotate(var(--a)) translateX(36px) scaleX(1.1);opacity:0}}
 #mark.near::after{content:"";position:absolute;width:26px;height:58px;top:-29px;left:24px;border:3px solid #fff;border-color:#fff #fff #fff transparent;border-inline-start:0;border-radius:0 30px 30px 0;animation:near .5s ease-out forwards}#mark.near[data-side=l]::after{left:-50px;transform:scaleX(-1)}@keyframes near{0%{opacity:0}18%{opacity:1}to{opacity:0}}
-#tag,#why{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;font-weight:600;line-height:20px;text-shadow:0 1px 3px #000,0 0 2px #000}
-#tag{top:calc(50% + var(--vh1)*12.8);font-size:13px;color:var(--foe)}#cross.ally~#tag{color:var(--mate)}#cross:not(.enemy):not(.ally)~#tag{color:#fff}#tag:empty{display:none}
+#tag,#why{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;font-weight:600;line-height:20px;text-shadow:var(--halo)}
+#tag{top:calc(50% + var(--vh1)*12.8);font-size:14px;--tc:var(--foe);color:#fff;color:color-mix(in srgb,var(--tc) 26%,#fff)}#cross.ally~#tag{--tc:var(--mate)}#cross:not(.enemy):not(.ally)~#tag{--tc:#fff}#tag:empty{display:none}
+/* لون الخصم أو الزميل على نقطة جنب الاسم (زي نقطة الشارة)، والكلام نفسه فاتح: الأحمر على تيشيرت أحمر مابيتقريش */
+#cross:is(.enemy,.ally)~#tag::before{content:"";display:inline-block;width:7px;height:7px;margin-inline-end:5px;border-radius:50%;background:var(--tc);box-shadow:0 0 0 1.5px #000c}
 #why{top:calc(50% + var(--vh1)*12.8 + 20px);font-size:13px;color:#fff;opacity:0;transition:opacity .16s}#why.on{opacity:1}#why.near{color:var(--sun)}
 /* خانة رسالة واحدة + حالة «مش هتتحسب لمدة» (js/ui/reticle.js: why2 وcant): كله ورا html[data-ring] (/next/ بس)، فالأساسي بشكل 0.9.4 بالحرف.
    السبب بيطلع جنب العلامة (مش تحتها)، أكبر (15 لـ17px) على زجاج وبحد جانبي بلون النوع، والاسم بيتخبّى وهو ظاهر. النوع: gone = العين مش شايفة (رمادي)، who = مش لاعب/مش معانا (كهرمان)، cant = واقع/محمي/دخان (أزرق) */
@@ -83,14 +86,14 @@ body[data-q="0"] #hud .hb::before,body[data-q="1"] #hud .hb::before{-webkit-back
 /* الخزنة: تحت في ناحية الضرب. عدّاد مستطيل في «نضيف»، ودايرة في «كامل» */
 #hud #rel{right:calc(var(--ss) + 2.6%);left:auto;top:auto;bottom:var(--gb);width:max(var(--tap),calc(var(--vh1)*13));height:max(var(--tap),calc(var(--vh1)*6.2 + 16px));display:grid;place-content:center;justify-items:center;direction:ltr}[data-hand=left] #hud #rel{left:calc(var(--ss) + 2.6%);right:auto}#rel svg{display:none}
 #hud #rel::before{width:auto;height:auto;margin:0;border-radius:12px}
-#ammo{font-size:clamp(22px,calc(var(--vh1)*6.8),28px);line-height:1;font-variant-numeric:tabular-nums}#magz{font-size:10px;line-height:12px;font-weight:600;color:var(--glass-dim)}#fire.low~#rel #ammo{color:var(--sun)}
+#ammo{font-size:clamp(22px,calc(var(--vh1)*6.8),28px);line-height:1;font-variant-numeric:tabular-nums}#magz{font-size:12px;line-height:12px;font-weight:600;color:#ffffffe0}#fire.low~#rel #ammo{color:var(--sun)}
 #hud :is(#gear,#med,#ping){inset-inline-end:calc(var(--se) + 2.6% - var(--d0));bottom:calc(var(--gb) - var(--d0));display:grid;place-items:center}#hud #med{bottom:calc(var(--gb) - var(--d0) + var(--pitch))}#hud #ping{bottom:calc(var(--gb) - var(--d0) + var(--pitch)*2)}
 #hud #gear svg{width:calc(var(--sz)*.68);height:calc(var(--sz)*.68)}#hud #med svg{width:calc(var(--sz)*.5);height:calc(var(--sz)*.5)}:is(#gear,#med,#frag,#smk)>b{position:absolute;top:-3px;inset-inline-start:-3px;min-width:19px;height:19px;padding:0 5px;border-radius:99px;background:#fff;color:var(--accent-ink);font-size:12px;line-height:19px;text-align:center;text-shadow:none}:is(#gear,#med,#frag,#smk).no{opacity:.38}
 #hud #med{font-size:0;line-height:0;place-content:center;color:#5dff9b}#med>b{display:none}:is([data-ui=clean],[data-ui=cine]) #hud #med:not(.show){display:none}[data-ui=clean] #med.show{animation:ring .25s var(--ease)}
 #hud :is(#swp,#frag,#smk){display:none}
 #wheel{position:absolute;width:0;height:0;pointer-events:none;z-index:4}
 .wi{position:absolute;width:56px;height:56px;left:-28px;top:-28px;border-radius:50%;display:grid;place-content:center;justify-items:center;gap:0;transform:translate(0,0) scale(.4);opacity:0;transition:transform .18s var(--ease),opacity .12s;color:#fff}.on>.wi{transform:translate(var(--x),var(--y));opacity:1}.on>.wi.on{transform:translate(var(--x),var(--y)) scale(1.2)}.on>.wi.no{opacity:.4}
-.wi svg{width:22px;height:22px}.wi small{font-size:10px;line-height:12px;font-weight:600}.wi b{position:absolute;top:-3px;right:-3px;min-width:18px;height:18px;border-radius:99px;background:#fff;color:var(--accent-ink);font-size:11px;line-height:18px;text-align:center;text-shadow:none}
+.wi svg{width:22px;height:22px}.wi small{font-size:12px;line-height:13px;font-weight:600}.wi b{position:absolute;top:-3px;right:-3px;min-width:18px;height:18px;border-radius:99px;background:#fff;color:var(--accent-ink);font-size:12px;line-height:18px;text-align:center;text-shadow:none}
 /* الدم والدرع: خطين رفيعين جنب السلاح مش فوقه. الرقم ورسمة الجسم بيبانوا مع التغيير */
 #life{position:absolute;bottom:var(--gb);left:calc(var(--l) + 2.6% + var(--g) + 14px);width:min(190px,calc(35.5vw - var(--l) - 28px - var(--g)));display:block}[data-hand=left] #life{left:auto;right:calc(var(--r) + 2.6% + var(--g) + 14px)}
 [data-view=shoulder] #life{left:56%;right:auto;width:min(190px,27vw)}
@@ -103,7 +106,7 @@ body[data-q="0"] #hud .hb::before,body[data-q="1"] #hud .hb::before{-webkit-back
 /* مسك القنبلة في «كامل»: الباقي يبهت عشان الصباع والمسار */
 [data-ui=full] #hud:has(:is(#frag,#smk).down) :is(#med,#ping,#swp,#frag:not(.down),#smk:not(.down)){opacity:.3}
 #bear{--sw:min(230px,34vw);position:absolute;top:calc(46px + var(--t));left:50%;width:var(--sw);height:22px;margin-left:calc(var(--sw)/-2);border-radius:7px;opacity:0;transition:opacity .2s;z-index:3;background:linear-gradient(90deg,transparent,#0c1114b3 22%,#0c1114b3 78%,transparent);}#bear.on{opacity:1}#bear::before{content:"";position:absolute;left:calc(50% - 1px);bottom:0;width:2px;height:6px;background:#fff}#bear.on~#banner{top:calc(70px + var(--t))}#top:has(~#bear.on) #sub{opacity:0}
-.mk{position:absolute;inset-inline:0;margin:auto;width:max-content;max-width:60%;height:22px;display:flex;align-items:center;gap:4px;padding:0 7px;border-radius:7px;background:#fff;color:#17120e;font-size:11.5px;font-weight:600;line-height:22px;text-shadow:none;direction:rtl}.mk.foe{background:var(--foe)}.mk.go,.mk.help{background:var(--mate)}.mk svg{flex:none;width:12px;height:12px}.mk bdi{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mk[data-off]:not([data-off=""])::before{content:"";width:0;height:0;border:5px solid transparent;border-left:6px solid currentColor;border-right:0}.mk[data-off=r]::before{order:-1}.mk[data-off=l]::before{order:9;transform:scaleX(-1)}
+.mk{position:absolute;inset-inline:0;margin:auto;width:max-content;max-width:60%;height:22px;display:flex;align-items:center;gap:4px;padding:0 7px;border-radius:7px;background:#fff;color:#17120e;font-size:12px;font-weight:600;line-height:22px;text-shadow:none;direction:rtl}.mk.foe{background:var(--foe)}.mk.go,.mk.help{background:var(--mate)}.mk svg{flex:none;width:12px;height:12px}.mk bdi{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mk[data-off]:not([data-off=""])::before{content:"";width:0;height:0;border:5px solid transparent;border-left:6px solid currentColor;border-right:0}.mk[data-off=r]::before{order:-1}.mk[data-off=l]::before{order:9;transform:scaleX(-1)}
 #sweep{position:absolute;left:50%;top:50%;width:calc(var(--vh1)*76);height:calc(var(--vh1)*76);transform:translate(-50%,-50%);opacity:0;transition:opacity .25s}#sweep.on{opacity:1}#sweep svg{width:100%;height:100%;overflow:visible}#sweep path{fill:none;stroke:var(--foe);stroke-width:9;stroke-opacity:.3}
 #pill{position:relative}#recs{position:absolute;top:-3px;inset-inline-start:-3px;width:11px;height:11px;border-radius:50%;background:#ff3b30;box-shadow:0 0 0 2px #0c1114}#recs[hidden]{display:none}
 /* وقت التصويب: الواجهة تشف وتسيبلك العلامة */
@@ -117,7 +120,7 @@ body[data-q="0"] #hud .hb::before,body[data-q="1"] #hud .hb::before{-webkit-back
 /* ---------- كامل: زراير واضحة على قوس حوالين كل صباع ---------- */
 [data-ui=full] #hud{--rho:calc((var(--bs)*1.12 + 10px)/.765);--d:calc(max((var(--fs) + var(--bs))*.56 + 10px,var(--rho)));--cx:calc(var(--ss) + 2.6% + max(var(--fs)*.56,var(--bs)*.56 + var(--d)*.309));--cy:calc(var(--gb) + var(--fs)*.56);--pl:calc(var(--se) + 2.6% + var(--bs)*.56);--pb:calc(var(--gb) + var(--bs)*.56)}
 [data-ui=full] #hud #gear{display:none}
-[data-ui=full] #hud :is(#fire,#aim,#rel,#swp,#med,#frag,#smk,#ping){display:grid;place-content:center;justify-items:center;top:auto;margin:0;inset-inline-end:auto;width:var(--bx);height:var(--bx);font-size:clamp(10px,calc(var(--vh1)*3.3),12px);line-height:1.15;color:#fff}
+[data-ui=full] #hud :is(#fire,#aim,#rel,#swp,#med,#frag,#smk,#ping){display:grid;place-content:center;justify-items:center;top:auto;margin:0;inset-inline-end:auto;width:var(--bx);height:var(--bx);font-size:12px;line-height:1.15;color:#fff}
 [data-ui=full] #hud :is(#fire,#aim,#rel)::before{content:"";width:var(--sz);height:var(--sz);margin:auto;border-radius:50%}
 [data-ui=full] #hud button svg,[data-ui=full] #hud #med svg{display:block;width:clamp(19px,calc(var(--vh1)*6.6),25px);height:clamp(19px,calc(var(--vh1)*6.6),25px);order:-1}[data-ui=full] #med>b{display:block}[data-ui=full] #hud #swp .gi{width:34px;height:13px}
 [data-ui=full] #aim::after{content:"تصويب"}[data-ui=full] #hud #aim.on::before{background:var(--sun)}[data-ui=full] #aim.on{color:var(--accent-ink)!important;text-shadow:none!important}
@@ -129,7 +132,7 @@ body[data-q="0"] #hud .hb::before,body[data-q="1"] #hud .hb::before{-webkit-back
 [data-ui=full] #hud #aim{inset-inline-start:calc(var(--cx) + var(--d)*.951 - var(--bx)/2);bottom:calc(var(--cy) + var(--d)*.309 - var(--bx)/2)}
 [data-ui=full] #hud #rel{left:auto;right:auto;direction:rtl;inset-inline-start:calc(var(--cx) + var(--d)*.454 - var(--bx)/2);bottom:calc(var(--cy) + var(--d)*.891 - var(--bx)/2)}[data-ui=full][data-hand=left] #hud #rel{direction:ltr}[data-ui=full] #rel svg{display:none!important}
 [data-ui=full] #hud #swp{inset-inline-start:calc(var(--cx) - var(--d)*.309 - var(--bx)/2);bottom:calc(var(--cy) + var(--d)*.951 - var(--bx)/2)}
-[data-ui=full] #hud #med{font-size:clamp(10px,calc(var(--vh1)*3.3),12px);line-height:1.15;inset-inline-end:calc(var(--pl) + var(--rho) - var(--bx)/2);bottom:calc(var(--pb) - var(--bx)/2);color:#fff}
+[data-ui=full] #hud #med{font-size:12px;line-height:1.15;inset-inline-end:calc(var(--pl) + var(--rho) - var(--bx)/2);bottom:calc(var(--pb) - var(--bx)/2);color:#fff}
 [data-ui=full] #hud #frag{inset-inline-end:calc(var(--pl) + var(--rho)*.707 - var(--bx)/2);bottom:calc(var(--pb) + var(--rho)*.707 - var(--bx)/2)}
 [data-ui=full] #hud #smk{inset-inline-end:calc(var(--pl) - var(--bx)/2);bottom:calc(var(--pb) + var(--rho) - var(--bx)/2)}
 [data-ui=full] #hud #ping{inset-inline-end:calc(var(--pl) - var(--bx)/2);bottom:calc(var(--pb) - var(--bx)/2);color:#fff}
@@ -183,4 +186,4 @@ body.edit #hud{display:flex!important;z-index:28;background:#120f14a6}.edit #hud
 .rt-sw{width:24px;height:24px;border-radius:50%;box-shadow:0 0 0 2px #0008,0 0 0 3px #ffffff59}.rt-row .st-seg button.on .rt-sw{box-shadow:0 0 0 2px #0008,0 0 0 4px #fff}
 #rt-reset{min-height:44px;border-radius:12px;font-size:13.5px;font-weight:600;justify-self:start;padding:0 16px}
 /* /next/: المعدّات خلصت = كلمة على الزرار بدل رقم صفر */
-#hud #gear.out>b{width:auto;min-width:19px;padding:0 4px;background:#ffc42e;color:#2b1a00;font-size:10px;white-space:nowrap}
+#hud #gear.out>b{width:auto;min-width:19px;padding:0 4px;background:#ffc42e;color:#2b1a00;font-size:12px;white-space:nowrap}

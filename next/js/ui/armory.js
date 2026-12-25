@@ -7,10 +7,10 @@
 //   bounds()                           مستطيل السلاح على الشاشة (للاختبار)      drawn: كام فريم اترسم
 // الإضاءة عددها زي مشهد اللعب بالظبط (اتجاهي واحد ونقطة واحدة وبيئة)، فكارت الشاشة مابيجهّزش الخامات مرتين وأول طلقة مابتقطعش.
 import * as THREE from 'three';
-import { spotOf, hall } from './hall.js'; import { Pace } from './pace.js'; import { eyeFiles } from './eyefiles.js';
+import { spotOf, hall, ROLL } from './hall.js'; import { Pace } from './pace.js'; import { eyeFiles } from './eyefiles.js';
 
 const FOV = 22, D = 10, VIEW = 2 * D * Math.tan(FOV * Math.PI / 360);
-const HERO = -Math.PI / 2 - .34, PITCH = .2, IDLE = 2600, IN = .32, OUT = .2, SLOW = 28;
+const HERO = -Math.PI / 2 - .34, PITCH = .2, UP = 1 /* الماسورة ناحية اليمين: الميل الموجب بيرفعها */, IDLE = 2600, IN = .32, OUT = .2, SLOW = 28;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), calm = () => document.body.classList.contains('calm'), out3 = x => 1 - (1 - x) ** 3;
 // دايرة العرض، الأزرق والبرتقالي من نور القاعة نفسها (الصور)
 const CYAN = [.09, .95, .93], LIGHTS = {
@@ -80,9 +80,9 @@ export class Armory {
     const g = o.g, b = new THREE.Box3(), q = new THREE.Box3(), list = []; g.removeFromParent(); g.position.set(0, 0, 0); g.quaternion.identity(); g.scale.setScalar(1); g.updateMatrixWorld(true); g.traverse(m => { if (m.isMesh && m !== o.u.hands && m.visible) { b.expandByObject(m, true); list.push(m); } });
     o.len = b.max.z - b.min.z; o.key = o.u.kitKey; b.getCenter(o.seat.position).negate();
     // حدوده الحقيقية وهو في وضع العرض: منها المقاس ونصّه بالظبط، فالخزنة الطويلة مابتقصّوش
-    const seat = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(PITCH, HERO, 0, 'YXZ')).multiply(new THREE.Matrix4().makeTranslation(o.seat.position)), v = new THREE.Vector3();
-    for (const m of list) { const M = new THREE.Matrix4().multiplyMatrices(seat, m.matrixWorld), n = m.geometry.attributes.position.count; for (let i = 0; i < n; i += 3) q.expandByPoint(m.getVertexPosition(i, v).applyMatrix4(M)); }
-    o.list = list; o.w = q.max.x - q.min.x; o.h = q.max.y - q.min.y; o.mid = (q.max.y + q.min.y) / 2;
+    const seat = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(PITCH, HERO, 0, 'YXZ')).multiply(new THREE.Matrix4().makeTranslation(o.seat.position)), v = new THREE.Vector3(), c = Math.cos(ROLL), s = Math.sin(ROLL) * UP; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    for (const m of list) { const M = new THREE.Matrix4().multiplyMatrices(seat, m.matrixWorld), n = m.geometry.attributes.position.count; for (let i = 0; i < n; i += 3) { q.expandByPoint(m.getVertexPosition(i, v).applyMatrix4(M)); const X = v.x * c - v.y * s, Y = v.x * s + v.y * c; if (X < x0) x0 = X; if (X > x1) x1 = X; if (Y < y0) y0 = Y; if (Y > y1) y1 = Y; } }
+    o.list = list; o.w = q.max.x - q.min.x; o.h = q.max.y - q.min.y; o.mid = (q.max.y + q.min.y) / 2; o.tw = x1 - x0; o.th = y1 - y0; o.tmid = (y1 + y0) / 2;   // t: نفس المقاسات وهو مايل ROLL. الميل اللي بينهم بالنسبة
   }
   drop(o) { if (o.g.parent === o.seat) o.g.removeFromParent(); o.rig.removeFromParent(); }
   rest() { if (!this.room && !this.cur) return; for (const o of [...this.old, this.cur]) if (o) this.drop(o); this.old = []; this.cur = null; this.room = this.spot = this.want = null; this.hands.clear(); for (const k in this.env) { this.env[k].dispose(); delete this.env[k]; } this.scene.environment = null; this.dirty = true; }
@@ -121,7 +121,7 @@ export class Armory {
   frame(dt, now, { room, gun = true }) {
     const W = innerWidth, H = innerHeight, fresh = this.room == null; dt = Math.min(.06, this.at && now - this.at < 200 ? (now - this.at) / 1000 : dt); this.at = now; this.dirty = this.blank = false; this.drew = true; this.drawn++;
     if (this.room !== room || W !== this.W || H !== this.H) { this.cut = fresh || W !== this.W || H !== this.H; this.room = room; this.W = W; this.H = H; this.to = spotOf(room, W, H); this.cam.aspect = W / H; this.cam.updateProjectionMatrix(); }
-    const still = calm(), snap = this.cut || still, e = snap ? 1 : 1 - Math.exp(-dt * 9), T = this.to, S = this.spot ||= { cx: T.cx, cy: T.cy, w: T.w, h: T.h, floor: T.floor }; this.cut = false; let far = 0; for (const k in S) { S[k] += (T[k] - S[k]) * e; far = Math.max(far, Math.abs(T[k] - S[k])); }
+    const still = calm(), snap = this.cut || still, e = snap ? 1 : 1 - Math.exp(-dt * 9), T = this.to, S = this.spot ||= { cx: T.cx, cy: T.cy, w: T.w, h: T.h, floor: T.floor, roll: T.roll }; this.cut = false; let far = 0; for (const k in S) { S[k] += (T[k] - S[k]) * e; far = Math.max(far, Math.abs(T[k] - S[k]) * (k === 'roll' ? 200 : 1)); }
     this.mix += ((room === 'loadout' ? 1 : 0) - this.mix) * e; this.vis += ((gun ? 1 : 0) - this.vis) * (still ? 1 : 1 - Math.exp(-dt * 12)); this.moving = far > .4 || Math.abs(this.vis - (gun ? 1 : 0)) > .01;
     const t = this.tilt(), sh = hall.shift, u = VIEW / H, L = LIGHTS.home, M = LIGHTS.loadout, m = this.mix, lerp = (a, b) => a + (b - a) * m;
     const env = this.light(m > .5 ? 'loadout' : 'home').texture; if (this.scene.environment !== env) this.scene.environment = env;
@@ -137,9 +137,9 @@ export class Armory {
     if (now - this.touched > IDLE) { const k = still ? 1 : 1 - Math.exp(-dt * 1.8); this.pitch += (PITCH - this.pitch) * k; this.zoom += (1 - this.zoom) * k; }
   }
   pose(o, X, Y, S, u, t, leave) {
-    const { w, h } = o, soft = clamp((o.len / .85) ** .42, .52, 1), k = Math.min(S.w * u * soft / w, S.h * u / h); let p = 0, yaw = 0, z = 1;
+    const tq = S.roll / ROLL, w = o.w + (o.tw - o.w) * tq, h = o.h + (o.th - o.h) * tq, midY = o.mid + (o.tmid - o.mid) * tq, soft = clamp((o.len / .85) ** .42, .52, 1), k = Math.min(S.w * u * soft / w, S.h * u / h); let p = 0, yaw = 0, z = 1;
     if (leave) { const q = o.t * o.t; p = -o.dir * q * S.w * u * .62; yaw = -o.dir * q * 1.5; z = 1 - q * .96; } else if (o.t < 1) { const q = 1 - out3(o.t); p = o.dir * q * S.w * u * .5; yaw = o.dir * q * 1.3; z = 1 - q * .45; }
-    const big = Math.max(.001, k * z * this.zoom * this.vis); o.rig.position.set(X + p, Y - o.mid * big, 0); o.rig.scale.setScalar(big); o.rig.visible = this.vis > .03; o.spin.rotation.set(this.pitch + t.x * .7, this.yaw + yaw + t.y * .7, 0); o.wide = w * k * z * this.zoom / u;
+    const big = Math.max(.001, k * z * this.zoom * this.vis); o.rig.position.set(X + p, Y - midY * big, 0); o.rig.scale.setScalar(big); o.rig.rotation.z = UP * S.roll * Math.cos(this.yaw - HERO); o.rig.visible = this.vis > .03; o.spin.rotation.set(this.pitch + t.x * .7, this.yaw + yaw + t.y * .7, 0); o.wide = w * k * z * this.zoom / u;
   }
   draw(W, H, T, S, F, now, sh) {
     const r = this.r, U = this.U, px = r.getPixelRatio(), m = this.mix, gl = this.root, c = this.cur, live = !!c && this.vis > .03; U.uSize.value.set(W, H); U.uPx.value = px; U.uT.value = calm() ? 0 : now / 1000 % 3600; U.uFloor.value = S.floor + sh.y;
