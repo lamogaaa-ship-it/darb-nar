@@ -3,7 +3,8 @@ import { copyReport, report as errReport } from './errlog.js';
 import './flagbind.js';
 import { byId, SIDEARM } from './weapons.js';
 import { sfx, unlock, buzz, haptic } from './audio.js';
-import { GunView, preload, warmRare } from './gun.js';
+import { GunView, preload, warmRare, afterFirst } from './gun.js';
+import { first, lead, atlas, later, track, gunFiles } from './gunfiles.js';
 import { RECOIL } from './viewmodel/recoil.js';
 import { guard } from './viewmodel/glguard.js';
 import { gate, until } from './viewmodel/rare.js';
@@ -48,6 +49,7 @@ import { hall } from './ui/hall.js';
 import { menu, readBest } from './ui/home.js';
 import { loading } from './ui/loading.js';
 import { eyeFiles } from './ui/eyefiles.js';
+import { firstKit, soundsDone, soundsFor, swapTo } from './ui/kitload.js';
 import { placeUI } from './ui/place.js';
 import { lobby } from './ui/lobby.js';
 if (EYE2.alike) lobby.same((a, b) => Math.min(who.alike(a.pal, b.pal), who.alike(b.pal, a.pal)));   // كارت اللوبي بنفس حكم القاعدة (twinsOf في who.js)؛ e/alike main-card.patch. مقفول = زي ما هو
@@ -62,11 +64,12 @@ import { trialBoot } from './ui/trialboot.js';   // لوحة التجربة (ن�
 
 const $ = id => document.getElementById(id), body = document.body, video = $('cam'), Q = new URLSearchParams(location.search);
 const store = { get: (k, d) => { try { return localStorage.getItem('dn-' + k) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem('dn-' + k, v); } catch { } } };
+first(loadout.v.main);   // ملفات أول طلقة تبدأ قبل ما المشاهد تتبني (js/gunfiles.js)
 const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), alpha: true, antialias: true, powerPreference: 'high-performance' });
 guard(renderer); renderer.autoClear = false; renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.outputColorSpace = THREE.SRGBColorSpace;
 // الكاميرا والتلوين جوه #gl (js/cine)، وهو الوحيد اللي بيكتب على #cam. المؤثرات بتبعتله النفضة والموجة، وهو بياخد منها إذن أي نور كبير
 const cine = new Cine(renderer, { video, pose: t => worldAt(t), look: Q.get('look') || store.get('look'), permit: () => fx.lens?.light(), nudge: (...k) => fx.lens?.kick(...k) }), looks = new LookGallery(cine); cine.onlook = id => store.set('look', id); cine.onrec = on => room?.send({ t: 'rec', on }); // التسجيل (js/cine/clip.js، مقفول افتراضيًا): «بيسجّل» عند الكل
-const gun = new GunView(renderer), eye = new Detector(video), cam = new Camera(video, store), mo = new Motion(), quat = mo.quat, fx = new FX(renderer, { cine }), gallery = new Gallery(fx); let drones = null, room = null;
+const gun = new GunView(renderer), eye = new Detector(video), cam = new Camera(video, store), mo = new Motion(), quat = mo.quat, fx = Object.assign(new FX(renderer, { cine }), { atlas }), gallery = new Gallery(fx); let drones = null, room = null;
 for (const o of [gun.flash, ...gun.shells]) o.material.visible = false; body.dataset.q = 2; installIcons(); // الألوان بتتطبّق من settings.palette (js/fx/colors.js). النار والفوارغ بقوا في fx.muzzle، والنور على السلاح زي ما هو
 // اللي بيترسم على الجسم: سلاح الخصم وقطعه ولوحة «هيئة الخصم». ملفاتهم بتتحمّل أول ما اللوحة تتفتح بس، أو لو مفتاح في LOOK اتفتح
 let held = null, armor = null, closet = null, dressing = null; const worn = k => !!closet && (closet.on || LOOK[k]); // فيه حاجة بتترسم الفريم ده؟
@@ -155,7 +158,7 @@ menuFeel.sound = k => { unlock(); sfx.ui(k === 'go' ? 'go' : k === 'back' ? 'bac
 const armory = new Armory(gun, () => menu.tilt); for (const i of ['show', 'ld-stage']) armory.bind($(i));
 loadout.onshow = (id, dir) => { armory.dir = dir; return armory.show(byId[id]).then(() => loadout.arrived(id)).catch(e => console.warn(e)).finally(() => { hall.start(); eyeFiles.auto(); }); };
 // الأصوات تستنى طول ما ملفات العين بتنزل، عشان ماتاكلش من سرعة النت. لحد ما توصل فيه الصوت المتولّد
-const sounds = sfx.load; sfx.load = async ids => { await eyeFiles.idle; return sounds.call(sfx, ids); };
+const sounds = sfx.load; sfx.load = async ids => { await eyeFiles.idle; await lead(); return sounds.call(sfx, soundsFor([S.main, SIDEARM, ...ids || []])); }; afterFirst.sounds = () => soundsDone(sfx, () => sfx.load());   // وبعد ملفات أول طلقة، وصوت السلاح المختار الأول
 // في الماتش السلاح والسترة من الحَكَم (suit)، والتغيير بيتبعت ويتلبس مع الرجوع الجاي
 const sendKit = () => room?.send({ t: 'kit', ...loadout.v }); loadout.on(v => { if (S.mode !== 'duel') S.main = v.main; sendKit(); }); setTimeout(() => eyeFiles.auto(), 6000);
 // البصمات عمرها ماتش واحد (EYE_PLAN): العين مابيفضلش فيها لبس حد بعد end أو الخروج. net.js بيمسح اللي عنده لوحده
@@ -172,6 +175,8 @@ document.querySelectorAll('[data-home]').forEach(b => b.onclick = home); $('dhom
 // ---------- السلاح ----------
 function arm() { S.ammo = { [S.main]: byId[S.main].mag, [SIDEARM]: byId[SIDEARM].mag }; S.reloading = 0; S.heat = 0; S.overheated = false; equip(S.main); }
 function equip(id) { S.cur = id; if (S.mode === 'duel') room?.send({ t: 'gun', w: id }); sfx.use(id); S.reloading = 0; setAds(false); gun.set(byId[id]).then(ok => { const to = S.ammo[gun.w?.id] != null ? gun.w.id : S.main; if (ok === false && S.cur === id && to !== id) equip(to); }); /* التحميل فشل: نرجع للمعروض فعلًا (الاسم والذخيرة والإحصائيات) */ const o = id === S.main ? SIDEARM : S.main; $('swp').innerHTML = gunSVG(o, 'gi') + `<span>${byId[o].name}</span>`; ammoUI(); if (S.held) setAds(true); }
+// التبديل: سلاح لسه مانزلش = اللي في الإيد يفضل لحد ما يجهز (js/ui/kitload.js)
+function swap(click = true) { if (!S.alive) return; const id = S.cur === S.main ? SIDEARM : S.main, was = S.cur; swapTo(byId[id], { gun, toast, held: () => byId[was].name, can: () => S.alive && S.cur === was && S.screen === 'hud' && (id === S.main || id === SIDEARM), go: () => { if (click) sfx.swap(); equip(id); } }); }
 function ammoUI() { const w = W(); if (!w) return; $('ammo').textContent = S.reloading ? '..' : S.ammo[w.id]; $('magz').textContent = S.reloading ? 'بيعمّر' : w.mag; $('fire').classList.toggle('low', S.ammo[w.id] <= w.mag * .25); reticle.mag(S.reloading ? 0 : S.ammo[w.id] / w.mag, !!S.reloading); }
 function reload() { const w = W(); if (!w || S.reloading || S.ammo[w.id] === w.mag || !S.alive) return; setAds(false); const full = !S.ammo[w.id], sec = full ? w.reloadFull : w.reload; S.reloading = S.relTotal = sec; gun.reload(sec, full); if (!gun.cued) { sfx.cue(w.id, 'magOut'); setTimeout(() => S.cur === w.id && S.reloading && sfx.cue(w.id, 'magIn'), sec * 620); setTimeout(() => S.cur === w.id && S.reloading && sfx.cue(w.id, w.id === 'hoga' ? 'pump' : 'bolt'), sec * 860); } ammoUI(); }
 gun.oncue = (name, id) => sfx.cue(id, name); // أصوات الخزنة والأجزاء ماشية مع الحركة نفسها
@@ -275,7 +280,7 @@ const medUse = () => { if (S.med < 1 || S.hp >= 100 || !S.alive || !S.live) retu
 const pads = bindControls({
   // EYE2.hold (المسار هـ، مراجعة بند 11.3): وقت اللمسة نفسها لعين الطلقة، لو معقول (أقدم من دلوقتي بأقل من 250 مللي)، وإلا دلوقتي. الضرب نفسه زي ما هو
   fire: { down: ts => { unlock(); S.hold = true; const n = performance.now(); if (EYE2.hold) eye.pressAt = typeof ts === 'number' && ts > n - 250 && ts <= n ? ts : n; shoot(n); if (EYE2.hold) eye.pressAt = null; }   /* shoot رجع بدري (ذخيرة أو cooldown) = ماتفضلش لضغطة جاية */, up: () => { S.hold = false; } },
-  aim: on => { unlock(); aimTo(on); }, look: () => !mo.on, reload: () => { unlock(); reload(); }, swap: () => { unlock(); if (!S.alive) return; sfx.swap(); equip(S.cur === S.main ? SIDEARM : S.main); },
+  aim: on => { unlock(); aimTo(on); }, look: () => !mo.on, reload: () => { unlock(); reload(); }, swap: () => { unlock(); swap(); },
   med: () => { unlock(); medUse(); } });
 settings.on('view', v => { gun.view = v; }); settings.on('sway', v => { gun.sway = v; });
 // زراير الصوت تضرب (التطبيق على أندرويد بس، من الإعدادات، مقفولة افتراضيًا): صباع زيادة على زرار الضرب نفسه، فنفس الحساب بالظبط.
@@ -294,7 +299,7 @@ onturn(on => { if (on) letGo(); });
 // التدريب بيقف فعلًا. الماتش بيكمّل
 hud.onpause = on => { letGo(); setAds(false); if (S.mode === 'solo' && S.alive && (on ? S.live : S.paused)) { S.live = !on; S.paused = on; } };
 const medUI = () => { $('med').lastElementChild.textContent = S.med; $('med').classList.toggle('no', S.med < 1); wheel.counts({ med: S.med }); };
-addEventListener('keydown', e => { if (S.screen !== 'hud' || e.repeat) return; const k = e.code; if (k === 'Space') S.hold = true, shoot(performance.now()); if (k === 'KeyR') reload(); if (k === 'KeyQ') equip(S.cur === S.main ? SIDEARM : S.main); if (k === 'KeyF') setAds(!S.ads); if (k === 'KeyG') frag(); if (k === 'KeyH') kit(); });
+addEventListener('keydown', e => { if (S.screen !== 'hud' || e.repeat) return; const k = e.code; if (k === 'Space') S.hold = true, shoot(performance.now()); if (k === 'KeyR') reload(); if (k === 'KeyQ') swap(false); if (k === 'KeyF') setAds(!S.ads); if (k === 'KeyG') frag(); if (k === 'KeyH') kit(); });
 addEventListener('keyup', e => { if (e.code === 'Space') S.hold = false; });
 let dg = null; $('hud').style.pointerEvents = 'auto';
 $('hud').addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (b && b.id !== 'aim') return; dg = { id: e.pointerId, x: e.clientX, y: e.clientY }; });
@@ -314,7 +319,7 @@ function enterHud(mode) { S.rare = null; if (mode === 'duel') suit(); else { S.m
 $('go-solo').onclick = () => permit(solo);
 $('st-tut').addEventListener('click', () => { tutorReset(); $('go-solo').click(); });   // «شرح اللعب من الأول» في الإعدادات: بيمسح علامة الخلاص وبيفتح التدريب
 async function solo() {
-  eyeFiles.hold(true); let ok; let hung = false; if (!await loading.run('بنجهّز السلاح', async () => { ok = await loading.hang(camera(), { skip: true }); if (ok === 'back') return; if (ok === 'skip') { cam.stop(); hung = true; ok = false; } await preload([S.main, SIDEARM]); })) return home(); if (ok === 'back') { cam.stop(); return home(); } if (!ok && !hung) { if (/NotAllowed|Security/.test(cam.error || '')) { const c = await prime.denied('cam', { skip: true }); if (c === 'retry') return solo(); if (c !== 'skip') return home(); } else toast('الكاميرا مقفولة، هتلعب على خلفية سادة', 3500); }
+  eyeFiles.hold(true); let ok; let hung = false; if (!await loading.run('بنجهّز السلاح', async () => { ok = await loading.hang(camera(), { skip: true }); if (ok === 'back') return; if (ok === 'skip') { cam.stop(); hung = true; ok = false; } const kit = firstKit(S.main, { fx, sfx }); if (await loading.files(kit.ready, kit) === 'back') ok = 'back'; })) return home(); if (ok === 'back') { cam.stop(); return home(); } if (!ok && !hung) { if (/NotAllowed|Security/.test(cam.error || '')) { const c = await prime.denied('cam', { skip: true }); if (c === 'retry') return solo(); if (c !== 'skip') return home(); } else toast('الكاميرا مقفولة، هتلعب على خلفية سادة', 3500); }
   drones ||= new Drones(renderer); size(); yaw0 = null; drag = { x: 0, y: 0 }; enterHud('solo'); S.live = true; soloT0 = performance.now(); if (tutorSeen()) hints.start(); let combo = 0;
   drones.start(m => {
     if (m.t === 'wave') { banner(m.boss ? 'الزعيم وصل' : 'موجة ' + m.n); }
@@ -382,7 +387,7 @@ const NETERR = { next: 'إنتوا الاتنين على نسخ مختلفة م�
 async function connect(make) {
   const n = nick(), back = () => { const c = $('rc').value; home(); menu.play(); $('rc').value = c; }; if (!n) return; show('lobby'); if (!await eyes()) return back(); busyText('بندخل الغرفة'); busy(true); const r = new Room(net); room = r; r.light.calm = settings.calm; roomKit();
   loading.leave(() => { r.close(); if (room === r) back(); });
-  try { await preload([S.main, SIDEARM]); if (room !== r) return; await make(r, n); } catch (e) { r.close(); if (room !== r) return; room = null; busy(false); back(); toast(NETERR[e.type] || NETERR[e.message !== 'version' ? e.message : twoFailed() || e.v === 7 && proto() === 7 && e.rv != null ? 'next' : (e.v === 6 || e.v === 7) && (e.v === 7) !== (proto() === 7) ? 'link' : !(e.v > proto()) ? 'older' : 'version'] || 'النت مش واصل، جرّب تاني', e.message === 'nopath' ? 7000 : 3800); return; }
+  try { const f = track(gunFiles(S.main)); if (!f.done) loading.follow(f); await preload([S.main]); if (room !== r) return; loading.follow(null); afterFirst(gun); await make(r, n); } catch (e) { r.close(); if (room !== r) return; room = null; busy(false); back(); toast(NETERR[e.type] || NETERR[e.message !== 'version' ? e.message : twoFailed() || e.v === 7 && proto() === 7 && e.rv != null ? 'next' : (e.v === 6 || e.v === 7) && (e.v === 7) !== (proto() === 7) ? 'link' : !(e.v > proto()) ? 'older' : 'version'] || 'النت مش واصل، جرّب تاني', e.message === 'nopath' ? 7000 : 3800); return; }
   if (room !== r) return r.close(); busy(false); $('room').hidden = false; invite(r.code); sendKit(); show('lobby'); lobbyUI(); eyeRoom(eye); eye.early(); cine.prime({ gun, eye, pc, ids: () => [S.main, SIDEARM] });   // تسخين الرسم (js/cine/warm.js) والحكم بالبكسل: الموديلات بتنزل وتتركّب في اللوبي، عشان التركيب مايوقّفش العين في الماتش
 }
 const enter = make => { if (nick()) permit(() => connect(make)); };
@@ -593,6 +598,6 @@ platform.onInvite(c => { if (S.mode || room) return; Q.set('r', c); menu.invite(
 { let lost = 0; const bar = $('camlost'); setInterval(() => { const bad = S.screen === 'hud' && cam.want && !cam.live && !document.hidden && !loading.on; lost = bad ? lost + 1 : 0; if (bar) bar.hidden = lost < 2; }, 1000);
   $('camretry')?.addEventListener('click', async () => { const b = $('camretry'); b.disabled = true; cam.drop(); let late = false; const slow = setTimeout(() => { late = true; b.disabled = false; toast('الكاميرا مابتردّش. ممكن تكون مفتوحة في تطبيق تاني', 3500); }, 8000); const ok = await cam.start().catch(() => false); clearTimeout(slow); if (late) { if (ok) $('camlost').hidden = true; return; } b.disabled = false; if (ok) { $('camlost').hidden = true; } else toast('الكاميرا لسه مقفولة. افتحها من إعدادات الموبايل وجرّب تاني', 3500); }); }
 initBack({ home }); platform.onBack(back);   // زرار الرجوع في التطبيق: back() بترجّع false في الرئيسية فالتطبيق بيصغّر. زرار الرجوع: popstate في المتصفح، وwindow.dnBack() للتطبيق (js/ui/back.js)
-if (Q.has('debug')) window.__dn = { S, eye, gun, LOOK, dress, get held() { return held; }, get armor() { return armor; }, get closet() { return closet; }, cine, looks, get drones() { return drones; }, get room() { return room; }, get warm() { return warm; }, banner, frame, scan, THREE, cam, mo, compass, pc, size, fx, gallery, nades, sfx, hidden, seen, anchors, get seenNow() { return seenNow; }, get crew() { return crew; }, home, ui: { feel: menuFeel, tutor, prime, back, loadout, menu, armory, hall, lobby, get dirs() { return dirs; }, loading, eyeFiles, settings, hud, wheel, reticle, hints, get shotReport() { return shotReport; }, cards, combat } };
+if (Q.has('debug')) window.__dn = { S, eye, gun, later, LOOK, dress, get held() { return held; }, get armor() { return armor; }, get closet() { return closet; }, cine, looks, get drones() { return drones; }, get room() { return room; }, get warm() { return warm; }, banner, frame, scan, THREE, cam, mo, compass, pc, size, fx, gallery, nades, sfx, hidden, seen, anchors, get seenNow() { return seenNow; }, get crew() { return crew; }, home, ui: { feel: menuFeel, tutor, prime, back, loadout, menu, armory, hall, lobby, get dirs() { return dirs; }, loading, eyeFiles, settings, hud, wheel, reticle, hints, get shotReport() { return shotReport; }, cards, combat } };
 requestAnimationFrame(frame);
 const trialCtx = { eye, cam, mo, S, place: () => room?.place ?? null, ref: () => room?.twoText?.() ?? null, roster: () => room?.list?.map(p => p.name) ?? [], shot: null }; trialBoot(trialCtx);   // shot(h, why, weaponId, at, ok?) بتتحط من اللوحة بس

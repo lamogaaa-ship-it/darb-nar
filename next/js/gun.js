@@ -15,6 +15,8 @@ import { stand, base, jolt, seat, tame, phase } from './viewmodel/pose.js';
 import { hotBarrel, heatable } from './viewmodel/barrel.js';
 import { Toss, leftArm } from './viewmodel/toss.js';
 import { dress, mods } from './viewmodel/kit.js';
+import { NADE } from './viewmodel/manifest-nade.js';
+import { pull, drop, gunFiles, later } from './gunfiles.js';
 
 const cache = {}, AIM_Z = -.57;
 // ---------- الاحتياطي: الموديل القديم ----------
@@ -45,7 +47,7 @@ const under = (y, z, top) => { const d = -(z + AIM_Z); return d > .04 ? Math.min
 // ---------- الموديلات الجديدة ----------
 const V = a => new THREE.Vector3().fromArray(a);
 function loadNew(w) {
-  return cache[w.id] ||= loadRig(w.id).then(r => {
+  return cache[w.id] ||= Promise.all(gunFiles(w.id).map(pull)).then(() => stage?.calm()).then(() => loadRig(w.id)).then(r => { for (const u of gunFiles(w.id)) drop(u);
     const d = r.data, root = r.root; root.traverse(o => { if (o.isMesh && o !== r.hands) heatable(o.material); }); const mixer = new THREE.AnimationMixer(root), act = {}; for (const k in r.clips) { act[k] = mixer.clipAction(r.clips[k]); if (k !== 'idle') { act[k].setLoop(THREE.LoopOnce); act[k].clampWhenFinished = true; } }
     root.userData = { w, rig: r, mixer, act, len: d.len, muzzle: V(d.muzzle), port: V(d.port), sight: V(d.sight), center: new THREE.Vector3(0, .04, (d.muzzle[2] + d.back) / 2), joint: r.part('gun'), hands: r.hands, left: leftArm(root), bones: armsOf(root) };
     root.userData.cues = Object.fromEntries(Object.keys(act).map(k => [k, Object.entries(d.cues[k] || {}).flatMap(([n, v]) => [v].flat().map(x => [x, n])).sort((x, y) => x[0] - y[0])]));
@@ -61,20 +63,24 @@ const rares = () => rareMan ||= import('./viewmodel/manifest-rare.js').then(m =>
 export function warmRare() {
   return warmed ||= rares().then(() => Promise.all(LOOT_GUNS.filter(w => GUNS[w.id]).map(w => fetch(new URL('../' + GUNS[w.id].url, import.meta.url)).then(r => r.arrayBuffer())))).then(() => true, () => { warmed = null; return false; });
 }
+let stage = null; // الـGunView بتاع اللعبة: calm() بيأجّل فك الموديل للحظة هادية لو اللعب شغّال
 const tried = {}; // السلاح اللي فشل مانجرّبوش تاني غير بعد 20 ثانية
 export async function loadGun(w) {
   if (w.rare && !GUNS[w.id]) await rares().catch(() => { });
-  if (GUNS[w.id] && !(tried[w.id] > performance.now())) try { return await loadNew(w); } catch (e) { console.warn('الموديل الجديد ماوصلش:', w.id, e); tried[w.id] = performance.now() + 20000; }
-  return loadOld(w);
+  if (GUNS[w.id] && !(tried[w.id] > performance.now())) try { const g = await loadNew(w); here.add(w.id); return g; } catch (e) { if (e.stall || e.net && navigator.onLine === false) throw e; /* مفيش نت: القديم مش هينزل برضه، والطابور هيكمّل لما يرجع */ console.warn('الموديل الجديد ماوصلش:', w.id, e); tried[w.id] = performance.now() + 20000; }
+  const g = await loadOld(w); here.add(w.id); return g;
 }
+const here = new Set();
+// الموديل متفكك وجاهز يطلع في الإيد فورًا؟
+export const hasGun = id => here.has(id);
 let last = null;
-// قبل اللعب: السلاح المختار والمسدس بس. الباقي بينزل في الكاش على مهله من غير ما ياخد ذاكرة رسم
-export async function preload(ids = [last || WEAPONS[0].id, SIDEARM]) {
+// قبل اللعب: السلاح المختار (وإيديه) بس. المسدس والقنبلة وباقي الأسلحة في الطابور (afterFirst) بعد أول فريم لعب
+export async function preload(ids = [last || WEAPONS[0].id]) {
   await Promise.all(ids.map(id => loadGun(byId[id])));
-  await Promise.race([preload.arm?.(), new Promise(ok => setTimeout(ok, 2500))]); // القنبلة: بنستناها 2.5 ثانية بالكتير، والباقي في اللعب
-  for (const k in cache) if (byId[k] && !ids.includes(k)) cache[k].then(g => g.userData.rig?.root.traverse(o => { if (o.isSkinnedMesh && o !== g.userData.hands) for (const t of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) o.material[t]?.dispose(); })).catch(() => { }); // بترجع لوحدها لو اترسمت تاني
-  if (!preload.rest) { preload.rest = true; (async () => { for (const w of WEAPONS) if (!cache[w.id] && GUNS[w.id]) await fetch(new URL('../' + GUNS[w.id].url, import.meta.url)).then(r => r.arrayBuffer()).catch(() => { }); })(); }
+  for (const k in cache) if (byId[k] && k !== SIDEARM && !ids.includes(k)) cache[k].then(g => g.userData.rig?.root.traverse(o => { if (o.isSkinnedMesh && o !== g.userData.hands) for (const t of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) o.material[t]?.dispose(); })).catch(() => { }); // بترجع لوحدها لو اترسمت تاني
 }
+// الطابور بالترتيب: الأصوات (main.js بيحط afterFirst.sounds)، المسدس، القنبلة، وبعدهم باقي الأسلحة بايتات بس من غير ذاكرة رسم. بيبدأ مرة واحدة: ثانية بعد أول فريم لعب (update) أو أول ما الغرفة تتفتح (connect)
+export const afterFirst = (view = stage) => later.on ? 0 : later.start([['sounds', async () => afterFirst.sounds?.()], ['side', async () => { await Promise.all(gunFiles(SIDEARM).map(pull)); await view.ready(byId[SIDEARM]); }], ['nade', async () => { await Promise.all([NADE.url, NADE.low].map(pull)); if (!await view.arm()) throw new Error('nade'); }], ...WEAPONS.filter(w => GUNS[w.id] && w.id !== SIDEARM).map(w => [w.id, async () => { if (!here.has(w.id)) await pull(GUNS[w.id].url); }])]);
 
 function flashTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.translate(64, 64);
@@ -82,6 +88,12 @@ function flashTexture() {
   x.fillStyle = g; x.beginPath();
   for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, r = i % 2 ? 20 : 44 + (i * 7) % 20; x.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
   x.fill(); return new THREE.CanvasTexture(c);
+}
+// بديل القنبلة لحد ما موديلها يوصل: نفس القطع والمقاسات (js/viewmodel/manifest-nade.js) بأشكال بسيطة وألوان الموديل الطاير البسيط (js/fx/nades.js)
+function standIn() {
+  const g = new THREE.Group(), dark = '#17120e', part = (name, geo, color, at = [0, 0, 0], off = [0, 0, 0]) => { const o = new THREE.Group(), m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, roughness: .55, metalness: .35, flatShading: true })); o.name = name; o.position.set(...at); m.position.set(...off); m.frustumCulled = false; o.add(m); g.add(o); }, r = NADE.r, tube = h => new THREE.CylinderGeometry(r, r, h, 12);
+  part('body', new THREE.SphereGeometry(r, 10, 7), '#4c5a34'); part('smoke', tube(.08), '#6d7b80', [0, 0, 0], [0, -.01, 0]); part('flash', tube(.077), '#2c3034', [0, 0, 0], [0, -.008, 0]); part('fuse', new THREE.CylinderGeometry(.01, .012, .036, 8), dark, [0, 0, 0], [0, .043, 0]);
+  part('lever', new THREE.BoxGeometry(.012, .07, .004), '#b9bec3', [0, .057, .013], [0, -.035, -.045]); part('ring', new THREE.TorusGeometry(.012, .0022, 5, 12), '#d9a441', [.0115, .05, -.0142], [-.0056, -.0134, 0]); return g;
 }
 const DRAW = .75, DRAWN = .7, CALM = .5, HIDE = .18, OUT = 200, EYE = .28; // EYE: بُعد العين عن منظار الهولو. أقرب من كده جسمه بيغطي الخصم
 const tier = () => +(document.body.dataset.q ?? 2), SHELLS = [4, 8, 14];
@@ -98,7 +110,7 @@ export class GunView {
     if (mods.credit) import('./viewmodel/kit-ui.js').then(m => m.mount()).catch(() => { });
     mods.on(id => { const g = this.gun; if (g?.userData.w.id === id) dress(g.userData).then(() => { this.level(this.q); if (this.gun === g) this.fit(g.userData); }); else cache[id]?.then(g => dress(g.userData)).catch(() => { }); });
     this.ads = 0; this.adsTo = 0; this.rel = 0; this.relT = 0; this.swap = 1; this.t = 0; this.fl = 0; this.show = null; this.si = 0; this.thr = this.thrT = 0;
-    this.toss = new Toss(this.scene); this.thrower = null; this.onnade = this.onmodels = null; this.toss.onevent = (name, kind) => this.onnade?.(name, kind); preload.arm = () => this.arm(); this.next = null; this.hideT = 0; this.now = null; this.shots = {}; this.size = [1, 1];
+    this.toss = new Toss(this.scene); this.thrower = null; this.onnade = this.onmodels = null; this.toss.onevent = (name, kind) => this.onnade?.(name, kind); stage = this; this.rush = this.hurry = this.drag = false; this.own = this.air = false; /* موديل القنبلة: اللي في إيدي، والطاير */ this.need = 0; /* set() مستني موديل: مفيش تأجيل */ this.shotAt = -9; this.next = null; this.hideT = 0; this.now = null; this.shots = {}; this.size = [1, 1];
   }
   studio() { const pm = new THREE.PMREMGenerator(this.r), t = pm.fromScene(new RoomEnvironment(), .04); pm.dispose(); return t; }
   // الموبايل سحب كارت الشاشة ورجّعه: الصور بترجع لوحدها، بس الانعكاسات مرسومة على الكارت فبتضيع والمعدن بيسودّ. بنرسمها تاني جوه نفس الـtexture،
@@ -106,7 +118,16 @@ export class GunView {
   relight() { const P = this.r.properties, t = this.studio(), p = P.get(t.texture); P.get(this.env).__webglTexture = p.__webglTexture; p.__webglTexture = undefined; t.dispose(); } // الصورة اتنقلت، والـdispose بياخد الباقي
   // سلاح هيطلع في الإيد كمان شوية (النادر من اللوت): الموديل يتفك وصوره تطلع على كارت الشاشة دلوقتي، عشان التبديل مايوقّعش فريم. بيرجع true لو جاهز
   async ready(w) {
-    try { const g = await loadGun(w), maps = new Set(); g.traverse(o => { if (o.isMesh) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap']) if (o.material[k]) maps.add(o.material[k]); }); for (const m of maps) this.r.initTexture(m); return true; } catch (e) { console.warn('السلاح ماحملش:', w.id, e); return false; }
+    try { await this.upload(await loadGun(w)); return true; } catch (e) { console.warn('السلاح ماحملش:', w.id, e); return false; }
+  }
+  // اللحظة هادية؟ مش بيضرب ولا بيصوّب ولا بيعمّر ولا بيبدّل. برّه اللعب دايمًا آه. rush وhurry: اللاعب طلب السلاح (أو القنبلة) دلوقتي، فالمهلة أقصر
+  get still() { if (this.need || this.show || document.body.dataset.screen !== 'hud') return true; const s = this.t - this.shotAt; return this.rush || this.hurry ? s > .25 : s > .8 && !this.now && !this.next && this.rel <= 0 && this.thr <= 0 && !this.toss.on && !this.adsTo && this.ads < .05 && this.swap >= 1; }
+  // وعد بيخلص في لحظة هادية بين فريمين: requestIdleCallback، وعلى iOS (مش موجودة) setTimeout بعد فريم
+  calm() { if (this.need || document.body.dataset.screen !== 'hud') return Promise.resolve(); return new Promise(ok => { const go = () => this.still ? ok() : setTimeout(ask, 120), ask = () => globalThis.requestIdleCallback ? requestIdleCallback(go, { timeout: 500 }) : requestAnimationFrame(() => setTimeout(go, 0)); ask(); }); }
+  // صور الموديل على كارت الشاشة، صورة واحدة في كل لحظة هادية، وبعدها تجميع خاماته من غير وقوف
+  async upload(g) {
+    const maps = new Set(); g.traverse(o => { if (o.isMesh) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap']) if (o.material[k]) maps.add(o.material[k]); });
+    for (const m of maps) { await this.calm(); this.r.initTexture(m); } if (document.body.dataset.screen === 'hud') try { await this.r.compileAsync(g, this.cam, this.scene); } catch { }
   }
   // من التجهيز (السترة): ads مضروب في وقت رفع التصويب (1.2 = أبطأ)، وsway في قوة التمايل. 1 و1 = من غير تغيير
   kit({ ads = 1, sway = 1 } = {}) { const ok = x => Number.isFinite(x) && x > 0 ? Math.max(.25, Math.min(4, x)) : 1; this.adsK = 1 / ok(ads); this.lean.kit = ok(sway); }
@@ -139,7 +160,7 @@ export class GunView {
   // مابيرميش أبدًا. بيرجّع false لو الموديل (الجديد والاحتياطي) فشل: وقتها gun.w بيرجع للمعروض فعلًا (أو اللي جاي بعد التبديل)، عشان الذخيرة والاسم والإحصائيات تفضل مطابقة. true = اتحمّل (حتى لو طلب أحدث سبقه)
   async set(w, showcase = false) {
     const prev = this.w; this.w = w; if (!w.side && !w.rare) last = w.id; let g;
-    try { g = await loadGun(w); } catch (e) { console.warn('السلاح ماحملش:', w.id, e); if (this.w === w) this.w = (this.next || this.gun)?.userData.w ?? prev; return false; }
+    this.need++; try { g = await loadGun(w); } catch (e) { console.warn('السلاح ماحملش:', w.id, e); if (this.w === w) this.w = (this.next || this.gun)?.userData.w ?? prev; return false; } finally { this.need--; }
     if (this.w !== w) return true;
     // تبديل في وسط اللعب: القديم ينزل الأول وبعدين الجديد يطلع
     if (!showcase && !this.show && this.gun && this.gun !== g && this.gun.userData.act) { this.next = g; this.hideT = HIDE; this.play('hide', HIDE); this.relT = this.rel = this.thrT = this.thr = 0; } else this.mount(g, showcase);
@@ -148,7 +169,7 @@ export class GunView {
   mount(g, showcase) {
     const u = g.userData; this.recoil.use(u.w.id); this.next = null; this.hold.clear(); this.gun = g; this.hold.add(g); u.joint.add(this.flash); this.fit(u); this.swap = u.act && !showcase ? 1 : 0; this.show = showcase; this.relT = this.rel = this.thrT = this.thr = 0; this.now = null;
     u.hands.visible = !showcase; this.level(tier()); if (u.hand && showcase) u.hands.removeFromParent(); else if (u.hand) g.add(u.hands);
-    if (showcase) this.toss.reset(); else this.arm(); if (u.act) { this.toss.undo(u.left); u.mixer.stopAllAction(); u.act.fire.setEffectiveWeight(0); u.act.idle.reset().play(); if (!showcase) this.play('draw', Math.min(DRAW, u.act.draw.getClip().duration)); u.mixer.update(0); }
+    if (showcase) this.toss.reset(); if (u.act) { this.toss.undo(u.left); u.mixer.stopAllAction(); u.act.fire.setEffectiveWeight(0); u.act.idle.reset().play(); if (!showcase) this.play('draw', Math.min(DRAW, u.act.draw.getClip().duration)); u.mixer.update(0); }
   }
   // بعد تركيب الملحقات: النار من آخر الفوهة، والعدسة الكبيرة بجسم المنظار المتركّب
   fit(u) { this.flash.position.copy(u.muzzle); this.scope.wear(u.w.scope ? u.sightKit : null); this.holo.wear(u.w.scope ? null : u.sightKit); }
@@ -164,7 +185,7 @@ export class GunView {
   rest(fade = .14) { const u = this.gun?.userData, n = this.now; this.now = null; if (n) { u.act.idle.reset().setEffectiveWeight(1).play(); n.a.crossFadeTo(u.act.idle, fade, false); } }
   fire() {
     if (this.next) this.mount(this.next, false); // ضرب وهو بيبدّل: السلاح الجديد يبقى جاهز فورًا
-    const w = this.w, g = this.gun; if (!g) return; const u = g.userData; this.shots[w.id] = (this.shots[w.id] || 0) + 1; this.recoil.fire(w.id); this.fl = .05; this.hot = GLOW.hold;
+    const w = this.w, g = this.gun; if (!g) return; const u = g.userData; this.shots[w.id] = (this.shots[w.id] || 0) + 1; this.recoil.fire(w.id); this.shotAt = this.t; this.fl = .05; this.hot = GLOW.hold;
     if (u.act) this.play('fire', Math.min(u.act.fire.getClip().duration, Math.max(.2, 57 / w.rpm)), .03);
     this.flash.material.rotation = Math.random() * 6.3; this.flash.scale.setScalar((.12 + .07 * w.kick + Math.random() * .06) * (u.quiet ? .4 : 1));
     const s = this.shells[this.si++ % (SHELLS[this.q] || 14)]; g.updateWorldMatrix(true, false); u.joint.updateWorldMatrix(true, false);
@@ -179,19 +200,25 @@ export class GunView {
   get cued() { return !!this.gun?.userData.act; }
   // القنبلة: الإيد بتطلع بيها لوحدها طول ما الصباع ساحب (this.thrower = الـThrow بتاع js/fx/throw.js)، وthrowing() لحظة رفع الصباع.
   // شكل بس، مابتوقفش ضرب ولا تعمير: لو بيعمّر أو بيبدّل أو عينه في المنظار، الإيد بتكمّل اللي فيه والقنبلة بتطلع من غيرها
-  throwing(sec = .6, kind = 'frag') { if (!this.gun || this.show) return; if (this.gun.userData.act) this.toss.go(sec, kind, this.busy); else this.thrT = this.thr = sec; }
+  throwing(sec = .6, kind = 'frag') { this.wantNade(); if (!this.gun || this.show) return; if (this.gun.userData.act) this.toss.go(sec, kind, this.busy); else this.thrT = this.thr = sec; }
   // مات أو خرج من اللعب واللي في إيده لسه فيها: كل حاجة ترجع مكانها فورًا، عشان مايرجعش بقنبلة في كفّه
   // السلاح مش مرسوم (ميت، أو برّه الماتش، أو المصوّر): أرقام السكوب تتخبّى كمان
   stow() { if (this.scope.shown) this.scope.update(0, 0, 0, 1); const [a, b] = this.toss.fly; if (!this.toss.on && a.life <= 0 && b.life <= 0) return; this.toss.undo(this.gun?.userData.left); this.toss.reset(); }
   get busy() { return this.rel > 0 || !!this.next || !!(this.w?.scope && this.ads > .4); }
   // مكان القنبلة اللي في إيده على الشاشة بالـCSS px، أو null لو مش في إيده (رمية سريعة مثلًا)
   hand() { const p = !this.show && this.gun && this.toss.held; if (!p) return null; const s = _s.copy(p).project(this.cam); return { x: (s.x + 1) / 2 * this.size[0], y: (1 - s.y) / 2 * this.size[1] }; }
-  // onmodels(make): الموديل الطاير وإيد الخصم لـfx.setNade. موديل القنبلة بينزل وبيتجهّز للرسم ورا شاشة التحميل (preload) عشان مايوقّعش فريم في اللعب، ولو النت بطيء بيكمّل مع أول سلاح. لو مانزلش: الحركة من غيره
+  // onmodels(make): الموديل الطاير وإيد الخصم لـfx.setNade. موديل القنبلة بينزل في الطابور (afterFirst)، وبيتجهّز للرسم حتة حتة في لحظات هادية عشان مايوقّعش فريم. → true لو الموديلين وصلوا، ومابيرميش
   arm() {
-    if (this.toss.parts) return; return this.arming ||= (async () => {
-      const low = loadNadeLow().then(make => this.onmodels?.(make)).catch(() => { }); try { this.toss.use((await loadNade()).clone()); this.level(this.q); const maps = new Set(); this.toss.g.traverse(o => { if (o.isMesh) for (const k of ['map', 'normalMap', 'roughnessMap']) if (o.material[k]) maps.add(o.material[k]); }); for (const m of maps) this.r.initTexture(m); await this.r.compileAsync(this.toss.g, this.cam, this.scene); } catch { setTimeout(() => { this.arming = null; }, 20000); } await low;
-    })();
+    if (this.armed) return Promise.resolve(true); return this.arming ||= (async () => {
+      const get = async (url, use) => { try { await pull(url); await use(); return true; } catch { return false; } };
+      this.own ||= await get(NADE.url, async () => { await this.calm(); const n = (await loadNade()).clone(); await this.upload(n); this.wield(n); this.level(this.q); await this.r.compileAsync(this.toss.g, this.cam, this.scene); });
+      this.air ||= await get(NADE.low, async () => { const make = await loadNadeLow(); this.onmodels?.(make); }); if (this.armed) { drop(NADE.url); drop(NADE.low); } return this.armed;
+    })().finally(() => { this.arming = null; this.hurry = false; });
   }
+  get armed() { return !!(this.own && this.air); }
+  // السحب أو الرمية والموديل لسه ماوصلش (أو فشل قبل كده): بديل بالكود في الكف على طول، والملف يتطلب دلوقتي من غير ما يستنى الطابور. بيتنده مع كل رمية، ففشل الطلب بيتعاد في اللي بعدها
+  wantNade() { if (this.armed) return; if (!this.toss.parts) this.wield(standIn()); this.arm(); this.hurry = true; }
+  wield(model) { const T = this.toss; T.g.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); T.g.clear(); for (const f of T.fly) f.o.clear(); T.use(model); }
   // مكان الماسورة أو منفذ الفوارغ أو المنظار ('muzzle' | 'port' | 'sight'): x,y على الشاشة بالـCSS px، وworld قدام الكاميرا. لو cam (كاميرا aimCam) اتبعتت، world بيبقى في عالم اللعبة
   point(name = 'muzzle', cam = null) {
     const g = this.gun; if (!g) return null; const u = g.userData, p = _p.copy(u[name] || u.muzzle); this.hold.updateWorldMatrix(true, true); p.applyMatrix4(u.joint.matrixWorld); const s = _s.copy(p).project(this.cam);
@@ -203,7 +230,7 @@ export class GunView {
   }
   update(dt) {
     if (!(dt >= 0)) dt = 0; // dt سالب (أول فريم: rAF أقدم من وقت التحميل) أو NaN كان بيزحزح ads والتبديل
-    this.t += dt; if (this.next && (this.hideT -= dt) <= 0) this.mount(this.next, false); const g = this.gun; if (!g) return; const u = g.userData, w = u.w;
+    this.t += dt; if (!later.on && !this.show && this.gun && (this.seen = (this.seen || 0) + dt) > 1) afterFirst(this);   /* ثانية بعد أول فريم لعب: أول فريم تقيل لوحده */ if (this.next && (this.hideT -= dt) <= 0) this.mount(this.next, false); const g = this.gun; if (!g) return; const u = g.userData, w = u.w;
     const mir = !this.show && document.body.dataset.hand === 'left'; if (mir !== this.mir) { this.mir = mir; this.project(); }
     this.ads += (this.adsTo - this.ads) * (1 - Math.exp(-dt * this.adsRate)); this.swap = Math.min(1, this.swap + dt * 4);
     const q0 = tier(), R = this.recoil.step(dt), S = this.lean.update(dt, w.id, this.ads, w.scope), k = R.k; if (q0 !== this.q) this.level(q0);
@@ -229,7 +256,7 @@ export class GunView {
         } else if (u.axis) H.position.lerp(_p.set(-u.axis[0], -u.axis[1], -EYE - u.axis[2]), a * a * (3 - 2 * a) * (1 - (B.w || 0))); // منظار هولو: شباكه على نص الشاشة
         // الارتداد والتمايل فوق ده كله. الكتف بيفضل مكانه والكوع بيتني، فالدراع هو اللي بيمتص
         H.updateMatrix(); _m0.copy(H.matrix); jolt(H, J, M, { a, muzzle: (u.stock || u).muzzle, center: u.center, arm: w.side ? .3 : .16, ads: f.ads, body: B.w || 0 }); H.updateMatrix(); _m0.multiply(_m1.copy(H.matrix).invert());
-        B.arms(g, _m0); const T = this.thrower?.a; this.toss.update(dt, T?.shown ? T.kind : null, this.busy, this.q > 0); this.toss.apply(g, u.left, M, B);
+        B.arms(g, _m0); const T = this.thrower?.a, on = !!T?.shown; if (on !== this.drag) { this.drag = on; if (on) this.wantNade(); } this.toss.update(dt, T?.shown ? T.kind : null, this.busy, this.q > 0); this.toss.apply(g, u.left, M, B);
       } else {
         this.back.g.visible = false; 
         const P = base(land, hw), low = P.y + (w.side ? .08 : 0);

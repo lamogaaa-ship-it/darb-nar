@@ -60,7 +60,7 @@ export class FX extends Nades {
     this.B = new Batch(940, this.tex); this.F = new Batch(680, this.tex); this.P = new Particles(520); this.lens = new Lens(res, this.cine); this.cracks = new Cracks(); this.bodies = BODY.on ? new Bodies(back, res) : NOBODY;   // مقفول: مفيش رسم على جسم حد (js/fx/body.js)
     if (this.loot.from) this.loot.warm(this.r, this.cam); back.add(this.B.mesh); this.B.mesh.renderOrder = 3; this.lens.over.renderOrder = 1; this.F.mesh.renderOrder = 2; front.add(this.lens.over, this.F.mesh); this.kit = true; this.lens.low = this.lowHp;
     this.warm(); try {
-      const img = new Image(); img.src = ATLAS.url; await img.decode(); const t = new THREE.Texture(img); t.flipY = false; t.premultiplyAlpha = true; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; this.r.initTexture(t); this.tex.uAtlas.value = t; this.tex.uReady.value = 1; return true;
+      const img = new Image(); img.src = await (this.atlas?.() ?? ATLAS.url); await img.decode(); const t = new THREE.Texture(img); t.flipY = false; t.premultiplyAlpha = true; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; this.r.initTexture(t); this.tex.uAtlas.value = t; this.tex.uReady.value = 1; return true;
     } catch (e) { console.warn('fx atlas', e); return false; }      // من غير الصور: كله بيتحوّل لنور ناعم
     finally { this.rehearse(); }
   }

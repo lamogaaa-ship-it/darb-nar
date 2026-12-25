@@ -3,10 +3,12 @@
 //   loading.leave(fn)                         «رجوع» على الشاشة نفسها وهي مستنية (الغرفة مابتردّش)
 //   await loading.hang(promise, { skip })      كاميرا (أو أي وعد) مابترجعش لا قبول ولا رفض: بعد 8 ثواني «رجوع» (و«كمّل من غير كاميرا» لو skip). → قيمة الوعد، أو 'back' أو 'skip'
 //   await loading.run(title, fn)               → true، أو false لو اللاعب رجع بعد ما فشلت
+//   await loading.files(promise, src)          نسبة حقيقية من src ({ got, total, pct, done } بالبايت) و«رجوع» من أول لحظة. → قيمة الوعد أو 'back'. بيرمي لو الوعد وقع (run بيعرض «النت قطع»)
+//   loading.follow(src)                        النسبة بس، من غير ما يلمس «رجوع». null = وقّفها
 //   await loading.eye({ camera, load })        → 'ok' | 'camera' (مرفوضة) | 'back' | 'broken' (المتصفح مش بيعرف)
 import { eyeFiles } from './eyefiles.js';
 
-const $ = id => document.getElementById(id), mb = n => (n / 1e6).toFixed(1), MIN = 60;
+const $ = id => document.getElementById(id), mb = (n, of = n) => (n / 1e6).toFixed(of < 2e6 ? 2 : 1) /* مجموع صغير: خانتين، عشان الرقم يفضل يتحرك */, MIN = 60;
 let timer = 0, back = null;
 const left = s => s < 8 ? 'ثواني وتخلص' : s < MIN ? `فاضل حوالي ${Math.ceil(s / 5) * 5} ثانية` : s < 1.5 * MIN ? 'فاضل حوالي دقيقة' : s < 2.5 * MIN ? 'فاضل حوالي دقيقتين' : `فاضل حوالي ${Math.round(s / MIN)} دقايق`;
 
@@ -16,10 +18,10 @@ function bar(p) {   // null = من غير نسبة (حركة بس)
 }
 function stop() { clearInterval(timer); timer = 0; }
 // النسبة من البايتات اللي وصلت فعلًا، والوقت من سرعة آخر كام ثانية
-function follow() {
-  stop(); const log = []; const t0 = performance.now(); const step = () => {
-    const now = performance.now(), got = eyeFiles.got; log.push([now, got]); while (log.length > 2 && now - log[0][0] > 6000) log.shift(); bar(eyeFiles.pct);
-    const v = (got - log[0][1]) / Math.max(1, now - log[0][0]), s = (eyeFiles.total - got) / v / 1000; $('lo-note').textContent = `${mb(got)} من ${mb(eyeFiles.total)} ميجا` + (now - t0 > 2500 && v > 0 ? ' · ' + left(s) : ' · بتنزل أول مرة بس');
+function follow(src = eyeFiles) {
+  stop(); if (!src) { bar(null); $('lo-note').textContent = ''; return; } const log = []; const t0 = performance.now(); const step = () => {
+    const now = performance.now(), got = src.got; log.push([now, got]); while (log.length > 2 && now - log[0][0] > 6000) log.shift(); bar(src.pct);
+    const v = (got - log[0][1]) / Math.max(1, now - log[0][0]), s = (src.total - got) / v / 1000; $('lo-note').textContent = src.done ? 'نزل كله، بيتجهّز' : `${mb(got, src.total)} من ${mb(src.total)} ميجا` + (now - t0 > 2500 && v > 0 ? ' · ' + left(s) : ' · بتنزل أول مرة بس');
   }; step(); timer = setInterval(step, 200);
 }
 const choice = () => new Promise(ok => {
@@ -31,6 +33,11 @@ export const loading = {
   get on() { return $('load').classList.contains('on'); },
   show(t) { stop(); back = null; const l = $('load'); l.classList.add('on'); l.classList.remove('bad'); $('lo-again').hidden = $('lo-back').hidden = true; if ($('lo-skip')) $('lo-skip').hidden = true; $('lo-note').textContent = ''; bar(null); if (t) this.title(t); },
   title(t) { $('lo-t').textContent = t; },
+  follow,
+  async files(p, src) {
+    let go = null; const leave = new Promise(ok => { go = () => ok('back'); }); p.catch(() => { }); back = go; $('lo-back').hidden = false; follow(src);
+    try { return await Promise.race([p, leave]); } finally { if (back === go) { stop(); back = null; } }
+  },
   leave(fn) { $('lo-back').hidden = false; back = () => { this.hide(); fn(); }; },
   hang(p, { skip = false, ms = 8000 } = {}) {
     return new Promise(res => {

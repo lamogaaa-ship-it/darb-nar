@@ -89,3 +89,5 @@ body[data-screen=prime] #prime{display:grid;grid-template-columns:minmax(120px,.
 #prime h2{grid-column:2;grid-row:2;margin:0;font-size:clamp(34px,calc(var(--vh1)*12),50px)}#prime p{grid-column:2;grid-row:3;margin:0;display:grid;gap:6px;font-size:clamp(15px,calc(var(--vh1)*4.6),18px);font-weight:600;line-height:1.5}
 #prime .big{grid-column:2;grid-row:4;margin:0;min-height:56px;background:var(--go);color:var(--go-ink)}#prime #pr-alt{grid-column:2;grid-row:5;min-height:44px;padding:0 18px;font-weight:600;justify-self:center}
 @media(orientation:portrait){body[data-screen=prime] #prime{display:flex;flex-direction:column;justify-content:center}#prime .pr-art{width:min(46vw,200px)}#prime>*{max-width:440px;width:100%}}
+/* التبديل لسلاح لسه بينزل: النسبة على الزرار (js/ui/kitload.js) */
+#hud #swp[data-get]{opacity:.8}#hud #swp[data-get]::after{content:attr(data-get);position:absolute;inset:auto 0 3px;text-align:center;direction:ltr;font-weight:700;font-size:11px;line-height:1;color:var(--sun);text-shadow:0 1px 2px #000}#hud #swp[data-get]>span{visibility:hidden}

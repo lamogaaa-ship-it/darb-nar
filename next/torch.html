@@ -147,7 +147,7 @@ let clock = 'العرض'; function frames(fn) {
 // كل النور بيطلع من هنا بس، وأي نبضتين بينهم ثانيتين على الأقل مهما اتداس
 let last = -1e9, lit = null; async function flash(ms = PULSE, quit) {
   const from = Math.max(performance.now(), last + EVERY); last = from; await wait(from - performance.now()); if (document.hidden || quit?.()) return null; // اتوقف وهو مستني دوره: مفيش نور زيادة
-  const on = performance.now(); lit = cam.torch(true); const r = await lit; if (!r.ok) return { ...r, on };
+  const on = performance.now(); last = Math.max(last, on); /* الفاصل من وقت الفتح الفعلي مش المجدول: مؤقّت اتأخر L كان بيخلّي الفاصل اللي بعده 2000 ناقص L */ lit = cam.torch(true); const r = await lit; if (!r.ok) return { ...r, on };
   await wait(Math.max(0, on + ms - performance.now())); const off = performance.now(), d = await dark(); return { ...r, on, off, dark: d };
 }
 async function dark() { lit = null; const r = await cam.torch(false); if (!r.ok && cam.live) cam.stop(); return r.ok; } // لو القفل اترفض نقفل الكاميرا نفسها: الكشّاف بيطفي معاها
