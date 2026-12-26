@@ -1,15 +1,1 @@
-// بيربط أسماء flags.json (js/flags.js NAMES) بالمفاتيح الحقيقية. مفتاح جديد يتقفل من الملف: سطر هنا واسمه في NAMES وفي tests/flags.mjs.
-// بيتحمّل من main.js (سطر ربط)، وبعدها أي flags وصلت قبله بتتطبّق.
-import { bind, state, apply } from './flags.js';
-import { EYE2 } from './eye/flags.js';
-import { CAM2 } from './camera.js';
-import { LOOK } from './viewmodel/look.js';
-import { BODY } from './fx/body.js';
-import { CLIP } from './cine/index.js';
-import { SERVERS } from './rules/servers.js';
-
-for (const k of ['cue', 'beam', 'sense', 'place', 'pixel', 'fast', 'who', 'aim', 'part']) bind('eye.' + k, EYE2, k);
-for (const k of ['hd', 'fast', 'tune', 'lock', 'tip', 'panel']) bind('cam.' + k, CAM2, k);
-for (const k of ['held', 'armor', 'shield']) bind('look.' + k, LOOK, k);
-bind('body', BODY, 'on'); bind('cine.rec', CLIP, 'rec'); bind('cine.back', CLIP, 'back'); bind('cine.mp4', CLIP, 'mp4'); bind('servers', SERVERS, 'on');
-if (state.loaded) state.closed = [...new Set([...state.closed, ...apply(state)])]; // الملف وصل قبل الربط
+import{bind as e,state as r,apply as n,NAMES as c}from"./flags.js";import{NEXT_NET as p}from"./next.js";import{EYE2 as l}from"./eye/flags.js";import{CAM2 as s}from"./camera.js";import{LOOK as E}from"./viewmodel/look.js";import{BODY as d}from"./fx/body.js";import{CLIP as m}from"./cine/index.js";import{SERVERS as a,HOST_SLEEP as S,ICE as k,KEEP_SIG as N,LINK as b}from"./rules/servers.js";for(const o of c){const[i,t]=o.split(".");i==="eye"?e(o,l,t):i==="cam"&&e(o,s,t)}const f={tell:[b,"tell"],ice:[k,"on"],keep:[N,"on"],sleep:[S,"on"]};for(const o of p)f[o]&&e(o,...f[o]);for(const o of["held","armor","shield"])e("look."+o,E,o);e("body",d,"on"),e("cine.rec",m,"rec"),e("cine.back",m,"back"),e("cine.mp4",m,"mp4"),e("servers",a,"on"),r.loaded&&(r.closed=[...new Set([...r.closed,...n(r)])]);

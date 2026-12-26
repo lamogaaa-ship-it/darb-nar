@@ -1,0 +1,1 @@
+export const WHERE={place:null,pick:null,foes:0};export function noteWhere(e){const l=e?.room?.();l&&(WHERE.place=e.close?.()?"private":"public",WHERE.pick=l.place==="private"||l.place==="public"?l.place:null,WHERE.foes=(e.roster||[]).filter(r=>!r.ally).length+(Array.isArray(l.down)?l.down.filter(r=>!r.ally).length:0))}

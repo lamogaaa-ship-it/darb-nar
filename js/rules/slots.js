@@ -1,14 +1,1 @@
-// خانات في البروتوكول لمراحل جاية: التسجيل، العلامة للفريق، واللوت. النوع والمدى والمعدّل بس، من غير واجهة ولا منطق لعب.
-import { WEAPONS } from '../weapons.js';
-import { flag, heading, int, oneOf } from './limits.js';
-
-// السلاحين النادرين من اللوت: المعرّف مقبول من أول PROTO 6، وأرقامهم في weapons.js LOOT_GUNS (من 0.9.2). الحَكَم بيدّيهم للاعب (p.rare، rules/loot.js)
-export const RARE = ['sahm', 'zelzal'], GUN_IDS = [...new Set([...WEAPONS.map(w => w.id), ...RARE])];
-export const MARKS = ['foe', 'go', 'help'];
-export const cleanMark = m => { const hd = heading(m.hd), kind = m.kind === undefined ? 'foe' : oneOf(m.kind, MARKS); return hd === null || !kind ? null : { hd, kind }; };
-export const LOOT = ['ammo', 'plate', 'med', 'nades', 'double', 'scout', 'mask', ...RARE], TIERS = ['common', 'rare', 'epic'];
-const ID = v => typeof v === 'string' && /^[a-z0-9]{1,8}$/.test(v) ? v : null;
-// drop: صندوق نزل (اتجاه وعدد خطوات). open: لاعب بيفتحه. taken: اتاخد
-export const cleanDrop = m => { const o = { id: ID(m.id), hd: heading(m.hd), steps: int(m.steps, 1, 15), tier: oneOf(m.tier, TIERS) }; return Object.values(o).includes(null) ? null : o; };
-export const cleanOpen = m => { const o = { id: ID(m.id), steps: int(m.steps, 0, 60), on: flag(m.on) }; return Object.values(o).includes(null) ? null : o; };
-export const cleanTaken = m => { const o = { id: ID(m.id), by: ID(m.by), what: oneOf(m.what, LOOT) }; return Object.values(o).includes(null) ? null : o; };
+import{WEAPONS as c}from"../weapons.js";import{flag as d,heading as s,int as r,oneOf as o}from"./limits.js";export const RARE=["sahm","zelzal"],GUN_IDS=[...new Set([...c.map(e=>e.id),...RARE])],MARKS=["foe","go","help"],cleanMark=e=>{const n=s(e.hd),l=e.kind===void 0?"foe":o(e.kind,MARKS);return n===null||!l?null:{hd:n,kind:l}},LOOT=["ammo","plate","med","nades","double","scout","mask",...RARE],TIERS=["common","rare","epic"];const t=e=>typeof e=="string"&&/^[a-z0-9]{1,8}$/.test(e)?e:null;export const cleanDrop=e=>{const n={id:t(e.id),hd:s(e.hd),steps:r(e.steps,1,15),tier:o(e.tier,TIERS)};return Object.values(n).includes(null)?null:n},cleanOpen=e=>{const n={id:t(e.id),steps:r(e.steps,0,60),on:d(e.on)};return Object.values(n).includes(null)?null:n},cleanTaken=e=>{const n={id:t(e.id),by:t(e.by),what:o(e.what,LOOT)};return Object.values(n).includes(null)?null:n};

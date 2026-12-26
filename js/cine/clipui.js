@@ -1,8 +1,4 @@
-// واجهة التسجيل (js/cine/clip.js): زراير «سجّل» و«احفظ اللقطة» و«صورة» جوه #hud، و«لقطاتك» على شاشة النهاية (#done).
-// بتتبني من هنا بس لما المفتاح مفتوح، والـCSS جوه الملف (مفيش ملف زيادة بيتحمّل). مكانها مؤقت لحد ما ui-engineer يحطها في ترتيب الشاشة.
-// مفيش وميض: النقطة الحمرا ثابتة، والرسايل بتظهر وتختفي في 160 مللي.
-import { platform } from '../platform.js';
-const CSS = `
+import{platform as d}from"../platform.js";const b=`
 #clipbar{position:absolute;left:calc(10px + var(--l, 0px));top:calc(70px + var(--t, 0px));display:flex;flex-wrap:wrap;align-items:center;gap:6px;z-index:6;direction:ltr;max-width:150px}
 #clipbar #cl-note{flex-basis:100%}
 #clipbar[hidden],#clipbar [hidden]{display:none}
@@ -25,60 +21,4 @@ const CSS = `
 #clips li span small{opacity:.75;font-variant-numeric:tabular-nums}
 #clips li button{height:30px;border-radius:15px;font-weight:600;font-size:12px}
 #clips li.wait{opacity:.6}
-`;
-// قبل ما الـblob URL يتقفل: الفيديو والصورة يسيبوه، عشان مايحاولوش يحمّلوه تاني
-const mute = el => { for (const m of el.querySelectorAll('video,img')) { m.removeAttribute('src'); if (m.load) m.load(); } };
-const $ = id => document.getElementById(id), mmss = s => `${s / 60 | 0}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-
-export class ClipUI {
-  constructor(clip, { rec, back }) {
-    this.k = clip; this.shown = null; this.txt = ''; this.state = ''; document.head.appendChild(Object.assign(document.createElement('style'), { id: 'clip-css', textContent: CSS }));
-    const bar = this.bar = document.createElement('div'); bar.id = 'clipbar'; bar.hidden = true;
-    // أيقونات بس (مرسومة هنا): دايرة حمرا للتسجيل، سهم في دايرة لـ«احفظ اللقطة»، وكاميرا للصورة. الاسم في aria-label
-    bar.innerHTML = `<button id="cl-rec" class="glass round" aria-label="سجّل كليب"${rec ? '' : ' hidden'}><i aria-hidden="true"></i><b></b></button><button id="cl-save" class="glass round" aria-label="احفظ آخر 15 ثانية" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4M12 8v5l3 2"/></svg></button><button id="cl-shot" class="glass round" aria-label="صورة"${rec ? '' : ' hidden'}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button><small id="cl-note" role="status" aria-live="polite"></small>`;
-    ($('hud') || document.body).appendChild(bar); this.back = back;
-    // المكان: تحت كارت النتيجة (#tl) على طول، وطوله بيتغيّر مع عدد اللاعبين. بيتحسب لما المقاس يتغيّر بس، مش كل فريم
-    const place = () => { const t = $('tl')?.getBoundingClientRect(), h = $('hud')?.getBoundingClientRect(); if (!t?.height || !h) return; bar.style.top = Math.round(t.bottom - h.top + 6) + 'px'; bar.style.left = Math.round(t.left - h.left) + 'px'; };
-    this.place = place; addEventListener('resize', place); if (window.ResizeObserver && $('tl')) new ResizeObserver(place).observe($('tl'));
-    const tap = (id, f) => bar.querySelector('#' + id).addEventListener('click', e => { e.stopPropagation(); f(); });
-    tap('cl-rec', () => clip.toggle()); tap('cl-save', () => { if (clip.save('save')) this.note('بنحفظ آخر 15 ثانية'); }); tap('cl-shot', () => clip.shoot());
-    for (const t of ['pointerdown', 'touchstart']) bar.addEventListener(t, e => e.stopPropagation(), { passive: true }); // الضغطة على الزرار مش طلقة
-  }
-  // بيتنده كل فريم: بيكتب في الصفحة بس لما حاجة تتغيّر
-  tick(now, live) {
-    const k = this.k, b = this.bar; if (this.shown !== live) { this.shown = live; b.hidden = !live; if (live) this.place(); } if (!live && !k.man) return;
-    const m = k.man, st = m ? 'rec' : k.cur ? 'back' : ''; if (st !== this.state) { this.state = st; b.classList.toggle('on', !!m); $('cl-save').hidden = !(k.cur && this.back); $('cl-rec').setAttribute('aria-label', m ? 'وقّف التسجيل' : 'سجّل كليب'); if (!m) this.set(''); if (!this.hold) this.status(); }
-    if (m) this.set(mmss(Math.max(0, now - m.t0 - m.paused - (m.r.state === 'paused' ? now - m.pz : 0)) / 1000));
-    if (this.hold && now > this.hold) { this.hold = 0; this.status(); }
-  }
-  set(t) { if (t !== this.txt) { this.txt = t; $('cl-rec').querySelector('b').textContent = t; } }
-  // حالتي أنا: بتسجّل ولا آخر 15 ثانية شغّال (اللي قدامي بيشوفوها في الكبسولة واللوبي)
-  status() { const n = $('cl-note'), st = this.state; n.innerHTML = st ? `<u aria-hidden="true"></u>${st === 'rec' ? 'بتسجّل' : 'آخر 15 ثانية'}` : ''; n.classList.toggle('on', !!st); }
-  note(t) { const n = $('cl-note'); n.textContent = t; n.classList.add('on'); this.hold = performance.now() + 2200; }
-  gone(it) { const li = this.list?.querySelector(`[data-n="${globalThis.CSS.escape(it.name)}"]`); if (li) { mute(li); li.remove(); } }
-  saved(it) { this.note(it.kind === 'photo' ? 'الصورة في لقطاتك' : `اتحفظت: ${it.label}`); if (this.list) this.add(it); }
-
-  // «لقطاتك» تحت النتيجة. wait: لقطات لسه بتتقفل، بتنزل أول ما تخلص
-  shelf(items, wait) {
-    this.watch?.disconnect(); this.watch = null; const old = $('clips'); if (old) { mute(old); old.remove(); } this.list = null; if (!items) return; const d = $('done'); if (!d) return;
-    // اللاعب ساب شاشة النهاية (الرئيسية أو الغرفة): اللقطات والـblob URLs بتتمسح على طول
-    this.watch = new MutationObserver(() => { if (document.body.dataset.screen !== 'done') this.k.drop(); }); this.watch.observe(document.body, { attributes: true, attributeFilter: ['data-screen'] });
-    const box = document.createElement('div'); box.id = 'clips'; box.className = 'glass light'; box.innerHTML = '<b>لقطاتك</b><ol></ol>'; this.list = box.querySelector('ol');
-    (d.querySelector('#dres') || d).append(box); for (const it of items) this.add(it); // آخر حاجة جوه النتيجة (العمود اللي بيتسكرول)، فمابتركبش على كارت الماتش ولا الزراير
-    if (wait) { const p = document.createElement('li'); p.className = 'wait'; p.innerHTML = '<span>بنجهّز اللقطات...</span>'; this.list.append(p); wait.finally(() => { p.remove(); if (!this.list?.children.length) box.hidden = true; }); } else if (!items.length) box.hidden = true;
-  }
-  add(it) {
-    if (!this.list || this.list.querySelector(`[data-n="${globalThis.CSS.escape(it.name)}"]`)) return; const li = document.createElement('li'); li.dataset.n = it.name;
-    const m = it.video ? Object.assign(document.createElement('video'), { src: it.url, muted: true, playsInline: true, preload: 'metadata', controls: true }) : Object.assign(document.createElement('img'), { src: it.url, alt: it.label });
-    const s = document.createElement('span'); s.textContent = it.label; if (it.video) { const t = document.createElement('small'); t.textContent = mmss(Math.round(it.dur)); s.append(t); }
-    const can = !!navigator.canShare?.({ files: [new File([it.blob], it.name, { type: it.blob.type })] }), b = document.createElement('button'); b.className = 'glass'; b.textContent = can ? 'شارك' : 'نزّل';
-    b.addEventListener('click', async () => { const r = await this.k.share(it); if (r === 'saved') b.textContent = 'اتنزّلت'; });
-    li.append(m, s); if (can || !platform.saves) li.append(b); // جوه التطبيق «نزّل» مالوش مكان يروحله (الـWebView مابينزّلش)، فـ«احفظ في الصور» بداله
-    if (platform.saves) { // التطبيق بس: من js/platform.js، وفي المتصفح الزرار مابيتعملش
-      const k = document.createElement('button'); k.className = 'glass'; k.textContent = 'احفظ في الصور';
-      k.addEventListener('click', async () => { if (k.disabled) return; k.disabled = true; k.textContent = 'بنحفظ...'; const r = await platform.save(it.blob, it.name); k.textContent = r === 'saved' ? 'في الصور' : r === 'denied' ? 'محتاج إذن الصور' : 'ماتحفظتش، جرّب تاني'; k.disabled = r === 'saved'; });
-      li.append(k);
-    }
-    this.list.querySelector('.wait') ? this.list.querySelector('.wait').before(li) : this.list.append(li); this.list.parentElement.hidden = false;
-  }
-}
+`,p=c=>{for(const t of c.querySelectorAll("video,img"))t.removeAttribute("src"),t.load&&t.load()},l=c=>document.getElementById(c),h=c=>`${c/60|0}:${String(Math.floor(c%60)).padStart(2,"0")}`;export class ClipUI{constructor(t,{rec:e,back:o}){this.k=t,this.shown=null,this.txt="",this.state="",document.head.appendChild(Object.assign(document.createElement("style"),{id:"clip-css",textContent:b}));const s=this.bar=document.createElement("div");s.id="clipbar",s.hidden=!0,s.innerHTML=`<button id="cl-rec" class="glass round" aria-label="سجّل كليب"${e?"":" hidden"}><i aria-hidden="true"></i><b></b></button><button id="cl-save" class="glass round" aria-label="احفظ آخر 15 ثانية" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4M12 8v5l3 2"/></svg></button><button id="cl-shot" class="glass round" aria-label="صورة"${e?"":" hidden"}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button><small id="cl-note" role="status" aria-live="polite"></small>`,(l("hud")||document.body).appendChild(s),this.back=o;const i=()=>{const n=l("tl")?.getBoundingClientRect(),r=l("hud")?.getBoundingClientRect();!n?.height||!r||(s.style.top=Math.round(n.bottom-r.top+6)+"px",s.style.left=Math.round(n.left-r.left)+"px")};this.place=i,addEventListener("resize",i),window.ResizeObserver&&l("tl")&&new ResizeObserver(i).observe(l("tl"));const a=(n,r)=>s.querySelector("#"+n).addEventListener("click",u=>{u.stopPropagation(),r()});a("cl-rec",()=>t.toggle()),a("cl-save",()=>{t.save("save")&&this.note("بنحفظ آخر 15 ثانية")}),a("cl-shot",()=>t.shoot());for(const n of["pointerdown","touchstart"])s.addEventListener(n,r=>r.stopPropagation(),{passive:!0})}tick(t,e){const o=this.k,s=this.bar;if(this.shown!==e&&(this.shown=e,s.hidden=!e,e&&this.place()),!e&&!o.man)return;const i=o.man,a=i?"rec":o.cur?"back":"";a!==this.state&&(this.state=a,s.classList.toggle("on",!!i),l("cl-save").hidden=!(o.cur&&this.back),l("cl-rec").setAttribute("aria-label",i?"وقّف التسجيل":"سجّل كليب"),i||this.set(""),this.hold||this.status()),i&&this.set(h(Math.max(0,t-i.t0-i.paused-(i.r.state==="paused"?t-i.pz:0))/1e3)),this.hold&&t>this.hold&&(this.hold=0,this.status())}set(t){t!==this.txt&&(this.txt=t,l("cl-rec").querySelector("b").textContent=t)}status(){const t=l("cl-note"),e=this.state;t.innerHTML=e?`<u aria-hidden="true"></u>${e==="rec"?"بتسجّل":"آخر 15 ثانية"}`:"",t.classList.toggle("on",!!e)}note(t){const e=l("cl-note");e.textContent=t,e.classList.add("on"),this.hold=performance.now()+2200}gone(t){const e=this.list?.querySelector(`[data-n="${globalThis.CSS.escape(t.name)}"]`);e&&(p(e),e.remove())}saved(t){this.note(t.kind==="photo"?"الصورة في لقطاتك":`اتحفظت: ${t.label}`),this.list&&this.add(t)}shelf(t,e){this.watch?.disconnect(),this.watch=null;const o=l("clips");if(o&&(p(o),o.remove()),this.list=null,!t)return;const s=l("done");if(!s)return;this.watch=new MutationObserver(()=>{document.body.dataset.screen!=="done"&&this.k.drop()}),this.watch.observe(document.body,{attributes:!0,attributeFilter:["data-screen"]});const i=document.createElement("div");i.id="clips",i.className="glass light",i.innerHTML="<b>لقطاتك</b><ol></ol>",this.list=i.querySelector("ol"),(s.querySelector("#dres")||s).append(i);for(const a of t)this.add(a);if(e){const a=document.createElement("li");a.className="wait",a.innerHTML="<span>بنجهّز اللقطات...</span>",this.list.append(a),e.finally(()=>{a.remove(),this.list?.children.length||(i.hidden=!0)})}else t.length||(i.hidden=!0)}add(t){if(!this.list||this.list.querySelector(`[data-n="${globalThis.CSS.escape(t.name)}"]`))return;const e=document.createElement("li");e.dataset.n=t.name;const o=t.video?Object.assign(document.createElement("video"),{src:t.url,muted:!0,playsInline:!0,preload:"metadata",controls:!0}):Object.assign(document.createElement("img"),{src:t.url,alt:t.label}),s=document.createElement("span");if(s.textContent=t.label,t.video){const n=document.createElement("small");n.textContent=h(Math.round(t.dur)),s.append(n)}const i=!!navigator.canShare?.({files:[new File([t.blob],t.name,{type:t.blob.type})]}),a=document.createElement("button");if(a.className="glass",a.textContent=i?"شارك":"نزّل",a.addEventListener("click",async()=>{await this.k.share(t)==="saved"&&(a.textContent="اتنزّلت")}),e.append(o,s),(i||!d.saves)&&e.append(a),d.saves){const n=document.createElement("button");n.className="glass",n.textContent="احفظ في الصور",n.addEventListener("click",async()=>{if(n.disabled)return;n.disabled=!0,n.textContent="بنحفظ...";const r=await d.save(t.blob,t.name);n.textContent=r==="saved"?"في الصور":r==="denied"?"محتاج إذن الصور":"ماتحفظتش، جرّب تاني",n.disabled=r==="saved"}),e.append(n)}this.list.querySelector(".wait")?this.list.querySelector(".wait").before(e):this.list.append(e),this.list.parentElement.hidden=!1}}

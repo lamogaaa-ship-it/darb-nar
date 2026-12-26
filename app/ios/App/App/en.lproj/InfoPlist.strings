@@ -1,5 +1,0 @@
-"CFBundleDisplayName" = "ضرب نار";
-"NSCameraUsageDescription" = "The game is played through the camera: it shows your friends so you can aim at them. Images stay on your phone and are never sent.";
-"NSMotionUsageDescription" = "Moving your phone aims your weapon and tells the game where you are looking.";
-"NSLocalNetworkUsageDescription" = "Lets phones on the same Wi‑Fi connect to each other directly during a match, with less delay.";
-"NSPhotoLibraryAddUsageDescription" = "So “Save to Photos” can put your clips and photos from the game in Photos. The game only adds; it never sees your photos.";

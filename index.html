@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ar" dir="rtl" data-build="0.9.4">
+<html lang="ar" dir="rtl" data-build="0.9.5">
 <head>
 <meta charset="utf-8">
 <title>ضرب نار</title>
@@ -11,384 +11,85 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23ff5a1f'/><circle cx='16' cy='16' r='8' fill='none' stroke='%2317120e' stroke-width='3'/><path d='M16 3v8M16 21v8M3 16h8M21 16h8' stroke='%2317120e' stroke-width='3'/></svg>">
 <link rel="preload" href="assets/fonts/lalezar-arabic-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/glass.css?v=0.9.4">
-<link rel="stylesheet" href="css/style.css?v=0.9.4">
-<link rel="stylesheet" href="css/home.css?v=0.9.4">
-<link rel="stylesheet" href="css/lobby.css?v=0.9.4">
-<link rel="stylesheet" href="css/hud.css?v=0.9.4">
-<link rel="stylesheet" href="css/combat.css?v=0.9.4">
-<!-- boot: tools/preload.mjs -->
-<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js",
-"./js/anchors.js":"./js/anchors.js?v=0.9.4",
-"./js/audio.js":"./js/audio.js?v=0.9.4",
-"./js/camera.js":"./js/camera.js?v=0.9.4",
-"./js/cine/cam.js":"./js/cine/cam.js?v=0.9.4",
-"./js/cine/clip.js":"./js/cine/clip.js?v=0.9.4",
-"./js/cine/clipui.js":"./js/cine/clipui.js?v=0.9.4",
-"./js/cine/crew.js":"./js/cine/crew.js?v=0.9.4",
-"./js/cine/expo.js":"./js/cine/expo.js?v=0.9.4",
-"./js/cine/gallery.js":"./js/cine/gallery.js?v=0.9.4",
-"./js/cine/gov.js":"./js/cine/gov.js?v=0.9.4",
-"./js/cine/index.js":"./js/cine/index.js?v=0.9.4",
-"./js/cine/light.js":"./js/cine/light.js?v=0.9.4",
-"./js/cine/looks.js":"./js/cine/looks.js?v=0.9.4",
-"./js/cine/mux.js":"./js/cine/mux.js?v=0.9.4",
-"./js/cine/quad.js":"./js/cine/quad.js?v=0.9.4",
-"./js/cine/room.js":"./js/cine/room.js?v=0.9.4",
-"./js/cine/shaders.js":"./js/cine/shaders.js?v=0.9.4",
-"./js/cine/sharptest.js":"./js/cine/sharptest.js?v=0.9.4",
-"./js/cine/warm.js":"./js/cine/warm.js?v=0.9.4",
-"./js/cone.js":"./js/cone.js?v=0.9.4",
-"./js/detect.js":"./js/detect.js?v=0.9.4",
-"./js/drones.js":"./js/drones.js?v=0.9.4",
-"./js/errlog.js":"./js/errlog.js?v=0.9.4",
-"./js/eye-core.js":"./js/eye-core.js?v=0.9.4",
-"./js/eye-worker.js":"./js/eye-worker.js?v=0.9.4",
-"./js/eye/beam.js":"./js/eye/beam.js?v=0.9.4",
-"./js/eye/belief.js":"./js/eye/belief.js?v=0.9.4",
-"./js/eye/coin.js":"./js/eye/coin.js?v=0.9.4",
-"./js/eye/cue.js":"./js/eye/cue.js?v=0.9.4",
-"./js/eye/flags.js":"./js/eye/flags.js?v=0.9.4",
-"./js/eye/frame.js":"./js/eye/frame.js?v=0.9.4",
-"./js/eye/hold.js":"./js/eye/hold.js?v=0.9.4",
-"./js/eye/models.js":"./js/eye/models.js?v=0.9.4",
-"./js/eye/pal.js":"./js/eye/pal.js?v=0.9.4",
-"./js/eye/parts-worker.js":"./js/eye/parts-worker.js?v=0.9.4",
-"./js/eye/parts.js":"./js/eye/parts.js?v=0.9.4",
-"./js/eye/pix.js":"./js/eye/pix.js?v=0.9.4",
-"./js/eye/pixel.js":"./js/eye/pixel.js?v=0.9.4",
-"./js/eye/report.js":"./js/eye/report.js?v=0.9.4",
-"./js/eye/sharp.js":"./js/eye/sharp.js?v=0.9.4",
-"./js/eye/tell.js":"./js/eye/tell.js?v=0.9.4",
-"./js/eye/tex.js":"./js/eye/tex.js?v=0.9.4",
-"./js/eye/tri.js":"./js/eye/tri.js?v=0.9.4",
-"./js/eye/wear.js":"./js/eye/wear.js?v=0.9.4",
-"./js/eye/who.js":"./js/eye/who.js?v=0.9.4",
-"./js/flagbind.js":"./js/flagbind.js?v=0.9.4",
-"./js/flags.js":"./js/flags.js?v=0.9.4",
-"./js/fx.js":"./js/fx.js?v=0.9.4",
-"./js/fx/atlas.js":"./js/fx/atlas.js?v=0.9.4",
-"./js/fx/blast.js":"./js/fx/blast.js?v=0.9.4",
-"./js/fx/body.js":"./js/fx/body.js?v=0.9.4",
-"./js/fx/colors.js":"./js/fx/colors.js?v=0.9.4",
-"./js/fx/cracks.js":"./js/fx/cracks.js?v=0.9.4",
-"./js/fx/crate.js":"./js/fx/crate.js?v=0.9.4",
-"./js/fx/feel.js":"./js/fx/feel.js?v=0.9.4",
-"./js/fx/gallery.js":"./js/fx/gallery.js?v=0.9.4",
-"./js/fx/hits.js":"./js/fx/hits.js?v=0.9.4",
-"./js/fx/index.js":"./js/fx/index.js?v=0.9.4",
-"./js/fx/lens.js":"./js/fx/lens.js?v=0.9.4",
-"./js/fx/loot.js":"./js/fx/loot.js?v=0.9.4",
-"./js/fx/nades.js":"./js/fx/nades.js?v=0.9.4",
-"./js/fx/quads.js":"./js/fx/quads.js?v=0.9.4",
-"./js/fx/recipes.js":"./js/fx/recipes.js?v=0.9.4",
-"./js/fx/shaders.js":"./js/fx/shaders.js?v=0.9.4",
-"./js/fx/smoke.js":"./js/fx/smoke.js?v=0.9.4",
-"./js/fx/surf.js":"./js/fx/surf.js?v=0.9.4",
-"./js/fx/throw.js":"./js/fx/throw.js?v=0.9.4",
-"./js/gear.js":"./js/gear.js?v=0.9.4",
-"./js/gun.js":"./js/gun.js?v=0.9.4",
-"./js/hands.js":"./js/hands.js?v=0.9.4",
-"./js/heading.js":"./js/heading.js?v=0.9.4",
-"./js/lens.js":"./js/lens.js?v=0.9.4",
-"./js/look.js":"./js/look.js?v=0.9.4",
-"./js/loot/drop.js":"./js/loot/drop.js?v=0.9.4",
-"./js/loot/steps.js":"./js/loot/steps.js?v=0.9.4",
-"./js/loot/walk.js":"./js/loot/walk.js?v=0.9.4",
-"./js/main.js":"./js/main.js?v=0.9.4",
-"./js/motion.js":"./js/motion.js?v=0.9.4",
-"./js/net.js":"./js/net.js?v=0.9.4",
-"./js/next.js":"./js/next.js?v=0.9.4",
-"./js/platform.js":"./js/platform.js?v=0.9.4",
-"./js/rules/extras.js":"./js/rules/extras.js?v=0.9.4",
-"./js/rules/guest.js":"./js/rules/guest.js?v=0.9.4",
-"./js/rules/invite.js":"./js/rules/invite.js?v=0.9.4",
-"./js/rules/kit.js":"./js/rules/kit.js?v=0.9.4",
-"./js/rules/light.js":"./js/rules/light.js?v=0.9.4",
-"./js/rules/limits.js":"./js/rules/limits.js?v=0.9.4",
-"./js/rules/link.js":"./js/rules/link.js?v=0.9.4",
-"./js/rules/loot.js":"./js/rules/loot.js?v=0.9.4",
-"./js/rules/proto.js":"./js/rules/proto.js?v=0.9.4",
-"./js/rules/pulse.js":"./js/rules/pulse.js?v=0.9.4",
-"./js/rules/referee.js":"./js/rules/referee.js?v=0.9.4",
-"./js/rules/servers.js":"./js/rules/servers.js?v=0.9.4",
-"./js/rules/slots.js":"./js/rules/slots.js?v=0.9.4",
-"./js/rules/two.js":"./js/rules/two.js?v=0.9.4",
-"./js/ui/armory.js":"./js/ui/armory.js?v=0.9.4",
-"./js/ui/back.js":"./js/ui/back.js?v=0.9.4",
-"./js/ui/cards.js":"./js/ui/cards.js?v=0.9.4",
-"./js/ui/combat.js":"./js/ui/combat.js?v=0.9.4",
-"./js/ui/controls.js":"./js/ui/controls.js?v=0.9.4",
-"./js/ui/credits.js":"./js/ui/credits.js?v=0.9.4",
-"./js/ui/dirs.js":"./js/ui/dirs.js?v=0.9.4",
-"./js/ui/eyefiles.js":"./js/ui/eyefiles.js?v=0.9.4",
-"./js/ui/feel.js":"./js/ui/feel.js?v=0.9.4",
-"./js/ui/gunstats.js":"./js/ui/gunstats.js?v=0.9.4",
-"./js/ui/hall.js":"./js/ui/hall.js?v=0.9.4",
-"./js/ui/hints.js":"./js/ui/hints.js?v=0.9.4",
-"./js/ui/home.js":"./js/ui/home.js?v=0.9.4",
-"./js/ui/hud.js":"./js/ui/hud.js?v=0.9.4",
-"./js/ui/icons.js":"./js/ui/icons.js?v=0.9.4",
-"./js/ui/loading.js":"./js/ui/loading.js?v=0.9.4",
-"./js/ui/loadout.js":"./js/ui/loadout.js?v=0.9.4",
-"./js/ui/lobby.js":"./js/ui/lobby.js?v=0.9.4",
-"./js/ui/loot.js":"./js/ui/loot.js?v=0.9.4",
-"./js/ui/matchcard.js":"./js/ui/matchcard.js?v=0.9.4",
-"./js/ui/pace.js":"./js/ui/pace.js?v=0.9.4",
-"./js/ui/place.js":"./js/ui/place.js?v=0.9.4",
-"./js/ui/prime.js":"./js/ui/prime.js?v=0.9.4",
-"./js/ui/reticle.js":"./js/ui/reticle.js?v=0.9.4",
-"./js/ui/retset.js":"./js/ui/retset.js?v=0.9.4",
-"./js/ui/screen.js":"./js/ui/screen.js?v=0.9.4",
-"./js/ui/settings.js":"./js/ui/settings.js?v=0.9.4",
-"./js/ui/shotreport.js":"./js/ui/shotreport.js?v=0.9.4",
-"./js/ui/start.js":"./js/ui/start.js?v=0.9.4",
-"./js/ui/trial.js":"./js/ui/trial.js?v=0.9.4",
-"./js/ui/trialboot.js":"./js/ui/trialboot.js?v=0.9.4",
-"./js/ui/tutor.js":"./js/ui/tutor.js?v=0.9.4",
-"./js/ui/version.js":"./js/ui/version.js?v=0.9.4",
-"./js/ui/wearscan.js":"./js/ui/wearscan.js?v=0.9.4",
-"./js/ui/wheel.js":"./js/ui/wheel.js?v=0.9.4",
-"./js/viewmodel/armor.js":"./js/viewmodel/armor.js?v=0.9.4",
-"./js/viewmodel/barrel.js":"./js/viewmodel/barrel.js?v=0.9.4",
-"./js/viewmodel/closet.js":"./js/viewmodel/closet.js?v=0.9.4",
-"./js/viewmodel/frames.js":"./js/viewmodel/frames.js?v=0.9.4",
-"./js/viewmodel/glguard.js":"./js/viewmodel/glguard.js?v=0.9.4",
-"./js/viewmodel/held.js":"./js/viewmodel/held.js?v=0.9.4",
-"./js/viewmodel/kit-ui.js":"./js/viewmodel/kit-ui.js?v=0.9.4",
-"./js/viewmodel/kit.js":"./js/viewmodel/kit.js?v=0.9.4",
-"./js/viewmodel/look.js":"./js/viewmodel/look.js?v=0.9.4",
-"./js/viewmodel/manifest-kit.js":"./js/viewmodel/manifest-kit.js?v=0.9.4",
-"./js/viewmodel/manifest-nade.js":"./js/viewmodel/manifest-nade.js?v=0.9.4",
-"./js/viewmodel/manifest-rare.js":"./js/viewmodel/manifest-rare.js?v=0.9.4",
-"./js/viewmodel/manifest.js":"./js/viewmodel/manifest.js?v=0.9.4",
-"./js/viewmodel/pose.js":"./js/viewmodel/pose.js?v=0.9.4",
-"./js/viewmodel/rare.js":"./js/viewmodel/rare.js?v=0.9.4",
-"./js/viewmodel/recoil.js":"./js/viewmodel/recoil.js?v=0.9.4",
-"./js/viewmodel/rig.js":"./js/viewmodel/rig.js?v=0.9.4",
-"./js/viewmodel/scope.js":"./js/viewmodel/scope.js?v=0.9.4",
-"./js/viewmodel/shoulder.js":"./js/viewmodel/shoulder.js?v=0.9.4",
-"./js/viewmodel/sway.js":"./js/viewmodel/sway.js?v=0.9.4",
-"./js/viewmodel/toss.js":"./js/viewmodel/toss.js?v=0.9.4",
-"./js/viewmodel/view.js":"./js/viewmodel/view.js?v=0.9.4",
-"./js/weapons.js":"./js/weapons.js?v=0.9.4"
-}}</script>
-<script>
-(function boot(FIRST, WORKER, MAIN) {
-  const h = document.documentElement, build = h.dataset.build, ready = () => h.classList.contains('ready'), v = f => f.startsWith('js/') ? f + '?v=' + build : f;
-  const mem = (s, k, v) => { try { return v ? window[s].setItem(k, v) : window[s].getItem(k); } catch { } }, add = (t, o) => document.head.appendChild(Object.assign(document.createElement(t), o));
-  const pull = (list, cache) => Promise.all(list.map(f => fetch(f, { cache }).then(r => { if (!r.ok) throw new Error(f + ' ' + r.status); return r.arrayBuffer(); })));
-  const show = () => h.classList.add('noboot'); let healing = false;
-  // auto: لوحدها مرة واحدة لكل نسخة. بترجّع true لو هتفتح الصفحة من جديد
-  const heal = window.dnHeal = auto => { if (healing) return true; if (auto) { if (mem('sessionStorage', 'dn-heal') === build) return false; mem('sessionStorage', 'dn-heal', build); if (mem('sessionStorage', 'dn-heal') !== build) return false; } healing = true; pull([...FIRST, ...MAIN].map(v).concat(WORKER), 'reload').then(() => location.reload(), () => { healing = false; show(); }); return true; };
-  const fail = () => { if (!ready() && !heal(true)) show(); };
-  // error من ملفاتنا بس (اسم الملف فاضي في أخطاء الـimport على Safari)، مش من إضافة في المتصفح
-  // + السجل (js/errlog.js): أي خطأ قبل ما errlog يتحمّل بيستنى في dnQ (50 بالكتير) وهو بيسحبه. مفيش حاجة بتتبعت
-  const q = (k, m) => { const a = window.dnQ ||= []; if (!Array.isArray(a) || a.length < 50) a.push([k, String(m).slice(0, 160)]); };
-  addEventListener('error', e => { if (e.message && (!e.filename || e.filename.startsWith(location.origin))) q('error', e.message); if (e.message && !ready() && (!e.filename || e.filename.startsWith(location.origin))) setTimeout(fail, 1500); });
-  addEventListener('unhandledrejection', e => q('reject', e.reason?.message ?? e.reason));
-  // النت اتعلّق: 15 ثانية ولا ملف وصل. لو وصل بعدها، ready بتشيل الرسالة
-  let seen = -1; const dog = setInterval(() => { if (ready()) return clearInterval(dog); const n = performance.getEntriesByType('resource').length; if (n === seen) show(); seen = n; }, 15000);
-  if (mem('localStorage', 'dn-build') !== build) { const f = window.fetch; window.fetch = (u, o) => f.call(window, u, { cache: 'no-cache', ...o }); addEventListener('load', () => pull(WORKER, 'no-cache').catch(() => { })); }
-  for (const f of FIRST) add('link', { rel: 'modulepreload', href: v(f) });
-  const run = () => { for (const f of MAIN) add('script', { type: 'module', async: false, src: v(f), onerror: fail }); }; document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', run) : run();
-})([
-'js/anchors.js',
-'js/audio.js',
-'js/camera.js',
-'js/cine/gallery.js',
-'js/cine/gov.js',
-'js/cine/index.js',
-'js/cone.js',
-'js/detect.js',
-'js/drones.js',
-'js/eye/coin.js',
-'js/eye/flags.js',
-'js/eye/pal.js',
-'js/fx.js',
-'js/fx/body.js',
-'js/fx/colors.js',
-'js/fx/feel.js',
-'js/fx/gallery.js',
-'js/fx/throw.js',
-'js/gear.js',
-'js/gun.js',
-'js/heading.js',
-'js/look.js',
-'js/motion.js',
-'js/net.js',
-'js/platform.js',
-'js/rules/invite.js',
-'js/rules/limits.js',
-'js/rules/servers.js',
-'js/ui/armory.js',
-'js/ui/back.js',
-'js/ui/cards.js',
-'js/ui/combat.js',
-'js/ui/controls.js',
-'js/ui/eyefiles.js',
-'js/ui/feel.js',
-'js/ui/hall.js',
-'js/ui/hints.js',
-'js/ui/home.js',
-'js/ui/hud.js',
-'js/ui/icons.js',
-'js/ui/loading.js',
-'js/ui/loadout.js',
-'js/ui/lobby.js',
-'js/ui/place.js',
-'js/ui/prime.js',
-'js/ui/reticle.js',
-'js/ui/retset.js',
-'js/ui/start.js',
-'js/ui/trialboot.js',
-'js/ui/tutor.js',
-'js/ui/version.js',
-'js/ui/wheel.js',
-'js/viewmodel/glguard.js',
-'js/viewmodel/look.js',
-'js/viewmodel/manifest-kit.js',
-'js/viewmodel/rare.js',
-'js/viewmodel/recoil.js',
-'js/viewmodel/sway.js',
-'js/weapons.js',
-'vendor/three.module.min.js',
-'js/cine/looks.js',
-'js/cine/quad.js',
-'js/cine/room.js',
-'js/cine/shaders.js',
-'js/eye/pix.js',
-'js/fx/index.js',
-'js/fx/nades.js',
-'js/fx/quads.js',
-'js/fx/recipes.js',
-'js/fx/shaders.js',
-'js/hands.js',
-'js/lens.js',
-'js/next.js',
-'js/rules/extras.js',
-'js/rules/guest.js',
-'js/rules/kit.js',
-'js/rules/light.js',
-'js/rules/link.js',
-'js/rules/proto.js',
-'js/rules/pulse.js',
-'js/rules/referee.js',
-'js/rules/slots.js',
-'js/ui/gunstats.js',
-'js/ui/pace.js',
-'js/viewmodel/barrel.js',
-'js/viewmodel/kit.js',
-'js/viewmodel/manifest.js',
-'js/viewmodel/pose.js',
-'js/viewmodel/rig.js',
-'js/viewmodel/scope.js',
-'js/viewmodel/shoulder.js',
-'js/viewmodel/toss.js',
-'js/viewmodel/view.js',
-'vendor/RoomEnvironment.js',
-'js/fx/atlas.js',
-'js/fx/blast.js',
-'js/fx/cracks.js',
-'js/fx/hits.js',
-'js/fx/lens.js',
-'js/fx/smoke.js',
-'js/viewmodel/manifest-nade.js',
-'vendor/GLTFLoader.js',
-'vendor/meshopt_decoder.module.js',
-'vendor/BufferGeometryUtils.js',
-], [
-'js/eye-core.js',
-'js/eye-worker.js',
-'js/eye/frame.js',
-'js/lens.js',
-'js/look.js',
-], ['js/errlog.js','js/flags.js','js/flagbind.js','js/ui/settings.js','js/ui/screen.js','js/ui/credits.js','js/main.js']);
-</script>
-<!-- /boot -->
+<link rel="stylesheet" href="css/glass.css?v=0.9.5">
+<link rel="stylesheet" href="css/style.css?v=0.9.5">
+<link rel="stylesheet" href="css/home.css?v=0.9.5">
+<link rel="stylesheet" href="css/lobby.css?v=0.9.5">
+<link rel="stylesheet" href="css/hud.css?v=0.9.5">
+<link rel="stylesheet" href="css/combat.css?v=0.9.5">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","./js/anchors.js":"./js/anchors.js?v=0.9.5","./js/audio.js":"./js/audio.js?v=0.9.5","./js/camera.js":"./js/camera.js?v=0.9.5","./js/cine/cam.js":"./js/cine/cam.js?v=0.9.5","./js/cine/clip.js":"./js/cine/clip.js?v=0.9.5","./js/cine/clipui.js":"./js/cine/clipui.js?v=0.9.5","./js/cine/crew.js":"./js/cine/crew.js?v=0.9.5","./js/cine/expo.js":"./js/cine/expo.js?v=0.9.5","./js/cine/gallery.js":"./js/cine/gallery.js?v=0.9.5","./js/cine/gov.js":"./js/cine/gov.js?v=0.9.5","./js/cine/index.js":"./js/cine/index.js?v=0.9.5","./js/cine/light.js":"./js/cine/light.js?v=0.9.5","./js/cine/looks.js":"./js/cine/looks.js?v=0.9.5","./js/cine/mux.js":"./js/cine/mux.js?v=0.9.5","./js/cine/quad.js":"./js/cine/quad.js?v=0.9.5","./js/cine/room.js":"./js/cine/room.js?v=0.9.5","./js/cine/shaders.js":"./js/cine/shaders.js?v=0.9.5","./js/cine/sharptest.js":"./js/cine/sharptest.js?v=0.9.5","./js/cine/warm.js":"./js/cine/warm.js?v=0.9.5","./js/cone.js":"./js/cone.js?v=0.9.5","./js/detect.js":"./js/detect.js?v=0.9.5","./js/drones.js":"./js/drones.js?v=0.9.5","./js/errlog.js":"./js/errlog.js?v=0.9.5","./js/eye-core.js":"./js/eye-core.js?v=0.9.5","./js/eye-worker.js":"./js/eye-worker.js?v=0.9.5","./js/eye/beam.js":"./js/eye/beam.js?v=0.9.5","./js/eye/belief.js":"./js/eye/belief.js?v=0.9.5","./js/eye/coin.js":"./js/eye/coin.js?v=0.9.5","./js/eye/cue.js":"./js/eye/cue.js?v=0.9.5","./js/eye/flags.js":"./js/eye/flags.js?v=0.9.5","./js/eye/frame.js":"./js/eye/frame.js?v=0.9.5","./js/eye/hold.js":"./js/eye/hold.js?v=0.9.5","./js/eye/models.js":"./js/eye/models.js?v=0.9.5","./js/eye/pal.js":"./js/eye/pal.js?v=0.9.5","./js/eye/parts-worker.js":"./js/eye/parts-worker.js?v=0.9.5","./js/eye/parts.js":"./js/eye/parts.js?v=0.9.5","./js/eye/pix.js":"./js/eye/pix.js?v=0.9.5","./js/eye/pixel.js":"./js/eye/pixel.js?v=0.9.5","./js/eye/report.js":"./js/eye/report.js?v=0.9.5","./js/eye/sharp.js":"./js/eye/sharp.js?v=0.9.5","./js/eye/tell.js":"./js/eye/tell.js?v=0.9.5","./js/eye/tex.js":"./js/eye/tex.js?v=0.9.5","./js/eye/torch.js":"./js/eye/torch.js?v=0.9.5","./js/eye/torchfix.js":"./js/eye/torchfix.js?v=0.9.5","./js/eye/track.js":"./js/eye/track.js?v=0.9.5","./js/eye/tri.js":"./js/eye/tri.js?v=0.9.5","./js/eye/wear.js":"./js/eye/wear.js?v=0.9.5","./js/eye/where.js":"./js/eye/where.js?v=0.9.5","./js/eye/who.js":"./js/eye/who.js?v=0.9.5","./js/flagbind.js":"./js/flagbind.js?v=0.9.5","./js/flags.js":"./js/flags.js?v=0.9.5","./js/fx.js":"./js/fx.js?v=0.9.5","./js/fx/atlas.js":"./js/fx/atlas.js?v=0.9.5","./js/fx/blast.js":"./js/fx/blast.js?v=0.9.5","./js/fx/body.js":"./js/fx/body.js?v=0.9.5","./js/fx/colors.js":"./js/fx/colors.js?v=0.9.5","./js/fx/cracks.js":"./js/fx/cracks.js?v=0.9.5","./js/fx/crate.js":"./js/fx/crate.js?v=0.9.5","./js/fx/feel.js":"./js/fx/feel.js?v=0.9.5","./js/fx/gallery.js":"./js/fx/gallery.js?v=0.9.5","./js/fx/hits.js":"./js/fx/hits.js?v=0.9.5","./js/fx/index.js":"./js/fx/index.js?v=0.9.5","./js/fx/lens.js":"./js/fx/lens.js?v=0.9.5","./js/fx/loot.js":"./js/fx/loot.js?v=0.9.5","./js/fx/nades.js":"./js/fx/nades.js?v=0.9.5","./js/fx/quads.js":"./js/fx/quads.js?v=0.9.5","./js/fx/recipes.js":"./js/fx/recipes.js?v=0.9.5","./js/fx/shaders.js":"./js/fx/shaders.js?v=0.9.5","./js/fx/smoke.js":"./js/fx/smoke.js?v=0.9.5","./js/fx/surf.js":"./js/fx/surf.js?v=0.9.5","./js/fx/throw.js":"./js/fx/throw.js?v=0.9.5","./js/gear.js":"./js/gear.js?v=0.9.5","./js/gun.js":"./js/gun.js?v=0.9.5","./js/gunfiles.js":"./js/gunfiles.js?v=0.9.5","./js/hands.js":"./js/hands.js?v=0.9.5","./js/heading.js":"./js/heading.js?v=0.9.5","./js/lens.js":"./js/lens.js?v=0.9.5","./js/look.js":"./js/look.js?v=0.9.5","./js/loot/drop.js":"./js/loot/drop.js?v=0.9.5","./js/loot/steps.js":"./js/loot/steps.js?v=0.9.5","./js/loot/walk.js":"./js/loot/walk.js?v=0.9.5","./js/main.js":"./js/main.js?v=0.9.5","./js/motion.js":"./js/motion.js?v=0.9.5","./js/net.js":"./js/net.js?v=0.9.5","./js/next.js":"./js/next.js?v=0.9.5","./js/platform.js":"./js/platform.js?v=0.9.5","./js/rules/extras.js":"./js/rules/extras.js?v=0.9.5","./js/rules/guest.js":"./js/rules/guest.js?v=0.9.5","./js/rules/invite.js":"./js/rules/invite.js?v=0.9.5","./js/rules/kit.js":"./js/rules/kit.js?v=0.9.5","./js/rules/light.js":"./js/rules/light.js?v=0.9.5","./js/rules/limits.js":"./js/rules/limits.js?v=0.9.5","./js/rules/link.js":"./js/rules/link.js?v=0.9.5","./js/rules/loot.js":"./js/rules/loot.js?v=0.9.5","./js/rules/proto.js":"./js/rules/proto.js?v=0.9.5","./js/rules/pulse.js":"./js/rules/pulse.js?v=0.9.5","./js/rules/referee.js":"./js/rules/referee.js?v=0.9.5","./js/rules/servers.js":"./js/rules/servers.js?v=0.9.5","./js/rules/slots.js":"./js/rules/slots.js?v=0.9.5","./js/rules/two.js":"./js/rules/two.js?v=0.9.5","./js/ui/armory.js":"./js/ui/armory.js?v=0.9.5","./js/ui/back.js":"./js/ui/back.js?v=0.9.5","./js/ui/cards.js":"./js/ui/cards.js?v=0.9.5","./js/ui/combat.js":"./js/ui/combat.js?v=0.9.5","./js/ui/controls.js":"./js/ui/controls.js?v=0.9.5","./js/ui/credits.js":"./js/ui/credits.js?v=0.9.5","./js/ui/dirs.js":"./js/ui/dirs.js?v=0.9.5","./js/ui/eyefiles.js":"./js/ui/eyefiles.js?v=0.9.5","./js/ui/feel.js":"./js/ui/feel.js?v=0.9.5","./js/ui/gunstats.js":"./js/ui/gunstats.js?v=0.9.5","./js/ui/hall.js":"./js/ui/hall.js?v=0.9.5","./js/ui/hints.js":"./js/ui/hints.js?v=0.9.5","./js/ui/home.js":"./js/ui/home.js?v=0.9.5","./js/ui/hud.js":"./js/ui/hud.js?v=0.9.5","./js/ui/icons.js":"./js/ui/icons.js?v=0.9.5","./js/ui/kitload.js":"./js/ui/kitload.js?v=0.9.5","./js/ui/loading.js":"./js/ui/loading.js?v=0.9.5","./js/ui/loadout.js":"./js/ui/loadout.js?v=0.9.5","./js/ui/lobby.js":"./js/ui/lobby.js?v=0.9.5","./js/ui/loot.js":"./js/ui/loot.js?v=0.9.5","./js/ui/matchcard.js":"./js/ui/matchcard.js?v=0.9.5","./js/ui/pace.js":"./js/ui/pace.js?v=0.9.5","./js/ui/place.js":"./js/ui/place.js?v=0.9.5","./js/ui/prime.js":"./js/ui/prime.js?v=0.9.5","./js/ui/reticle.js":"./js/ui/reticle.js?v=0.9.5","./js/ui/retset.js":"./js/ui/retset.js?v=0.9.5","./js/ui/scanboard.js":"./js/ui/scanboard.js?v=0.9.5","./js/ui/screen.js":"./js/ui/screen.js?v=0.9.5","./js/ui/settings.js":"./js/ui/settings.js?v=0.9.5","./js/ui/shotreport.js":"./js/ui/shotreport.js?v=0.9.5","./js/ui/shotwhy.js":"./js/ui/shotwhy.js?v=0.9.5","./js/ui/start.js":"./js/ui/start.js?v=0.9.5","./js/ui/trial.js":"./js/ui/trial.js?v=0.9.5","./js/ui/trialboot.js":"./js/ui/trialboot.js?v=0.9.5","./js/ui/tutor.js":"./js/ui/tutor.js?v=0.9.5","./js/ui/version.js":"./js/ui/version.js?v=0.9.5","./js/ui/wearscan.js":"./js/ui/wearscan.js?v=0.9.5","./js/ui/wheel.js":"./js/ui/wheel.js?v=0.9.5","./js/viewmodel/armor.js":"./js/viewmodel/armor.js?v=0.9.5","./js/viewmodel/barrel.js":"./js/viewmodel/barrel.js?v=0.9.5","./js/viewmodel/closet.js":"./js/viewmodel/closet.js?v=0.9.5","./js/viewmodel/frames.js":"./js/viewmodel/frames.js?v=0.9.5","./js/viewmodel/glguard.js":"./js/viewmodel/glguard.js?v=0.9.5","./js/viewmodel/held.js":"./js/viewmodel/held.js?v=0.9.5","./js/viewmodel/kit-ui.js":"./js/viewmodel/kit-ui.js?v=0.9.5","./js/viewmodel/kit.js":"./js/viewmodel/kit.js?v=0.9.5","./js/viewmodel/look.js":"./js/viewmodel/look.js?v=0.9.5","./js/viewmodel/manifest-kit.js":"./js/viewmodel/manifest-kit.js?v=0.9.5","./js/viewmodel/manifest-nade.js":"./js/viewmodel/manifest-nade.js?v=0.9.5","./js/viewmodel/manifest-rare.js":"./js/viewmodel/manifest-rare.js?v=0.9.5","./js/viewmodel/manifest.js":"./js/viewmodel/manifest.js?v=0.9.5","./js/viewmodel/pose.js":"./js/viewmodel/pose.js?v=0.9.5","./js/viewmodel/rare.js":"./js/viewmodel/rare.js?v=0.9.5","./js/viewmodel/recoil.js":"./js/viewmodel/recoil.js?v=0.9.5","./js/viewmodel/rig.js":"./js/viewmodel/rig.js?v=0.9.5","./js/viewmodel/scope.js":"./js/viewmodel/scope.js?v=0.9.5","./js/viewmodel/shoulder.js":"./js/viewmodel/shoulder.js?v=0.9.5","./js/viewmodel/sway.js":"./js/viewmodel/sway.js?v=0.9.5","./js/viewmodel/toss.js":"./js/viewmodel/toss.js?v=0.9.5","./js/viewmodel/view.js":"./js/viewmodel/view.js?v=0.9.5","./js/weapons.js":"./js/weapons.js?v=0.9.5"}}</script>
+<script>(function(u,c,f){const t=document.documentElement,o=t.dataset.build,r=()=>t.classList.contains("ready"),n=s=>s.startsWith("js/")?s+"?v="+o:s,i=(s,j,e)=>{try{return e?window[s].setItem(j,e):window[s].getItem(j)}catch{}},m=(s,j)=>document.head.appendChild(Object.assign(document.createElement(s),j)),h=(s,j)=>Promise.all(s.map(e=>fetch(e,{cache:j}).then(d=>{if(!d.ok)throw new Error(e+" "+d.status);return d.arrayBuffer()}))),a=()=>t.classList.add("noboot");let l=!1;const p=window.dnHeal=s=>l?!0:s&&(i("sessionStorage","dn-heal")===o||(i("sessionStorage","dn-heal",o),i("sessionStorage","dn-heal")!==o))?!1:(l=!0,h([...u,...f].map(n).concat(c),"reload").then(()=>location.reload(),()=>{l=!1,a()}),!0),w=()=>{!r()&&!p(!0)&&a()},g=(s,j)=>{const e=window.dnQ||=[];(!Array.isArray(e)||e.length<50)&&e.push([s,String(j).slice(0,160)])};addEventListener("error",s=>{s.message&&(!s.filename||s.filename.startsWith(location.origin))&&g("error",s.message),s.message&&!r()&&(!s.filename||s.filename.startsWith(location.origin))&&setTimeout(w,1500)}),addEventListener("unhandledrejection",s=>g("reject",s.reason?.message??s.reason));let v=-1;const x=setInterval(()=>{if(r())return clearInterval(x);const s=performance.getEntriesByType("resource").length;s===v&&a(),v=s},15e3);if(i("localStorage","dn-build")!==o){const s=window.fetch;window.fetch=(j,e)=>s.call(window,j,{cache:"no-cache",...e}),addEventListener("load",()=>h(c,"no-cache").catch(()=>{}))}for(const s of u)m("link",{rel:"modulepreload",href:n(s)});const y=()=>{for(const s of f)m("script",{type:"module",async:!1,src:n(s),onerror:w})};document.readyState==="loading"?document.addEventListener("DOMContentLoaded",y):y()})(["js/anchors.js","js/audio.js","js/camera.js","js/cine/gallery.js","js/cine/gov.js","js/cine/index.js","js/cone.js","js/detect.js","js/drones.js","js/eye/coin.js","js/eye/flags.js","js/eye/pal.js","js/fx.js","js/fx/body.js","js/fx/colors.js","js/fx/feel.js","js/fx/gallery.js","js/fx/throw.js","js/gear.js","js/gun.js","js/gunfiles.js","js/heading.js","js/look.js","js/motion.js","js/net.js","js/next.js","js/platform.js","js/rules/invite.js","js/rules/limits.js","js/rules/servers.js","js/ui/armory.js","js/ui/back.js","js/ui/cards.js","js/ui/combat.js","js/ui/controls.js","js/ui/eyefiles.js","js/ui/feel.js","js/ui/hall.js","js/ui/hints.js","js/ui/home.js","js/ui/hud.js","js/ui/icons.js","js/ui/kitload.js","js/ui/loading.js","js/ui/loadout.js","js/ui/lobby.js","js/ui/place.js","js/ui/prime.js","js/ui/reticle.js","js/ui/retset.js","js/ui/shotwhy.js","js/ui/start.js","js/ui/trialboot.js","js/ui/tutor.js","js/ui/version.js","js/ui/wheel.js","js/viewmodel/glguard.js","js/viewmodel/look.js","js/viewmodel/manifest-kit.js","js/viewmodel/rare.js","js/viewmodel/recoil.js","js/viewmodel/sway.js","js/weapons.js","vendor/three.module.min.js","js/cine/looks.js","js/cine/quad.js","js/cine/room.js","js/cine/shaders.js","js/eye/pix.js","js/eye/where.js","js/fx/atlas.js","js/fx/index.js","js/fx/nades.js","js/fx/quads.js","js/fx/recipes.js","js/fx/shaders.js","js/hands.js","js/lens.js","js/rules/extras.js","js/rules/guest.js","js/rules/kit.js","js/rules/light.js","js/rules/link.js","js/rules/proto.js","js/rules/pulse.js","js/rules/referee.js","js/rules/slots.js","js/ui/gunstats.js","js/ui/pace.js","js/ui/scanboard.js","js/viewmodel/barrel.js","js/viewmodel/kit.js","js/viewmodel/manifest-nade.js","js/viewmodel/manifest.js","js/viewmodel/pose.js","js/viewmodel/rig.js","js/viewmodel/scope.js","js/viewmodel/shoulder.js","js/viewmodel/toss.js","js/viewmodel/view.js","vendor/RoomEnvironment.js","js/fx/blast.js","js/fx/cracks.js","js/fx/hits.js","js/fx/lens.js","js/fx/smoke.js","vendor/GLTFLoader.js","vendor/meshopt_decoder.module.js","vendor/BufferGeometryUtils.js"],["js/eye-core.js","js/eye-worker.js","js/eye/frame.js","js/lens.js","js/look.js"],["js/errlog.js","js/flags.js","js/flagbind.js","js/ui/settings.js","js/ui/screen.js","js/ui/credits.js","js/main.js"]);</script>
 </head>
 <body data-screen="home">
 <div id="stage"><video id="cam" playsinline muted autoplay></video><canvas id="gl"></canvas><canvas id="over"></canvas></div>
-
-<!-- القاعة: خلفيات القوايم (js/ui/hall.js). المموّهة جوه الـCSS، والكبيرة بتنزل بعد ما اللعبة تبقى جاهزة -->
 <div id="hall" aria-hidden="true"><div data-room="home"></div><div data-room="loadout"></div><div data-room="lobby"></div></div>
 <section id="home" class="screen menu">
-  <div class="ghost" aria-hidden="true"></div>
-  <button id="show" aria-label="غيّر السلاح"></button>
-  <header><h1>ضرب نار</h1><p>موبايلك هو السلاح</p></header>
-  <div id="me-card" role="group" aria-label="كارت اللاعب"><i id="me-badge"></i><span><b id="me-name">اكتب اسمك</b><small id="me-best"></small></span></div>
-  <!-- #last و#reels بيفضلوا مخفيين لحد ما يبقى فيهم حاجة -->
-  <div class="h-top"><button id="go-set" aria-label="الإعدادات"></button><button id="reels" hidden>لقطاتك</button><div id="last" hidden><b id="last-n"></b><span><small>آخر ماتش · <i id="last-at"></i></small><b id="last-t"></b></span></div></div>
-  <nav aria-label="نوع اللعب"><button id="go-duel" aria-pressed="false"><i></i><span>دويل</span></button><button id="go-teams" aria-pressed="false"><i></i><span>فرق 4 ضد 4</span></button><button id="go-ffa" aria-pressed="false"><i></i><span>الكل ضد الكل</span></button><button id="go-solo" aria-pressed="false"><i></i><span>تدريب<em id="solo-best"></em></span></button></nav>
-  <footer><div id="strip" role="group" aria-label="سلاحك"><div data-slot="main"><i></i><span><small data-kind></small><b></b></span></div></div><button id="go" class="cta"><small id="go-inv"></small><span>العب</span><s aria-hidden="true"></s></button></footer>
+<div class="ghost" aria-hidden="true"></div>
+<button id="show" aria-label="غيّر السلاح"></button>
+<header><h1>ضرب نار</h1><p>موبايلك هو السلاح</p></header>
+<div id="me-card" role="group" aria-label="كارت اللاعب"><i id="me-badge"></i><span><b id="me-name">اكتب اسمك</b><small id="me-best"></small></span></div>
+<div class="h-top"><button id="go-set" aria-label="الإعدادات"></button><button id="reels" hidden>لقطاتك</button><div id="last" hidden><b id="last-n"></b><span><small>آخر ماتش · <i id="last-at"></i></small><b id="last-t"></b></span></div></div>
+<nav aria-label="نوع اللعب"><button id="go-duel" aria-pressed="false"><i></i><span>دويل</span></button><button id="go-teams" aria-pressed="false"><i></i><span>فرق 4 ضد 4</span></button><button id="go-ffa" aria-pressed="false"><i></i><span>الكل ضد الكل</span></button><button id="go-solo" aria-pressed="false"><i></i><span>تدريب<em id="solo-best"></em></span></button></nav>
+<footer><div id="strip" role="group" aria-label="سلاحك"><div data-slot="main"><i></i><span><small data-kind></small><b></b></span></div></div><button id="go" class="cta"><small id="go-inv"></small><span>العب</span><s aria-hidden="true"></s></button></footer>
 </section>
-
 <section id="loadout" class="screen menu" data-slot="main">
-  <div class="ghost" aria-hidden="true"></div><div id="ld-big" aria-hidden="true"></div>
-  <header><button id="ld-back" aria-label="رجوع"></button><h2>السلاح</h2></header><b class="logo" aria-hidden="true">ضرب نار</b>
-  <div id="ld-tabs" role="tablist" aria-label="الخانات"><button data-slot="main" role="tab"><i></i><span><small>السلاح</small><b></b></span></button><button data-slot="vest" role="tab"><i></i><span><small>الحماية</small><b></b></span></button><button data-slot="kit" role="tab"><i></i><span><small>القنبلة</small><b></b></span></button></div>
-  <div id="ld-stage" class="ld-s"><button id="ld-prev" data-nospin aria-label="السلاح اللي قبله"></button><button id="ld-next" data-nospin aria-label="السلاح اللي بعده"></button></div>
-  <div id="ld-card" aria-live="polite"></div>
-  <div id="ld-pick" role="group" aria-label="اختار"></div>
-  <button id="ld-ok" class="cta"><span>تأكيد</span><s aria-hidden="true"></s></button>
+<div class="ghost" aria-hidden="true"></div><div id="ld-big" aria-hidden="true"></div>
+<header><button id="ld-back" aria-label="رجوع"></button><h2>السلاح</h2></header><b class="logo" aria-hidden="true">ضرب نار</b>
+<div id="ld-tabs" role="tablist" aria-label="الخانات"><button data-slot="main" role="tab"><i></i><span><small>السلاح</small><b></b></span></button><button data-slot="vest" role="tab"><i></i><span><small>الحماية</small><b></b></span></button><button data-slot="kit" role="tab"><i></i><span><small>القنبلة</small><b></b></span></button></div>
+<div id="ld-stage" class="ld-s"><button id="ld-prev" data-nospin aria-label="السلاح اللي قبله"></button><button id="ld-next" data-nospin aria-label="السلاح اللي بعده"></button></div>
+<div id="ld-card" aria-live="polite"></div>
+<div id="ld-pick" role="group" aria-label="اختار"></div>
+<button id="ld-ok" class="cta"><span>تأكيد</span><s aria-hidden="true"></s></button>
 </section>
-
 <section id="lobby" class="screen menu">
-  <header><button id="lb-back" class="rb" data-home aria-label="رجوع"></button><h2>اللوبي</h2></header><b class="logo" aria-hidden="true">ضرب نار</b>
-  <div id="room" hidden>
-    <div id="lb-host" hidden><button id="lb-move" class="rb" aria-pressed="false" aria-label="رتّب الفرق"></button><button id="lb-lock" class="rb" aria-pressed="false"></button></div>
-    <div id="plist"><section class="tm b"><h3><span id="tn1"></span><b id="tc1"></b></h3><ul id="tm1"></ul></section><section class="tm a"><h3><span id="tn0"></span><b id="tc0"></b></h3><ul id="tm0"></ul></section></div>
-    <div id="lb-mid">
-      <div id="inv"><div class="cd"><button id="copy" aria-label="انسخ رقم الغرفة"><small>رقم الغرفة</small><b id="code" dir="ltr"></b></button><button id="share" class="rb" aria-label="ابعت الرابط"></button></div><div id="qr" role="button" tabindex="0" aria-label="مربع الدعوة: المسه عشان يكبر"></div><p>امسح عشان تدخل</p></div>
-      <div id="lb-set"><button id="mode" class="ch" aria-label="نوع اللعب"><i></i><span><b id="mode-t"></b><small id="mode-n"></small></span></button><button id="place" class="ch" hidden><i></i><span><small>المكان</small><b id="place-t"></b></span></button><div id="len" class="ch"><i></i><span><b id="len-t"></b></span></div><button id="goal" class="ch" aria-label="قواعد الماتش"><i></i><span><b id="goal-t"></b><small>القواعد</small></span></button></div>
-      <button id="start" class="cta" hidden><span>ابدأ</span><small id="start-n"></small></button><button id="ready" class="cta" aria-pressed="false" hidden><span>جاهز</span><small id="ready-n"></small></button>
-    </div>
-    <div id="lb-kit" class="slots" role="group" aria-label="تجهيزك"><button data-slot="main"><i></i><span><b></b></span></button><button data-slot="side"><i></i><span><b></b></span></button><button data-slot="kit"><i></i><span><b></b></span></button><button data-slot="vest"><i></i><span><b></b></span></button></div>
-    <div id="lb-say"><div id="lb-north" role="status" hidden><i></i><span><b></b><small></small></span><u></u></div><p id="tip" aria-live="polite"></p><p id="place-n"></p></div>
-  </div>
-  <div id="qr-big" role="dialog" aria-label="مربع الدعوة" hidden></div><div id="lb-net" role="status" aria-live="polite" hidden><i></i><span></span></div>
-  <div id="lb-pop" role="dialog" aria-modal="true" hidden><div><header><span id="lb-pop-t"></span><button id="lb-pop-x" class="rb" aria-label="اقفل"></button></header><div id="lb-opts"></div></div></div>
+<header><button id="lb-back" class="rb" data-home aria-label="رجوع"></button><h2>اللوبي</h2></header><b class="logo" aria-hidden="true">ضرب نار</b>
+<div id="room" hidden>
+<div id="lb-host" hidden><button id="lb-move" class="rb" aria-pressed="false" aria-label="رتّب الفرق"></button><button id="lb-lock" class="rb" aria-pressed="false"></button></div>
+<div id="plist"><section class="tm b"><h3><span id="tn1"></span><b id="tc1"></b></h3><ul id="tm1"></ul></section><section class="tm a"><h3><span id="tn0"></span><b id="tc0"></b></h3><ul id="tm0"></ul></section></div>
+<div id="lb-mid">
+<div id="inv"><div class="cd"><button id="copy" aria-label="انسخ رقم الغرفة"><small>رقم الغرفة</small><b id="code" dir="ltr"></b></button><button id="share" class="rb" aria-label="ابعت الرابط"></button></div><div id="qr" role="button" tabindex="0" aria-label="مربع الدعوة: المسه عشان يكبر"></div><p>امسح عشان تدخل</p></div>
+<div id="lb-set"><button id="mode" class="ch" aria-label="نوع اللعب"><i></i><span><b id="mode-t"></b><small id="mode-n"></small></span></button><button id="place" class="ch" hidden><i></i><span><small>المكان</small><b id="place-t"></b></span></button><div id="len" class="ch"><i></i><span><b id="len-t"></b></span></div><button id="goal" class="ch" aria-label="قواعد الماتش"><i></i><span><b id="goal-t"></b><small>القواعد</small></span></button></div>
+<button id="start" class="cta" hidden><span>ابدأ</span><small id="start-n"></small></button><button id="ready" class="cta" aria-pressed="false" hidden><span>جاهز</span><small id="ready-n"></small></button>
+</div>
+<div id="lb-kit" class="slots" role="group" aria-label="تجهيزك"><button data-slot="main"><i></i><span><b></b></span></button><button data-slot="side"><i></i><span><b></b></span></button><button data-slot="kit"><i></i><span><b></b></span></button><button data-slot="vest"><i></i><span><b></b></span></button></div>
+<div id="lb-say"><div id="lb-north" role="status" hidden><i></i><span><b></b><small></small></span><u></u></div><p id="tip" aria-live="polite"></p><p id="place-n"></p></div>
+</div>
+<div id="qr-big" role="dialog" aria-label="مربع الدعوة" hidden></div><div id="lb-net" role="status" aria-live="polite" hidden><i></i><span></span></div>
+<div id="lb-pop" role="dialog" aria-modal="true" hidden><div><header><span id="lb-pop-t"></span><button id="lb-pop-x" class="rb" aria-label="اقفل"></button></header><div id="lb-opts"></div></div></div>
 </section>
-
-<!-- النت قطع عند الضيف وهو في اللوبي أو التجهيز أو التصوير: بنحاول نرجّعه، ويقدر يمشي من أول ثانية -->
 <div id="cut" role="alertdialog" aria-labelledby="cut-t" hidden><div class="glass strong"><b id="cut-t">بنرجّعك...</b><b id="cut-s" aria-hidden="true"></b><p>النت قطع. مكانك محجوز بفريقك وسلاحك.</p><button id="cut-x" data-home>ارجع للرئيسية</button></div></div>
-
 <section id="hud" class="screen">
-  <!-- «نضيف»: #fire و#aim مساحتين لمس بنص الشاشة. «كامل»: نفس العنصرين زراير دايرة -->
-  <button id="fire" class="hb" aria-label="اضرب"></button><button id="aim" class="hb" aria-label="صوّب"></button>
-  <div id="cards" aria-hidden="true"></div>
-  <div id="ring-f" class="ring" aria-hidden="true"></div><div id="ring-a" class="ring" aria-hidden="true"></div>
-  <div id="cross" data-state="none"><i></i><i></i><i></i><i></i><u></u><svg id="lock" viewBox="-40 -40 80 80" aria-hidden="true"><path d="M-17.5 17.5A24.7 24.7 0 0 0 17.5 17.5M-17.5-17.5A24.7 24.7 0 0 1 17.5-17.5"/></svg><svg id="mag" viewBox="-40 -40 80 80" aria-hidden="true"><circle class="t" r="33" pathLength="100"/><circle id="magarc" r="33" pathLength="100"/></svg><div id="mark" aria-hidden="true"><s></s><s></s><s></s><s></s><s></s><s></s></div></div>
-  <div id="tag"></div><div id="why" role="status"></div><div id="scope"></div><div id="radar"></div>
-  <div id="top"><div id="pill" class="glass round"><button id="pause" aria-label="إيقاف"></button><i id="recs" role="img" hidden></i><b id="clock"></b><span id="pts"></span></div><span id="sub"></span></div><div id="bear" aria-hidden="true"></div><div id="sweep" aria-hidden="true"></div>
-  <div id="tl"><div id="score" class="glass strong"></div></div>
-  <ol id="feed"></ol>
-  <div id="banner"></div><div id="hurt"></div>
-  <div id="life"><div id="bodyfig" aria-hidden="true"></div><div id="vit"><b id="hp">100</b><div id="wear" aria-hidden="true"></div><div class="bars"><div class="shw" id="shield"><i id="shbar"></i></div><div class="hpw"><i id="hpbar"></i></div></div></div></div>
-  <div id="fog"></div>
-  <button id="med" class="hb glass round">إسعاف<b>1</b></button>
-  <button id="frag" class="hb glass round">قنبلة<b>1</b></button><button id="smk" class="hb glass round">دخان<b>1</b></button>
-  <button id="rel" class="hb glass" aria-label="عمّر"><b id="ammo"></b><small id="magz"></small></button><button id="swp" class="hb glass round" aria-label="بدّل السلاح">بدّل</button>
-  <button id="ping" class="hb glass round" aria-label="علّم مكان الخصم للفريق"><span>علّم</span></button><button id="gear" class="hb glass round" aria-label="المعدّات"><svg></svg><b>1</b></button><div id="wheel" hidden aria-hidden="true"></div>
-  <div id="hint" aria-live="polite"><i></i><span class="glass strong round"></span></div>
-  <div id="labui" class="glass strong"><div id="labtxt"></div><div><button id="labscan">صوّر لبسه</button><button id="labclr" class="glass">امسح</button><button id="lablens" class="glass" hidden>غيّر العدسة</button></div></div>
-  <div id="editbar" class="glass strong" hidden><div class="ed-row"><span id="ed-msg">اسحب الزرار لمكانه، أو اختار قالب</span><button id="ed-ok">تمام</button></div><div class="ed-row" id="ed-tpl" role="group" aria-label="قوالب جاهزة"><button id="ed-reset" class="glass round">رجّع الأصلي</button></div><div class="ed-row" id="ed-one"></div></div>
+<button id="fire" class="hb" aria-label="اضرب"></button><button id="aim" class="hb" aria-label="صوّب"></button>
+<div id="cards" aria-hidden="true"></div>
+<div id="ring-f" class="ring" aria-hidden="true"></div><div id="ring-a" class="ring" aria-hidden="true"></div>
+<div id="cross" data-state="none"><i></i><i></i><i></i><i></i><u></u><svg id="lock" viewBox="-40 -40 80 80" aria-hidden="true"><path d="M-17.5 17.5A24.7 24.7 0 0 0 17.5 17.5M-17.5-17.5A24.7 24.7 0 0 1 17.5-17.5"/></svg><svg id="mag" viewBox="-40 -40 80 80" aria-hidden="true"><circle class="t" r="33" pathLength="100"/><circle id="magarc" r="33" pathLength="100"/></svg><div id="mark" aria-hidden="true"><s></s><s></s><s></s><s></s><s></s><s></s></div></div>
+<div id="tag"></div><div id="why" role="status"></div><div id="scope"></div><div id="radar"></div>
+<div id="top"><div id="pill" class="glass round"><button id="pause" aria-label="إيقاف"></button><i id="recs" role="img" hidden></i><b id="clock"></b><span id="pts"></span></div><span id="sub"></span></div><div id="bear" aria-hidden="true"></div><div id="sweep" aria-hidden="true"></div>
+<div id="tl"><div id="score" class="glass strong"></div></div>
+<ol id="feed"></ol>
+<div id="banner"></div><div id="hurt"></div>
+<div id="life"><div id="bodyfig" aria-hidden="true"></div><div id="vit"><b id="hp">100</b><div id="wear" aria-hidden="true"></div><div class="bars"><div class="shw" id="shield"><i id="shbar"></i></div><div class="hpw"><i id="hpbar"></i></div></div></div></div>
+<div id="fog"></div>
+<button id="med" class="hb glass round">إسعاف<b>1</b></button>
+<button id="frag" class="hb glass round">قنبلة<b>1</b></button><button id="smk" class="hb glass round">دخان<b>1</b></button>
+<button id="rel" class="hb glass" aria-label="عمّر"><b id="ammo"></b><small id="magz"></small></button><button id="swp" class="hb glass round" aria-label="بدّل السلاح">بدّل</button>
+<button id="ping" class="hb glass round" aria-label="علّم مكان الخصم للفريق"><span>علّم</span></button><button id="gear" class="hb glass round" aria-label="المعدّات"><svg></svg><b>1</b></button><div id="wheel" hidden aria-hidden="true"></div>
+<div id="hint" aria-live="polite"><i></i><span class="glass strong round"></span></div>
+<div id="labui" class="glass strong"><div id="labtxt"></div><div><button id="labscan">صوّر لبسه</button><button id="labclr" class="glass">امسح</button><button id="lablens" class="glass" hidden>غيّر العدسة</button></div></div>
+<div id="editbar" class="glass strong" hidden><div class="ed-row"><span id="ed-msg">اسحب الزرار لمكانه، أو اختار قالب</span><button id="ed-ok">تمام</button></div><div class="ed-row" id="ed-tpl" role="group" aria-label="قوالب جاهزة"><button id="ed-reset" class="glass round">رجّع الأصلي</button></div><div class="ed-row" id="ed-one"></div></div>
 </section>
 <div id="camlost" role="alert" hidden><span>الكاميرا وقفت</span><button id="camretry" class="glass light" type="button">جرّب تاني</button></div>
-  <div id="tut" role="status" aria-live="polite" hidden><span id="tut-n"></span><b id="tut-t"></b><small id="tut-s"></small><button id="tut-skip" class="glass light" type="button">تخطّي</button></div><i id="tut-arr" aria-hidden="true" hidden></i>
-  <div id="go-card" role="status" hidden><small>الماتش بيبدأ</small><b id="go-mode"></b><u></u><span id="go-place"></span><span id="go-goal"></span></div><div id="go-count" role="status" aria-live="assertive" hidden></div>
-<!-- ورقة الإيقاف والإعدادات فوق أي شاشة -->
+<div id="tut" role="status" aria-live="polite" hidden><span id="tut-n"></span><b id="tut-t"></b><small id="tut-s"></small><button id="tut-skip" class="glass light" type="button">تخطّي</button></div><i id="tut-arr" aria-hidden="true" hidden></i>
+<div id="go-card" role="status" hidden><small>الماتش بيبدأ</small><b id="go-mode"></b><u></u><span id="go-place"></span><span id="go-goal"></span></div><div id="go-count" role="status" aria-live="assertive" hidden></div>
 <div id="sheet" hidden><div class="glass strong"><b id="sh-t"></b><p id="sh-n"></p><button id="resume" class="big">كمّل</button><div><button id="set" class="glass">الإعدادات</button><button id="quit" class="glass">خروج</button></div></div></div>
 <div id="settings" role="dialog" aria-label="الإعدادات" hidden><div class="glass strong"><div class="st-head"><h2>الإعدادات</h2><button id="st-close" class="glass round" aria-label="اقفل"></button></div><div class="st-list"><div id="st-more"><button id="st-me" class="glass">كارتك: اسمك وشعارك</button><button id="st-tut" class="glass">شرح اللعب من الأول</button><button id="go-lab" class="glass">اختبار الكشف</button><button id="st-rep" class="glass" type="button">انسخ تقرير الأخطاء</button><button id="go-credits" class="glass">شكر وحقوق</button><small id="ver"></small></div></div></div></div>
-<!-- ورق الرئيسية -->
 <div id="play" class="paper" role="dialog" aria-modal="true" aria-labelledby="play-t" hidden><div class="glass strong">
-  <div class="st-head"><h2 id="play-t">العب مع صحابك</h2><button id="play-x" class="glass round" aria-label="اقفل"></button></div>
-  <label>اسمك<input id="nick" class="glass light" maxlength="40" placeholder="اكتب اسمك" autocomplete="off" enterkeyhint="done"></label>
-  <div class="pl-2"><div class="pl-mk"><button id="mk" class="big">اعمل غرفة</button><small>وابعت الرابط لصحابك</small></div>
-  <form id="jf"><input id="rc" class="glass light" inputmode="numeric" maxlength="5" placeholder="رقم الغرفة" aria-label="رقم الغرفة" autocomplete="off" enterkeyhint="go"><button>ادخل</button><small>أو صوّر المربع اللي عند صاحبك بكاميرا موبايلك</small></form></div>
+<div class="st-head"><h2 id="play-t">العب مع صحابك</h2><button id="play-x" class="glass round" aria-label="اقفل"></button></div>
+<label>اسمك<input id="nick" class="glass light" maxlength="40" placeholder="اكتب اسمك" autocomplete="off" enterkeyhint="done"></label>
+<div class="pl-2"><div class="pl-mk"><button id="mk" class="big">اعمل غرفة</button><small>وابعت الرابط لصحابك</small></div>
+<form id="jf"><input id="rc" class="glass light" inputmode="numeric" maxlength="5" placeholder="رقم الغرفة" aria-label="رقم الغرفة" autocomplete="off" enterkeyhint="go"><button>ادخل</button><small>أو صوّر المربع اللي عند صاحبك بكاميرا موبايلك</small></form></div>
 </div></div>
 <div id="me-sheet" class="paper" role="dialog" aria-modal="true" aria-label="كارتك" hidden><form id="me-form" class="glass strong"><div class="st-head"><h2>كارتك</h2><button type="button" id="me-x" class="glass round" aria-label="اقفل"></button></div><label>اسمك<input id="me-in" class="glass light" maxlength="40" placeholder="اكتب اسمك" autocomplete="off" enterkeyhint="done"></label><div id="me-marks" role="group" aria-label="شعارك"></div><button class="big">تمام</button></form></div>
-
 <section id="scan" class="screen"><p>وقّف <bdi id="scname"></bdi> قدامك، وخلّي جسمه كله جوه الإطار</p><div id="frame"><i id="scbar"></i></div><button class="back glass strong" id="sccancel">إلغاء</button></section>
 <section id="done" class="screen"><h2 id="dtitle"></h2><div id="dbig"></div><div id="dres"><ol id="dlist"></ol><div id="rep" class="glass light" hidden></div></div><div id="mcard" class="glass light" hidden></div><button id="again" class="big">تاني</button><button id="dhome" class="glass light">الرئيسية</button></section>
 <section id="warn" class="screen"><h2>قبل ما تضرب</h2><ul><li>العب في مكان مفتوح وبعيد عن العربيات والسلالم.</li><li>بص حواليك وإنت بتتحرك، مش في الشاشة بس.</li><li>ماتوجّهش الموبايل على حد مش بيلعب معاك.</li></ul><p>الكاميرا بتشتغل على موبايلك بس، مفيش صور بتتبعت. ألوان اللبس بس بتوصل لصحابك في الغرفة كأرقام.</p><button id="okwarn" class="big">تمام، شغّل الكاميرا</button></section>

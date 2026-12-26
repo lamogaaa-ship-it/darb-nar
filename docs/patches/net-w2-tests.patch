@@ -1,8 +1,0 @@
-diff --git a/tests/gear.mjs b/tests/gear.mjs
---- a/tests/gear.mjs
-+++ b/tests/gear.mjs
-@@ -21,3 +21,3 @@
-   await see(a, 'b'); await a.waitForFunction(() => __dn.eye.aim?.who); await b.tap('#smk'); await a.waitForFunction(id => __dn.hidden[id] > performance.now(), ids.b); await a.waitForTimeout(700); await fire(a, 500); await shot(a, 'smoke_enemy'); await shot(b, 'smoke_self'); check('الخصم جوه الدخان مابيتضربش', await hp(a, ids.b) === 100, await a.evaluate(() => document.getElementById('tag').textContent));
--  await see(b, 'a'); await b.waitForFunction(() => __dn.eye.aim?.who?.id === 'host'); await fire(b, 150); await a.waitForFunction(id => !(__dn.hidden[id] > performance.now()), ids.b); const back = await a.waitForFunction(() => __dn.room.players.host.hp < 100, null, { timeout: 5000 }).then(() => true, () => false); check('لما ضرب الدخان راح والضربة اتحسبت', back, await hp(a, 'host'));
-+  await see(b, 'a'); await b.waitForFunction(() => __dn.eye.aim?.who?.id === 'host'); await fire(b, 150); await a.waitForFunction(id => !(__dn.hidden[id] > performance.now()), ids.b); const back = await a.waitForFunction(() => (() => { const p = __dn.room.players.host; return p.hp < 100 || p.sh < 50; })(), null, { timeout: 5000 }).then(() => true, () => false); check('لما ضرب الدخان راح والضربة اتحسبت', back, await hp(a, 'host'));
-   const h0 = await hp(a, ids.b); await a.tap('#frag'); await a.waitForFunction(([id, h]) => __dn.room.players[id].hp < h || !__dn.room.players[id].alive, [ids.b, h0]); await a.waitForTimeout(100); await shot(a, 'duel_boom'); await shot(b, 'duel_boom_victim'); check('القنبلة ضربت الخصم', true, [h0, await hp(a, ids.b)]);

@@ -1,11 +1,5 @@
-// كل الـshaders. الناتج دايمًا premultiplied: add=1 نور بيتجمع فوق الكاميرا، add=0 لون بيغطّيها.
-// الكاميرا الحقيقية ساعات بتبقى بيضا، فالنور لوحده مابيبانش: أغلب المؤثرات add أقل من 1.
-export const MAXSEG = 13;
-// smoothstep الأصلية نتيجتها مش مضمونة لو الحدود معكوسة، وإحنا بنعكسها كتير
-const SS = 'float ss(float a, float b, float x) { float t = clamp((x - a) / (b - a), 0., 1.); return t * t * (3. - 2. * t); }';
-
-export const QUAD_V = `
-precision highp float; precision highp int; ${SS}
+export const MAXSEG=13;const e="float ss(float a, float b, float x) { float t = clamp((x - a) / (b - a), 0., 1.); return t * t * (3. - 2. * t); }";export const QUAD_V=`
+precision highp float; precision highp int; ${e}
 in vec3 position;
 in vec4 aBox, aKind, aUv, aCol;          // مركز وحجم بالبكسل | لفّة، add، نوع، معامل | uv أو معاملات | لون
 uniform vec2 uRes;
@@ -15,10 +9,8 @@ void main() {
   p = vec2(p.x * c - p.y * s, p.x * s + p.y * c) + aBox.xy;
   vC = q; vHalf = h; vCol = aCol; vK = aKind; vU = aUv; vT = aUv.xy + (q * .5 + .5) * aUv.zw;
   gl_Position = vec4(p.x / uRes.x * 2. - 1., 1. - p.y / uRes.y * 2., 0., 1.);
-}`;
-
-export const QUAD_F = `
-precision highp float; precision highp int; ${SS}
+}`,QUAD_F=`
+precision highp float; precision highp int; ${e}
 in vec2 vC, vHalf, vT; in vec4 vCol; flat in vec4 vK, vU; out vec4 o;
 uniform sampler2D uAtlas, uGlyph, uNoise; uniform float uReady;
 float seg(vec2 p, vec2 a, vec2 b) { vec2 d = b - a; return length(p - a - d * clamp(dot(p - a, d) / dot(d, d), 0., 1.)); }
@@ -67,24 +59,17 @@ void main() {
     float t = q.x * .5 + .5, w = (1. - t) * mix(1., .4, p); a = ss(w + 1.4 / vHalf.y, w, abs(q.y)) * ss(0., .06, t);
   }
   a = clamp(a, 0., 1.) * vCol.a; o = vec4(c * a, a * (1. - vK.y));
-}`;
-
-// الجسم كبسولات من نقط الهيكل: مسافة ناعمة واحدة بتدّي الخيال والحرف والهالة من غير أي صورة
-const BODY = `
-uniform vec4 uSeg[${MAXSEG}]; uniform float uRad[${MAXSEG}]; uniform int uN; uniform float uSoft;
+}`;const a=`
+uniform vec4 uSeg[13]; uniform float uRad[13]; uniform int uN; uniform float uSoft;
 float cap(vec2 p, vec4 s) { vec2 d = s.zw - s.xy; return length(p - s.xy - d * clamp(dot(p - s.xy, d) / max(dot(d, d), .01), 0., 1.)); }
 float smin(float a, float b, float k) { float h = max(k - abs(a - b), 0.) / k; return min(a, b) - h * h * k * .25; }
-float body(vec2 p, out float bone) { float d = 1e5; bone = 1e5; for (int i = 0; i < ${MAXSEG}; i++) { if (i >= uN) break; float c = cap(p, uSeg[i]); d = smin(d, c - uRad[i], uSoft); bone = min(bone, c); } return d; }
+float body(vec2 p, out float bone) { float d = 1e5; bone = 1e5; for (int i = 0; i < 13; i++) { if (i >= uN) break; float c = cap(p, uSeg[i]); d = smin(d, c - uRad[i], uSoft); bone = min(bone, c); } return d; }
 float rnd(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-`;
-
-export const BODY_V = `
-precision highp float; precision highp int; ${SS} in vec3 position; uniform vec2 uRes; uniform vec4 uRect; out vec2 vP;
-void main() { vP = uRect.xy + (position.xy * .5 + .5) * uRect.zw; gl_Position = vec4(vP.x / uRes.x * 2. - 1., 1. - vP.y / uRes.y * 2., 0., 1.); }`;
-
-export const BODY_F = `
-precision highp float; precision highp int; ${SS} in vec2 vP; out vec4 o; uniform float uS, uT, uA, uGhost, uHitT, uHitP, uHitR, uBreak, uShell, uSweep, uCalm, uEdge, uMate, uSh, uOver, uFocus, uCrack, uFine; uniform vec2 uAt, uCtr; uniform vec3 uHitC, uTeam, uShC; uniform vec4 uRect;
-${BODY}
+`;export const BODY_V=`
+precision highp float; precision highp int; ${e} in vec3 position; uniform vec2 uRes; uniform vec4 uRect; out vec2 vP;
+void main() { vP = uRect.xy + (position.xy * .5 + .5) * uRect.zw; gl_Position = vec4(vP.x / uRes.x * 2. - 1., 1. - vP.y / uRes.y * 2., 0., 1.); }`,BODY_F=`
+precision highp float; precision highp int; ${e} in vec2 vP; out vec4 o; uniform float uS, uT, uA, uGhost, uHitT, uHitP, uHitR, uBreak, uShell, uSweep, uCalm, uEdge, uMate, uSh, uOver, uFocus, uCrack, uFine; uniform vec2 uAt, uCtr; uniform vec3 uHitC, uTeam, uShC; uniform vec4 uRect;
+${a}
 vec2 hexc(vec2 p) { const vec2 s = vec2(1., 1.7320508); vec2 a = mod(p, s) - s * .5, b = mod(p - s * .5, s) - s * .5; return dot(a, a) < dot(b, b) ? a : b; }
 float hexe(vec2 p) { p = abs(p); return .5 - max(dot(p, vec2(.5, .8660254)), p.x); }
 // شرخ: المسافة لأقرب حرف بين خليتين، ورقم ثابت للحرف ده عشان الشروخ تزيد واحد ورا التاني
@@ -141,13 +126,10 @@ void main() {
     float grid = ss(.7, .95, sin(vP.y * 1.1 / uS)); add(c, vec3(1., .77, .25), in_ * below * f * (.28 + .4 * grid), .35); add(c, vec3(1., .95, .78), in_ * ln + exp(-max(d, 0.) / (26. * uS)) * ln * .6, .55); add(c, vec3(1., .85, .5), (rim + halo * .4) * below * f, .5);
   }
   o = c * uA;
-}`;
-
-// التفتّت: شبكة مثلثات على الخيال، كل واحد بيفك لوحده وبيطير. الحركة كلها في الـvertex shader
-export const SHATTER_V = `
-precision highp float; precision highp int; ${SS} in vec3 position; uniform vec2 uRes, uDir, uHit, uShift; uniform vec4 uRect, uGrid; uniform float uS, uT, uAlong, uSpeed, uSpread, uDrag, uGrav, uSwirl, uImplode, uStretch, uSize, uWave, uLife, uTop, uBig;
+}`,SHATTER_V=`
+precision highp float; precision highp int; ${e} in vec3 position; uniform vec2 uRes, uDir, uHit, uShift; uniform vec4 uRect, uGrid; uniform float uS, uT, uAlong, uSpeed, uSpread, uDrag, uGrav, uSwirl, uImplode, uStretch, uSize, uWave, uLife, uTop, uBig;
 out vec3 vB; out vec2 vP; flat out vec4 vI;       // vI: عشوائي، وقت من ساعة ما فكّت، عمر، لمعة
-${BODY}
+${a}
 void main() {
   int cell = gl_InstanceID / 2; float tri = float(gl_InstanceID - cell * 2), nx = uGrid.x; vec2 id = vec2(mod(float(cell), nx), floor(float(cell) / nx)), cs = uRect.zw / uGrid.xy;
   vec2 a = tri < .5 ? vec2(0.) : vec2(1.), b = tri < .5 ? vec2(1., 0.) : vec2(0., 1.), c = tri < .5 ? vec2(0., 1.) : vec2(1., 0.), v = position.x < -.5 ? a : position.x > .5 ? b : c, m = (a + b + c) / 3.;
@@ -168,21 +150,17 @@ void main() {
     if (uStretch > 1.) { float s = mix(1., uStretch, ss(0., .1, t)); vec2 n = vec2(-uDir.y, uDir.x); off = uDir * dot(off, uDir) * s + n * dot(off, n) / sqrt(s); }
   }
   vP = ctr + (v - m) * cs; vI = vec4(r1, t, life, glint); vec2 q = pos + off + uShift; gl_Position = vec4(q.x / uRes.x * 2. - 1., 1. - q.y / uRes.y * 2., 0., 1.);
-}`;
-export const SHATTER_F = `
-precision highp float; precision highp int; ${SS} in vec3 vB; in vec2 vP; flat in vec4 vI; out vec4 o; uniform vec3 uCol, uHot; uniform float uT, uReal, uCalm, uBig;
-${BODY}
+}`,SHATTER_F=`
+precision highp float; precision highp int; ${e} in vec3 vB; in vec2 vP; flat in vec4 vI; out vec4 o; uniform vec3 uCol, uHot; uniform float uT, uReal, uCalm, uBig;
+${a}
 void main() {
   float e = min(vB.x, min(vB.y, vB.z)), w = fwidth(e), edge = 1. - ss(w * .4, w * 1.8, e), t = vI.y; vec3 c; float a, ad;
   if (t <= 0.) {                                    // لسه ماسكة: الجسم بقى زجاج منوّر
     float bone, d = body(vP, bone), in_ = ss(1., -1., d), up = ss(0., .03, uReal); c = mix(uCol, uHot, vI.x * .75 + edge * .5); a = in_ * up * (.66 + .24 * vI.x + edge * .3) * mix(1., .65, uCalm); ad = .15;
   } else { float k = clamp(1. - t / vI.z, 0., 1.), hot = exp(-t * 5.); c = mix(uCol * (.72 + .28 * vI.w), uHot, clamp(hot * .7 + edge * .3 + pow(vI.w, 8.) * .6, 0., 1.)); a = (.78 + .22 * edge) * ss(0., .45, k) * (.75 + .25 * vI.w); ad = .12 + .3 * hot; a *= 1. - .3 * uBig * ss(0., .12, t); }
   if (a < .004) discard; o = vec4(c * a, a * (1. - ad));
-}`;
-
-// حواف الشاشة: ضربة باتجاهها، دم قليل، درع، راس، موت، وصفير. مستطيل واحد لكل ده
-export const LENS_F = `
-precision highp float; precision highp int; ${SS} in vec2 vP; out vec4 o; uniform vec2 uRes, uDir, uMiss; uniform float uT, uHurt, uHasDir, uLow, uHead, uShield, uDeath, uMissA, uFine, uBlind, uSoft;
+}`,LENS_F=`
+precision highp float; precision highp int; ${e} in vec2 vP; out vec4 o; uniform vec2 uRes, uDir, uMiss; uniform float uT, uHurt, uHasDir, uLow, uHead, uShield, uDeath, uMissA, uFine, uBlind, uSoft;
 float rnd(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float ns(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(rnd(i), rnd(i + vec2(1., 0.)), f.x), mix(rnd(i + vec2(0., 1.)), rnd(i + 1.), f.x), f.y); }
 float hexe(vec2 p) { const vec2 s = vec2(1., 1.7320508); vec2 a = mod(p, s) - s * .5, b = mod(p - s * .5, s) - s * .5; p = abs(dot(a, a) < dot(b, b) ? a : b); return .5 - max(dot(p, vec2(.5, .8660254)), p.x); }

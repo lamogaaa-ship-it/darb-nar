@@ -7,216 +7,48 @@
 <meta name="theme-color" content="#17120e">
 <meta name="robots" content="noindex">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23ff5a1f'/><circle cx='16' cy='16' r='8' fill='none' stroke='%2317120e' stroke-width='3'/><path d='M16 3v8M16 21v8M3 16h8M21 16h8' stroke='%2317120e' stroke-width='3'/></svg>">
-<!-- الصفحة دي مابتكلمش حد: مفيش شبكة خالص. وصورة الكاميرا بتتقري سطوع بس، ومابتتخزنش -->
 <meta http-equiv="Content-Security-Policy" content="connect-src 'none'">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<style>
-@font-face{font-family:Lalezar;src:url(assets/fonts/lalezar-arabic-400-normal.woff2) format("woff2");unicode-range:U+0600-06FF,U+200C-200E,U+FB50-FDFF,U+FE70-FEFC}
-@font-face{font-family:Readex;font-weight:400;src:url(assets/fonts/readex-pro-arabic-400-normal.woff2) format("woff2");unicode-range:U+0600-06FF,U+200C-200E,U+FB50-FDFF,U+FE70-FEFC}
-@font-face{font-family:Readex;font-weight:600;src:url(assets/fonts/readex-pro-arabic-600-normal.woff2) format("woff2");unicode-range:U+0600-06FF,U+200C-200E,U+FB50-FDFF,U+FE70-FEFC}
-@font-face{font-family:Readex;font-weight:400;src:url(assets/fonts/readex-pro-latin-400-normal.woff2) format("woff2");unicode-range:U+0000-00FF}
-@font-face{font-family:Readex;font-weight:600;src:url(assets/fonts/readex-pro-latin-600-normal.woff2) format("woff2");unicode-range:U+0000-00FF}
-*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}
-body{background:#17120e;color:#fff3e4;font:400 16px/1.65 Readex,system-ui,sans-serif;padding:calc(16px + env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom));max-width:560px;margin-inline:auto;-webkit-text-size-adjust:100%}
-h1,h2{font:400 34px/1.15 Lalezar,Readex,sans-serif;color:#ff8d22}h2{font-size:25px;margin-bottom:6px}
-p+p{margin-top:8px}ol{padding-inline-start:22px}li+li{margin-top:4px}small,.dim{color:#cbb9a6;font-size:14px}
-section{margin-top:18px;padding:14px;border:1px solid #ffffff26;border-radius:14px;background:#241b15}
-.warn{border-color:#ffc42e;background:#3a2b0c}
-button{font:600 16px/1.3 Readex,system-ui,sans-serif;color:#17120e;background:#ff8d22;border:0;border-radius:12px;min-height:52px;padding:10px 16px;width:100%;margin-top:10px;cursor:pointer;touch-action:manipulation}
-button.b{background:#ffffff1c;color:#fff3e4}button:disabled{opacity:.4}button.stop{background:#ff3d1c;color:#fff}:focus-visible{outline:3px solid #ffc42e;outline-offset:2px}
-.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.row button{width:auto;flex:1 1 auto;min-height:44px;margin:0;font-size:15px;padding:8px 10px}.row button[aria-pressed=true]{background:#ffc42e;color:#17120e}
-.say{margin-top:10px;padding:10px 12px;border-radius:10px;background:#ffffff12;font-weight:600}.say.ok{background:#1d4a2c}.say.no{background:#5a1c12}
-#view{position:relative;margin-top:10px;border-radius:12px;overflow:hidden;background:#000;line-height:0;text-align:center}#view video{max-width:100%;max-height:52vh}#peep #view video{max-height:22vh}
-#box{position:absolute;border:2px solid #ffc42e;border-radius:4px}#box::before,#box::after{content:"";position:absolute;background:#ffc42e;left:50%;top:50%}#box::before{width:14px;height:2px;margin:-1px 0 0 -7px}#box::after{width:2px;height:14px;margin:-7px 0 0 -1px}#box.hit{border-color:#5dff9b;box-shadow:0 0 0 4px #5dff9b66}
-progress{width:100%;height:10px;margin-top:12px;accent-color:#ff8d22}
-table{width:100%;border-collapse:collapse;margin-top:8px;font-size:14px}th,td{padding:6px 4px;border-top:1px solid #ffffff1f;text-align:start;font-weight:400}th{color:#cbb9a6}
-textarea{width:100%;height:150px;margin-top:10px;background:#0f0b08;color:#fff3e4;border:1px solid #ffffff26;border-radius:10px;padding:8px;font:400 13px/1.5 ui-monospace,monospace;direction:rtl}
-.back{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;margin-bottom:12px;border-radius:12px;background:#ffffff1c;color:#fff3e4;font-weight:600;text-decoration:none}
-</style>
+<style>@font-face{font-family:Lalezar;src:url(assets/fonts/lalezar-arabic-400-normal.woff2) format("woff2");unicode-range:U+0600-06FF,U+200C-200E,U+FB50-FDFF,U+FE70-FEFC}@font-face{font-family:Readex;font-weight:400;src:url(assets/fonts/readex-pro-arabic-400-normal.woff2) format("woff2");unicode-range:U+0600-06FF,U+200C-200E,U+FB50-FDFF,U+FE70-FEFC}@font-face{font-family:Readex;font-weight:600;src:url(assets/fonts/readex-pro-arabic-600-normal.woff2) format("woff2");unicode-range:U+0600-06FF,U+200C-200E,U+FB50-FDFF,U+FE70-FEFC}@font-face{font-family:Readex;font-weight:400;src:url(assets/fonts/readex-pro-latin-400-normal.woff2) format("woff2");unicode-range:U+0000-00FF}@font-face{font-family:Readex;font-weight:600;src:url(assets/fonts/readex-pro-latin-600-normal.woff2) format("woff2");unicode-range:U+0000-00FF}*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}body{background:#17120e;color:#fff3e4;font:400 16px/1.65 Readex,system-ui,sans-serif;padding:calc(16px + env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom));max-width:560px;margin-inline:auto;-webkit-text-size-adjust:100%}h1,h2{font:400 34px/1.15 Lalezar,Readex,sans-serif;color:#ff8d22}h2{font-size:25px;margin-bottom:6px}p+p{margin-top:8px}ol{padding-inline-start:22px}li+li{margin-top:4px}small,.dim{color:#cbb9a6;font-size:14px}section{margin-top:18px;padding:14px;border:1px solid #ffffff26;border-radius:14px;background:#241b15}.warn{border-color:#ffc42e;background:#3a2b0c}button{font:600 16px/1.3 Readex,system-ui,sans-serif;color:#17120e;background:#ff8d22;border:0;border-radius:12px;min-height:52px;padding:10px 16px;width:100%;margin-top:10px;cursor:pointer;touch-action:manipulation}button.b{background:#ffffff1c;color:#fff3e4}button:disabled{opacity:.4}button.stop{background:#ff3d1c;color:#fff}:focus-visible{outline:3px solid #ffc42e;outline-offset:2px}.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.row button{width:auto;flex:1 1 auto;min-height:44px;margin:0;font-size:15px;padding:8px 10px}.row button[aria-pressed=true]{background:#ffc42e;color:#17120e}.say{margin-top:10px;padding:10px 12px;border-radius:10px;background:#ffffff12;font-weight:600}.say.ok{background:#1d4a2c}.say.no{background:#5a1c12}#view{position:relative;margin-top:10px;border-radius:12px;overflow:hidden;background:#000;line-height:0;text-align:center}#view video{max-width:100%;max-height:52vh}#peep #view video{max-height:22vh}#box{position:absolute;border:2px solid #ffc42e;border-radius:4px}#box:before,#box:after{content:"";position:absolute;background:#ffc42e;left:50%;top:50%}#box:before{width:14px;height:2px;margin:-1px 0 0 -7px}#box:after{width:2px;height:14px;margin:-7px 0 0 -1px}#box.hit{border-color:#5dff9b;box-shadow:0 0 0 4px #5dff9b66}progress{width:100%;height:10px;margin-top:12px;accent-color:#ff8d22}table{width:100%;border-collapse:collapse;margin-top:8px;font-size:14px}th,td{padding:6px 4px;border-top:1px solid #ffffff1f;text-align:start;font-weight:400}th{color:#cbb9a6}textarea{width:100%;height:150px;margin-top:10px;background:#0f0b08;color:#fff3e4;border:1px solid #ffffff26;border-radius:10px;padding:8px;font:400 13px/1.5 ui-monospace,monospace;direction:rtl}.back{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;margin-bottom:12px;border-radius:12px;background:#ffffff1c;color:#fff3e4;font-weight:600;text-decoration:none}</style>
 </head>
 <body>
-<a id="back" class="back" href="./" hidden>رجوع للعبة</a><script>if (window.Capacitor?.isNativePlatform?.()) document.getElementById('back').hidden = false; // في التطبيق بس</script>
+<a id="back" class="back" href="./" hidden>رجوع للعبة</a><script>window.Capacitor?.isNativePlatform?.()&&(document.getElementById("back").hidden=!1);</script>
 <h1>معمل الكشّاف</h1>
 <p>بنقيس سؤال واحد: لو موبايل نوّر كشّافه لحظة، الموبايل التاني يشوف النور ده من كام متر؟ محتاج موبايلين، ومفيش شبكة ولا صور: أرقام بس.</p>
-
 <section id="warn" class="warn">
-  <h2>قبل ما تبدأ</h2>
-  <p><b>فيه نور قوي بيومض مرة كل ثانيتين.</b> لو عندك أو عند حد جنبك حساسية من النور اللي بيومض، ماتشغّلش التجربة.</p>
-  <p>ماتوجّهش الكشّاف على عين حد من قريب، وجرّب في مكان محدش بيعدّي فيه.</p>
-  <button id="go">تمام، ابدأ</button>
+<h2>قبل ما تبدأ</h2>
+<p><b>فيه نور قوي بيومض مرة كل ثانيتين.</b> لو عندك أو عند حد جنبك حساسية من النور اللي بيومض، ماتشغّلش التجربة.</p>
+<p>ماتوجّهش الكشّاف على عين حد من قريب، وجرّب في مكان محدش بيعدّي فيه.</p>
+<button id="go">تمام، ابدأ</button>
 </section>
-
 <section id="roles" hidden>
-  <h2>الموبايل ده هيعمل إيه؟</h2>
-  <p class="dim">افتح الصفحة على الموبايلين، وخلّي واحد «منوّر» والتاني «شايف». وبعد ما تخلص اقلبهم، عشان كل موبايل يتجرّب في الدورين.</p>
-  <button id="as-lamp">منوّر: الكشّاف بتاعه هيومض</button>
-  <button id="as-eye">شايف: الكاميرا بتاعته هتدوّر على النور</button>
+<h2>الموبايل ده هيعمل إيه؟</h2>
+<p class="dim">افتح الصفحة على الموبايلين، وخلّي واحد «منوّر» والتاني «شايف». وبعد ما تخلص اقلبهم، عشان كل موبايل يتجرّب في الدورين.</p>
+<button id="as-lamp">منوّر: الكشّاف بتاعه هيومض</button>
+<button id="as-eye">شايف: الكاميرا بتاعته هتدوّر على النور</button>
 </section>
-
 <section id="fail" class="warn" hidden role="alert"><h2>وقفت هنا</h2><p id="why"></p><p class="dim">ده مكتوب في النتيجة تحت، فانسخها وابعتها زي ما هي.</p></section>
-
 <div id="lamp" hidden>
-  <section><h2>1. الكشّاف بيفتح؟</h2><p>هينوّر ثانية واحدة ويقفل.</p><button id="try">نوّر ثانية</button>
-    <div id="ask" hidden><p class="say">الكشّاف نوّر قدامك فعلًا؟</p><div class="row"><button id="yes">أيوه نوّر</button><button id="no" class="b">لأ، مانوّرش</button></div></div><p id="try-say" class="say" hidden></p></section>
-  <section><h2>2. بيتأخر قد إيه؟</h2><p>قرّب ضهر الموبايل من حيطة، على بُعد شبر، وثبّته. هينوّر 10 مرات في 20 ثانية.</p><div id="peep"></div><button id="lag" disabled>قيس التأخير</button><progress id="lag-p" max="10" value="0" hidden></progress><p id="lag-say" class="say" hidden></p></section>
-  <section><h2>3. نوّر للموبايل التاني</h2><p>سيبه واقف على ترابيزة أو كرسي على ارتفاع صدر واحد، وضهره ناحية الموبايل التاني. هيومض كل ثانيتين لحد ما توقّفه، وبيقفل لوحده بعد 10 دقايق.</p><button id="beat" disabled>ابدأ النبض</button><p id="beat-say" class="say" hidden></p></section>
+<section><h2>1. الكشّاف بيفتح؟</h2><p>هينوّر ثانية واحدة ويقفل.</p><button id="try">نوّر ثانية</button>
+<div id="ask" hidden><p class="say">الكشّاف نوّر قدامك فعلًا؟</p><div class="row"><button id="yes">أيوه نوّر</button><button id="no" class="b">لأ، مانوّرش</button></div></div><p id="try-say" class="say" hidden></p></section>
+<section><h2>2. بيتأخر قد إيه؟</h2><p>قرّب ضهر الموبايل من حيطة، على بُعد شبر، وثبّته. هينوّر 10 مرات في 20 ثانية.</p><div id="peep"></div><button id="lag" disabled>قيس التأخير</button><progress id="lag-p" max="10" value="0" hidden></progress><p id="lag-say" class="say" hidden></p></section>
+<section><h2>3. نوّر للموبايل التاني</h2><p>سيبه واقف على ترابيزة أو كرسي على ارتفاع صدر واحد، وضهره ناحية الموبايل التاني. هيومض كل ثانيتين لحد ما توقّفه، وبيقفل لوحده بعد 10 دقايق.</p><button id="beat" disabled>ابدأ النبض</button><p id="beat-say" class="say" hidden></p></section>
 </div>
-
 <div id="eye" hidden>
-  <section><h2>1. إنت واقف فين؟</h2>
-    <p class="dim">امشي بالترتيب ده. الخطوة العادية حوالي 70 سنتي: 3 متر = 4 خطوات، و6 متر = 9، و11 متر = 16.</p>
-    <div id="places" class="row" role="group" aria-label="المكان والمسافة"></div>
-    <p style="margin-top:12px">ضهر الموبايل المنوّر باصص عليك ولا لافف؟</p><div id="turns" class="row" role="group" aria-label="لفة الموبايل المنوّر"></div></section>
-  <section><h2>2. دوّر على النور</h2><p>امسك الموبايل زي ما بتلعب، وخلّي الموبايل المنوّر جوه المربع الأصفر. المربع بيخضر لما يشوف نبضة.</p>
-    <div id="view"><video id="cam" playsinline muted autoplay></video><div id="box"></div></div>
-    <button id="run">ابدأ 30 ثانية</button><progress id="run-p" max="1" value="0" hidden></progress><p id="run-say" class="say" hidden></p></section>
-  <section><h2>3. بيتخدع؟</h2><p>اقفل النبض على الموبايل التاني الأول. وبعدين لف بالموبايل دقيقتين على لمبات وتلفزيون وشباك. المفروض مايشوفش حاجة.</p><button id="fool" class="b">ابدأ دقيقتين</button><p id="fool-say" class="say" hidden></p></section>
+<section><h2>1. إنت واقف فين؟</h2>
+<p class="dim">امشي بالترتيب ده. الخطوة العادية حوالي 70 سنتي: 3 متر = 4 خطوات، و6 متر = 9، و11 متر = 16.</p>
+<div id="places" class="row" role="group" aria-label="المكان والمسافة"></div>
+<p style="margin-top:12px">ضهر الموبايل المنوّر باصص عليك ولا لافف؟</p><div id="turns" class="row" role="group" aria-label="لفة الموبايل المنوّر"></div></section>
+<section><h2>2. دوّر على النور</h2><p>امسك الموبايل زي ما بتلعب، وخلّي الموبايل المنوّر جوه المربع الأصفر. المربع بيخضر لما يشوف نبضة.</p>
+<div id="view"><video id="cam" playsinline muted autoplay></video><div id="box"></div></div>
+<button id="run">ابدأ 30 ثانية</button><progress id="run-p" max="1" value="0" hidden></progress><p id="run-say" class="say" hidden></p></section>
+<section><h2>3. بيتخدع؟</h2><p>اقفل النبض على الموبايل التاني الأول. وبعدين لف بالموبايل دقيقتين على لمبات وتلفزيون وشباك. المفروض مايشوفش حاجة.</p><button id="fool" class="b">ابدأ دقيقتين</button><p id="fool-say" class="say" hidden></p></section>
 </div>
-
 <section id="res" hidden>
-  <h2>النتيجة</h2><div id="table"></div><textarea id="text" readonly aria-label="النتيجة المكتوبة"></textarea>
-  <button id="copy">انسخ النتيجة</button><button id="wipe" class="b">امسح الأرقام</button>
+<h2>النتيجة</h2><div id="table"></div><textarea id="text" readonly aria-label="النتيجة المكتوبة"></textarea>
+<button id="copy">انسخ النتيجة</button><button id="wipe" class="b">امسح الأرقام</button>
 </section>
-
-<script type="module">
-import * as THREE from 'three';
-import { Camera } from './js/camera.js';
-import { Motion } from './js/motion.js';
-import { platform } from './js/platform.js';
-import { focalOf } from './js/lens.js';
-import { Watch, cells, count, lagOf, pct, PATCH, PULSE, EVERY } from './js/eye/beam.js';
-import { VERSION } from './js/ui/version.js';
-
-const $ = id => document.getElementById(id), show = (id, on = true) => { $(id).hidden = !on; }, wait = ms => new Promise(r => setTimeout(r, ms)), num = (v, d = 0) => v == null || Number.isNaN(v) ? '؟' : (+v).toFixed(d), mid = a => pct(a, .5);
-const say = (id, text, kind = '') => { $(id).textContent = text; $(id).className = 'say ' + kind; show(id); };
-// الكاميرا بتقرا اختيار العدسة بتاع اللعبة، ومابتغيّرهوش
-const video = $('cam'), cam = new Camera(video, { get: k => { try { return localStorage.getItem('dn-' + k) ?? ''; } catch { return ''; } }, set() { } }), mo = new Motion();
-
-// ---------- الأرقام ----------
-const KEY = 'dn-torch', fresh = () => ({ lamp: {}, runs: [], fool: [] }); let db = fresh(); try { db = { ...fresh(), ...JSON.parse(localStorage.getItem(KEY)) }; } catch { }
-const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch { } draw(); };
-function browser(u = navigator.userAgent) {
-  const V = (re, name) => { const m = re.exec(u); return m && `${name} ${m[1]}`; }, where = platform.app ? ' (جوه التطبيق)' : /; wv\)/.test(u) ? ' (متصفح جوه تطبيق)' : '';
-  return (V(/SamsungBrowser\/([\d.]+)/, 'Samsung Internet') || V(/FxiOS\/([\d.]+)/, 'Firefox آيفون') || V(/CriOS\/([\d.]+)/, 'Chrome آيفون') || V(/EdgA?\/([\d.]+)/, 'Edge') || V(/OPR\/([\d.]+)/, 'Opera') || V(/Firefox\/([\d.]+)/, 'Firefox') || V(/Chrome\/([\d.]+)/, 'Chrome') || V(/Version\/([\d.]+).*Safari/, 'Safari') || V(/AppleWebKit\/([\d.]+)/, 'WebKit') || 'مش معروف') + where;
-}
-const me = { phone: '', os: '' };
-{ const u = navigator.userAgent, ios = /(iPhone|iPad).*? OS ([\d_]+)/.exec(u), a = /Android ([\d.]+)(?:; ([^;)]+))?/.exec(u); me.phone = ios ? ios[1] : a?.[2] && a[2] !== 'K' ? a[2] : ''; me.os = ios ? 'iOS ' + ios[2].replace(/_/g, '.') : a ? 'Android ' + a[1] : navigator.platform || ''; }
-const about = navigator.userAgentData?.getHighEntropyValues?.(['model', 'platformVersion', 'fullVersionList']).then(h => { if (h.model) me.phone = h.model; if (h.platformVersion && /Android/.test(h.platform)) me.os = `Android ${h.platformVersion}`; const f = h.fullVersionList?.find(b => /Chrome|Samsung|Edge|Opera/.test(b.brand)); if (f) me.full = `${f.brand} ${f.version}`; }).catch(() => { });
-
-const yes = v => v === undefined ? 'ماتجرّبش' : v ? 'أيوه' : 'لأ', rate = (a, b) => `${a} من ${b}${b ? ` (${Math.round(a / b * 100)}%)` : ''}`;
-function text() {
-  const l = db.lamp, L = [`معمل الكشّاف · ضرب نار ${VERSION}`, `الموبايل: ${me.phone || 'المتصفح مابيقولش'} · ${me.os}`, `المتصفح: ${browser()}${me.full ? ` · ${me.full}` : ''}`];
-  if (db.stop) L.push(`وقفت عند: ${db.stop}`);
-  if ('cap' in l || l.why) { L.push('', '— منوّر —', `الكشّاف ظاهر في القدرات: ${yes(l.cap)}`, `الأمر اتقبل: ${yes(l.ok)}`, `نوّر فعلًا بالعين: ${yes(l.lit)}`); if (l.why) L.push(`السبب: ${l.why}`); if (l.size) L.push(`الكاميرا: ${l.size}${l.after && l.after !== l.size ? ` وبعد الكشّاف ${l.after}` : ''} · getSettings قال: ${l.set ?? 'ولا حاجة'}`); }
-  if (l.lag) L.push(`التأخير: وسط ${num(l.lag.mid)}ms · p95 ${num(l.lag.p95)}ms · الفرق ${num(l.lag.spread)}ms · طول النبضة ${num(l.lag.len)}ms · اتقاس ${l.lag.n} من ${l.lag.of} (بوقت ${l.lag.clock})`);
-  if (db.runs.length) { L.push('', '— شايف —'); for (const r of db.runs) L.push(`${r.place} · ${r.turn}: ${r.ok ? `شاف ${rate(r.seen, r.expect)} · بالميعاد ${rate(r.hit, r.asked)} · كدابة ${r.extra}` : `مفيش إيقاع (${r.extra} لمعة)`} · قوة ${num(r.k)} (أقل ${num(r.low)}) · العتبة ${num(r.noise)} · ${num(r.fps)}fps · ${num(r.ms, 1)}ms · جيروسكوب ${r.gyro ? 'شغال' : 'لأ'}`); const r = db.runs.at(-1); L.push(`الكاميرا: ${r.size} · وقت الكادر: ${r.clock}`); }
-  for (const f of db.fool) L.push(`الخدعة والمنوّر مقفول: ${f.extra} كدابة في ${num(f.sec)} ثانية · بالميعاد ${rate(f.hit, f.asked)} · اترفض: قصير ${f.drop.short}، طويل ${f.drop.long}، اتحرك ${f.drop.moved}، مارجعش ${f.drop.level}`);
-  return L.join('\n');
-}
-const pass = r => r.ok && r.expect && r.seen / r.expect >= (/برّه/.test(r.place) ? .8 : .95);
-function draw() {
-  const any = db.runs.length || db.fool.length || 'cap' in db.lamp || db.lamp.why || db.stop; show('res', !!any); if (!any) return; $('text').value = text();
-  const T = $('table'); T.replaceChildren(); if (!db.runs.length) return; const t = document.createElement('table'), row = (c, tag) => { const tr = t.insertRow(); for (const v of c) { const d = document.createElement(tag); d.textContent = v; tr.append(d); } };
-  row(['المكان', 'اللفّة', 'شاف', 'كدابة', ''], 'th'); for (const r of db.runs) row([r.place, r.turn, r.ok ? `${r.seen}/${r.expect}` : 'ولا حاجة', r.extra, pass(r) ? '✓' : '✗'], 'td'); T.append(t);
-}
-$('copy').onclick = async () => {
-  await about; draw(); const t = text(); let ok = false; try { await navigator.clipboard.writeText(t); ok = true; } catch { $('text').focus(); $('text').select(); try { ok = document.execCommand('copy'); } catch { } }
-  $('copy').textContent = ok ? 'اتنسخت. ابعتها في رسالة' : 'علّم على الكلام وانسخه بإيدك'; setTimeout(() => { $('copy').textContent = 'انسخ النتيجة'; }, 3000);
-};
-$('wipe').onclick = () => { db = fresh(); keep(); };
-
-// ---------- الكاميرا والكشّاف ----------
-const WHY = { camera: 'الكاميرا مش شغالة', api: 'المتصفح مافيهوش getCapabilities، يعني مايقدرش يتحكم في الكشّاف', capability: 'المتصفح مابيظهّرش الكشّاف (مفيش torch في getCapabilities) للكاميرا دي', refused: 'المتصفح رفض أمر الكشّاف' };
-const CAM = { NotAllowedError: 'إذن الكاميرا اترفض. افتحه من إعدادات المتصفح وارجع', NotFoundError: 'مالقيتش كاميرا', NotReadableError: 'فيه تطبيق تاني ماسك الكاميرا. اقفله وجرّب تاني', OverconstrainedError: 'الكاميرا رفضت المقاس المطلوب' };
-const stop = why => { db.stop = why; $('why').textContent = why; show('fail'); keep(); };
-async function openCam() {
-  if (!navigator.mediaDevices?.getUserMedia) { stop(isSecureContext ? 'المتصفح ده مابيفتحش الكاميرا من صفحة' : 'الصفحة لازم تتفتح بـhttps'); return false; }
-  if (!await cam.start()) { stop((CAM[cam.error] || 'الكاميرا مافتحتش') + ` [${cam.error || '؟'}]`); return false; } delete db.stop; show('fail', false); return true;
-}
-const track = () => video.srcObject?.getVideoTracks()[0], sizeOf = () => { const s = track()?.getSettings?.() || {}; return `${s.width || video.videoWidth}×${s.height || video.videoHeight}${s.frameRate ? ' @' + Math.round(s.frameRate) : ''}`; };
-// كل كادر جديد مرة واحدة. fn(وقت الكادر، وقت دلوقتي). captureTime هو وقت الالتقاط الحقيقي، ومش كل المتصفحات بتقوله
-let clock = 'العرض'; function frames(fn) {
-  let on = true; if (!video.requestVideoFrameCallback) { let last = -1; const f = () => { if (!on) return; if (video.currentTime !== last) { last = video.currentTime; fn(performance.now(), performance.now()); } requestAnimationFrame(f); }; f(); return () => { on = false; }; }
-  const f = (now, m) => { if (!on) return; const t = m.captureTime > 0 && Math.abs(now - m.captureTime) < 2000 ? m.captureTime : null; clock = t === null ? 'العرض' : 'الالتقاط'; fn(t ?? now, now); video.requestVideoFrameCallback(f); }; video.requestVideoFrameCallback(f); return () => { on = false; };
-}
-// كل النور بيطلع من هنا بس، وأي نبضتين بينهم ثانيتين على الأقل مهما اتداس
-let last = -1e9, lit = null; async function flash(ms = PULSE, quit) {
-  const from = Math.max(performance.now(), last + EVERY); last = from; await wait(from - performance.now()); if (document.hidden || quit?.()) return null; // اتوقف وهو مستني دوره: مفيش نور زيادة
-  const on = performance.now(); lit = cam.torch(true); const r = await lit; if (!r.ok) return { ...r, on };
-  await wait(Math.max(0, on + ms - performance.now())); const off = performance.now(), d = await dark(); return { ...r, on, off, dark: d };
-}
-async function dark() { lit = null; const r = await cam.torch(false); if (!r.ok && cam.live) cam.stop(); return r.ok; } // لو القفل اترفض نقفل الكاميرا نفسها: الكشّاف بيطفي معاها
-
-// ---------- منوّر ----------
-let beating = null, busy = false;
-const only = fn => async () => { if (busy) return; busy = true; try { await fn(); } finally { busy = false; } };
-$('try').onclick = only(async () => {
-  if (!await openCam()) return; $('try').disabled = true; const l = db.lamp = { lag: db.lamp.lag, size: sizeOf() }, r = await flash(1000); $('try').disabled = false; if (!r) return;
-  l.cap = r.why !== 'capability' && r.why !== 'api' && r.why !== 'camera'; l.ok = r.ok; l.set = r.set === undefined ? undefined : String(r.set); l.after = sizeOf(); show('ask', r.ok);
-  if (!r.ok) { l.why = WHY[r.why] + (r.name ? ` [${r.name}]` : ''); say('try-say', 'مانفعش: ' + l.why, 'no'); } else { delete l.why; show('try-say', false); } keep();
-});
-const seen = v => { const l = db.lamp; l.lit = v; if (v) delete l.why; else l.why = 'الأمر اتقبل بس الكشّاف مانوّرش'; show('ask', false); say('try-say', v ? 'تمام. كمّل الخطوة 2' : 'اتكتب في النتيجة. جرّب مرة كمان، ولو برضه لأ ابعت النتيجة', v ? 'ok' : 'no'); $('lag').disabled = $('beat').disabled = !v; keep(); };
-$('yes').onclick = () => seen(true); $('no').onclick = () => seen(false);
-
-$('lag').onclick = only(async () => {
-  if (!await openCam()) return; const N = 10, c = document.createElement('canvas'); c.width = c.height = 16; const x = c.getContext('2d', { willReadFrequently: true }), S = [], P = []; $('lag').disabled = $('beat').disabled = true; show('lag-p'); $('lag-p').value = 0; say('lag-say', 'ثبّت الموبايل قدام الحيطة…');
-  const end = frames(t => { if (!video.videoWidth) return; x.drawImage(video, 0, 0, 16, 16); const d = x.getImageData(0, 0, 16, 16).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] * .3 + d[i + 1] * .6 + d[i + 2] * .1; S.push({ t, v: s / 256 }); });
-  await wait(900); for (let i = 0; i < N && !document.hidden; i++) { const r = await flash(); if (!r?.ok) break; P.push(r); $('lag-p').value = i + 1; } await wait(900); end(); show('lag-p', false); $('lag').disabled = $('beat').disabled = false;
-  const G = P.map(p => lagOf(S, p.on, p.off)).filter(Boolean), up = G.map(g => g.rise), n = G.length;
-  if (n < 5) { db.lamp.lag = null; db.lamp.why = `التأخير مااتقاسش: الكاميرا شافت النور ${n} من ${P.length}`; say('lag-say', 'الكاميرا ماشافتش النور على الحيطة. قرّب أكتر، أو جرّب في مكان أضلم', 'no'); }
-  else { if (/^التأخير/.test(db.lamp.why || '')) delete db.lamp.why; const g = db.lamp.lag = { n, of: P.length, mid: mid(up), p95: pct(up, .95), spread: pct(up, .95) - pct(up, .05), len: mid(G.map(q => q.len).filter(v => v !== null)), clock }; const good = g.p95 < 350 && g.spread < 150; say('lag-say', `بيتأخر ${num(g.mid)} مللي، والفرق بين مرة ومرة ${num(g.spread)}. ${good ? 'ممتاز، كمّل الخطوة 3' : 'ده بطيء على اللعبة، بس كمّل وابعت النتيجة'}`, good ? 'ok' : 'no'); } keep();
-});
-
-$('beat').onclick = async () => {
-  if (beating) { beating.off = true; return; } if (busy) return; busy = true; const me = beating = { off: false }; if (!await openCam()) { beating = null; busy = false; return; }
-  platform.keepAwake(true); $('beat').textContent = 'وقّف النبض'; $('beat').className = 'stop'; $('lag').disabled = $('try').disabled = true; const end = performance.now() + 600000; let n = 0, bad = null;
-  while (!me.off && !document.hidden && performance.now() < end) { const r = await flash(PULSE, () => me.off); if (!r) break; if (!r.ok) { bad = r; break; } say('beat-say', `نوّر ${++n} مرة. روح للموبايل التاني`, 'ok'); await wait(50); }
-  await dark(); platform.keepAwake(false); beating = null; busy = false; $('beat').textContent = 'ابدأ النبض'; $('beat').className = ''; $('lag').disabled = $('try').disabled = false;
-  say('beat-say', bad ? 'وقف: ' + WHY[bad.why] + (bad.name ? ` [${bad.name}]` : '') : `وقف بعد ${n} نبضة`, bad ? 'no' : ''); if (bad) { db.lamp.why = `النبض وقف بعد ${n}: ` + WHY[bad.why] + (bad.name ? ` [${bad.name}]` : ''); keep(); }
-};
-
-// ---------- شايف ----------
-const PLACES = ['3 متر، نور عادي', '6 متر، نور عادي', '11 متر، نور عادي', '6 متر، ضلمة', '6 متر، برّه بالنهار', '11 متر، برّه بالنهار'], TURNS = ['باصص عليك', 'لافف 45°', 'لافف 70°']; const pick = { place: 0, turn: 0 };
-const chips = (id, list, key) => list.forEach((t, i) => { const b = document.createElement('button'); b.className = 'b'; b.textContent = t; b.setAttribute('aria-pressed', i === pick[key]); b.onclick = () => { pick[key] = i; [...$(id).children].forEach((q, j) => q.setAttribute('aria-pressed', j === i)); }; $(id).append(b); }); chips('places', PLACES, 'place'); chips('turns', TURNS, 'turn');
-const side = () => 2 * focalOf(video.videoWidth, video.videoHeight) * Math.tan(PATCH.deg / 2 * Math.PI / 180);   // ضلع المربع ببكسلات الفيديو
-function frameBox() { const w = video.videoWidth; if (!w || !video.clientWidth) return; const s = side() * video.clientWidth / w, b = $('box').style; b.width = b.height = s + 'px'; b.left = video.offsetLeft + (video.clientWidth - s) / 2 + 'px'; b.top = video.offsetTop + (video.clientHeight - s) / 2 + 'px'; }
-video.addEventListener('resize', frameBox); video.addEventListener('loadedmetadata', frameBox); addEventListener('resize', frameBox);
-
-// المربع بيتقري كادر ورا كادر بمقاسه الأصلي. fake: المنوّر مقفول، فبنسأل على مواعيد مخترعة كل ثانية
-const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true }); let halt = null;
-async function look(sec, fake) {
-  const W = new Watch(), list = [], K = [], cost = [], ts = [], g = new Float32Array(PATCH.n ** 2), per = PATCH.n / PATCH.deg * 180 / Math.PI, q = new THREE.Quaternion(), was = new THREE.Quaternion(), v = new THREE.Vector3(); let ox = 0, oy = 0, first = true, gyro = false, next = fake ? performance.now() + 1500 : null, asked = 0, hit = 0, start = null, stopped = false; const where = [];
-  const end = frames((t, now) => {
-    const a = performance.now(), s = Math.min(320, Math.round(side())), w = video.videoWidth, h = video.videoHeight; if (!w || s < 40) return; if (cv.width !== s) cv.width = cv.height = s; cx.drawImage(video, (w - s) / 2, (h - s) / 2, s, s, 0, 0, s, s); cells(cx.getImageData(0, 0, s, s).data, s, PATCH.n, g);
-    if (mo.on && mo.log.length > 1) { gyro = true; mo.at(clock === 'الالتقاط' ? t : t - 70, q); if (!first) { v.set(0, 0, -1).applyQuaternion(was.invert().multiply(q)); ox += Math.atan2(v.x, -v.z) * per; oy -= Math.atan2(v.y, -v.z) * per; } was.copy(q); first = false; }
-    for (const e of W.push(t, g, ox, oy)) { list.push(e); $('box').classList.add('hit'); setTimeout(() => $('box').classList.remove('hit'), 350); }
-    start ??= t; K.push(W.thr); ts.push(t); cost.push(performance.now() - a);
-    // زي اللعبة: أول ما الإيقاع يتعرف، كل ميعاد بعده بيتسأل عنه بالظبط
-    if (!fake && next === null && list.length >= 3) { const c = count(list, start, t), L = c.hits; if (c.ok && L.length >= 3) { next = mid(L.map((e, i) => e.t - Math.round((e.t - L[0].t) / EVERY) * EVERY)) - 12; while (next < t + 200) next += EVERY; } }
-    if (next !== null && t > next + PULSE + 300) { asked++; const e = W.asked(next); if (e) { hit++; where.push(e); } next += fake ? 1000 : EVERY; }
-  });
-  const from = performance.now(); halt = () => { stopped = true; }; show('run-p'); while (!stopped && !document.hidden && performance.now() - from < sec * 1000) { $('run-p').value = (performance.now() - from) / sec / 1000; await wait(200); } end(); halt = null; show('run-p', false);
-  const c = count(list, (start ?? 0) + 600, ts.at(-1) ?? 0), k = c.hits.map(e => e.k);
-  return { ok: c.ok, seen: c.seen, expect: c.expect, extra: fake ? list.length : c.extra, hit, asked, k: mid(k), low: pct(k, .01), noise: mid(K), fps: ts.length > 1 ? (ts.length - 1) / (ts.at(-1) - ts[0]) * 1000 : 0, ms: pct(cost, .95), gyro, size: sizeOf(), clock, drop: W.drop, sec: ((ts.at(-1) ?? 0) - (start ?? 0)) / 1000, cut: stopped || document.hidden };
-}
-const session = (id, sec, fake, label, done) => async () => {
-  if (halt) return halt(); if (busy) return; busy = true; const o = mo.ask(); // إذن الحركة لازم يتطلب جوه اللمسة نفسها
-  try { await o; if (!await openCam()) return; frameBox(); platform.keepAwake(true); const b = $(id), was = b.className; b.textContent = 'وقّف'; b.className = 'stop'; for (const x of ['run', 'fool']) if (x !== id) $(x).disabled = true; say(id + '-say', fake ? 'لف بالموبايل على اللمبات والتلفزيون…' : 'خلّي الموبايل المنوّر جوه المربع…'); const r = await look(sec, fake); b.textContent = label; b.className = was; $('run').disabled = $('fool').disabled = false; platform.keepAwake(false); if (r.cut) { say(id + '-say', 'وقفت قبل ما تخلص، فماتحسبتش'); return; } done(r); if (!r.gyro) $(id + '-say').textContent += '. (إذن الحركة مقفول، فرعشة إيدك مش محسوبة. لو تقدر افتحه من إعدادات المتصفح وكرّر)'; } finally { busy = false; }
-};
-$('run').onclick = session('run', 30, false, 'ابدأ 30 ثانية', r => {
-  r.place = PLACES[pick.place]; r.turn = TURNS[pick.turn]; db.runs = db.runs.filter(q => q.place !== r.place || q.turn !== r.turn); db.runs.push(r); keep();
-  say('run-say', r.ok ? `شاف ${r.seen} من ${r.expect}، وكدابة ${r.extra}. ${pass(r) ? 'تمام، كمّل اللي بعده' : 'أقل من المطلوب، بس ده رقم مفيد: كمّل اللي بعده'}` : 'ماشافش إيقاع. اتأكد إن التاني بيومض وضهره ليك، وإنه جوه المربع، وجرّب مرة كمان', pass(r) ? 'ok' : 'no');
-});
-$('fool').onclick = session('fool', 120, true, 'ابدأ دقيقتين', r => { db.fool = [r]; keep(); say('fool-say', r.extra <= 1 ? `تمام: اتخدع ${r.extra} مرة بس` : `اتخدع ${r.extra} مرة في دقيقتين. اكتب في الرسالة كان قدامه إيه`, r.extra <= 1 ? 'ok' : 'no'); });
-
-// ---------- الأدوار ----------
-$('go').onclick = () => { show('warn', false); show('roles'); };
-$('as-lamp').onclick = () => { show('roles', false); show('lamp'); $('peep').append($('view')); show('box', false); }; // الفيديو لازم يفضل ظاهر: المتصفح بيوقّف كادرات الفيديو المخفي
-$('as-eye').onclick = async () => { const o = mo.ask(); show('roles', false); show('eye'); await o; if (await openCam()) frameBox(); };
-// الصفحة اتقفلت أو اتخبّت: كل حاجة بتقف والكشّاف بيطفي
-const off = () => { if (beating) beating.off = true; halt?.(); if (lit) dark(); cam.stop(); };
-addEventListener('pagehide', off); document.addEventListener('visibilitychange', () => { if (document.hidden) off(); else if (!$('eye').hidden) openCam().then(frameBox); });
-about?.then(draw); draw();
-</script>
+<script type="module">import*as j from"three";import{Camera as Ve}from"./js/camera.js";import{Motion as Le}from"./js/motion.js";import{platform as L}from"./js/platform.js";import{focalOf as Fe}from"./js/lens.js";import{Watch as We,cells as Ie,count as pe,lagOf as ze,pct as N,PATCH as F,PULSE as J,EVERY as W}from"./js/eye/beam.js";import{VERSION as Re}from"./js/ui/version.js";const o=e=>document.getElementById(e),d=(e,t=!0)=>{o(e).hidden=!t},M=e=>new Promise(t=>setTimeout(t,e)),w=(e,t=0)=>e==null||Number.isNaN(e)?"؟":(+e).toFixed(t),I=e=>N(e,.5),y=(e,t,n="")=>{o(e).textContent=t,o(e).className="say "+n,d(e)},l=o("cam"),C=new Ve(l,{get:e=>{try{return localStorage.getItem("dn-"+e)??""}catch{return""}},set(){}}),z=new Le,me="dn-torch",_=()=>({lamp:{},runs:[],fool:[]});let s=_();try{s={..._(),...JSON.parse(localStorage.getItem(me))}}catch{}const E=()=>{try{localStorage.setItem(me,JSON.stringify(s))}catch{}H()};function Pe(e=navigator.userAgent){const t=(a,r)=>{const c=a.exec(e);return c&&`${r} ${c[1]}`},n=L.app?" (جوه التطبيق)":/; wv\)/.test(e)?" (متصفح جوه تطبيق)":"";return(t(/SamsungBrowser\/([\d.]+)/,"Samsung Internet")||t(/FxiOS\/([\d.]+)/,"Firefox آيفون")||t(/CriOS\/([\d.]+)/,"Chrome آيفون")||t(/EdgA?\/([\d.]+)/,"Edge")||t(/OPR\/([\d.]+)/,"Opera")||t(/Firefox\/([\d.]+)/,"Firefox")||t(/Chrome\/([\d.]+)/,"Chrome")||t(/Version\/([\d.]+).*Safari/,"Safari")||t(/AppleWebKit\/([\d.]+)/,"WebKit")||"مش معروف")+n}const x={phone:"",os:""};{const e=navigator.userAgent,t=/(iPhone|iPad).*? OS ([\d_]+)/.exec(e),n=/Android ([\d.]+)(?:; ([^;)]+))?/.exec(e);x.phone=t?t[1]:n?.[2]&&n[2]!=="K"?n[2]:"",x.os=t?"iOS "+t[2].replace(/_/g,"."):n?"Android "+n[1]:navigator.platform||""}const he=navigator.userAgentData?.getHighEntropyValues?.(["model","platformVersion","fullVersionList"]).then(e=>{e.model&&(x.phone=e.model),e.platformVersion&&/Android/.test(e.platform)&&(x.os=`Android ${e.platformVersion}`);const t=e.fullVersionList?.find(n=>/Chrome|Samsung|Edge|Opera/.test(n.brand));t&&(x.full=`${t.brand} ${t.version}`)}).catch(()=>{}),G=e=>e===void 0?"ماتجرّبش":e?"أيوه":"لأ",X=(e,t)=>`${e} من ${t}${t?` (${Math.round(e/t*100)}%)`:""}`;function ge(){const e=s.lamp,t=[`معمل الكشّاف · ضرب نار ${Re}`,`الموبايل: ${x.phone||"المتصفح مابيقولش"} · ${x.os}`,`المتصفح: ${Pe()}${x.full?` · ${x.full}`:""}`];if(s.stop&&t.push(`وقفت عند: ${s.stop}`),("cap"in e||e.why)&&(t.push("","— منوّر —",`الكشّاف ظاهر في القدرات: ${G(e.cap)}`,`الأمر اتقبل: ${G(e.ok)}`,`نوّر فعلًا بالعين: ${G(e.lit)}`),e.why&&t.push(`السبب: ${e.why}`),e.size&&t.push(`الكاميرا: ${e.size}${e.after&&e.after!==e.size?` وبعد الكشّاف ${e.after}`:""} · getSettings قال: ${e.set??"ولا حاجة"}`)),e.lag&&t.push(`التأخير: وسط ${w(e.lag.mid)}ms · p95 ${w(e.lag.p95)}ms · الفرق ${w(e.lag.spread)}ms · طول النبضة ${w(e.lag.len)}ms · اتقاس ${e.lag.n} من ${e.lag.of} (بوقت ${e.lag.clock})`),s.runs.length){t.push("","— شايف —");for(const a of s.runs)t.push(`${a.place} · ${a.turn}: ${a.ok?`شاف ${X(a.seen,a.expect)} · بالميعاد ${X(a.hit,a.asked)} · كدابة ${a.extra}`:`مفيش إيقاع (${a.extra} لمعة)`} · قوة ${w(a.k)} (أقل ${w(a.low)}) · العتبة ${w(a.noise)} · ${w(a.fps)}fps · ${w(a.ms,1)}ms · جيروسكوب ${a.gyro?"شغال":"لأ"}`);const n=s.runs.at(-1);t.push(`الكاميرا: ${n.size} · وقت الكادر: ${n.clock}`)}for(const n of s.fool)t.push(`الخدعة والمنوّر مقفول: ${n.extra} كدابة في ${w(n.sec)} ثانية · بالميعاد ${X(n.hit,n.asked)} · اترفض: قصير ${n.drop.short}، طويل ${n.drop.long}، اتحرك ${n.drop.moved}، مارجعش ${n.drop.level}`);return t.join(`
+`)}const Z=e=>e.ok&&e.expect&&e.seen/e.expect>=(/برّه/.test(e.place)?.8:.95);function H(){const e=s.runs.length||s.fool.length||"cap"in s.lamp||s.lamp.why||s.stop;if(d("res",!!e),!e)return;o("text").value=ge();const t=o("table");if(t.replaceChildren(),!s.runs.length)return;const n=document.createElement("table"),a=(r,c)=>{const i=n.insertRow();for(const u of r){const p=document.createElement(c);p.textContent=u,i.append(p)}};a(["المكان","اللفّة","شاف","كدابة",""],"th");for(const r of s.runs)a([r.place,r.turn,r.ok?`${r.seen}/${r.expect}`:"ولا حاجة",r.extra,Z(r)?"✓":"✗"],"td");t.append(n)}o("copy").onclick=async()=>{await he,H();const e=ge();let t=!1;try{await navigator.clipboard.writeText(e),t=!0}catch{o("text").focus(),o("text").select();try{t=document.execCommand("copy")}catch{}}o("copy").textContent=t?"اتنسخت. ابعتها في رسالة":"علّم على الكلام وانسخه بإيدك",setTimeout(()=>{o("copy").textContent="انسخ النتيجة"},3e3)},o("wipe").onclick=()=>{s=_(),E()};const ee={camera:"الكاميرا مش شغالة",api:"المتصفح مافيهوش getCapabilities، يعني مايقدرش يتحكم في الكشّاف",capability:"المتصفح مابيظهّرش الكشّاف (مفيش torch في getCapabilities) للكاميرا دي",refused:"المتصفح رفض أمر الكشّاف"},He={NotAllowedError:"إذن الكاميرا اترفض. افتحه من إعدادات المتصفح وارجع",NotFoundError:"مالقيتش كاميرا",NotReadableError:"فيه تطبيق تاني ماسك الكاميرا. اقفله وجرّب تاني",OverconstrainedError:"الكاميرا رفضت المقاس المطلوب"},we=e=>{s.stop=e,o("why").textContent=e,d("fail"),E()};async function O(){return navigator.mediaDevices?.getUserMedia?await C.start()?(delete s.stop,d("fail",!1),!0):(we((He[C.error]||"الكاميرا مافتحتش")+` [${C.error||"؟"}]`),!1):(we(isSecureContext?"المتصفح ده مابيفتحش الكاميرا من صفحة":"الصفحة لازم تتفتح بـhttps"),!1)}const qe=()=>l.srcObject?.getVideoTracks()[0],te=()=>{const e=qe()?.getSettings?.()||{};return`${e.width||l.videoWidth}×${e.height||l.videoHeight}${e.frameRate?" @"+Math.round(e.frameRate):""}`};let q="العرض";function ye(e){let t=!0;if(!l.requestVideoFrameCallback){let a=-1;const r=()=>{t&&(l.currentTime!==a&&(a=l.currentTime,e(performance.now(),performance.now())),requestAnimationFrame(r))};return r(),()=>{t=!1}}const n=(a,r)=>{if(!t)return;const c=r.captureTime>0&&Math.abs(a-r.captureTime)<2e3?r.captureTime:null;q=c===null?"العرض":"الالتقاط",e(c??a,a),l.requestVideoFrameCallback(n)};return l.requestVideoFrameCallback(n),()=>{t=!1}}let K=-1e9,B=null;async function ae(e=J,t){const n=Math.max(performance.now(),K+W);if(K=n,await M(n-performance.now()),document.hidden||t?.())return null;const a=performance.now();K=Math.max(K,a),B=C.torch(!0);const r=await B;if(!r.ok)return{...r,on:a};await M(Math.max(0,a+e-performance.now()));const c=performance.now(),i=await ne();return{...r,on:a,off:c,dark:i}}async function ne(){B=null;const e=await C.torch(!1);return!e.ok&&C.live&&C.stop(),e.ok}let A=null,k=!1;const $e=e=>async()=>{if(!k){k=!0;try{await e()}finally{k=!1}}};o("try").onclick=$e(async()=>{if(!await O())return;o("try").disabled=!0;const e=s.lamp={lag:s.lamp.lag,size:te()},t=await ae(1e3);o("try").disabled=!1,t&&(e.cap=t.why!=="capability"&&t.why!=="api"&&t.why!=="camera",e.ok=t.ok,e.set=t.set===void 0?void 0:String(t.set),e.after=te(),d("ask",t.ok),t.ok?(delete e.why,d("try-say",!1)):(e.why=ee[t.why]+(t.name?` [${t.name}]`:""),y("try-say","مانفعش: "+e.why,"no")),E())});const ke=e=>{const t=s.lamp;t.lit=e,e?delete t.why:t.why="الأمر اتقبل بس الكشّاف مانوّرش",d("ask",!1),y("try-say",e?"تمام. كمّل الخطوة 2":"اتكتب في النتيجة. جرّب مرة كمان، ولو برضه لأ ابعت النتيجة",e?"ok":"no"),o("lag").disabled=o("beat").disabled=!e,E()};o("yes").onclick=()=>ke(!0),o("no").onclick=()=>ke(!1),o("lag").onclick=$e(async()=>{if(!await O())return;const e=10,t=document.createElement("canvas");t.width=t.height=16;const n=t.getContext("2d",{willReadFrequently:!0}),a=[],r=[];o("lag").disabled=o("beat").disabled=!0,d("lag-p"),o("lag-p").value=0,y("lag-say","ثبّت الموبايل قدام الحيطة…");const c=ye(f=>{if(!l.videoWidth)return;n.drawImage(l,0,0,16,16);const m=n.getImageData(0,0,16,16).data;let h=0;for(let b=0;b<m.length;b+=4)h+=m[b]*.3+m[b+1]*.6+m[b+2]*.1;a.push({t:f,v:h/256})});await M(900);for(let f=0;f<e&&!document.hidden;f++){const m=await ae();if(!m?.ok)break;r.push(m),o("lag-p").value=f+1}await M(900),c(),d("lag-p",!1),o("lag").disabled=o("beat").disabled=!1;const i=r.map(f=>ze(a,f.on,f.off)).filter(Boolean),u=i.map(f=>f.rise),p=i.length;if(p<5)s.lamp.lag=null,s.lamp.why=`التأخير مااتقاسش: الكاميرا شافت النور ${p} من ${r.length}`,y("lag-say","الكاميرا ماشافتش النور على الحيطة. قرّب أكتر، أو جرّب في مكان أضلم","no");else{/^التأخير/.test(s.lamp.why||"")&&delete s.lamp.why;const f=s.lamp.lag={n:p,of:r.length,mid:I(u),p95:N(u,.95),spread:N(u,.95)-N(u,.05),len:I(i.map(h=>h.len).filter(h=>h!==null)),clock:q},m=f.p95<350&&f.spread<150;y("lag-say",`بيتأخر ${w(f.mid)} مللي، والفرق بين مرة ومرة ${w(f.spread)}. ${m?"ممتاز، كمّل الخطوة 3":"ده بطيء على اللعبة، بس كمّل وابعت النتيجة"}`,m?"ok":"no")}E()}),o("beat").onclick=async()=>{if(A){A.off=!0;return}if(k)return;k=!0;const e=A={off:!1};if(!await O()){A=null,k=!1;return}L.keepAwake(!0),o("beat").textContent="وقّف النبض",o("beat").className="stop",o("lag").disabled=o("try").disabled=!0;const t=performance.now()+6e5;let n=0,a=null;for(;!e.off&&!document.hidden&&performance.now()<t;){const r=await ae(J,()=>e.off);if(!r)break;if(!r.ok){a=r;break}y("beat-say",`نوّر ${++n} مرة. روح للموبايل التاني`,"ok"),await M(50)}await ne(),L.keepAwake(!1),A=null,k=!1,o("beat").textContent="ابدأ النبض",o("beat").className="",o("lag").disabled=o("try").disabled=!1,y("beat-say",a?"وقف: "+ee[a.why]+(a.name?` [${a.name}]`:""):`وقف بعد ${n} نبضة`,a?"no":""),a&&(s.lamp.why=`النبض وقف بعد ${n}: `+ee[a.why]+(a.name?` [${a.name}]`:""),E())};const xe=["3 متر، نور عادي","6 متر، نور عادي","11 متر، نور عادي","6 متر، ضلمة","6 متر، برّه بالنهار","11 متر، برّه بالنهار"],be=["باصص عليك","لافف 45°","لافف 70°"],D={place:0,turn:0},ve=(e,t,n)=>t.forEach((a,r)=>{const c=document.createElement("button");c.className="b",c.textContent=a,c.setAttribute("aria-pressed",r===D[n]),c.onclick=()=>{D[n]=r,[...o(e).children].forEach((i,u)=>i.setAttribute("aria-pressed",u===r))},o(e).append(c)});ve("places",xe,"place"),ve("turns",be,"turn");const Ce=()=>2*Fe(l.videoWidth,l.videoHeight)*Math.tan(F.deg/2*Math.PI/180);function T(){const e=l.videoWidth;if(!e||!l.clientWidth)return;const t=Ce()*l.clientWidth/e,n=o("box").style;n.width=n.height=t+"px",n.left=l.offsetLeft+(l.clientWidth-t)/2+"px",n.top=l.offsetTop+(l.clientHeight-t)/2+"px"}l.addEventListener("resize",T),l.addEventListener("loadedmetadata",T),addEventListener("resize",T);const Q=document.createElement("canvas"),Ee=Q.getContext("2d",{willReadFrequently:!0});let R=null;async function Ke(e,t){const n=new We,a=[],r=[],c=[],i=[],u=new Float32Array(F.n**2),p=F.n/F.deg*180/Math.PI,f=new j.Quaternion,m=new j.Quaternion,h=new j.Vector3;let b=0,oe=0,re=!0,se=!1,v=t?performance.now()+1500:null,le=0,ie=0,P=null,U=!1;const Ne=[],Me=ye(($,Be)=>{const Oe=performance.now(),g=Math.min(320,Math.round(Ce())),de=l.videoWidth,Te=l.videoHeight;if(!(!de||g<40)){Q.width!==g&&(Q.width=Q.height=g),Ee.drawImage(l,(de-g)/2,(Te-g)/2,g,g,0,0,g,g),Ie(Ee.getImageData(0,0,g,g).data,g,F.n,u),z.on&&z.log.length>1&&(se=!0,z.at(q==="الالتقاط"?$:$-70,f),re||(h.set(0,0,-1).applyQuaternion(m.invert().multiply(f)),b+=Math.atan2(h.x,-h.z)*p,oe-=Math.atan2(h.y,-h.z)*p),m.copy(f),re=!1);for(const S of n.push($,u,b,oe))a.push(S),o("box").classList.add("hit"),setTimeout(()=>o("box").classList.remove("hit"),350);if(P??=$,r.push(n.thr),i.push($),c.push(performance.now()-Oe),!t&&v===null&&a.length>=3){const S=pe(a,P,$),Y=S.hits;if(S.ok&&Y.length>=3)for(v=I(Y.map((ue,De)=>ue.t-Math.round((ue.t-Y[0].t)/W)*W))-12;v<$+200;)v+=W}if(v!==null&&$>v+J+300){le++;const S=n.asked(v);S&&(ie++,Ne.push(S)),v+=t?1e3:W}}}),ce=performance.now();for(R=()=>{U=!0},d("run-p");!U&&!document.hidden&&performance.now()-ce<e*1e3;)o("run-p").value=(performance.now()-ce)/e/1e3,await M(200);Me(),R=null,d("run-p",!1);const V=pe(a,(P??0)+600,i.at(-1)??0),fe=V.hits.map($=>$.k);return{ok:V.ok,seen:V.seen,expect:V.expect,extra:t?a.length:V.extra,hit:ie,asked:le,k:I(fe),low:N(fe,.01),noise:I(r),fps:i.length>1?(i.length-1)/(i.at(-1)-i[0])*1e3:0,ms:N(c,.95),gyro:se,size:te(),clock:q,drop:n.drop,sec:((i.at(-1)??0)-(P??0))/1e3,cut:U||document.hidden}}const Se=(e,t,n,a,r)=>async()=>{if(R)return R();if(k)return;k=!0;const c=z.ask();try{if(await c,!await O())return;T(),L.keepAwake(!0);const i=o(e),u=i.className;i.textContent="وقّف",i.className="stop";for(const f of["run","fool"])f!==e&&(o(f).disabled=!0);y(e+"-say",n?"لف بالموبايل على اللمبات والتلفزيون…":"خلّي الموبايل المنوّر جوه المربع…");const p=await Ke(t,n);if(i.textContent=a,i.className=u,o("run").disabled=o("fool").disabled=!1,L.keepAwake(!1),p.cut){y(e+"-say","وقفت قبل ما تخلص، فماتحسبتش");return}r(p),p.gyro||(o(e+"-say").textContent+=". (إذن الحركة مقفول، فرعشة إيدك مش محسوبة. لو تقدر افتحه من إعدادات المتصفح وكرّر)")}finally{k=!1}};o("run").onclick=Se("run",30,!1,"ابدأ 30 ثانية",e=>{e.place=xe[D.place],e.turn=be[D.turn],s.runs=s.runs.filter(t=>t.place!==e.place||t.turn!==e.turn),s.runs.push(e),E(),y("run-say",e.ok?`شاف ${e.seen} من ${e.expect}، وكدابة ${e.extra}. ${Z(e)?"تمام، كمّل اللي بعده":"أقل من المطلوب، بس ده رقم مفيد: كمّل اللي بعده"}`:"ماشافش إيقاع. اتأكد إن التاني بيومض وضهره ليك، وإنه جوه المربع، وجرّب مرة كمان",Z(e)?"ok":"no")}),o("fool").onclick=Se("fool",120,!0,"ابدأ دقيقتين",e=>{s.fool=[e],E(),y("fool-say",e.extra<=1?`تمام: اتخدع ${e.extra} مرة بس`:`اتخدع ${e.extra} مرة في دقيقتين. اكتب في الرسالة كان قدامه إيه`,e.extra<=1?"ok":"no")}),o("go").onclick=()=>{d("warn",!1),d("roles")},o("as-lamp").onclick=()=>{d("roles",!1),d("lamp"),o("peep").append(o("view")),d("box",!1)},o("as-eye").onclick=async()=>{const e=z.ask();d("roles",!1),d("eye"),await e,await O()&&T()};const Ae=()=>{A&&(A.off=!0),R?.(),B&&ne(),C.stop()};addEventListener("pagehide",Ae),document.addEventListener("visibilitychange",()=>{document.hidden?Ae():o("eye").hidden||O().then(T)}),he?.then(H),H();</script>
 </body>
 </html>

@@ -1,0 +1,32 @@
+ضرب نار / Darb Nar
+
+© 2026 صاحب ضرب نار / Darb Nar. جميع الحقوق محفوظة.
+[الاسم القانوني: يقرره صاحب المشروع]
+
+الكود والتصميم والنصوص الخاصة باللعبة محفوظة. ممنوع النسخ أو التعديل أو إعادة التوزيع
+أو الاستخدام التجاري لأي جزء منها من غير إذن مكتوب من صاحبها. إنك تفتح اللعبة وتلعبها
+من رابطها مسموح؛ ده مش إذن بأخد الكود أو إعادة استعماله.
+
+الاستثناء: المكتبات والموديلات والأصول اللي ليها رخصها (ومنها three.js وPeerJS
+وMediaPipe وmeshoptimizer وqrcode-generator والخطوط وموديلات التعلّم الآلي والموديلات
+ثلاثية الأبعاد والأصوات والمؤثرات المرخّصة) بتفضل تحت رخصها وملك أصحابها، والملف ده
+مابيقيّدش أي حق بتديه الرخص دي. نصوص الرخص في فولدر licenses/ وفي رأس ملفات vendor/،
+والنسب في شاشة الشكر جوه اللعبة وفي README.md. أي جملة جوه نص رخصة من دول عن
+"this repository" أو "all other files" بتخص مستودع صاحب الحزمة الأصلية، مش المستودع ده.
+
+----------------------------------------------------------------------
+
+© 2026 The owner of Darb Nar. All rights reserved.
+[Legal name: to be decided by the project owner]
+
+The game's own code, design and text may not be copied, modified, redistributed or used
+commercially, in whole or in part, without prior written permission. Playing the game from
+its link is allowed; that is not a licence to take or reuse its code.
+
+Exception: third-party libraries, models and assets (including three.js, PeerJS, MediaPipe,
+meshoptimizer, qrcode-generator, the fonts, the machine-learning models, and the licensed 3D
+models, sounds and effects) remain under their own licences and belong to their authors.
+Nothing here limits any right those licences grant. See licenses/, the headers of the files
+in vendor/, the in-game credits screen and README.md. Any statement inside one of those
+licence texts about "this repository" or "all other files" refers to the original package's
+repository, not to this one.

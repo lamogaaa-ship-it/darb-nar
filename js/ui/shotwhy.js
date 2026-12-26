@@ -1,0 +1,1 @@
+export const missWhy=(n,t,s)=>t?{why:"near"}:s?{why:"ghost"}:{why:n?n.why||n.doubt||(n.status==="none"?"unscanned":n.status):"none",show:!0},cantOf=(n,t,s,o,e)=>{if(s)return null;const u=n?o(n.id)?.backAt:0,i=t?.who?o(t.who.id)?.safeUntil:0;return u>e?{kind:"down",until:u}:i>e?{kind:"safe",until:i}:null};

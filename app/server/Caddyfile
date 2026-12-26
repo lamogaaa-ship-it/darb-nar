@@ -1,6 +1,0 @@
-# https وwss للتعارف. {$PEER_HOST} من .env (مثلًا peer.example.com) ولازم يشاور على IP السيرفر قبل التشغيل.
-{$PEER_HOST} {
-	encode zstd gzip
-	reverse_proxy peer:9000
-	# websocket بيتعدّى لوحده في reverse_proxy
-}

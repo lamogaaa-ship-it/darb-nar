@@ -1,3 +1,1 @@
-// ملحقات التطبيق (مناظير، فوهات، ليزر وكشاف، تعليقات). فاضي هنا وفي الرابط: رخصتها بتمنع نشر الملفات.
-// tools/app/sync.mjs بيحط مكانه نسخة assets-private/kit/manifest.js وهو بيجهّز app/www، والكود بيسأل الملف ده بس، فمفيش طلب لملف مش موجود.
-export const KIT = null;
+export const KIT=null;
