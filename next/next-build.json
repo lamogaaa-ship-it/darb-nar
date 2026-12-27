@@ -1,10 +1,10 @@
 {
- "commit": "3ac590e19cd75d4f2b0c60ba4976318fa63ec823",
- "short": "3ac590e",
- "tag": "0.9.7",
- "label": "تحويل للأساسي · 0.9.7 · 3ac590e · 06:46",
- "time": "06:46",
- "base": "0.9.7",
+ "commit": "111c36f622b4e7164fc19b8fdf802b3d9c0d98ca",
+ "short": "111c36f",
+ "tag": "0.9.8",
+ "label": "تحويل للأساسي · 0.9.8 · 111c36f · 14:56",
+ "time": "14:56",
+ "base": "0.9.8",
  "cacheNames": 1,
  "redirect": "../"
 }

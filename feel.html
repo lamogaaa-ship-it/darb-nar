@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>معمل الإحساس · ضرب نار</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#17120e">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'self' data: blob:; media-src 'none'; img-src 'self' data: blob:">
+<style>@font-face{font-family:Lalezar;src:url(assets/fonts/lalezar-arabic-400-normal.woff2) format("woff2")}:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 24px max(14px,env(safe-area-inset-left));background:#17120e;color:#f5efe6;font:15px/1.6 system-ui,sans-serif}main{max-width:980px;margin:auto;display:grid;gap:12px}h1{font:400 26px/1.2 Lalezar,system-ui;margin:0}p{margin:0;color:#cfc4b4}#stage canvas,#trace{display:block;width:100%;border-radius:10px}#trace{height:160px}.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}label{display:grid;gap:4px;font-size:13px;color:#cfc4b4}label.c{display:flex;align-items:center;min-height:44px;gap:8px}select,button,input[type=file]{min-height:44px;border-radius:9px;border:1px solid #6b5d4d;background:#2a221b;color:inherit;font:inherit;padding:6px 12px}select{appearance:none;-webkit-appearance:none;height:44px}button{font-weight:700;cursor:pointer}#play{background:#ff5a1f;border-color:#ff5a1f;color:#17120e}:focus-visible{outline:3px solid #ffd9a0;outline-offset:2px}#key{display:flex;flex-wrap:wrap;gap:14px;font-size:13px}#key span:before{content:"";display:inline-block;width:14px;height:4px;margin-inline-end:6px;vertical-align:middle;background:var(--c)}#msg:empty{display:none}</style>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<script type="module" src="js/feel/lab.js"></script>
+</head>
+<body><main>
+<h1>معمل الإحساس</h1>
+<p>شغّل حركة جاهزة، أو افتح تسجيل نزّلته من اللعبة، وشوف السلاح بيتحرك إزاي معاها.</p>
+<div id="stage"><canvas id="gl"></canvas></div>
+<div class="row"><button id="play" type="button">شغّل</button><p><span id="at">0.0</span> من <span id="len"></span></p></div>
+<canvas id="trace" width="1600" height="320" role="img" aria-label="أثر حركة السلاح مع الزمن. الخطوط الرأسية خطوات"></canvas>
+<div id="key"></div>
+<div class="row">
+<label>الحركة<select id="src"></select></label><label>السلاح<select id="gun"></select></label><label>الفريمات في الثانية<select id="fps"><option>30</option><option>60</option><option>120</option></select></label>
+<label>تسجيل من الموبايل<input id="file" type="file" accept="application/json,.json"></label><label class="c"><input id="old" type="checkbox">المنظور القديم</label>
+</div>
+<div class="row"><button id="clip" type="button">نزّل كليب</button><button id="csv" type="button">نزّل الأرقام</button></div>
+<p id="msg" role="alert"></p>
+</main></body>
+</html>

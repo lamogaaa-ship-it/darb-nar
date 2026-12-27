@@ -1,0 +1,1 @@
+Oxford Step Counter DataSet, Institute of Biomedical Engineering, University of Oxford. https://github.com/Oxford-step-counter/DataSet. Licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Used to fit the step-phase filter coefficients in js/feel/steplock.js; the data itself is not redistributed.
