@@ -21,6 +21,8 @@
 | ملحقات الأسلحة، في التطبيق بس (اتعدّلت، وملفاتها مش في المستودع ولا الرابط) | [CuiGames](https://cuigames.itch.io/accessory-kit) | رخصة الصانع: للاستخدام جوه الألعاب، ومن غير إعادة نشر |
 | مسكة الصوابع على القنبلة (اتعدّلت) | ["Fps Arms throwing" by DJMaesen](https://sketchfab.com/3d-models/fps-arms-throwing-99ff0b0e5b144cbfbf67cb34f8ce83bb) | CC BY 4.0 |
 | موديلات الأسلحة الاحتياطي (لو التحميل فشل) | Quaternius، Ultimate Guns Pack | CC0 1.0 |
+| معاملات قفل الخطوة (اتظبطت على الداتا دي؛ الداتا نفسها مش موزّعة) | [Oxford Step Counter DataSet](https://github.com/Oxford-step-counter/DataSet)، Institute of Biomedical Engineering, University of Oxford | CC BY 4.0 |
+| ثابت توقيت خبطة الرجل (من الداتا دي؛ الداتا نفسها مش موزّعة) | [MoveSmart](https://zenodo.org/records/17376717)، Ghaffarzadeh, Chakraborty, Aslansefat, Dostan, Papadopoulos | CC0 1.0 |
 | جسم منظور الكتف (`assets/weapons/v2/body.glb`) | معمول للعبة: متولّد بالكود، من غير أصل خارجي | بتاعنا |
 | سترة وخوذة الخصم (`assets/weapons/v2/armor.glb`) | معمول للعبة: متولّد بالكود، من غير أصل خارجي | بتاعنا |
 | meshoptimizer 1.3.0 (فك ضغط الموديلات) | Arseny Kapoulkine | MIT |
