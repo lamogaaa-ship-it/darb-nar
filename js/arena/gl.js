@@ -1,0 +1,1 @@
+import*as e from"three";import{guard as r}from"../viewmodel/glguard.js";export const renderer=new e.WebGLRenderer({canvas:document.getElementById("gl"),alpha:!1,antialias:!0,powerPreference:"high-performance"});r(renderer),renderer.autoClear=!1,renderer.setPixelRatio(Math.min(devicePixelRatio,2)),renderer.outputColorSpace=e.SRGBColorSpace;
