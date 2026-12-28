@@ -1,0 +1,1 @@
+const t=[];let o=!1,r=Promise.resolve();const a=()=>new Promise(e=>{let n=!1;const s=()=>{n||(n=!0,clearTimeout(i),setTimeout(e))},i=setTimeout(s,100);globalThis.requestAnimationFrame?.(s)});export const breath=()=>r=r.then(a);async function l(){for(o=!0;t.length;){await breath();try{t.shift()()}catch(e){console.warn("soon",e)}}o=!1}export const soon=e=>{t.push(e),o||l()};
