@@ -1,1 +1,1 @@
-export const VERSION="0.9.9";
+export const VERSION="0.9.10",NEWS={v:"0.9.10",move:!0,text:"التعمير بحركة الموبايل: اضرب، وطّي الموبايل للأرض، وارفعه"};
