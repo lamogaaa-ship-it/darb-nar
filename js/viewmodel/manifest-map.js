@@ -1,0 +1,1 @@
+import"./vault.js";import{SAFE as o}from"../next.js";export const MAP="js/pm/map.js",OPEN=!0;const t=globalThis.location?.search??"";export const MAPPED={on:!o&&(OPEN||/[?&]map=1\b/.test(t))&&!/[?&]map=0\b/.test(t)};
